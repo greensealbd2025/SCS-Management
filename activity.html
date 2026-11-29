@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Activity Log · SCS</title>
+<link rel="icon" type="image/png" href="assets/icon-192.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Hind+Siliguri:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="assets/portal.css" />
+<style>
+  body.embed .top, body.embed .bg-art { display: none; }
+  body.embed .wrap { padding: 14px 12px 40px; }
+</style>
+</head>
+<body>
+<div class="bg-art" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span><span class="dots"></span><span class="glow"></span><span class="ring r1"></span><span class="ring r2"></span><img data-scs-logo alt="" /></div>
+<header class="top">
+  <div class="in">
+    <a class="logo" href="./"><span class="mk"><img data-scs-logo alt="SCS" /></span><span><b data-i="Activity Log|অ্যাক্টিভিটি লগ"></b><small data-i="Who changed what, and when — lifetime history|কে, কখন, কী বদলেছে — লাইফটাইম হিস্ট্রি"></small></span></a>
+    <div class="act" id="topAct"><a class="chip" href="./">🏠 <span class="hide-sm" data-i="Home|হোম"></span></a></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="toolbar">
+    <select id="fApp" class="in-f" style="flex:none;min-width:190px"></select>
+    <select id="fAct" class="in-f" style="flex:none;min-width:120px">
+      <option value="" data-i="All actions|সব কাজ"></option><option value="Add" data-i="Add (new)|Add (নতুন)"></option><option value="Edit" data-i="Edit|Edit (এডিট)"></option><option value="Delete" data-i="Delete|Delete (ডিলিট)"></option><option value="Restore" data-i="Restore|ফেরানো"></option>
+    </select>
+    <select id="fEnt" class="in-f" style="flex:none;min-width:140px"></select>
+    <input id="fFrom" type="date" class="in-f" style="flex:none" title="From" />
+    <input id="fTo" type="date" class="in-f" style="flex:none" title="To" />
+    <input id="fQ" class="in-f" type="search" name="scs-activity-filter" autocomplete="off" readonly onpointerdown="this.removeAttribute('readonly')" onfocus="this.removeAttribute('readonly')" data-ph="Order no / name / user…|অর্ডার নং / নাম / ইউজার খুঁজুন…" />
+  </div>
+  <div class="card pad hidden" id="retBox" style="margin-bottom:12px">
+    <b data-i="Clean up old logs (Super Admin)|পুরনো লগ মোছা (Super Admin)"></b>
+    <div class="toolbar" style="margin:8px 0 0;flex-wrap:wrap;align-items:center">
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" id="retOn" /> <span data-i="Auto-delete logs older than|নিজে থেকে মুছবে — এর চেয়ে পুরনো লগ"></span></label>
+      <input id="retDays" type="number" min="1" class="in-f" style="flex:none;width:90px" /> <span class="small" data-i="days|দিন"></span>
+      <button class="btn p s" type="button" id="retSave" data-i="Save|সেভ"></button>
+      <button class="btn g s" type="button" id="retNow" data-i="Delete older ones now|এখনই পুরনোগুলো মুছুন"></button>
+    </div>
+    <p class="small" style="margin:6px 0 0" data-i="Off = logs are kept forever. Only the Super Admin can delete logs, and only from here.|বন্ধ রাখলে লগ চিরকাল থাকবে। লগ মুছতে পারেন শুধু Super Admin, আর শুধু এখান থেকে।"></p>
+  </div>
+  <p class="small" id="info" style="margin:-4px 0 12px"></p>
+  <div class="card" id="list"><div class="spin"></div></div>
+  <div class="more hidden" id="moreBox"><button class="btn g" id="moreBtn" type="button" data-i="Load more|আরও দেখুন"></button></div>
+</main>
+
+<script src="assets/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="assets/scs-core.js"></script>
+<script src="assets/activity-diff.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var T = SCS.t, esc = SCS.esc, sb = SCS.sb, PAGE = 40;
+  var params = new URLSearchParams(location.search);
+  var EMBED = params.get('embed') === '1';
+  if (EMBED) document.body.classList.add('embed');
+  var st = { page: 0, items: [], done: false, users: {}, me: null, timer: null };
+  var ENTS = {
+    'chemical-order': ['Order', 'Product', 'Seller', 'Settings'],
+    'attendance': ['Attendance', 'Employee', 'Settings'],
+    'monthly-report': ['Monthly Report', 'Settings'],
+    'core': ['User', 'App Access', 'Document', 'App', 'Admin PIN', 'System Settings']
+  };
+  SCS.applyI18n(); SCS.applyLogo();
+  if (!SCS.configured) { location.href = SCS.url('/'); return; }
+  SCS.loadBranding();
+
+  function fill(me) {
+    var apps = me.apps.filter(function (a) { return SCS.roleFor(me, a.key); });
+    var opts = '<option value="">' + T('All apps', 'সব অ্যাপ') + '</option>' + apps.map(function (a) { return '<option value="' + esc(a.key) + '">' + esc((SCS.isIconImg(a.icon) ? '' : (a.icon || '') + ' ') + a.name) + '</option>'; }).join('');
+    if (me.isSuper) opts += '<option value="core">👥 ' + T('Users & system', 'ইউজার ও সিস্টেম') + '</option>';
+    $('fApp').innerHTML = opts;
+    var want = params.get('app') || '';
+    if ([].some.call($('fApp').options, function (o) { return o.value === want; })) $('fApp').value = want;
+    if (EMBED && want) $('fApp').style.display = 'none';
+    fillEnt();
+  }
+  function fillEnt() {
+    var app = $('fApp').value, list = app ? (ENTS[app] || []) : ['Order', 'Product', 'Seller', 'Attendance', 'Employee', 'Monthly Report', 'Settings'];
+    $('fEnt').innerHTML = '<option value="">' + T('All types', 'সব ধরন') + '</option>' + list.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('');
+  }
+
+  function query() {
+    var q = sb.from('audit_log').select('*').order('id', { ascending: false }).range(st.page * PAGE, st.page * PAGE + PAGE - 1);
+    var app = $('fApp').value, a = $('fAct').value, en = $('fEnt').value, s = $('fQ').value.trim().replace(/[,()*]/g, ' ');
+    if (app) q = q.eq('app_key', app); else q = q.neq('app_key', 'core');
+    if (a) q = q.eq('action', a);
+    if (en) q = q.eq('entity', en);
+    if ($('fFrom').value) q = q.gte('at', $('fFrom').value + 'T00:00:00+06:00');
+    if ($('fTo').value) q = q.lte('at', $('fTo').value + 'T23:59:59+06:00');
+    if (s) q = q.or('record_ref.ilike.*' + s + '*,actor_name.ilike.*' + s + '*,actor_email.ilike.*' + s + '*');
+    return SCS.q(q);
+  }
+  function reload() { st.page = 0; st.items = []; st.done = false; $('list').innerHTML = '<div class="spin"></div>'; more(); }
+  function more() {
+    $('moreBtn').disabled = true;
+    query().then(function (rows) {
+      st.items = st.items.concat(rows); st.done = rows.length < PAGE; st.page++; render();
+    }).catch(function (e) { $('list').innerHTML = '<div class="empty">' + esc(SCS.err(e)) + '</div>'; })
+      .then(function () { $('moreBtn').disabled = false; });
+  }
+
+  var APPNAME = {};
+  var ACT_TXT = { Add: T('Add', 'নতুন'), Edit: T('Edit', 'এডিট'), Delete: T('Delete', 'ডিলিট'), Restore: T('Restored', 'ফেরানো') };
+  /* ফেরানো (Undo / Restore): ইঞ্জিনের অ্যাপের রো — যিনি মুছেছেন/বদলেছেন তিনি নিজে, অ্যাপের Admin বা Super Admin */
+  function canUndo(h) {
+    if (!st.me || !/^sheet:/.test(h.table_name || '') || ['Add', 'Edit', 'Delete'].indexOf(h.action) < 0) return false;
+    var meta = h.action === 'Add' ? h.new_data : h.old_data;
+    if (!meta || meta.__key === undefined || (h.action !== 'Add' && !meta.__row)) return false;
+    return st.me.isSuper || SCS.roleFor(st.me, h.app_key) === 'admin' || h.actor_id === st.me.id;
+  }
+  function undoBtn(h) {
+    if (h.undone_at) return '<span class="badge" title="' + esc(SCS.fmt(h.undone_at, 'd MMM yyyy, HH:mm')) + '">✓ ' + T('Restored', 'ফেরানো হয়েছে') + '</span>';
+    if (!canUndo(h)) return '';
+    var lab = h.action === 'Delete' ? '♻️ ' + T('Restore', 'ফেরত আনুন') : h.action === 'Edit' ? '↩ ' + T('Undo edit', 'আগের মতো করুন') : '↩ ' + T('Undo (remove)', 'আন্ডু (সরান)');
+    return '<button type="button" class="btn g s" style="flex:none;white-space:nowrap" data-undo="' + h.id + '">' + lab + '</button>';
+  }
+  function render() {
+    $('moreBox').classList.toggle('hidden', st.done);
+    $('info').textContent = st.items.length ? (st.items.length + (st.done ? '' : '+') + T(' changes · red = before, green = after', ' টি পরিবর্তন · লাল = আগে ছিল, সবুজ = পরে হয়েছে')) : '';
+    if (!st.items.length) { $('list').innerHTML = '<div class="empty">' + T('No activity found.', 'কোনো অ্যাক্টিভিটি পাওয়া যায়নি।') + '</div>'; return; }
+    $('list').innerHTML = st.items.map(function (h) {
+      var ref = h.record_ref || '';
+      if (h.app_key === 'core' && st.users[ref]) ref = st.users[ref];
+      return '<div class="ev" data-id="' + h.id + '"><div class="hd"><span class="act ' + esc(h.action) + '">' + esc(ACT_TXT[h.action] || h.action) + '</span>' +
+        '<div class="grow"><b>' + esc(h.entity || h.table_name) + '</b> · <b style="color:var(--brand)">' + esc(ref) + '</b>' +
+        ($('fApp').value ? '' : ' <span class="badge">' + esc(APPNAME[h.app_key] || h.app_key) + '</span>') +
+        '<div class="who">🕘 ' + esc(SCS.fmt(h.at, 'd MMM yyyy, HH:mm:ss')) + ' · 👤 <b>' + esc(h.actor_name || 'System') + '</b>' + (h.actor_email ? ' (' + esc(h.actor_email) + ')' : '') + '</div></div>' +
+        undoBtn(h) +
+        (st.me && st.me.isSuper && !EMBED ? '<button type="button" class="del" data-del="' + h.id + '" title="' + T('Delete this log entry (Super Admin)', 'এই লগ মুছুন (Super Admin)') + '">🗑</button>' : '') + '</div>' +
+        ActivityDiff.html(h.old_data, h.new_data, h.action, { users: st.users }) + '</div>';
+    }).join('');
+  }
+
+  ['fApp', 'fAct', 'fEnt', 'fFrom', 'fTo'].forEach(function (id) {
+    $(id).addEventListener('change', function () {
+      if (id === 'fApp') { fillEnt(); var u = new URL(location.href); u.searchParams.set('app', $('fApp').value); history.replaceState(null, '', u); }
+      reload();
+    });
+  });
+  $('fQ').addEventListener('input', function () { clearTimeout(st.timer); st.timer = setTimeout(reload, 350); });
+  $('moreBtn').addEventListener('click', more);
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-diff-all]');
+    if (b) { b.parentElement.querySelectorAll('tr.x').forEach(function (r) { r.classList.remove('hidden'); }); b.remove(); }
+    var u = e.target.closest('[data-undo]');
+    if (u) {
+      var id0 = Number(u.getAttribute('data-undo')), h0 = st.items.filter(function (x) { return x.id === id0; })[0]; if (!h0) return;
+      var q0 = h0.action === 'Delete' ? T('Bring this deleted entry back?', 'মুছে ফেলা এন্ট্রিটা ফেরত আনবেন?') : h0.action === 'Edit' ? T('Put this entry back as it was before the edit?', 'এন্ট্রিটা এডিটের আগের মতো করবেন?') : T('Remove the entry that was added here?', 'এখানে যোগ হওয়া এন্ট্রিটা সরাবেন?');
+      SCS.confirmBox(T('Restore', 'ফেরানো'), q0 + ' (' + (h0.record_ref || '') + ')', T('Yes', 'হ্যাঁ')).then(function (ok) {
+        if (!ok) return;
+        u.disabled = true;
+        SCS.q(sb.rpc('scs_audit_undo', { p_id: id0 })).then(function () {
+          if (SCS.toast) SCS.toast('✅ ' + T('Done. Open apps update by themselves.', 'হয়ে গেছে। খোলা অ্যাপ নিজে থেকেই আপডেট হবে।'));
+          reload();
+        }).catch(function (er) { u.disabled = false; alert(SCS.err(er)); });
+      });
+      return;
+    }
+    var d = e.target.closest('[data-del]');
+    if (d) {
+      if (!confirm(T('Delete this activity log entry permanently? This cannot be undone.', 'এই অ্যাক্টিভিটি লগটি স্থায়ীভাবে মুছবেন? আর ফেরত আনা যাবে না।'))) return;
+      var id = Number(d.getAttribute('data-del'));
+      SCS.q(sb.from('audit_log').delete().eq('id', id)).then(function () {
+        st.items = st.items.filter(function (x) { return x.id !== id; }); render();
+      }).catch(function (er) { alert(SCS.err(er)); });
+    }
+  });
+
+  SCS.loadMe().then(function (me) {
+    if (!me) { (EMBED ? top : window).location.href = SCS.url('/') + '?next=' + encodeURIComponent(SCS.url('/activity.html')); return; }
+    if (!me.active) { location.href = SCS.url('/'); return; }
+    st.me = me;
+    if (!EMBED) SCS.portalHeader(me, $('topAct'));
+    me.apps.forEach(function (a) { APPNAME[a.key] = a.name; });
+    APPNAME.core = T('Users & system', 'ইউজার ও সিস্টেম');
+    fill(me);
+    if (me.isSuper && !EMBED) {
+      $('retBox').classList.remove('hidden');
+      SCS.q(sb.from('sys_settings').select('value').eq('key', 'audit_retention').maybeSingle()).then(function (r) {
+        var c = (r && r.value) || {}; $('retOn').checked = !!c.on; $('retDays').value = c.days || 180;
+      }).catch(function () { $('retDays').value = 180; });
+      $('retSave').onclick = function () {
+        var v = { on: $('retOn').checked, days: Math.max(1, Number($('retDays').value) || 180) };
+        SCS.q(sb.from('sys_settings').upsert({ key: 'audit_retention', value: v })).then(function () { if (SCS.toast) SCS.toast('✅ ' + T('Saved', 'সেভ হয়েছে')); }).catch(function (er) { alert(SCS.err(er)); });
+      };
+      $('retNow').onclick = function () {
+        var days = Math.max(1, Number($('retDays').value) || 180);
+        SCS.confirmBox(T('Delete old logs', 'পুরনো লগ মুছুন'), T('Delete all logs older than ', 'এর চেয়ে পুরনো সব লগ মুছবেন: ') + days + T(' days? This cannot be undone.', ' দিন? আর ফেরানো যাবে না।'), T('Delete', 'মুছুন'), true).then(function (ok) {
+          if (!ok) return;
+          SCS.q(sb.rpc('scs_audit_purge', { p_days: days, p_app: $('fApp').value || null })).then(function (n) { if (SCS.toast) SCS.toast('🗑 ' + n + T(' logs deleted', 'টি লগ মুছে গেছে')); reload(); }).catch(function (er) { alert(SCS.err(er)); });
+        });
+      };
+    }
+    var p = me.isSuper ? SCS.q(sb.from('profiles').select('id,email,full_name')).then(function (r) { r.forEach(function (u) { st.users[u.id] = (u.full_name ? u.full_name + ' — ' : '') + u.email; }); }) : Promise.resolve();
+    return p.then(reload);
+  }).catch(function (e) { $('list').innerHTML = '<div class="empty">' + esc(SCS.err(e)) + '</div>'; });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+[
+  { "find": "var scsAdminOk_=function(pin){pin=String(pin==null?\"\":pin);if(window.__scsAdminHash)return scsSha256_(\"scs|\"+pin)===window.__scsAdminHash;return pin===\"2026\"};",
+    "replace": "var scsUserOk_=function(v){return !!window.SCS_ROLE&&String(v==null?\"\":v).length>=4};var scsAdminOk_=function(pin){return !!(window.SCS_CHECK_ADMIN_PIN&&window.SCS_CHECK_ADMIN_PIN(pin))};" },
+  { "find": "return pin.length===L2||pin===`2019`&&role!==`admin`", "replace": "return pin.length===L2||scsUserOk_(pin)&&role!==`admin`" },
+  { "find": "me2=e3=>e3===`2019`?(n2(true)", "replace": "me2=e3=>scsUserOk_(e3)?(n2(true)" },
+  { "find": "U=e3=>e3===`2019`?", "replace": "U=e3=>scsUserOk_(e3)?" },
+  { "find": ":e3===`2019`?ve2&&!ge2?", "replace": ":scsUserOk_(e3)?ve2&&!ge2?" },
+  { "find": "if(!adminOnly&&v2===`2019`)", "replace": "if(!adminOnly&&scsUserOk_(v2))" },
+  { "find": "if(v2===`2019`){if(ctx.verifyUserPin(v2))setOk(true);return}", "replace": "if(scsUserOk_(v2)&&!(window.SCS_ROLE===`admin`&&scsAdminOk_(v2))){if(ctx.verifyUserPin(v2))setOk(true);return}" },
+  { "find": "setPin(v2);if(v2===`2019`)check(v2)", "replace": "setPin(v2);if(window.SCS_ROLE!==`admin`&&scsUserOk_(v2))check(v2)" },
+  { "find": "if(pin===`2019`)return!ctx.isSelectedMonthPrevious", "replace": "if(scsUserOk_(pin))return!ctx.isSelectedMonthPrevious" },
+  { "find": "let[t2,n2]=(0,_.useState)(()=>localStorage.getItem(ae)===`true`)", "replace": "let[t2,n2]=(0,_.useState)(()=>!!window.SCS_ROLE)" },
+  { "find": "he2=()=>{n2(false),", "replace": "he2=()=>{if(window.SCS){SCS.signOut();return}n2(false)," },
+  { "rx": "children:\\(0,b\\.jsxDEV\\)\\(`button`,\\{type:`button`,onClick:\\(\\)=>u2\\(\\),disabled:d2,.*?\\{fileName:H,lineNumber:226,columnNumber:11\\},void 0\\)", "replace": "children:null" },
+  { "rx": "\\(0,b\\.jsxDEV\\)\\(`button`,\\{type:`button`,onClick:\\(\\)=>g2\\(`integration`\\),.*?\\{fileName:H,lineNumber:239,columnNumber:9\\},void 0\\),", "replace": "" },
+  { "find": "[h2,g2]=(0,_.useState)(`integration`)", "replace": "[h2,g2]=(0,_.useState)(`loans`)" },
+  { "find": "`২. কর্মচারী লোন সেটআপ`:`2. Loan Setup`", "replace": "`১. কর্মচারী লোন সেটআপ`:`1. Loan Setup`" },
+  { "find": "`৩. রবীন্দ্র সংগীত প্লেয়ার`:`3. Rabindra Sangeet`", "replace": "`২. রবীন্দ্র সংগীত প্লেয়ার`:`2. Rabindra Sangeet`" },
+  { "find": "`৪. অ্যাপস স্ক্রিপ্ট কোড`:`4. Apps Script Deploy`", "replace": "`৩. অ্যাপস স্ক্রিপ্ট কোড`:`3. Apps Script Deploy`" },
+  { "find": "`৫. লোগো, পারমিশন ও ব্যাকআপ`:`5. Logo, Control & Backup`", "replace": "`৪. লোগো, পারমিশন ও ব্যাকআপ`:`4. Logo, Control & Backup`" },
+  { "find": "`গুগল শিট ইন্টিগ্রেশন, লোন মাস্টার, রবীন্দ্র সংগীত এবং অ্যাপস স্ক্রিপ্ট ডিপ্লয়মেন্ট`:`Google Sheets sync, Employee loans, Rabindra Sangeet & Apps Script`", "replace": "`লোন মাস্টার, রবীন্দ্র সংগীত, অ্যাপস স্ক্রিপ্ট, লোগো ও পারমিশন`:`Employee loans, Rabindra Sangeet, Apps Script, logo & permissions`" }
+]

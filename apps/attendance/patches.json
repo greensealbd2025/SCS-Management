@@ -1,0 +1,10 @@
+[
+  { "find": "function Rt(){let[e,t]=(0,S.useState)(!1),", "replace": "function Rt(){let[e,t]=(0,S.useState)(!!window.SCS_ROLE)," },
+  { "find": "(()=>ct(Ge.LANGUAGE)||`bn`)", "replace": "(()=>ct(Ge.LANGUAGE)===`bn`?`bn`:`en`)" },
+  { "find": "n===(ct(`scs_user_pin`)||`2019`)?", "replace": "!!window.SCS_ROLE?" },
+  { "find": "setTimeout(e===`2026`?()=>", "replace": "setTimeout(window.SCS_CHECK_ADMIN_PIN(e)?()=>" },
+  { "find": "if(pt!==`2026`){", "replace": "if(!window.SCS_CHECK_ADMIN_PIN(pt)){" },
+  { "find": "onLogout:()=>{t(!1),r(!1),f(`dashboard`),", "replace": "onLogout:()=>{if(window.SCS){SCS.signOut();return}t(!1),r(!1),f(`dashboard`)," },
+  { "find": "__ol&&S.createElement(`button`,{type:`button`,onClick:__ol,", "replace": "(window.__scsAttLog=__ol,!1)&&S.createElement(`button`,{type:`button`,onClick:__ol," },
+  { "find": "jt=({employees:e,attendance:t,onSubmitRecord:n,onShowModal:r,language:i})=>{let a=He[i],[o,s]=(0,S.useState)(``),[c,l]=(0,S.useState)(null),", "replace": "jt=({employees:e0,attendance:t,onSubmitRecord:n,onShowModal:r,language:i})=>{let e=window.scsAttEmployees?window.scsAttEmployees(e0):e0,a=He[i],[o,s]=(0,S.useState)(``),[c,l]=(0,S.useState)(()=>window.scsAttMe?window.scsAttMe(e0):null)," }
+]

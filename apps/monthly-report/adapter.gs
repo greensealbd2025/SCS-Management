@@ -1,0 +1,161 @@
+/* =====================================================================
+ *  SCS Report — সার্ভার অ্যাডাপ্টার (আসল Code.gs এর পরে চলে)
+ *  - অর্ডার সরাসরি Chemical Order অ্যাপের "SCS Order" শিট থেকে (আগের মতো কপি/সিঙ্ক লাগে না)
+ *  - হাজিরার মাসিক সামারি: Attendance অ্যাপ নিজেই এই অ্যাপের "Employee Attendance" ট্যাবে লেখে
+ *  - অ্যাডমিন পিন Admin Console থেকে (অ্যাপের ভেতর থেকে বদলানো যায় না)
+ * ===================================================================== */
+openSource_ = function (url) {
+  try { return SpreadsheetApp.openById('scs-chemical-order'); }
+  catch (e) { return getHome_(); }
+};
+// Chemical Order এ এখনো কোনো অর্ডার না থাকলে (শিট তৈরি হয়নি) এরর নয়, খালি লিস্ট
+var __scsReadOrders = readOrders_;
+readOrders_ = function (ss, tabName) {
+  if (ss && !ss.getSheetByName(tabName)) return [];
+  return __scsReadOrders.apply(this, arguments);
+};
+// আগের ইঞ্জিন মাসের টাইটেল (merge করা ঘর) সব ঘরে লিখত -> Google Sheets এর মতো শুধু প্রথম ঘরে রাখা
+function scsFixTitles_() {
+  var sh = getHome_().getSheetByName('Employee Attendance');
+  if (!sh) return;
+  var lr = sh.getLastRow(), lc = Math.min(sh.getLastColumn(), 12);
+  if (lr < 1 || lc < 2) return;
+  var v = sh.getRange(1, 1, lr, lc).getValues();
+  for (var r = 0; r < v.length; r++) {
+    var ne = v[r].filter(function (x) { return String(x).trim() !== ''; });
+    if (ne.length > 1 && /SUMMARY/i.test(String(ne[0])) && ne.every(function (x) { return String(x) === String(ne[0]); })) {
+      var row = [ne[0]]; for (var c = 1; c < lc; c++) row.push('');
+      sh.getRange(r + 1, 1, 1, lc).setValues([row]);
+    }
+  }
+}
+['getLiveReportData', 'getEmployeeAttendanceData'].forEach(function (fn) {
+  var orig = self[fn];
+  if (typeof orig !== 'function') return;
+  self[fn] = function () { try { scsFixTitles_(); } catch (e) { Logger.log('title fix: ' + e); } return orig.apply(this, arguments); };
+});
+changeAdminPin = function () {
+  throw new Error('Change the admin PIN in SCS Management → Admin Console → Apps & admin PINs. / অ্যাডমিন পিন Admin Console থেকে বদলান।');
+};
+// সেটিংসে Google Sheet লিংক দিলেও অর্ডার সবসময় Chemical Order অ্যাপ থেকে আসে
+var __scsGetIntegrationConfig = getIntegrationConfig;
+getIntegrationConfig = function () {
+  var c = __scsGetIntegrationConfig.apply(this, arguments);
+  c.sheetUrl = '';
+  c.tabName = 'SCS Order';   // Chemical Order অ্যাপের অর্ডার শিটের নাম
+  return c;
+};
+
+/* জাতীয় সংগীত: অন্য গান/লিংক/ফাইল সেট করা না থাকলে এটাই বাজে (ফাইল: assets ফোল্ডারে) */
+function scsAnthemUrl_() {
+  var base = ScriptApp.getService().getUrl().replace(/apps\/[^/]+\/?$/, '');
+  return base + 'assets/Aamr%20sonar%20bangla%20ami%20tomay%20valobasi%20bangladesh%20er%20jatiyo%20sangit.mp3';
+}
+var __scsGetAppSettings = getAppSettings;
+getAppSettings = function () {
+  var out = __scsGetAppSettings.apply(this, arguments);
+  try {
+    var s = readSettings_();
+    if (out && !out.selected_song_id && !out.music_custom_url && !s.music_file_id) out.music_custom_url = scsAnthemUrl_();
+  } catch (e) {}
+  return out;
+};
+
+/* =====================================================================
+ *  v16: কেমিক্যাল সেলসের কালেকশন -> SCS Collection অ্যাপের "Chemical Sales Collection" (অটো)
+ *  - মাসের ডাটা সেভ হলেই: নতুন/বদলানো কালেকশন সেখানে বসে, মুছে ফেলা বা ফেরত (returned) হলে সেখান থেকেও যায়
+ *  - লিংক: "Source (auto)" = report:<মাস>:<কালেকশনের id>
+ * ===================================================================== */
+var SCS_CHEM_HEAD = ['ID', 'Serial No', 'Order No', 'Collection Date', 'Client / Project Name', 'Mobile No', 'Collection Amount', 'Created At', 'Updated At', 'Deposited To (Account)', 'Source (auto)'];
+var SCS_CHEM_FMT = SCS_CHEM_HEAD.map(function (h) { return h === 'Collection Amount' ? '#,##0.00' : h === 'Serial No' ? '0' : '@'; });
+function scsChemSheet_() {
+  var ss = SpreadsheetApp.openById('scs-collection'), sh = ss.getSheetByName('Chemical_Sales_Collection');
+  if (!sh) { sh = ss.insertSheet('Chemical_Sales_Collection'); sh.getRange(1, 1, 1, SCS_CHEM_HEAD.length).setValues([SCS_CHEM_HEAD]); }
+  return sh;
+}
+function scsChemRows_(sh) { var n = sh.getLastRow(); return n < 2 ? [] : sh.getRange(2, 1, n - 1, SCS_CHEM_HEAD.length).getValues(); }
+var scsChemPick_ = function (o) { return o ? String(o.clientOrProjectName || o.clientName || o.client || o.customerName || o.projectName || o.name || '') : ''; };
+/** সব মাসের অর্ডার (আগের মাসের অর্ডারের ডিউ থেকে কালেকশন হলে নাম/মোবাইল খুঁজতে) */
+var SCS_ALL_ORDERS = null;
+function scsAllOrders_() {
+  if (SCS_ALL_ORDERS) return SCS_ALL_ORDERS;
+  SCS_ALL_ORDERS = {};
+  try {
+    var sh = getHome_().getSheetByName(SCS.SHEET_MANUAL), n = sh ? sh.getLastRow() : 0, byMonth = {};
+    if (n >= 2) sh.getRange(2, 1, n - 1, 3).getValues().forEach(function (v) { var mk = String(v[0]).trim(); if (mk) (byMonth[mk] = byMonth[mk] || [])[Number(v[1]) || 0] = String(v[2] || ''); });
+    Object.keys(byMonth).forEach(function (mk) {
+      try { (JSON.parse(byMonth[mk].join('')).orders || []).forEach(function (o) { var k = String(o.orderNo || '').trim(); if (k && !SCS_ALL_ORDERS[k]) SCS_ALL_ORDERS[k] = o; }); } catch (e) {}
+    });
+  } catch (e) {}
+  return SCS_ALL_ORDERS;
+}
+function scsChemOrder_(data, c) {
+  var on = String(c.orderNo || '').trim(), hit = null;
+  (data.orders || []).some(function (o) { if (String(o.orderNo || '').trim() === on) { hit = o; return true; } return false; });
+  return hit || (on ? scsAllOrders_()[on] : null) || null;
+}
+function scsChemClient_(data, c) {
+  var nm = scsChemPick_(c) || scsChemPick_(c.order) || scsChemPick_(scsChemOrder_(data, c));
+  return nm || ('Order ' + String(c.orderNo || ''));
+}
+function scsChemMobile_(data, c) {
+  var o = scsChemOrder_(data, c);
+  return String(c.mobileNumber || c.mobile || (c.order && (c.order.mobileNumber || c.order.mobile)) || (o && (o.mobileNumber || o.mobile)) || '');
+}
+/** একটা মাসের সব কালেকশন Collection অ্যাপের সাথে মেলানো (match = আগের হাতে দেওয়া এন্ট্রির সাথে যুক্ত করবে কি না) */
+function scsChemSyncMonth_(monthKey, data, sh, rows, match, cnt) {
+  var pre = 'report:' + monthKey + ':', keep = {}, now = new Date().toISOString(), mx = 0;
+  rows.forEach(function (r) { mx = Math.max(mx, Number(r[1]) || 0); });
+  var dstr = function (d) { return d instanceof Date ? Utilities.formatDate(d, 'Asia/Dhaka', 'yyyy-MM-dd') : String(d || '').slice(0, 10); };
+  (data.collections || []).forEach(function (c) {
+    if (!c || !c.id || c.returned || !(Number(c.collectedAmount) > 0)) return;
+    var src = pre + c.id; keep[src] = 1;
+    var at = -1; for (var i = 0; i < rows.length; i++) if (String(rows[i][10]) === src) { at = i; break; }
+    var date = String(c.collectionDate || '').slice(0, 10), amt = Math.round(Number(c.collectedAmount) * 100) / 100;
+    if (at < 0 && match) {   // আগে হাতে দেওয়া: একই তারিখ + টাকা (+ অর্ডার নং থাকলে সেটাও)
+      for (var j = 0; j < rows.length; j++) {
+        var r = rows[j]; if (String(r[10] || '')) continue;
+        if (dstr(r[3]) !== date || Math.abs((Number(r[6]) || 0) - amt) > 1) continue;
+        if (String(r[2] || '').trim() && String(c.orderNo || '').trim() && String(r[2]).trim() !== String(c.orderNo).trim()) continue;
+        sh.getRange(j + 2, 11).setNumberFormat('@').setValue(src); rows[j][10] = src; at = -2; if (cnt) cnt.linked++; break;
+      }
+      if (at === -2) return;
+    }
+    var old = at >= 0 ? rows[at] : null;
+    var row = [old ? old[0] : 'R' + String(c.id).replace(/[^\w-]/g, '').slice(0, 40), old ? old[1] : ++mx, String(c.orderNo || ''), date,
+      scsChemClient_(data, c), scsChemMobile_(data, c), amt, old ? old[7] : now, now, old ? old[9] : '', src];
+    if (old && old.slice(2, 7).join('|') === row.slice(2, 7).join('|')) { if (cnt) cnt.already++; return; }
+    var rr = at >= 0 ? at + 2 : sh.getLastRow() + 1;
+    sh.getRange(rr, 1, 1, row.length).setNumberFormats([SCS_CHEM_FMT]).setValues([row]);
+    if (at >= 0) rows[at] = row; else { rows.push(row); if (cnt) cnt.added++; }
+  });
+  for (var k = rows.length - 1; k >= 0; k--) {   // এই মাসের যেগুলো আর নেই / ফেরত হয়েছে
+    var s = String(rows[k][10] || '');
+    if (s.indexOf(pre) === 0 && !keep[s]) { sh.deleteRow(k + 2); rows.splice(k, 1); if (cnt) cnt.removed++; }
+  }
+}
+var __scsMrSave = saveManualMonthData;
+saveManualMonthData = function (monthKey, jsonString) {
+  var r = __scsMrSave.apply(this, arguments);
+  try {
+    if (r && r.ok && !r.unchanged) { var sh = scsChemSheet_(); scsChemSyncMonth_(String(monthKey).trim(), JSON.parse(String(jsonString || '{}')), sh, scsChemRows_(sh), true, null); }
+  } catch (e) { Logger.log('chemical collection sync: ' + e); }
+  return r;
+};
+/** প্রথমবার: সব মাসের কালেকশন Collection অ্যাপে আনা (Admin) — আগে হাতে দেওয়া একই এন্ট্রি থাকলে সেটার সাথে যুক্ত করে */
+function scsSyncAllChemCollections() {
+  if (!SCS_GAS.isAdmin()) throw new Error('Admin only / শুধু Admin');
+  var src = getHome_().getSheetByName(SCS.SHEET_MANUAL); if (!src) return { months: 0, added: 0, linked: 0, already: 0, removed: 0 };
+  var n = src.getLastRow(), byMonth = {};
+  if (n >= 2) src.getRange(2, 1, n - 1, 3).getValues().forEach(function (v) {
+    var mk = String(v[0]).trim(); if (!/^\d{4}-\d{2}$/.test(mk)) return;
+    (byMonth[mk] = byMonth[mk] || [])[Number(v[1]) || 0] = String(v[2] || '');
+  });
+  var sh = scsChemSheet_(), rows = scsChemRows_(sh), cnt = { months: 0, added: 0, linked: 0, already: 0, removed: 0 };
+  Object.keys(byMonth).sort().forEach(function (mk) {
+    var d = null; try { d = JSON.parse(byMonth[mk].join('')); } catch (e) {}
+    if (d) { scsChemSyncMonth_(mk, d, sh, rows, true, cnt); cnt.months++; }
+  });
+  cnt.unlinkedInCollection = rows.filter(function (r) { return String(r[0] || '').trim() && !String(r[10] || ''); }).length;
+  return cnt;
+}

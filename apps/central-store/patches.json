@@ -1,0 +1,42 @@
+[
+    {
+        "find":  "ACT[\u0027logout\u0027] = function () {",
+        "replace":  "ACT[\u0027logout\u0027] = function () { if (window.SCS \u0026\u0026 SCS.signOut) { SCS.signOut(); return; }"
+    },
+    {
+        "rx":  "function loginHTML\\(\\) \\{.*?All Rights Reserved\\.\u003c/span\u003e\u003c/footer\u003e\u003c/div\u003e\u0027;\\s*\\}",
+        "replace":  "/* SCS: পিন-লগইন স্ক্রিন বাদ (SCS অ্যাকাউন্টই লগইন) — অ্যাপ খোলার সময় শুধু খোলার স্ক্রিন */\nfunction loginHTML() { return SCS.startHTML(S.loginError); }"
+    },
+    {
+        "rx":  "function pinPress\\(d\\) \\{.*?\\nfunction doLogin\\(\\) \\{.*?\\n  \\}\\);\\n\\}",
+        "replace":  "function doLogin() {}"
+    },
+    {
+        "find":  "}).catch(function () { busy(false); S.token = \u0027\u0027; LS.del(\u0027scs_store_token\u0027); render(); });",
+        "replace":  "}).catch(function (e) { busy(false); S.loginError = (e \u0026\u0026 e.message) || String(e); render(); });"
+    },
+    {
+        "find":  "function sessionLost() {",
+        "replace":  "function sessionLost() { if (window.SCS \u0026\u0026 SCS.reloadApp) { SCS.reloadApp(); return; }"
+    },
+    {
+        "find":  "return swr(\u0027dashboard\u0027, { month: S.month || today().slice(0, 7), date: S.dashDate || today() }",
+        "replace":  "return swr(\u0027dashboard\u0027, { month: S.month || today().slice(0, 7), date: S.dashDate || today(), period: S.dashPeriod || \u0027today\u0027 }"
+    },
+    {
+        "find":  "${L(\"Today\u0027s Activity\", \u0027আজকের কার্যক্রম\u0027)}",
+        "replace":  "${window.scsDashTitle ? scsDashTitle() : L(\"Today\u0027s Activity\", \u0027আজকের কার্যক্রম\u0027)}"
+    },
+    {
+        "find":  "\u003cdiv class=\"flex items-center gap-1 bg-slate-800/90 border border-slate-700 px-2 py-0.5 rounded-lg\"\u003e${ic(\u0027calendar\u0027, \u0027w-3.5 h-3.5 text-pink-400 shrink-0\u0027)}",
+        "replace":  "${window.scsDashBtns ? scsDashBtns() : \u0027\u0027}\u003cdiv style=\"${(S.dashPeriod || \u0027today\u0027) !== \u0027today\u0027 ? \u0027display:none\u0027 : \u0027\u0027}\" class=\"flex items-center gap-1 bg-slate-800/90 border border-slate-700 px-2 py-0.5 rounded-lg\"\u003e${ic(\u0027calendar\u0027, \u0027w-3.5 h-3.5 text-pink-400 shrink-0\u0027)}"
+    },
+    {
+        "find":  "var ACT = {}, CH = {}, IN = {}, KD = {};",
+        "replace":  "var ACT = {}, CH = {}, IN = {}, KD = {};\nwindow.__scsStore = { S: S, ACT: ACT, load: function () { if (S.view === \u0027dashboard\u0027) VIEW_LOAD.dashboard(); }, soft: function () { try { softRender(); } catch (e) { render(); } } };"
+    },
+    {
+        "replace":  "function withPin(run, done, sub) {\n  /* SCS: ইউজার পিন নেই — অ্যাকাউন্টই যথেষ্ট; Admin প্যানেলে অ্যাডমিন পিন আগের মতো */\n  if (S.view !== \u0027admin\u0027) { return Promise.resolve().then(function () { return run(\u0027scs-account\u0027); }).then(function (r) { if (done) done(r); }).catch(function (e) { toast((e \u0026\u0026 e.message) || String(e), \u0027error\u0027); }); }",
+        "find":  "function withPin(run, done, sub) {"
+    }
+]

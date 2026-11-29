@@ -1,0 +1,18 @@
+[
+    {
+        "rx":  "function renderLogin\\(\\)\\{.*?\u0027\u003c/footer\u003e\u003c/div\u003e\u0027;\\s*\\}",
+        "replace":  "/* SCS: পিন-লগইন স্ক্রিন বাদ (SCS অ্যাকাউন্টই লগইন) */\nfunction renderLogin(){ return SCS.startHTML(); }"
+    },
+    {
+        "find":  "}, function(){ if(!S.boot) doLogout(true); });",
+        "replace":  "}, function(e){ if(!S.boot){ var r=document.getElementById(\u0027root\u0027); if(r\u0026\u0026window.SCS) r.innerHTML=SCS.startHTML((e\u0026\u0026e.message)||String(e)); } });"
+    },
+    {
+        "find":  "var list = emps().filter(function(e){ return e.active || e.id===S.ne.empId; });",
+        "replace":  "var list = emps().filter(function(e){ return e.active || e.id===S.ne.empId; }).filter(function(e){ return !window.scsExpOnlyMe || window.scsExpOnlyMe(e.id); });\n  if(window.scsExpMeId \u0026\u0026 !S.ne.empId){ var __me=window.scsExpMeId(); if(__me \u0026\u0026 list.some(function(e){ return e.id===__me; })) S.ne.empId=__me; }"
+    },
+    {
+        "replace":  "function pinModal(M){\n  /* SCS: ইউজার/কর্মীর পিন নেই — অ্যাকাউন্টই যথেষ্ট; অ্যাডমিন পিন আগের মতো; ডিলিটের আগে শুধু \u0027নিশ্চিত?\u0027 প্রশ্ন */\n  if ((M.purpose===\u0027submit\u0027 || (M.purpose===\u0027cb\u0027 \u0026\u0026 !/admin|অ্যাডমিন/i.test(String(M.title||\u0027\u0027)+\u0027 \u0027+String(M.sub||\u0027\u0027)))) \u0026\u0026 !M.__scs) {\n    M.__scs=1;\n    var __del = M.purpose===\u0027cb\u0027 \u0026\u0026 /delete|ডিলিট|মুছ/i.test(String(M.title||\u0027\u0027));\n    setTimeout(function(){ if(S.modal!==M) return; var go=function(){ if(S.modal===M){ M.pin=\u0027scs-account\u0027; mPinGo(); } }; if(__del) SCS.dialog(\u0027confirm\u0027, String(M.title||\u0027\u0027).replace(/পিন দিন|Enter PIN to /g,\u0027\u0027).trim()+\u0027?\u0027).then(function(ok){ if(ok) go(); else { S.modal=null; renderModal(); } }); else go(); },0);\n    return \u0027\u003cdiv class=\"p-6 text-center text-sm text-slate-500\"\u003e…\u003c/div\u003e\u0027;\n  }",
+        "find":  "function pinModal(M){"
+    }
+]

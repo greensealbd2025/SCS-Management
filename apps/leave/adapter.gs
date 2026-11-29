@@ -1,0 +1,123 @@
+/* =====================================================================
+ *  SCS Leave Application — সার্ভার অ্যাডাপ্টার (আসল Code.gs এর পরে চলে)
+ *  - লগইন পিন নেই: SCS অ্যাকাউন্ট দিয়েই ঢোকা যায়
+ *  - অ্যাডমিন পিন = Admin Console এর Leave পিন + অ্যাপে Admin অ্যাক্সেস
+ *  - কর্মী অটো-সিঙ্ক: SCS অ্যাকাউন্ট (Employee ID সহ) -> "Employee List" (যাদের Employee ID নেই, শুধু তারা যোগ হয়;
+ *    আগের কোটা, ছুটির ধরন, অ্যাপ্রুভার, ছবি যেমন আছে থাকে)
+ *  - সাধারণ ইউজার শুধু নিজের নামে আবেদন দিতে পারে
+ *  - নোটিফিকেশন: নতুন আবেদন -> অ্যাপের Admin রা, অ্যাপ্রুভ/আনঅ্যাপ্রুভ -> আবেদনকারী
+ * ===================================================================== */
+verifyLoginPin = function () { return { ok: true }; };
+verifyAdminPin_ = function (pin) { return SCS_GAS.isAdminPin(String(pin || '').trim()); };
+getAdminPinLen_ = function () { return SCS_GAS.adminPinLen(); };
+changeAdminPin = function () {
+  return { ok: false, error: 'Change the admin PIN in SCS Management → Admin Console → Apps & admin PINs. / অ্যাডমিন পিন Admin Console থেকে বদলান।' };
+};
+
+function scsLeaveSyncEmployees_() {
+  var emps = SCS_GAS.employees();
+  if (!emps || !emps.length) return;
+  var sh = getSheet_(APP_CONFIG.EMPLOYEE_SHEET);
+  var data = sh.getDataRange().getValues();
+  if (!data.length || !data[0][0]) return;           // initializeSystem_ এখনো হেডার বসায়নি
+  var have = {}, maxSl = 0;
+  for (var i = 1; i < data.length; i++) {
+    have[String(data[i][4]).trim().toLowerCase()] = i;
+    maxSl = Math.max(maxSl, Number(data[i][0]) || 0);
+  }
+  emps.forEach(function (e) {
+    var id = String(e.employee_id || '').trim();
+    if (!id) return;
+    var i = have[id.toLowerCase()];
+    if (i === undefined) {
+      sh.appendRow([++maxSl, e.full_name || '', e.designation || '', e.phone || '', id, e.photo_url || '', 12, defaultLeaveTypes_(), defaultApprovers_()]);
+      have[id.toLowerCase()] = -1;
+      return;
+    }
+    // নাম/পদবি/মোবাইল/ছবি প্রোফাইল থেকে (ফাঁকা থাকলে আগেরটাই থাকে)
+    var r = data[i], row = i + 1;
+    if (e.full_name && String(r[1]) !== e.full_name) sh.getRange(row, 2).setValue(e.full_name);
+    if (e.designation && String(r[2]) !== e.designation) sh.getRange(row, 3).setValue(e.designation);
+    if (e.phone && String(r[3]) !== e.phone) sh.getRange(row, 4).setValue(e.phone);
+    if (e.photo_url && !String(r[5] || '').trim()) sh.getRange(row, 6).setValue(e.photo_url);
+  });
+}
+
+var scsLeaveInBoot_ = false;
+var __scsLeaveBoot = getBootstrapData;
+getBootstrapData = function () {
+  if (!scsLeaveInBoot_) {
+    scsLeaveInBoot_ = true;
+    try {
+      initializeSystem_(); scsLeaveSyncEmployees_();
+      if (SCS_GAS.isAdmin()) { try { ensureAutoBackup_(); } catch (e2) {} }   // Apps Script এ doGet এ হতো
+    } catch (e) { Logger.log('leave employee sync: ' + e); }
+    finally { scsLeaveInBoot_ = false; }
+  }
+  var res = __scsLeaveBoot.apply(this, arguments);
+  if (res && res.ok) {
+    var me = SCS_GAS.user();
+    res.scsMe = { employeeId: me.employeeId || '', isAdmin: SCS_GAS.isAdmin() };
+  }
+  return res;
+};
+
+function scsLeaveUserId_(empId) {
+  var e = (SCS_GAS.employees() || []).filter(function (x) { return String(x.employee_id).toLowerCase() === String(empId).toLowerCase(); })[0];
+  return e ? e.user_id : null;
+}
+function scsLeaveApp_(id) {
+  return getApplications_().filter(function (a) { return a.applicationId === String(id); })[0] || null;
+}
+
+var __scsLeaveSubmit = submitLeaveApplication;
+submitLeaveApplication = function (payload) {
+  var me = SCS_GAS.user();
+  if (!SCS_GAS.isAdmin() && !scsLeaveCanProxy_() && payload && me.employeeId && String(payload.employeeId) !== String(me.employeeId)) {
+    return { ok: false, error: 'You can apply only for yourself. / শুধু নিজের নামে আবেদন করা যায়।' };
+  }
+  // অন্যের নামে আবেদন (Admin বা অনুমতি পাওয়া কেউ) দিলে বিবরণে লেখা থাকে কে দিয়েছেন
+  if (payload && me.employeeId && String(payload.employeeId) !== String(me.employeeId)) {
+    payload.description = (payload.description ? String(payload.description) + ' · ' : '') + 'আবেদন দিয়েছেন / Applied by: ' + (me.name || me.email || 'Admin');
+  }
+  var res = __scsLeaveSubmit.apply(this, arguments);
+  if (res && res.ok) {
+    var emp = findEmployeeById_(payload.employeeId) || { name: payload.employeeId };
+    // কাজের নোটিফিকেশন: Admin "পরে মনে করিয়ে দিন" চাপলে, আবেদন তখনো Pending থাকলে ভদ্রভাবে আবার মনে করানো হয়
+    var mine = getApplications_().filter(function (x) { return String(x.employeeId) === String(payload.employeeId) && x.fromDate === payload.fromDate && x.toDate === payload.toDate; }).pop();
+    SCS_GAS.notify('new_application', 'New leave application · ' + emp.name,
+      (Number(payload.totalDays) || 0) + ' day(s): ' + payload.fromDate + ' → ' + payload.toDate + (payload.leaveType ? ' · ' + payload.leaveType : ''), '', null,
+      mine ? { kind: 'approve', what: 'leave application of ' + emp.name, sheet: 'Leave Applications', key: mine.applicationId, key_col: 1, status_col: 12, pending: 'Pending' } : { kind: 'approve', what: 'leave application of ' + emp.name });
+  }
+  return res;
+};
+
+['approveApplication', 'unapproveApplication'].forEach(function (fn) {
+  var orig = self[fn];
+  if (typeof orig !== 'function') return;
+  self[fn] = function (applicationId) {
+    // "Approved by" = যে Admin অ্যাকাউন্ট অনুমোদন দিচ্ছেন তাঁর নাম (অন্য কারও নাম বেছে দেওয়া যায় না)
+    if (fn === 'approveApplication') { var me0 = SCS_GAS.user(); if (me0 && me0.name) arguments[1] = me0.name; }
+    var res = orig.apply(this, arguments);
+    if (res && res.ok !== false) {
+      var a = scsLeaveApp_(applicationId);
+      if (a) {
+        var uid = scsLeaveUserId_(a.employeeId);
+        if (uid) SCS_GAS.notify('decision', 'Leave ' + a.status + ' · ' + a.fromDate + ' → ' + a.toDate,
+          a.totalDays + ' day(s)' + (a.approvedBy ? ' · ' + a.approvedBy : ''), '', uid);
+      }
+    }
+    return res;
+  };
+});
+
+/* অন্যের হয়ে ছুটির আবেদন: Admin যাদের অনুমতি দেন (Employee ID তালিকা) তারাই পারে; আবেদনে লেখা থাকে কে দিয়েছেন */
+function scsLeaveProxyList_() { return String(PropertiesService.getScriptProperties().getProperty('SCS_LEAVE_PROXY') || '').split(',').map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean); }
+function scsLeaveCanProxy_() { var me = SCS_GAS.user(); return !!me.employeeId && scsLeaveProxyList_().indexOf(String(me.employeeId).toLowerCase()) >= 0; }
+function scsLeaveProxyGet() { return { ids: scsLeaveProxyList_(), me: SCS_GAS.user().employeeId || '', can: scsLeaveCanProxy_(), admin: SCS_GAS.isAdmin() }; }
+function scsLeaveProxySet(ids) {
+  if (!SCS_GAS.isAdmin()) throw new Error('Admin only / শুধু Admin');
+  var list = (Array.isArray(ids) ? ids : String(ids || '').split(',')).map(function (s) { return String(s).trim(); }).filter(Boolean);
+  PropertiesService.getScriptProperties().setProperty('SCS_LEAVE_PROXY', list.join(','));
+  return scsLeaveProxyGet();
+}

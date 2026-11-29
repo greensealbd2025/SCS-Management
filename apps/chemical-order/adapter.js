@@ -1,0 +1,300 @@
+/* =====================================================================
+ *  SCS Chemical Order — পেজ অ্যাডাপ্টার (আসল Index.html এর পরে চলে)
+ *  - পিন লগইন স্ক্রিন দেখায় না: SCS অ্যাকাউন্ট দিয়ে সরাসরি অ্যাপ
+ *  - অ্যাপের ভেতরের সংযোগ (patches.json): এডিটে ইউজার পিন নেই, অ্যাডমিন = Admin Console এর পিন, লগআউট = SCS
+ * ===================================================================== */
+(function () {
+  var st = document.createElement('style');
+  st.textContent = '#loginView{display:none!important}' +
+    // মোবাইলে কাস্টমার অংশ (মোবাইল নম্বর + নাম) এক কলামে, যাতে নম্বরের ঘর পুরো চওড়া হয়
+    '@media (max-width:640px){.grid:has(#mobile){grid-template-columns:minmax(0,1fr)!important}.grid:has(#mobile)>*{grid-column:auto!important}#mobile{font-size:16px}}';
+  document.head.appendChild(st);
+  // History: সবাই দেখতে ও ফিল্টার করতে পারে; মোছার বাটন এখানে নেই (মোছা যায় শুধু Admin পাতার ভেতর থেকে)
+  st.textContent += '#viewHistory [data-act="histClear"],#viewHistory [data-act="histDel"]{display:none!important}';
+  function T(en, bn) { return (window.SCS && SCS.lang === 'bn') ? bn : en; }
+  function call(fn) {
+    var a = [].slice.call(arguments, 1);
+    return new Promise(function (ok, no) { var r = google.script.run.withSuccessHandler(ok).withFailureHandler(no); r[fn].apply(r, a); });
+  }
+  function adminCard() {
+    var v = document.getElementById('viewAdmin');
+    if (!v || v.classList.contains('hidden') || document.getElementById('scs-hist-admin')) return;
+    var S = window.__scsChem && __scsChem.S; if (!S || !S.adminPin) return;
+    var c = document.createElement('div');
+    c.id = 'scs-hist-admin';
+    c.className = 'mt-4 rounded-2xl border border-rose-200 dark:border-rose-900 bg-white dark:bg-slate-900 p-3';
+    c.innerHTML = '<div class="text-sm font-black mb-1">🕘 ' + T('History cleanup (Admin)', 'হিস্ট্রি মোছা (অ্যাডমিন)') + '</div>' +
+      '<div class="text-[11.5px] text-slate-500 mb-2">' + T('Delete old change history. Orders are not touched.', 'পুরনো পরিবর্তনের হিস্ট্রি মুছুন। অর্ডারে কোনো পরিবর্তন হয় না।') + '</div>' +
+      '<div class="flex items-center gap-2 flex-wrap"><select id="scs-hist-age" class="inp" style="width:auto">' +
+        '<option value="90">' + T('Older than 3 months', '৩ মাসের বেশি পুরনো') + '</option>' +
+        '<option value="180">' + T('Older than 6 months', '৬ মাসের বেশি পুরনো') + '</option>' +
+        '<option value="365">' + T('Older than 1 year', '১ বছরের বেশি পুরনো') + '</option>' +
+        '<option value="ALL">' + T('ALL history', 'সব হিস্ট্রি') + '</option></select>' +
+      '<button type="button" id="scs-hist-del" class="btn-p bg-rose-600 text-white">' + T('Delete', 'মুছুন') + '</button></div>';
+    v.appendChild(c);
+    c.querySelector('#scs-hist-del').onclick = function () {
+      var age = c.querySelector('#scs-hist-age').value, btn = this;
+      SCS.confirmBox(T('Delete history?', 'হিস্ট্রি মুছবেন?'), age === 'ALL' ? T('ALL change history will be deleted.', 'সব পরিবর্তনের হিস্ট্রি মুছে যাবে।') : T('History older than the selected time will be deleted.', 'বাছাই করা সময়ের চেয়ে পুরনো হিস্ট্রি মুছে যাবে।'), T('Delete', 'মুছুন'), true).then(function (ok) {
+        if (!ok) return;
+        btn.disabled = true;
+        var job = age === 'ALL' ? call('deleteHistory', 'ALL', S.adminPin) : call('getHistory', 100000).then(function (r) {
+          var cut = new Date(Date.now() - Number(age) * 86400000).toISOString().slice(0, 10);
+          var ids = (r.items || []).filter(function (h) { return String(h.time).slice(0, 10) < cut; }).map(function (h) { return h.id; });
+          return ids.length ? call('deleteHistory', ids, S.adminPin) : { deleted: 0 };
+        });
+        job.then(function (r) { alert(T('Deleted: ', 'মুছে ফেলা হয়েছে: ') + ((r && r.deleted) || 0)); S.hist = null; }, function (e) { alert(e.message || e); })
+          .then(function () { btn.disabled = false; });
+      });
+    };
+  }
+  new MutationObserver(function () { clearTimeout(adminCard._t); adminCard._t = setTimeout(adminCard, 150); }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+
+  function go() { if (window.__scsChem) __scsChem.go(SCS.role); }
+  if (/[?&]scs_test=1/.test(location.search)) { SCS.role = 'admin'; go(); }
+  else if (window.SCS && SCS.ready) SCS.ready.then(go);
+})();
+
+/* অর্ডার যার, শুধু সে দেবে: "Order By" এ নিজের নাম নিজে থেকে বাছা; সাধারণ ইউজার বদলাতে পারে না (Admin পারে) */
+(function () {
+  function myName() { return window.SCS && SCS.me ? String(SCS.me.name || '').trim() : ''; }
+  function isAdm() { var c = window.__scsChem; return (c && c.S && c.S.role === 'admin') || !!(window.SCS && SCS.me && SCS.me.isSuper); }
+  function apply() {
+    var sel = document.getElementById('orderBy'), nm = myName();
+    if (!sel || !nm) return;
+    var c = window.__scsChem, editing = c && c.S && c.S.edit;
+    if (!editing && !sel.value) {
+      var opt = [].filter.call(sel.options, function (o) { return o.value.trim().toLowerCase() === nm.toLowerCase(); })[0];
+      if (!opt) { opt = document.createElement('option'); opt.value = nm; opt.textContent = nm; sel.appendChild(opt); }
+      sel.value = opt.value;
+    }
+    var lock = !isAdm() && !editing;
+    sel.disabled = lock; sel.title = lock ? (SCS.lang === 'bn' ? 'অর্ডার আপনার নামেই যাবে' : 'The order goes in your name') : '';
+    sel.style.opacity = lock ? '.85' : '';
+  }
+  var FX = window.__scsChemFx || window;
+  ['fillOrderBy', 'clearForm', 'lockAll'].forEach(function (fn) {
+    var o = FX[fn]; if (typeof o !== 'function') return;
+    FX[fn] = function () { var r = o.apply(this, arguments); try { apply(); } catch (e) {} return r; };
+  });
+  setInterval(function () { try { apply(); } catch (e) {} }, 1500);
+})();
+
+/* =====================================================================
+ *  একই প্রোডাক্টে একাধিক প্যাক সাইজ (যেমন 20 kg ×1 + 10 kg ×1)
+ *  - প্রতিটা প্রোডাক্ট সারিতে "+ প্যাক সাইজ" বাটন: প্যাক সাইজ ও পরিমাণের ঘর নিচে নিচে বাড়ে; দাম/কমিশন একই থাকে
+ *  - সেভ হয় আগের মতো (প্রতি প্যাক সাইজ আলাদা আইটেম) — তাই হিসাব, SMS, রিপোর্ট, কালেকশন কিছুই ভাঙে না
+ *  - অর্ডার এডিটে খুললে পাশাপাশি থাকা একই প্রোডাক্ট + একই দামের আইটেম আবার এক সারিতে চলে আসে
+ * ===================================================================== */
+(function () {
+  var F = window.__scsChemFx;
+  if (!F || typeof F.addRow !== 'function') return;
+  var $ = F.$, fmt = F.fmt, recalc = function () { return F.recalc(); }, lockAll = function (on) { return F.lockAll(on); }, isResub = F.isResub;
+  function T(en, bn) { return (window.SCS && SCS.lang === 'bn') ? bn : en; }
+  var st = document.createElement('style');
+  st.textContent =
+    // প্যাক সাইজ + পরিমাণ = ছোট একটা জোড়া; একই সারিতে পাশাপাশি কয়েকটা বসে, জায়গা না থাকলে নিচে নামে
+    '.pk-box{grid-column:1/-1;min-width:0}' +
+    '.pk-list{display:flex;flex-wrap:wrap;gap:5px;align-items:center}' +
+    '.pk-line{display:inline-flex;gap:3px;align-items:center;padding:2px;border-radius:11px;border:1px solid rgba(219,39,119,.28);background:rgba(219,39,119,.05);max-width:100%}' +
+    '.pk-line .f-pack{width:auto!important;min-width:74px;max-width:120px;padding-left:6px!important;padding-right:18px!important;background-position:right 2px center!important}' +
+    '.pk-line .f-qty{width:60px!important;min-width:0;padding-left:6px!important;padding-right:4px!important}' +
+    '.pk-x{font-size:11px;font-weight:900;opacity:.5}' +
+    '.pk-del{width:22px;height:22px;flex:0 0 22px;border-radius:7px;background:#ffe4e6;color:#e11d48;font-size:10px;font-weight:900;cursor:pointer;border:0;padding:0;line-height:22px}' +
+    '.pk-del[hidden]{display:none}' +
+    '.pk-add{height:34px;font-size:11px;font-weight:800;color:#db2777;background:transparent;border:1px dashed #f472b6;border-radius:10px;padding:0 9px;cursor:pointer;white-space:nowrap}' +
+    '.pk-add:disabled,.pk-del:disabled{opacity:.45;cursor:not-allowed}';
+  document.head.appendChild(st);
+
+  function lines(row) { return [].slice.call(row.querySelectorAll('.pk-line')); }
+  function delBtns(row) { var l = lines(row); l.forEach(function (x) { x.querySelector('.pk-del').hidden = l.length < 2; }); }
+  function newLine(row, packVal, qtyVal) {
+    var first = row.querySelector('.f-pack');
+    var d = document.createElement('div'); d.className = 'pk-line';
+    var sel = document.createElement('select'); sel.className = 'inp f-pack'; sel.setAttribute('data-lock', '');
+    sel.innerHTML = first ? first.innerHTML : '';
+    sel.value = packVal || '';
+    if (packVal && sel.value !== String(packVal)) { var o = document.createElement('option'); o.value = o.textContent = packVal; sel.appendChild(o); sel.value = packVal; }
+    if (!packVal && sel.options.length === 2) sel.selectedIndex = 1;
+    var q = document.createElement('input'); q.type = 'number'; q.min = '0'; q.setAttribute('inputmode', 'decimal'); q.className = 'inp f-qty'; q.setAttribute('data-lock', ''); q.value = qtyVal || '';
+    var x = document.createElement('button'); x.type = 'button'; x.className = 'pk-del'; x.setAttribute('data-lock', ''); x.textContent = '✕'; x.title = T('Remove this pack size', 'এই প্যাক সাইজ বাদ দিন');
+    x.onclick = function () { if (lines(row).length > 1) { d.remove(); delBtns(row); recalc(); } };
+    pair(d, sel, q, x);
+    var lst = row.querySelector('.pk-list'); lst.insertBefore(d, lst.querySelector('.pk-add'));
+    delBtns(row);
+    return d;
+  }
+  function pair(d, sel, q, x) {
+    var xs = document.createElement('span'); xs.className = 'pk-x'; xs.textContent = '×';
+    q.placeholder = T('Qty', 'পরিমাণ'); sel.title = T('Pack size', 'প্যাক সাইজ'); q.title = T('Quantity', 'পরিমাণ');
+    d.appendChild(sel); d.appendChild(xs); d.appendChild(q); d.appendChild(x);
+  }
+  function build(row) {
+    var ps = row.querySelector('.f-pack'), qt = row.querySelector('.f-qty');
+    if (!ps || !qt || row.querySelector('.pk-box')) return;
+    var pw = ps.parentNode, qw = qt.parentNode, lb = pw.querySelector('label');
+    // দামের ঘরের পরে পুরো চওড়া এক সারি; প্যাক জোড়াগুলো পাশাপাশি বসে
+    var box = document.createElement('div'); box.className = 'pk-box';
+    box.innerHTML = '<label class="' + (lb ? lb.className : '') + '">' + T('Pack Size* × Quantity*', 'প্যাক সাইজ* × পরিমাণ*') + '</label><div class="pk-list"></div>';
+    pw.parentNode.appendChild(box);   // দামের ঘরগুলোর পরে, পুরো চওড়া এক সারিতে — পাশাপাশি কয়েকটা প্যাক
+    var d = document.createElement('div'); d.className = 'pk-line';
+    var x = document.createElement('button'); x.type = 'button'; x.className = 'pk-del'; x.setAttribute('data-lock', ''); x.textContent = '✕'; x.title = T('Remove this pack size', 'এই প্যাক সাইজ বাদ দিন');
+    x.onclick = function () { if (lines(row).length > 1) { d.remove(); delBtns(row); recalc(); } };
+    pair(d, ps, qt, x);
+    var add = document.createElement('button'); add.type = 'button'; add.className = 'pk-add'; add.setAttribute('data-lock', '');
+    add.textContent = '+ ' + T('Pack', 'প্যাক'); add.title = T('Add another pack size', 'আরেকটা প্যাক সাইজ যোগ করুন');
+    add.onclick = function () { var l = newLine(row, '', ''); recalc(); var s = l.querySelector('.f-pack'); (s.value ? l.querySelector('.f-qty') : s).focus(); };
+    var lst = box.querySelector('.pk-list'); lst.appendChild(d); lst.appendChild(add);
+    pw.remove(); qw.remove();
+    delBtns(row);
+  }
+  function num(v) { return Number(v || 0); }
+  function key(p) { return [String(p.productName || '').trim(), String(p.unit || ''), num(p.unitPrice), num(p.discountUnitPrice), num(p.engCom), num(p.conCom)].join('|'); }
+  function rowKey(r) {
+    var q = function (c) { var e = r.querySelector(c); return e ? e.value : ''; };
+    return key({ productName: q('.f-name'), unit: q('.f-unit'), unitPrice: q('.f-up'), discountUnitPrice: q('.f-dup'), engCom: q('.f-eng'), conCom: q('.f-con') });
+  }
+
+  var origAdd = F.addRow;
+  F.addRow = function (p) {
+    // এডিটে খোলা / ভাষা বদলানোর সময়: আগের সারির সাথে একই প্রোডাক্ট + একই দাম হলে নতুন সারি না করে প্যাক লাইন যোগ
+    if (p && p.productName && p.packSize) {
+      var rows = document.querySelectorAll('#productRows .prow'), last = rows[rows.length - 1];
+      if (last && last.querySelector('.pk-box') && last.querySelector('.f-name').value.trim() && rowKey(last) === key(p)) {
+        var l0 = lines(last), f0 = l0[0];
+        if (l0.length === 1 && !f0.querySelector('.f-pack').value && !f0.querySelector('.f-qty').value) { f0.querySelector('.f-pack').value = p.packSize; f0.querySelector('.f-qty').value = p.quantity || ''; }
+        else newLine(last, p.packSize, p.quantity);
+        return;
+      }
+    }
+    var r = origAdd.apply(this, arguments);
+    var rows2 = document.querySelectorAll('#productRows .prow');
+    build(rows2[rows2.length - 1]);
+    if (typeof isResub === 'function' && isResub()) lockAll(true);
+    return r;
+  };
+
+  var origChoose = F.chooseProduct;
+  F.chooseProduct = function (row) {
+    var keep = lines(row).slice(1).map(function (l) { return l.querySelector('.f-pack').value; });
+    var r = origChoose.apply(this, arguments);
+    var first = row.querySelector('.f-pack');
+    lines(row).slice(1).forEach(function (l, i) {
+      var s = l.querySelector('.f-pack');
+      s.innerHTML = first.innerHTML;
+      s.value = keep[i] || '';
+      if (keep[i] && s.value !== keep[i]) s.value = '';
+      if (!s.value && s.options.length === 2) s.selectedIndex = 1;
+    });
+    return r;
+  };
+
+  F.rowsData = function () {
+    var out = [];
+    $('productRows').querySelectorAll('.prow').forEach(function (r) {
+      var q = function (c) { return r.querySelector(c); };
+      var up = num(q('.f-up').value), dup = num(q('.f-dup').value), eng = num(q('.f-eng').value), con = num(q('.f-con').value);
+      var ls = lines(r);
+      if (!ls.length) ls = [r];
+      ls.forEach(function (l) {
+        var qv = l.querySelector('.f-qty').value, qty = num(qv);
+        out.push({ productName: q('.f-name').value.trim(), orig: q('.f-name').dataset.orig, unit: q('.f-unit').value, packSize: l.querySelector('.f-pack').value, quantity: qv, unitPrice: q('.f-up').value, discountUnitPrice: q('.f-dup').value, totalPrice: qty * up, specialPrice: qty * dup, engCom: eng, conCom: con, rowCommission: qty * (eng + con) });
+      });
+    });
+    return out;
+  };
+
+  F.recalc = function () {
+    var tf = num($('transportFee').value), gt = 0, sp = 0, cm = 0;
+    $('productRows').querySelectorAll('.prow').forEach(function (r) {
+      var q = function (c) { return r.querySelector(c); };
+      var qty = 0; r.querySelectorAll('.f-qty').forEach(function (e) { qty += num(e.value); });
+      var up = num(q('.f-up').value), dup = num(q('.f-dup').value), eng = num(q('.f-eng').value), con = num(q('.f-con').value);
+      q('.f-total').value = fmt(qty * up); q('.f-special').value = fmt(qty * dup); q('.f-comm').value = fmt(qty * (eng + con));
+      gt += qty * up; sp += qty * dup; cm += qty * (eng + con);
+    });
+    $('tTotal').textContent = fmt(gt); $('tSpecial').textContent = fmt(sp); $('tNet').textContent = fmt(sp + tf);
+    $('tDiscount').textContent = fmt(Math.max(0, gt - sp)); $('tComm').textContent = fmt(cm);
+  };
+
+  // পেজ খোলার সময় যে সারি আগেই তৈরি হয়ে গেছে, সেটাতেও বাটন বসানো
+  document.querySelectorAll('#productRows .prow').forEach(build);
+})();
+
+/* =====================================================================
+ *  কন্টাক্ট থেকে নম্বর — সব ফোনে
+ *  - Android Chrome: ফোনের কন্টাক্ট লিস্ট সরাসরি খোলে (আগের মতো)
+ *  - iPhone / অন্য ব্রাউজার (যেখানে সরাসরি লিস্ট খোলে না): ছোট মেনু —
+ *    ১) কপি করা নম্বর পেস্ট, ২) কন্টাক্ট কার্ড (.vcf) থেকে নাম+নম্বর, ৩) Safari তে সরাসরি লিস্ট চালুর নিয়ম
+ * ===================================================================== */
+(function () {
+  var F = window.__scsChemFx;
+  if (!F || !F.ACT) return;
+  function T(en, bn) { return (window.SCS && SCS.lang === 'bn') ? bn : en; }
+  var $ = F.$;
+  var isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function bdNum(s) {
+    var d = String(s || '').replace(/[^\d+]/g, '');
+    var m = d.replace(/^\+?880/, '0').match(/01[3-9]\d{8}/);
+    return m ? m[0] : d.replace(/^\+?880/, '0');
+  }
+  function put(tel, name) {
+    if (tel) $('mobile').value = bdNum(tel);
+    if (name && !$('clientName').value) $('clientName').value = name;
+    try { F.onMobile(); } catch (e) {}
+    try { $('mobile').dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
+  }
+  function pickBest(list) {
+    list = (list || []).filter(Boolean);
+    var bd = list.filter(function (x) { return /01[3-9]\d{8}/.test(String(x).replace(/[^\d]/g, '').replace(/^880/, '0')); });
+    return (bd[0] || list[0] || '');
+  }
+  function native() {
+    return navigator.contacts.select(['name', 'tel'], { multiple: false }).then(function (r) {
+      if (!r || !r.length) return; var c = r[0];
+      put(pickBest(c.tel), c.name && c.name[0]);
+    });
+  }
+  function parseVcf(txt) {
+    txt = String(txt || '').replace(/\r?\n[ \t]/g, '');            // ভাঙা লাইন জোড়া
+    var fn = (txt.match(/^FN[^:]*:(.*)$/mi) || [])[1] || '';
+    if (!fn) { var n = (txt.match(/^N[^:]*:(.*)$/mi) || [])[1] || ''; fn = n.split(';').slice(0, 2).reverse().join(' ').trim(); }
+    var tels = []; txt.replace(/^(?:item\d+\.)?TEL[^:]*:(.*)$/gmi, function (m, v) { tels.push(v.trim()); return m; });
+    return { name: fn.replace(/\\,/g, ',').trim(), tel: pickBest(tels) };
+  }
+  function menu() {
+    if (SCS.dialogCss) SCS.dialogCss();
+    var d = document.createElement('div'); d.className = 'scs-dlg';
+    var b = 'display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid #e5e7eb;background:#f8fafc;border-radius:14px;padding:12px;margin-top:8px;font:inherit;font-weight:700;cursor:pointer;color:#0f172a';
+    d.innerHTML = '<div class="bx"><b style="font-size:16px">📇 ' + T('Number from contacts', 'কন্টাক্ট থেকে নম্বর') + '</b>' +
+      '<button type="button" data-k="paste" style="' + b + '"><span style="font-size:22px">📋</span><span>' + T('Paste a copied number', 'কপি করা নম্বর পেস্ট করুন') + '<br><small style="font-weight:500;color:#64748b">' + T('Contacts → open the person → press & hold the number → Copy', 'কন্টাক্টস → মানুষটা খুলুন → নম্বরে চেপে ধরে Copy') + '</small></span></button>' +
+      '<button type="button" data-k="vcf" style="' + b + '"><span style="font-size:22px">👤</span><span>' + T('Choose a contact card (.vcf)', 'কন্টাক্ট কার্ড (.vcf) বাছুন') + '<br><small style="font-weight:500;color:#64748b">' + T('Contacts → person → Share Contact → Save to Files, then choose it here (name + number)', 'কন্টাক্টস → মানুষটা → Share Contact → Save to Files, তারপর এখানে বাছুন (নাম + নম্বর দুটোই আসবে)') + '</small></span></button>' +
+      (isIOS ? '<div style="font-size:12px;color:#64748b;margin-top:10px;line-height:1.5">💡 ' + T('To open the iPhone contact list directly: Settings → Apps → Safari → Advanced → Feature Flags → turn on "Contact Picker API", then reopen this page.', 'আইফোনের কন্টাক্ট লিস্ট সরাসরি খুলতে: Settings → Apps → Safari → Advanced → Feature Flags → "Contact Picker API" চালু করে পেজটা আবার খুলুন।') + '</div>' : '') +
+      '<div class="bt"><button type="button" class="n" data-k="x">' + T('Close', 'বন্ধ') + '</button></div></div>';
+    var f = document.createElement('input'); f.type = 'file'; f.accept = '.vcf,text/vcard,text/x-vcard,text/directory'; f.style.display = 'none'; d.appendChild(f);
+    var close = function () { d.remove(); };
+    f.onchange = function () {
+      var x = f.files && f.files[0]; if (!x) return;
+      var rd = new FileReader(); rd.onload = function () {
+        var c = parseVcf(rd.result);
+        if (!c.tel) { SCS.toast && SCS.toast(T('No phone number in this card', 'এই কার্ডে কোনো নম্বর নেই')); return; }
+        put(c.tel, c.name); close();
+      }; rd.readAsText(x);
+    };
+    d.addEventListener('click', function (e) {
+      if (e.target === d) return close();
+      var k = (e.target.closest('[data-k]') || {}).dataset; k = k && k.k;
+      if (k === 'x') close();
+      else if (k === 'vcf') f.click();
+      else if (k === 'paste') {
+        var fail = function () { close(); var m = $('mobile'); m.focus(); m.select && m.select(); SCS.toast && SCS.toast(T('Press and hold in the box → Paste', 'ঘরে চেপে ধরে Paste চাপুন')); };
+        if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(function (t) { if (/\d{6,}/.test(String(t).replace(/\D/g, ''))) { put(t); close(); } else fail(); }, fail);
+        else fail();
+      }
+    });
+    document.body.appendChild(d);
+  }
+  F.ACT.pickContact = function () {
+    if (navigator.contacts && navigator.contacts.select) native().catch(function () { menu(); });
+    else menu();
+  };
+})();

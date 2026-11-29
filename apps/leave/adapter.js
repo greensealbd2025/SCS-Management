@@ -1,0 +1,80 @@
+/* =====================================================================
+ *  SCS Leave Application — পেজ অ্যাডাপ্টার (আসল Index.html এর পরে চলে)
+ *  - পিন লগইন স্ক্রিন দেখায় না: SCS অ্যাকাউন্ট দিয়ে সরাসরি অ্যাপ
+ *  - আবেদন ফর্মে নিজের নাম আগে থেকে বাছাই করা থাকে
+ *  - লগআউট = SCS থেকে লগআউট
+ * ===================================================================== */
+(function () {
+  var st = document.createElement('style');
+  st.textContent = '#loginView{display:none!important}' +
+    // "Fit" (দুই মাথায় তীর) বাটনের দরকার নেই; টপ বার অন্য অ্যাপের মতো সরু
+    'button[onclick="toggleFit()"]{display:none!important}' +
+    '.apphead{min-height:0!important;padding-top:5px!important;padding-bottom:5px!important}' +
+    '.apphead .hbtns{display:flex;align-items:center}' +
+    '@media (max-width:640px){.apphead .tag{display:none!important}}';
+  document.head.appendChild(st);
+
+  var _load = window.loadData;
+  if (typeof _load === 'function') {
+    loadData = async function () {
+      var me = window.SCS && SCS.me && SCS.me.profile ? String(SCS.me.profile.employee_id || '') : '';
+      var r = await _load.apply(this, arguments);
+      if (me && window.state && (state.employees || []).some(function (e) { return String(e.employeeId) === me; })) {
+        if (!state.__scsPicked) { state.selectedEmployeeId = me; state.__scsPicked = true; try { renderAll(); } catch (e) {} }
+      }
+      return r;
+    };
+  }
+  logout = function () { if (window.SCS && SCS.signOut) SCS.signOut(); };
+
+  // আবেদন যার, শুধু সে দেবে: সাধারণ ইউজার অন্য কারও নাম বাছতে পারে না (Admin পারে — আবেদনে লেখা থাকে Admin দিয়েছেন)
+  var PX = { can: false, ids: [] };   // Admin অনুমতি দিলে অন্যের হয়ে আবেদন করা যায়
+  var isAdm = function () { return !!(window.SCS && (SCS.role === 'admin' || (SCS.me && SCS.me.isSuper))) || PX.can; };
+  function loadPx() { if (window.google && google.script && google.script.run) google.script.run.withSuccessHandler(function (r) { if (r) { PX.can = !!r.can; PX.ids = r.ids || []; } }).scsLeaveProxyGet(); }
+  setTimeout(loadPx, 1200);
+  if (window.SCS) {
+    SCS.gearExtras = SCS.gearExtras || [];
+    SCS.gearExtras.push({
+      icon: '👥',
+      label: function () { return SCS.lang === 'bn' ? 'অন্যের হয়ে আবেদনের অনুমতি' : 'Who may apply for others'; },
+      show: function () { return !!(SCS.role === 'admin' || (SCS.me && SCS.me.isSuper)); },
+      run: function () {
+        var bn = SCS.lang === 'bn', emps = (window.state && state.employees) || [], on = {};
+        PX.ids.forEach(function (i) { on[String(i).toLowerCase()] = 1; });
+        if (SCS.dialogCss) SCS.dialogCss();
+        var d = document.createElement('div'); d.className = 'scs-dlg';
+        d.innerHTML = '<div class="bx" style="max-width:420px"><div class="ic">👥</div><b>' + (bn ? 'কে অন্যের হয়ে ছুটির আবেদন দিতে পারবে' : 'Who may apply for leave on behalf of others') + '</b>' +
+          '<div style="font-size:12.5px;color:#64748b;margin:4px 0 10px">' + (bn ? 'টিক দেওয়া মানুষেরা অন্য কারও নামে আবেদন দিতে পারবে। আবেদনে লেখা থাকবে কে দিয়েছেন।' : 'Ticked people can apply in someone else\'s name. The application shows who applied.') + '</div>' +
+          '<div style="max-height:46vh;overflow:auto;border:1px solid #eef0f4;border-radius:12px;padding:4px 10px">' + emps.map(function (e) {
+            var id = String(e.employeeId || ''); return '<label style="display:flex;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid #f4f5f8;cursor:pointer"><input type="checkbox" value="' + id.replace(/"/g, '') + '"' + (on[id.toLowerCase()] ? ' checked' : '') + ' style="width:17px;height:17px;accent-color:#e91e63"><span><b>' + String(e.name || '').replace(/</g, '&lt;') + '</b> <span style="color:#64748b;font-size:12px">' + id.replace(/</g, '&lt;') + '</span></span></label>';
+          }).join('') + '</div><div class="bt"><button type="button" class="n">' + (bn ? 'বাতিল' : 'Cancel') + '</button><button type="button" class="y">' + (bn ? 'সেভ করুন' : 'Save') + '</button></div></div>';
+        document.body.appendChild(d);
+        d.querySelector('.n').onclick = function () { d.remove(); };
+        d.querySelector('.y').onclick = function () {
+          var ids = [].map.call(d.querySelectorAll('input:checked'), function (c) { return c.value; });
+          google.script.run.withSuccessHandler(function (r) { PX.ids = r.ids || []; PX.can = !!r.can; d.remove(); SCS.toast && SCS.toast(bn ? 'সেভ হয়েছে' : 'Saved'); })
+            .withFailureHandler(function (e) { SCS.dialog('alert', e.message); }).scsLeaveProxySet(ids);
+        };
+      }
+    });
+  }
+  var myId = function () { return window.SCS && SCS.me && SCS.me.profile ? String(SCS.me.profile.employee_id || '') : String(window.SCS_EMP_ID || ''); };
+  var _open = window.openEmployeePicker, _pick = window.pickEmployee;
+  if (typeof _open === 'function') openEmployeePicker = function () {
+    if (isAdm()) return _open.apply(this, arguments);
+    if (window.SCS && SCS.toast) SCS.toast(SCS.lang === 'bn' ? 'ছুটির আবেদন শুধু নিজের নামে দেওয়া যায়।' : 'You can apply only for yourself.');
+  };
+  if (typeof _pick === 'function') pickEmployee = function (id) {
+    if (!isAdm() && myId() && String(id) !== myId()) return;
+    return _pick.apply(this, arguments);
+  };
+
+  function go() {
+    var lv = document.getElementById('loginView'), av = document.getElementById('appView');
+    if (lv) lv.classList.add('hidden');
+    if (av) av.classList.remove('hidden');
+    loadData();
+  }
+  if (/[?&]scs_test=1/.test(location.search)) go();
+  else if (window.SCS && SCS.ready) SCS.ready.then(go);
+})();

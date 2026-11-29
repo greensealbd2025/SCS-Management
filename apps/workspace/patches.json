@@ -1,0 +1,11 @@
+[
+  { "in": "html", "find": "scsq_", "replace": "scsw_", "all": true },
+  { "in": "html", "find": "<!--APP_NAME-->", "replace": "<script>var APP_NAME_SRV = \"SCS Workspace\";</script>" },
+  { "in": "html", "find": "function logout() {", "replace": "function logout() { if (window.SCS && SCS.signOut) { SCS.signOut(); return; }" },
+  { "in": "html", "rx": "<section id=\"login\">.*?</section>", "replace": "<section id=\"login\"><div data-scs-start style=\"width:100%\"></div><div hidden><div id=\"dots\"></div><div id=\"padKeys\"></div><button id=\"btnGo\" disabled></button></div><div id=\"lerr\" hidden></div></section>" },
+  { "in": "html", "find": "S.pin = ''; drawDots(); $('lerr').textContent = e.message || t('wrongPin');", "replace": "S.pin = ''; drawDots(); $('lerr').textContent = e.message || t('wrongPin'); if (window.SCS) SCS.startError(e.message || t('wrongPin'));" },
+  { "in": "html", "find": "function askPin() {", "replace": "function askPin() {\n  /* SCS: ইউজার পিন নেই — অ্যাকাউন্টই যথেষ্ট */\n  return Promise.resolve('scs-account');\n}\nfunction __scsOldAskPin() {" },
+  { "in": "html", "find": "'</th><th>' + esc(L('Subject', 'বিষয়')) + '</th><th>' + esc(L('Attention', 'অ্যাটেনশন')) + '</th><th style=\"text-align:right\">' + esc(t('total'))", "replace": "'</th><th>' + esc(L('Title', 'টাইটেল')) + '</th><th style=\"text-align:right\">' + esc(t('total'))" },
+  { "in": "html", "find": "<td class=\"tr sj\">' + esc(r.subject || '') + '</td><td class=\"tr\">' + esc(r.attn || '—') + '</td>", "replace": "<td class=\"tr sj\" style=\"min-width:220px\">' + wsTitleCell(r) + '</td>" },
+  { "in": "html", "find": "<div><b>' + esc(L('Subject', 'বিষয়')) + ':</b> ' + esc(r.subject || '—') + '</div><div><b>' + esc(L('Attention', 'অ্যাটেনশন')) + ':</b> ' + esc(r.attn || '—') + '</div>", "replace": "<div style=\"margin-top:4px\">' + wsTitleCell(r) + '</div>" }
+]
