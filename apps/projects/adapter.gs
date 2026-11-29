@@ -14,9 +14,8 @@ loginCheck = function (pin) {
   return r === 'admin' ? '' : r;                 // অ্যাপের পুরনো অ্যাডমিন পিন আর চলে না
 };
 isAdmin_ = function (pin) { return SCS_GAS.isAdminPin(String(pin == null ? '' : pin)); };
-// ইউজার পিন নেই: অ্যাকাউন্টই যথেষ্ট (বিল পাতাও "scs-account" পাঠায়)
-var __scsPjPinRole = pinRole_;
-pinRole_ = function (pin) { return String(pin == null ? '' : pin) === 'scs-account' ? 'user' : __scsPjPinRole.apply(this, arguments); };
+// ইউজার পিন নেই: অ্যাকাউন্টই যথেষ্ট — বিল পাতা পিনের জায়গায় "scs-user" পাঠায় (উপরের tokenRole_ এটাকে 'user' ধরে)
+// (বিলের নিজের pinRole_ SCSBILL এর ভেতরে বন্ধ — বাইরে থেকে বদলানো যায় না, তাই এখানে কিছু বদলাই না)
 mkToken_ = function (role) { return role === 'admin' && SCS_GAS.isAdmin() ? 'scs-admin' : 'scs-user'; };
 tokenRole_ = function (t) {
   t = String(t || '');

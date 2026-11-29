@@ -2659,7 +2659,7 @@ function coAction(a) {
 /* ---- PIN ---- */
 function askPin() {
   /* SCS: ইউজার পিন নেই — অ্যাকাউন্টই যথেষ্ট */
-  return Promise.resolve('scs-account');
+  return Promise.resolve('scs-user');
 }
 function __scsOldAskPin() {
   return new Promise(function (res) {

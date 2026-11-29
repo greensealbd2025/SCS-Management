@@ -68,7 +68,7 @@
         "find":  "function pinGate(fn, why) {"
     },
     {
-        "replace":  "function askPin() {\n  /* SCS: ইউজার পিন নেই — অ্যাকাউন্টই যথেষ্ট */\n  return Promise.resolve(\u0027scs-account\u0027);\n}\nfunction __scsOldAskPin() {",
+        "replace":  "function askPin() {\n  /* SCS: ইউজার পিন নেই — অ্যাকাউন্টই যথেষ্ট */\n  return Promise.resolve(\u0027scs-user\u0027);\n}\nfunction __scsOldAskPin() {",
         "in":  "bill",
         "find":  "function askPin() {"
     }
