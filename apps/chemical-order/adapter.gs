@@ -95,3 +95,65 @@ buildCopyHtml_ = function (o, copyTitle, opts) {
   var html = __scsChemCopy.call(this, o2, copyTitle, opts);
   return String(html).replace(/7777(\d{4})×[0-9.]+/g, function (m, k) { return remarks[k] != null ? remarks[k] : ''; });
 };
+
+/* =====================================================================
+ *  v19: অর্ডার ডিলিট হলে তার টাকাও সব জায়গা থেকে যায়
+ *  - SCS Monthly Report: সব মাসের ডাটা থেকে এই অর্ডারের কালেকশন (আর অর্ডারের কপি) সরে
+ *  - SCS Collection: "Chemical Sales Collection" এ এই অর্ডারের অটো এন্ট্রি সরে (হাতে দেওয়া এন্ট্রি থাকে)
+ *  ভুল করে মুছলে: Admin Console > Activity Log থেকে ফেরানো যায়
+ * ===================================================================== */
+function scsChemOrderGone_(orderNo) {
+  orderNo = String(orderNo || '').trim(); if (!orderNo) return;
+  var gone = {};   // 'report:<মাস>:<কালেকশন id>' -> 1
+  // ১) Monthly Report
+  try {
+    var mr = SpreadsheetApp.openById('scs-monthly-report'), sh = mr.getSheetByName('DB_ManualData');
+    var n = sh ? sh.getLastRow() : 0, by = {};
+    if (n >= 2) sh.getRange(2, 1, n - 1, 3).getValues().forEach(function (v, i) {
+      var mk = String(v[0]).trim(); if (!/^\d{4}-\d{2}$/.test(mk)) return;
+      (by[mk] = by[mk] || []).push({ row: i + 2, idx: Number(v[1]) || 0, txt: String(v[2] || '') });
+    });
+    Object.keys(by).forEach(function (mk) {
+      var parts = by[mk].sort(function (a, b) { return a.idx - b.idx; }), d = null;
+      try { d = JSON.parse(parts.map(function (p) { return p.txt; }).join('')); } catch (e) { return; }
+      if (!d) return;
+      var same = function (x) { return x && String(x.orderNo || (x.order && x.order.orderNo) || '').trim() === orderNo; };
+      var cols = d.collections || [], ords = d.orders || [];
+      var drop = cols.filter(same);
+      if (!drop.length && !ords.some(same)) return;
+      drop.forEach(function (c) { if (c.id) gone['report:' + mk + ':' + c.id] = 1; });
+      d.collections = cols.filter(function (c) { return !same(c); });
+      d.orders = ords.filter(function (o) { return !same(o); });
+      var js = JSON.stringify(d), chunks = [];
+      for (var i = 0; i < js.length; i += 45000) chunks.push(js.substr(i, 45000));
+      if (!chunks.length) chunks.push('{}');
+      var now = new Date().toISOString();
+      chunks.forEach(function (c2, k) {
+        if (k < parts.length) sh.getRange(parts[k].row, 1, 1, 4).setNumberFormat('@').setValues([[mk, String(k), c2, now]]);
+        else sh.appendRow([mk, String(k), c2, now]);
+      });
+      for (var k2 = chunks.length; k2 < parts.length; k2++) sh.getRange(parts[k2].row, 1, 1, 4).clearContent();
+    });
+  } catch (e) { Logger.log('monthly report cleanup: ' + e); }
+  // ২) SCS Collection
+  try {
+    var cs = SpreadsheetApp.openById('scs-collection').getSheetByName('Chemical_Sales_Collection');
+    var m = cs ? cs.getLastRow() : 0;
+    if (m >= 2) {
+      var rows = cs.getRange(2, 1, m - 1, 11).getValues();
+      for (var r = rows.length - 1; r >= 0; r--) {
+        var src = String(rows[r][10] || '');
+        if (gone[src] || (src && String(rows[r][2] || '').trim() === orderNo)) cs.deleteRow(r + 2);
+      }
+    }
+  } catch (e2) { Logger.log('collection cleanup: ' + e2); }
+}
+(function () {
+  var orig = self.deleteOrder;
+  if (typeof orig !== 'function') return;
+  self.deleteOrder = function (orderNo) {
+    var r = orig.apply(this, arguments);
+    try { if (r && r.ok !== false) scsChemOrderGone_(orderNo); } catch (e) {}
+    return r;
+  };
+})();

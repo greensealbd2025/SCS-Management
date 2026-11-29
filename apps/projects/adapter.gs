@@ -74,7 +74,7 @@ function scsPjPushPay_(b, proj, sh, rows) {
     String((proj && proj.name) || b.company || ''), String(b.contact || (proj && proj.contact) || ''), scsPjNet_(b), meth,
     meth === 'cash' ? '' : String(b.bank || ''), meth === 'cheque' ? String(b.chequeNo || '') : '', meth === 'cheque' ? String(b.chequeDate || '') : '',
     String(b.receiver || ''), old ? old[12] : '', String(b.remark || b.note || ''), old ? old[14] : now, now, String(b.acct || ''),
-    src, proj && proj.type === 'onetime' ? 'onetime' : 'major'];
+    src, 'major'];   // ছোট-বড় সব প্রজেক্টই প্রজেক্ট (ওয়ান টাইম আর নেই)
   var r = at >= 0 ? at + 2 : sh.getLastRow() + 1;
   sh.getRange(r, 1, 1, row.length).setNumberFormats([SCS_COL_FMT]).setValues([row]);
   if (at >= 0) rows[at] = row; else rows.push(row);
@@ -88,7 +88,7 @@ function scsPjRenameAll_(proj) {
   var sh = scsColBills_(), rows = scsColRows_(sh), mine = {}, recs = rec_(), n = recs.getLastRow();
   if (n < 2) return;
   recs.getRange(2, 1, n - 1, 3).getValues().forEach(function (v) { if (v[0] === 'bills') { var o = safeJ_(String(v[2])); if (o && o.pid === proj.id) mine['projects:' + o.id] = 1; } });
-  var ptype = proj.type === 'onetime' ? 'onetime' : 'major';
+  var ptype = 'major';
   rows.forEach(function (r, i) {
     if (!mine[String(r[17])] || (r[4] === proj.name && r[18] === ptype)) return;
     sh.getRange(i + 2, 5).setNumberFormat('@').setValue(proj.name); sh.getRange(i + 2, 19).setNumberFormat('@').setValue(ptype);
@@ -96,6 +96,7 @@ function scsPjRenameAll_(proj) {
 }
 function scsPjAfterSave_(coll, list) {
   try {
+    if (!scsPjAutoOn_()) return;                                   // Admin > SCS Collection এ বন্ধ করা থাকলে পাঠায় না
     if (coll === 'projects') { list.forEach(function (p) { scsPjRenameAll_(p); }); return; }
     if (coll !== 'bills') return;
     var sh = scsColBills_(), rows = scsColRows_(sh), projs = {};
@@ -170,4 +171,15 @@ function scsSyncAllCollections() {
     var unlinked = rows.filter(function (r) { return String(r[0] || '').trim() && !String(r[17] || ''); }).length;
     return { payments: pays.length, linked: linked, added: added, already: already, unlinkedInCollection: unlinked };
   });
+}
+
+/* =====================================================================
+ *  Admin > SCS Collection: প্রজেক্টের কালেকশন নিজে থেকে Collection অ্যাপে যাবে কি না (ডিফল্ট চালু)
+ * ===================================================================== */
+function scsPjAutoOn_() { return PropertiesService.getScriptProperties().getProperty('SCS_PJ_AUTOCOL') !== '0'; }
+function scsPjAutoColGet() { return { on: scsPjAutoOn_() }; }
+function scsPjAutoColSet(on) {
+  if (!SCS_GAS.isAdmin()) throw new Error('Admin only / শুধু Admin');
+  PropertiesService.getScriptProperties().setProperty('SCS_PJ_AUTOCOL', on ? '1' : '0');
+  return { on: !!on };
 }

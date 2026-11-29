@@ -159,6 +159,44 @@
     if (SCS.isIconImg(v)) return '<img class="scs-aimg" src="' + SCS.esc(v) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block" />';
     return SCS.esc(v || fallback || '📦');
   };
+  /** শুধু মোবাইল নম্বরে খোলা অ্যাকাউন্টের ভেতরের ঠিকানা (…@phone.scs.invalid) আসল ইমেইল নয় — দেখানোর সময় ফাঁকা */
+  SCS.PHONE_MAIL = /@phone\.scs\.invalid$/i;
+  SCS.realEmail = function (e) { e = String(e || ''); return SCS.PHONE_MAIL.test(e) ? '' : e; };
+
+  /* ---------------- 📲 অ্যাপ ইনস্টল (PWA) — লগইনের আগে ও পরে, যেকোনো ফোন/কম্পিউটারে ----------------
+   * Android Chrome / Edge / কম্পিউটার: ব্রাউজারের নিজের "Install" পর্দা খোলে
+   * iPhone / iPad (Safari) আর পুরনো ফোন: ধাপে ধাপে দেখায় কোথায় চাপতে হবে */
+  var INST = { ev: null, done: false };
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); INST.ev = e; document.dispatchEvent(new CustomEvent('scs:installable')); });
+  window.addEventListener('appinstalled', function () { INST.ev = null; INST.done = true; });
+  SCS.installed = function () { return INST.done || (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; };
+  SCS.canInstallNow = function () { return !!INST.ev; };
+  SCS.installApp = function () {
+    var T2 = function (en, bn) { return SCS.lang === 'bn' ? bn : en; };
+    if (SCS.installed()) { SCS.dialog('alert', T2('SCS Management is already installed on this device. Open it from the home screen / app list.', 'SCS Management এই ডিভাইসে আগেই ইনস্টল করা আছে। হোম স্ক্রিন / অ্যাপের তালিকা থেকে খুলুন।')); return Promise.resolve(false); }
+    if (INST.ev) {
+      var ev = INST.ev; INST.ev = null;
+      ev.prompt();
+      return (ev.userChoice || Promise.resolve({})).then(function (c) { return c && c.outcome === 'accepted'; });
+    }
+    var ua = navigator.userAgent, ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var msg;
+    if (ios && !/safari/i.test(ua) || (ios && /crios|fxios|edgios/i.test(ua))) {
+      msg = T2('On iPhone / iPad the app is installed from Safari:\n\n1. Copy this page link.\n2. Open Safari and paste it.\n3. Tap Share (□↑) at the bottom.\n4. Tap "Add to Home Screen" → Add.', 'iPhone / iPad এ অ্যাপ Safari থেকে ইনস্টল হয়:\n\n১. এই পাতার লিংক কপি করুন।\n২. Safari খুলে লিংকটা পেস্ট করুন।\n৩. নিচে Share (□↑) চাপুন।\n৪. "Add to Home Screen" → Add চাপুন।');
+    } else if (ios) {
+      msg = T2('Install on iPhone / iPad:\n\n1. Tap Share (□↑) at the bottom of Safari.\n2. Scroll and tap "Add to Home Screen".\n3. Tap Add.\n\nThen open SCS from the home screen.', 'iPhone / iPad এ ইনস্টল:\n\n১. Safari র নিচে Share (□↑) চাপুন।\n২. একটু নিচে গিয়ে "Add to Home Screen" চাপুন।\n৩. Add চাপুন।\n\nতারপর হোম স্ক্রিন থেকে SCS খুলুন।');
+    } else if (/android/i.test(ua)) {
+      msg = T2('Install on Android:\n\n1. Tap the browser menu ( ⋮ ) at the top right.\n2. Tap "Install app" or "Add to Home screen".\n3. Tap Install / Add.\n\nIf you don\'t see it, open this page in Google Chrome and try again.', 'Android এ ইনস্টল:\n\n১. ব্রাউজারের উপরে ডানে মেনু ( ⋮ ) চাপুন।\n২. "Install app" বা "Add to Home screen" চাপুন।\n৩. Install / Add চাপুন।\n\nনা দেখালে পাতাটা Google Chrome এ খুলে আবার চেষ্টা করুন।');
+    } else {
+      msg = T2('Install on a computer:\n\nChrome / Edge: click the install icon (⊕ or 🖥↓) at the right end of the address bar, or menu ( ⋮ ) → "Install SCS Management".', 'কম্পিউটারে ইনস্টল:\n\nChrome / Edge: ঠিকানা লেখার ঘরের ডান পাশে ইনস্টলের চিহ্ন (⊕ বা 🖥↓) চাপুন, অথবা মেনু ( ⋮ ) → "Install SCS Management"।');
+    }
+    SCS.dialog('alert', msg);
+    return Promise.resolve(false);
+  };
+  // ইনস্টলের জন্য service worker সব পাতায় আগেভাগে চালু
+  if ('serviceWorker' in navigator && !/[?&]scs_test=1/.test(location.search)) {
+    window.addEventListener('load', function () { try { navigator.serviceWorker.register(SCS.url('/sw.js'), { scope: SCS.base }).catch(function () {}); } catch (e) {} });
+  }
   SCS.loadBranding = function () {
     if (!sb) return Promise.resolve(SCS.logo);
     return sb.from('sys_settings').select('value').eq('key', 'branding').maybeSingle().then(function (r) {
@@ -195,10 +233,12 @@
         var profile = r[0] || { id: uid, email: session.user.email, status: 'pending', is_super_admin: false, full_name: '', phone: '', photo_url: '' };
         var access = {};
         (r[1] || []).forEach(function (a) { access[a.app_key] = a.role; });
+        var authEmail = profile.email || session.user.email || '';
         var me = {
           id: uid,
-          email: profile.email || session.user.email,
-          name: (profile.full_name || '').trim() || session.user.email,
+          email: SCS.realEmail(authEmail),            // শুধু মোবাইলে খোলা অ্যাকাউন্টে ফাঁকা
+          authEmail: authEmail,                       // লগইনের ভেতরের ঠিকানা (পাসওয়ার্ড যাচাইয়ে লাগে)
+          name: (profile.full_name || '').trim() || SCS.realEmail(authEmail) || profile.phone || '',
           photo: profile.photo_url || '',
           profile: profile,
           isSuper: !!profile.is_super_admin && profile.status === 'active',
@@ -409,6 +449,10 @@
       '.scs-gear:hover{background:rgba(255,255,255,.3)}.scs-gear:active{transform:scale(.95)}' +
       '.scs-gear.dark{border-color:#e5e7eb;background:#f3f4f6;color:#111827}.scs-gear.dark:hover{background:#e5e7eb}' +
       '.scs-gear svg{width:19px;height:19px}' +
+      // অ্যাকাউন্ট বাটন: গোল প্রোফাইল ছবি
+      '.scs-acc{border-radius:50%!important;padding:0!important;overflow:hidden;background:linear-gradient(135deg,#f472b6,#e91e63)!important;border:2px solid rgba(255,255,255,.85)!important;color:#fff!important;font-weight:800;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.18)}' +
+      '.scs-acc img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}.scs-acc span{line-height:1}' +
+      '.scs-acc.dark{border-color:#e5e7eb!important}' +
       '.scs-gear .dot{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:#ef4444;color:#fff;font-size:10.5px;font-weight:800;line-height:18px;text-align:center;border:2px solid #fff;display:none}' +
       '.scs-gear .dot.on{display:block}' +
       '.scs-menu{position:fixed;z-index:2147483600;width:300px;max-width:calc(100vw - 16px);background:#fff;color:#111827;border:1px solid #e5e7eb;border-radius:18px;box-shadow:0 24px 60px rgba(15,23,42,.22);padding:8px;display:none;animation:scsPop .14s ease-out}' +
@@ -477,10 +521,13 @@
         '.scs-hrow>:first-child h1,.scs-hrow>:first-child b,.scs-hrow>:first-child span,.scs-hrow>:first-child div{font-size:14px!important;font-weight:800!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;max-width:100%}' +
         '.scs-hrow>:first-child img{width:26px!important;height:26px!important}' +
         '.scs-hslot{gap:4px!important;margin-left:auto!important;flex:0 0 auto!important}' +
-        '.scs-hslot>:not([data-scs-home]):not([data-scs-gear]){display:none!important}' +
-        '.scs-hflat>.scs-hrow>:not(:first-child):not([data-scs-home]):not([data-scs-gear]),.scs-hflat.scs-hrow>:not(:first-child):not([data-scs-home]):not([data-scs-gear]){display:none!important}' +
-        '.scs-hflat.scs-hrow{gap:6px!important;align-items:center!important}.scs-hflat.scs-hrow>[data-scs-home]{margin-left:auto!important}' +
-        '.scs-hflat.scs-hrow>[data-scs-home],.scs-hflat.scs-hrow>[data-scs-gear]{width:32px!important;height:32px!important;min-height:32px!important;flex:0 0 32px!important;padding:0!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;border-radius:10px!important}' +
+        '.scs-hslot>:not([data-scs-home]):not([data-scs-gear]):not([data-scs-acc]){display:none!important}' +
+        // কিছু অ্যাপের নিজের মোবাইল টপবার স্টাইল (#root header …) বেশি শক্তিশালী — সেগুলোর ওপরেও যেন খাটে
+        '#root header .scs-hslot>:not([data-scs-home]):not([data-scs-gear]):not([data-scs-acc]),body header .scs-hslot>:not([data-scs-home]):not([data-scs-gear]):not([data-scs-acc]){display:none!important}' +
+        '#root header .scs-hslot>[data-scs-acc],#root header .scs-hslot>[data-scs-home],#root header .scs-hslot>[data-scs-gear]{height:29px!important;width:29px!important;min-width:29px!important;padding:0!important}' +
+        '.scs-hflat>.scs-hrow>:not(:first-child):not([data-scs-home]):not([data-scs-gear]):not([data-scs-acc]),.scs-hflat.scs-hrow>:not(:first-child):not([data-scs-home]):not([data-scs-gear]):not([data-scs-acc]){display:none!important}' +
+        '.scs-hflat.scs-hrow{gap:6px!important;align-items:center!important}.scs-hflat.scs-hrow>[data-scs-acc]{margin-left:auto!important}' +
+        '.scs-hflat.scs-hrow>[data-scs-acc],.scs-hflat.scs-hrow>[data-scs-home],.scs-hflat.scs-hrow>[data-scs-gear]{width:32px!important;height:32px!important;min-height:32px!important;flex:0 0 32px!important;padding:0!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;border-radius:10px!important}' +
         '.scs-hflat.scs-hrow>[data-scs-home] svg,.scs-hflat.scs-hrow>[data-scs-gear] svg{width:17px!important;height:17px!important}' +
         '.scs-hflat.scs-hrow>:first-child{flex:1 1 auto!important;min-width:0!important;overflow:hidden}' +
         '.scs-hslot>button,.scs-hslot>a,.scs-hslot .scs-gear{height:29px!important;min-width:29px!important;width:auto;padding:0 6px!important;border-radius:9px!important;font-size:11.5px!important}' +
@@ -768,7 +815,8 @@
         h += '<div class="sep"></div><div style="font-size:10.5px;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;padding:2px 10px">' + T('More', 'আরও') + '</div>';
         menu._more.forEach(function (m, i) { h += '<button type="button" class="it" data-m="mo' + i + '"><span class="ic">' + m.icon + '</span>' + SCS.esc(m.label) + '</button>'; });
       }
-      h += '<button type="button" class="it" data-m="push"><span class="ic">📲</span>' + T('Push notifications', 'পুশ নোটিফিকেশন') + '<span class="sw" data-pushsw>…</span></button>';
+      h += '<button type="button" class="it" data-m="push"><span class="ic">🔔</span>' + T('Push notifications', 'পুশ নোটিফিকেশন') + '<span class="sw" data-pushsw>…</span></button>';
+      if (!SCS.installed()) h += '<button type="button" class="it" data-m="install"><span class="ic">📲</span>' + T('Install the app on this device', 'এই ডিভাইসে অ্যাপ ইনস্টল করুন') + '</button>';
       h += '<div class="sep"></div>';
       h += '<a class="it" href="' + SCS.url('/profile.html') + '"><span class="ic">👤</span>' + T('My profile', 'আমার প্রোফাইল') + '</a>';
       if (opts.appKey) h += '<a class="it" href="' + SCS.url('/') + '"><span class="ic">🏠</span>SCS Management</a>';
@@ -812,6 +860,7 @@
         if (k === 'admin' && o.onAdmin) o.onAdmin();
         if (k === 'backup') SCS.openBackup(o.appKey || '');
         if (k === 'out') SCS.signOut();
+        if (k === 'install') SCS.installApp();
         if (k === 'push') {
           P.isOn().then(function (on) {
             if (on) {
@@ -844,15 +893,33 @@
     return a;
   };
 
+  /** টপ বারের অ্যাকাউন্ট বাটন — প্রোফাইল ছবি (না থাকলে নামের প্রথম অক্ষর); চাপলে প্রোফাইল */
+  SCS.makeAccount = function (dark) {
+    injectCss();
+    var me = SCS.me || {}, a = document.createElement('a');
+    a.href = SCS.url('/profile.html');
+    a.className = 'scs-ui scs-gear scs-acc' + (dark ? ' dark' : '');
+    a.setAttribute('data-scs-acc', '1');
+    a.title = T('My profile', 'আমার প্রোফাইল') + (me.name ? ' — ' + me.name : '');
+    a.setAttribute('aria-label', a.title);
+    var paint = function () {
+      var m = SCS.me || {};
+      a.innerHTML = m.photo ? '<img src="' + SCS.esc(m.photo) + '" alt="" />' : '<span>' + SCS.esc(String(m.name || '?').trim().charAt(0).toUpperCase() || '?') + '</span>';
+    };
+    paint();
+    if (!SCS.me && SCS.ready) SCS.ready.then(paint).catch(function () {});
+    return a;
+  };
+
   /** মোবাইলে টপবার থেকে লুকানো অ্যাপের বাটনগুলো (⚙ মেনুর "আরও" অংশের জন্য) */
   function mobileMore() {
     if (window.innerWidth > 640) return [];
     var out = [], seen = {};
     document.querySelectorAll('.scs-hslot > *, .scs-hflat > .scs-hrow > *, .scs-hflat.scs-hrow > *').forEach(function (el) {
-      if (el.matches('[data-scs-home],[data-scs-gear]') || (el.parentNode.classList.contains('scs-hrow') && el === el.parentNode.firstElementChild)) return;
+      if (el.matches('[data-scs-home],[data-scs-gear],[data-scs-acc]') || (el.parentNode.classList.contains('scs-hrow') && el === el.parentNode.firstElementChild)) return;
       var cands = el.matches('button,a,[data-a],[onclick]') ? [el] : [].slice.call(el.querySelectorAll('button,a,[data-a],[onclick]'));
       cands.forEach(function (b) {
-        if (b.closest('[data-scs-home],[data-scs-gear]')) return;
+        if (b.closest('[data-scs-home],[data-scs-gear],[data-scs-acc]')) return;
         if (b.style.getPropertyValue('display') === 'none' || (el !== b && el.style.getPropertyValue('display') === 'none')) return;   // আগেই ⚙ মেনুতে নেওয়া বাটন
         var lbl = String(b.getAttribute('title') || b.getAttribute('aria-label') || b.textContent || '').replace(/\s+/g, ' ').trim();
         if (!lbl || lbl.length > 40) return;
@@ -951,7 +1018,7 @@
         if (++tries > 40 && !fab) {   // হেডার না পেলে ভাসমান বাটন
           fab = document.createElement('div'); fab.className = 'scs-ui scs-fab';
           gear = SCS.makeGear({ appKey: appKey, appName: appInfo.name, role: role, onAdmin: opts.onAdmin });
-          fab.appendChild(SCS.makeHome(false)); fab.appendChild(gear); document.body.appendChild(fab);
+          fab.appendChild(SCS.makeAccount(false)); fab.appendChild(SCS.makeHome(false)); fab.appendChild(gear); document.body.appendChild(fab);
         }
         return;
       }
@@ -967,11 +1034,12 @@
         var row = slot.parentElement, kids = [].slice.call(row.children), at = -1;
         kids.forEach(function (c, i) { if (!c.querySelector('button,a,input') && !/^(BUTTON|A)$/.test(c.tagName) && parseFloat(getComputedStyle(c).flexGrow) > 0) at = i; });
         var before = at >= 0 ? kids[at + 1] : kids.filter(function (c, i) { return i > 0 && /^(BUTTON|A)$/.test(c.tagName); })[0] || slot;
-        row.insertBefore(gear, before); row.insertBefore(home, gear);
+        row.insertBefore(gear, before); row.insertBefore(home, gear); row.insertBefore(SCS.makeAccount(!!opts.darkGear), home);
         h.classList.add('scs-hdr', 'scs-hflat'); row.classList.add('scs-hrow');
       } else {
         slot.insertBefore(gear, slot.firstChild);
         slot.insertBefore(home, gear);
+        slot.insertBefore(SCS.makeAccount(!!opts.darkGear), home);
         // সব অ্যাপের টপ বার একই রকম সরু, মোবাইলে এক লাইনে (CSS: .scs-hdr / .scs-hrow / .scs-hslot)
         h.classList.add('scs-hdr'); slot.classList.add('scs-hslot');
         if (slot.parentElement && slot.parentElement !== h.parentElement) slot.parentElement.classList.add('scs-hrow');
@@ -1273,7 +1341,12 @@
   SCS.portalHeader = function (me, slot) {
     SCS.applyLogo();
     if (!me || !slot) return;
-    if (me.active && !slot.querySelector('[data-scs-activity]')) slot.appendChild(SCS.makeActivityBtn(''));
+    // উপরে: অ্যাকাউন্ট (প্রোফাইল ছবি) · হোম (হোম পেজে নয়) · ⚙ — অ্যাক্টিভিটি লগ ⚙ মেনুর ভেতরে
+    var onHome = /\/(index\.html)?$/.test(location.pathname);
+    // পুরনো "🏠 Home" লেখা বাটন বাদ — এখন উপরে হোমের আইকন
+    [].forEach.call(slot.querySelectorAll('a.chip'), function (c) { if (/^(\.\/|\/|index\.html)?$/.test(c.getAttribute('href') || '') || /🏠/.test(c.textContent)) c.remove(); });
+    if (!slot.querySelector('[data-scs-acc]')) slot.appendChild(SCS.makeAccount(false));
+    if (!onHome && !slot.querySelector('[data-scs-home]')) slot.appendChild(SCS.makeHome(false));
     // সাইটের ঠিকানা ডাটাবেসে (সার্ভার থেকে পুশ নোটিফিকেশন / রিমাইন্ডারের জন্য)
     var siteNow = SCS.siteUrl().replace(/\/$/, '');
     var savedKey = siteNow + '|' + SCS.apiUrl();   // সার্ভার ফাংশনের ঠিকানা বদলালেও আবার সেভ হয়

@@ -64,23 +64,34 @@
     var keys = [], seen = {};
     Object.keys(o).concat(Object.keys(n)).forEach(function (k) { if (!seen[k]) { seen[k] = 1; keys.push(k); } });
     var rows = keys.filter(function (k) {
+      if (NOISE.test(k.split('.').pop()) || NOISE.test(k)) return false;   // আইডি, সময়, ভেতরের কোড — দেখানোর দরকার নেই
       if (action === 'Edit') return (o[k] === undefined ? '' : o[k]) !== (n[k] === undefined ? '' : n[k]);
       return action === 'Delete' ? (o[k] !== undefined && o[k] !== '') : (n[k] !== undefined && n[k] !== '');
     });
     if (!rows.length) return '';
-    var head = action === 'Add' ? '<tr><th>Field</th><th>নতুন মান (Added)</th></tr>'
-      : action === 'Delete' ? '<tr><th>Field</th><th>মুছে ফেলা মান (Deleted)</th></tr>'
-      : '<tr><th>Field</th><th>আগে (Before)</th><th>পরে (After)</th></tr>';
+    var bn = (window.SCS && SCS.lang === 'bn');
+    var L = function (en, b) { return bn ? b : en; };
+    var head = action === 'Add' ? '<tr><th>' + L('Item', 'ঘর') + '</th><th>' + L('Added', 'যা যোগ হয়েছে') + '</th></tr>'
+      : action === 'Delete' ? '<tr><th>' + L('Item', 'ঘর') + '</th><th>' + L('Removed', 'যা মুছে গেছে') + '</th></tr>'
+      : '<tr><th>' + L('What changed', 'কী বদলেছে') + '</th><th>' + L('Before', 'আগে ছিল') + '</th><th></th><th>' + L('Now', 'এখন') + '</th></tr>';
     var body = rows.map(function (k, i) {
       var cls = i >= SHOW_FIRST ? ' class="x hidden"' : '';
-      var ov = o[k] === undefined ? '' : o[k], nv = n[k] === undefined ? '' : n[k];
-      if (action === 'Add') return '<tr' + cls + '><td class="k">' + esc(k) + '</td><td class="n">' + esc(nv) + '</td></tr>';
-      if (action === 'Delete') return '<tr' + cls + '><td class="k">' + esc(k) + '</td><td class="o">' + esc(ov) + '</td></tr>';
-      return '<tr' + cls + '><td class="k">' + esc(k) + '</td><td class="o' + (ov === '' ? ' e' : '') + '">' + (ov === '' ? '—' : esc(ov)) + '</td><td class="n' + (nv === '' ? ' e' : '') + '">' + (nv === '' ? '—' : esc(nv)) + '</td></tr>';
+      var ov = o[k] === undefined ? '' : o[k], nv = n[k] === undefined ? '' : n[k], kn = esc(nice(k));
+      if (action === 'Add') return '<tr' + cls + '><td class="k">' + kn + '</td><td class="n">' + esc(nv) + '</td></tr>';
+      if (action === 'Delete') return '<tr' + cls + '><td class="k">' + kn + '</td><td class="o">' + esc(ov) + '</td></tr>';
+      return '<tr' + cls + '><td class="k">' + kn + '</td><td class="o' + (ov === '' ? ' e' : '') + '">' + (ov === '' ? L('(empty)', '(খালি)') : esc(ov)) + '</td><td class="ar">→</td><td class="n' + (nv === '' ? ' e' : '') + '">' + (nv === '' ? L('(empty)', '(খালি)') : esc(nv)) + '</td></tr>';
     }).join('');
-    var btn = rows.length > SHOW_FIRST ? '<button type="button" class="btn g s" data-diff-all style="margin-top:8px">সব দেখুন (' + rows.length + ' টি ফিল্ড)</button>' : '';
+    var btn = rows.length > SHOW_FIRST ? '<button type="button" class="btn g s" data-diff-all style="margin-top:8px">' + L('Show all (', 'সব দেখুন (') + rows.length + ')</button>' : '';
     return '<div><table class="diff">' + head + body + '</table>' + btn + '</div>';
   }
+  /* ঘরের নাম মানুষের মতো: clientName -> Client Name, DB_Records -> Records */
+  var NOISE = /^(id|_?id|uid|uuid|row|rowid|__.*|created_?at|updated_?at|createdat|updatedat|created at|updated at|created by|updated by|createdby|updatedby|version|rev|seq|sl|serial no|source \(auto\)|src|hash|token|chunk|sid|ts|timestamp|last ?modified|modified ?at)$/i;
+  function nice(k) {
+    return String(k).split('.').map(function (p) {
+      p = p.replace(/^DB_/, '').replace(/\[#?([^\]]+)\]/g, ' $1').replace(/[_-]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').trim();
+      return p.charAt(0).toUpperCase() + p.slice(1);
+    }).join(' › ');
+  }
 
-  window.ActivityDiff = { html: html, flatten: flatten };
+  window.ActivityDiff = { html: html, flatten: flatten, nice: nice };
 })();

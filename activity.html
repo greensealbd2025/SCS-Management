@@ -29,6 +29,7 @@
     <select id="fAct" class="in-f" style="flex:none;min-width:120px">
       <option value="" data-i="All actions|সব কাজ"></option><option value="Add" data-i="Add (new)|Add (নতুন)"></option><option value="Edit" data-i="Edit|Edit (এডিট)"></option><option value="Delete" data-i="Delete|Delete (ডিলিট)"></option><option value="Restore" data-i="Restore|ফেরানো"></option>
     </select>
+    <button class="btn g s" type="button" id="fDelBtn" style="flex:none" data-i="🗑 Deleted items (restore)|🗑 মুছে ফেলা জিনিস (ফেরান)"></button>
     <select id="fEnt" class="in-f" style="flex:none;min-width:140px"></select>
     <input id="fFrom" type="date" class="in-f" style="flex:none" title="From" />
     <input id="fTo" type="date" class="in-f" style="flex:none" title="To" />
@@ -61,6 +62,7 @@
   var params = new URLSearchParams(location.search);
   var EMBED = params.get('embed') === '1';
   if (EMBED) document.body.classList.add('embed');
+  var ADMINV = params.get('admin') === '1';   // Admin Console এর ভেতরে: লগ মোছা আর পুরনো লগের সেটিং এখানেই
   var st = { page: 0, items: [], done: false, users: {}, me: null, timer: null };
   var ENTS = {
     'chemical-order': ['Order', 'Product', 'Seller', 'Settings'],
@@ -129,12 +131,17 @@
     $('list').innerHTML = st.items.map(function (h) {
       var ref = h.record_ref || '';
       if (h.app_key === 'core' && st.users[ref]) ref = st.users[ref];
+      // সহজ বাক্য: "সৌরভ অর্ডার 202611-01 বদলেছেন · Chemical Order"
+      var who = h.actor_name || T('System', 'সিস্টেম'), what = ActivityDiff.nice(h.entity || String(h.table_name || '').replace(/^sheet:/, ''));
+      var verb = { Add: T('added', 'নতুন যোগ করেছেন'), Edit: T('edited', 'বদলেছেন'), Delete: T('deleted', 'মুছে ফেলেছেন'), Restore: T('restored', 'ফিরিয়ে এনেছেন') }[h.action] || h.action;
+      var say = SCS.lang === 'bn'
+        ? '<b>' + esc(who) + '</b> ' + esc(what) + (ref ? ' <b>' + esc(ref) + '</b>' : '') + ' <b class="v">' + esc(verb) + '</b>'
+        : '<b>' + esc(who) + '</b> <b class="v">' + esc(verb) + '</b> ' + esc(what) + (ref ? ' <b>' + esc(ref) + '</b>' : '');
       return '<div class="ev" data-id="' + h.id + '"><div class="hd"><span class="act ' + esc(h.action) + '">' + esc(ACT_TXT[h.action] || h.action) + '</span>' +
-        '<div class="grow"><b>' + esc(h.entity || h.table_name) + '</b> · <b style="color:var(--brand)">' + esc(ref) + '</b>' +
-        ($('fApp').value ? '' : ' <span class="badge">' + esc(APPNAME[h.app_key] || h.app_key) + '</span>') +
-        '<div class="who">🕘 ' + esc(SCS.fmt(h.at, 'd MMM yyyy, HH:mm:ss')) + ' · 👤 <b>' + esc(h.actor_name || 'System') + '</b>' + (h.actor_email ? ' (' + esc(h.actor_email) + ')' : '') + '</div></div>' +
+        '<div class="grow"><div class="say">' + say + ($('fApp').value ? '' : '<span class="app">' + esc(APPNAME[h.app_key] || h.app_key) + '</span>') + '</div>' +
+        '<div class="mini">🕘 ' + esc(SCS.fmt(h.at, 'd MMM yyyy, HH:mm')) + (h.actor_email && SCS.realEmail(h.actor_email) ? ' · ' + esc(h.actor_email) : '') + '</div></div>' +
         undoBtn(h) +
-        (st.me && st.me.isSuper && !EMBED ? '<button type="button" class="del" data-del="' + h.id + '" title="' + T('Delete this log entry (Super Admin)', 'এই লগ মুছুন (Super Admin)') + '">🗑</button>' : '') + '</div>' +
+        (st.me && st.me.isSuper && (!EMBED || ADMINV) ? '<button type="button" class="del" data-del="' + h.id + '" title="' + T('Delete this log entry (Super Admin)', 'এই লগ মুছুন (Super Admin)') + '">🗑</button>' : '') + '</div>' +
         ActivityDiff.html(h.old_data, h.new_data, h.action, { users: st.users }) + '</div>';
     }).join('');
   }
@@ -147,6 +154,7 @@
   });
   $('fQ').addEventListener('input', function () { clearTimeout(st.timer); st.timer = setTimeout(reload, 350); });
   $('moreBtn').addEventListener('click', more);
+  $('fDelBtn').addEventListener('click', function () { $('fAct').value = $('fAct').value === 'Delete' ? '' : 'Delete'; reload(); });
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-diff-all]');
     if (b) { b.parentElement.querySelectorAll('tr.x').forEach(function (r) { r.classList.remove('hidden'); }); b.remove(); }
@@ -182,7 +190,7 @@
     me.apps.forEach(function (a) { APPNAME[a.key] = a.name; });
     APPNAME.core = T('Users & system', 'ইউজার ও সিস্টেম');
     fill(me);
-    if (me.isSuper && !EMBED) {
+    if (me.isSuper && (!EMBED || ADMINV)) {
       $('retBox').classList.remove('hidden');
       SCS.q(sb.from('sys_settings').select('value').eq('key', 'audit_retention').maybeSingle()).then(function (r) {
         var c = (r && r.value) || {}; $('retOn').checked = !!c.on; $('retDays').value = c.days || 180;

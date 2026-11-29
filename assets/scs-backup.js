@@ -178,7 +178,7 @@
     }).then(function () {
       return rpc('scs_backup_info', { p_scope: scope }).then(function (i) {
         var keep = Number(i && i.cfg && i.cfg.keep) || 0;
-        if (keep > 0) return drivePost(cfg, { op: 'keep', folderId: cfg.folderId, sub: res.sub, prefix: 'SCS-' + (scope === '*' ? 'ALL' : scope) + '-', keep: keep }).catch(function () {});
+        if (keep > 0) return drivePost(cfg, { op: 'keep', folderId: cfg.folderId, sub: res.sub, prefix: 'SCS-' + (scope === '*' ? 'ALL-2' : scope + '-2'), keep: keep   /* ALL-2… = পুরো ফাইল (অ্যাপভিত্তিক অটো ফাইল SCS-ALL-<অ্যাপ>-… গোনায় আসে না) */ }).catch(function () {});
       }).catch(function () {});
     }).then(function () {
       return rpc('scs_backup_mark', { p_scope: scope, p_kind: 'manual', p_file: res.file, p_size: res.size });
@@ -475,7 +475,7 @@
     css();
     var P = { tab: 'backup', info: null, busy: '', msg: null, file: null, ix: null, sel: null, mode: 'full', rs: { step: 1 }, timer: null };
     var isAll = scope === '*';
-    var title = isAll ? T('All apps & system', 'সব অ্যাপ ও সিস্টেম') : appName(scope);
+    var title = isAll ? T('Master Backup — all 12 apps & system', 'মাস্টার ব্যাকআপ — সব (১২টা) অ্যাপ ও সিস্টেম') : appName(scope);
     root.classList.add('scs-bk');
 
     function load() {
@@ -488,7 +488,7 @@
 
     function render() {
       var i = P.info, h = '<div class="wrap">';
-      h += '<div class="hero"><div class="ic">💾</div><div><b>' + T('Backup · Restore · Reset', 'ব্যাকআপ · রিস্টোর · রিসেট') + '</b><small>' + esc(title) + '</small></div></div>';
+      h += '<div class="hero"><div class="ic">💾</div><div><b>' + (isAll ? T('Master Backup · Restore · Reset', 'মাস্টার ব্যাকআপ · রিস্টোর · রিসেট') : T('Backup · Restore · Reset', 'ব্যাকআপ · রিস্টোর · রিসেট')) + '</b><small>' + esc(title) + '</small></div></div>';
       h += '<div class="tabs">' + [['backup', '☁️ ' + T('Backup', 'ব্যাকআপ')], ['restore', '♻️ ' + T('Restore', 'রিস্টোর')], ['reset', '🧹 ' + T('Reset', 'রিসেট')]].map(function (t) {
         return '<button type="button" data-tab="' + t[0] + '" class="' + (P.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>';
       }).join('') + '</div>';
@@ -519,7 +519,8 @@
         '<select class="in" id="bkU">' + [['m', T('minutes', 'মিনিট')], ['h', T('hours', 'ঘণ্টা')], ['d', T('days', 'দিন')]].map(function (u) { return '<option value="' + u[0] + '"' + ((c.unit || 'd') === u[0] ? ' selected' : '') + '>' + u[1] + '</option>'; }).join('') + '</select>' +
         '<span class="mut">(' + T('minimum 5 minutes', 'কমপক্ষে ৫ মিনিট') + ')</span></div>' +
         '<label class="sw" style="margin-top:6px"><input type="checkbox" id="bkSkip"' + (c.skip !== false ? ' checked' : '') + '><span><b>' + T('Skip when nothing changed', 'কোনো পরিবর্তন না থাকলে ব্যাকআপ নেবে না') + '</b><br><span class="mut">' + T('Untick to back up every time, even without changes.', 'টিক তুলে দিলে পরিবর্তন না থাকলেও প্রতিবার ব্যাকআপ হবে।') + '</span></span></label>' +
-        '<div class="row"><span>' + T('Keep the last', 'শেষের') + '</span><input class="in" id="bkKeep" type="number" min="0" style="width:84px" value="' + esc(c.keep != null ? c.keep : 30) + '"><span>' + T('backups in Drive (0 = keep all)', 'টা ব্যাকআপ Drive এ রাখবে (0 = সব রাখবে)') + '</span></div>' +
+        '<div class="row"><span>' + T('Keep the last', 'শেষের') + '</span><input class="in" id="bkKeep" type="number" min="0" style="width:84px" value="' + esc(c.keep != null ? c.keep : 30) + '"><span>' + T('backups in Drive (0 = keep all)', 'বারের ব্যাকআপ Drive এ রাখবে (0 = সব রাখবে)') + '</span></div>' +
+          '<p class="mut" style="margin:2px 0 0">' + (isAll ? T('Counted per app: each backup run makes one file for each app (12 apps = 12 files) plus one System file. 30 = the last 30 backups of every app (30 × 13 files). Older files go to the Drive trash.', 'প্রতিটা অ্যাপের জন্য আলাদা করে গোনা হয়: প্রতিবার ব্যাকআপে প্রতিটা অ্যাপের একটা করে ফাইল হয় (১২টা অ্যাপ = ১২টা ফাইল) আর একটা System ফাইল। ৩০ দিলে প্রতিটা অ্যাপের শেষ ৩০ বারের ব্যাকআপ থাকবে (৩০ × ১৩টা ফাইল)। পুরনোগুলো Drive এর ট্র্যাশে যায়।') : T('= the last N backup files of this app. Older ones go to the Drive trash.', '= এই অ্যাপের শেষ এতগুলো ব্যাকআপ ফাইল থাকবে। পুরনোগুলো Drive এর ট্র্যাশে যায়।')) + '</p>' +
         '<div class="row"><button class="btn p" type="button" data-do="save">💾 ' + T('Save', 'সেভ করুন') + '</button></div>';
       var st = [];
       if (c.last_ok) st.push('<span class="pill ok">✓ ' + T('Last: ', 'শেষ: ') + esc(when(c.last_ok)) + '</span>');

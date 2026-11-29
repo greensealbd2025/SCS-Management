@@ -73,7 +73,7 @@
                      : '<input class="in-f" id="pPhone" inputmode="tel" placeholder="01XXXXXXXXX" value="" />') + '</div>' +
         '</div>' +
         '<div class="row2">' +
-          '<div class="field"><label class="l">' + T('Email', 'ইমেইল') + '</label><input class="in-f" readonly value="' + esc(me.email) + '" />' + reqLine('email') + '</div>' +
+          '<div class="field"><label class="l">' + T('Email', 'ইমেইল') + '</label><input class="in-f" readonly value="' + esc(me.email) + '" placeholder="' + T('No email yet (mobile-only account)', 'এখনো ইমেইল নেই (শুধু মোবাইলের অ্যাকাউন্ট)') + '" />' + (me.email ? reqLine('email') : '<button type="button" class="link" data-reqchange="email" style="font-size:12.5px;margin-top:4px">➕ ' + T('Add an email', 'ইমেইল যোগ করুন') + '</button>') + '</div>' +
           '<div class="field"><label class="l">' + T('Employee ID', 'এমপ্লয়ি আইডি') + '</label><input class="in-f" id="pEmp" readonly value="' + esc(p.employee_id || '') + '" placeholder="' + T('Set by the admin', 'অ্যাডমিন দেবেন') + '" />' +
             '<div class="small" style="margin-top:4px">' + T('Only the Super Admin can set or change the Employee ID.', 'Employee ID শুধু Super Admin দিতে বা বদলাতে পারেন।') + '</div></div>' +
         '</div>' +
@@ -298,7 +298,7 @@
     if (!forced && !cur) { toast(T('Enter your current password', 'বর্তমান পাসওয়ার্ড দিন')); return; }
     $('savePass').disabled = true;
     // আগে বর্তমান পাসওয়ার্ড যাচাই (অন্য কেউ খোলা ফোন থেকে পাসওয়ার্ড বদলাতে পারবে না)
-    var check = forced ? Promise.resolve({}) : sb.auth.signInWithPassword({ email: st.me.email, password: cur });
+    var check = forced ? Promise.resolve({}) : sb.auth.signInWithPassword({ email: st.me.authEmail || st.me.email, password: cur });
     check.then(function (r0) {
       if (r0 && r0.error) throw new Error(T('The current password is wrong.', 'বর্তমান পাসওয়ার্ড ভুল।'));
       return sb.auth.updateUser({ password: a });

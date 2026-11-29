@@ -295,8 +295,8 @@ function nav() {
   for (var y = 2022; y <= 2035; y++) yopts += '<option value="' + y + '"' + (S.year === y ? ' selected' : '') + ' class="bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100">' + y + '</option>';
   var ed = '<button type="button" data-a="editmode" title="Edit Mode" class="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold cursor-pointer active:scale-95 transition-all border ' + (S.edit ? 'bg-amber-500 text-white border-amber-600 shadow-xs' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-amber-50') + '">' + ic(S.edit ? 'edit' : 'lock', 'w-3 h-3') + '<span><span class="hidden sm:inline">' + L('Edit Mode', 'এডিট মোড') + ': </span>' + (S.edit ? 'ON' : 'OFF') + '</span></button>';
   var sub = '';
-  if ((v === 'projects' && S.st !== 'onetime') || (v === 'project' && (proj(S.pid) || {}).type !== 'onetime')) {
-    var cnt = function (k) { return D.projects.filter(function (p) { return k === 'onetime' ? p.type === 'onetime' : p.type !== 'onetime' && (k === 'all' || p.status === k); }).length; };
+  if (v === 'projects' || v === 'project') {
+    var cnt = function (k) { return D.projects.filter(function (p) { return k === 'all' || p.status === k; }).length; };
     var chips = [['all', 'All Projects', 'অল প্রজেক্ট'], ['running', 'Running', 'রানিং'], ['completed', 'Completed', 'কমপ্লিটেড'], ['hold', 'On Hold', 'স্থগিত']].map(function (c) {
       return '<button type="button" data-a="st" data-v="' + c[0] + '" class="px-2 py-0.5 rounded-lg text-[11px] font-semibold whitespace-nowrap cursor-pointer active:scale-95 transition-all ' + (S.st === c[0] && v === 'projects' ? 'bg-pink-600 text-white shadow-xs' : 'text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700') + '">' + L(c[1], c[2]) + ' (' + cnt(c[0]) + ')</button>';
     }).join('');
@@ -305,8 +305,7 @@ function nav() {
   }
   return '<div class="no-print"><nav class="no-print w-full bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 transition-colors shadow-xs"><div class="w-full px-2 sm:px-3 lg:px-4"><div class="flex flex-row flex-wrap items-center justify-between gap-1.5 py-1"><div class="flex items-center flex-wrap gap-1.5">' +
     '<button type="button" data-a="nav" data-v="dash" class="' + (v === 'dash' ? NAV_ON : NAV_OFF) + '">' + ic('dash', 'w-3.5 h-3.5') + '<span>' + L('Dashboard', 'ড্যাশবোর্ড') + '</span></button>' +
-    '<button type="button" data-a="st" data-v="' + (S.st === 'onetime' ? 'all' : S.st) + '" class="' + ((v === 'projects' && S.st !== 'onetime') || (v === 'project' && !(proj(S.pid) || {}).type) || (v === 'project' && (proj(S.pid) || {}).type !== 'onetime') ? NAV_ON : NAV_OFF) + '">' + ic('folder', 'w-3.5 h-3.5') + '<span>' + L('Projects', 'প্রজেক্টস') + '</span></button>' +
-    '<button type="button" data-a="st" data-v="onetime" class="' + ((v === 'projects' && S.st === 'onetime') || (v === 'project' && (proj(S.pid) || {}).type === 'onetime') ? NAV_ON : NAV_OFF) + '">' + ic('bill', 'w-3.5 h-3.5') + '<span>' + L('One-time Projects', 'ওয়ান টাইম প্রজেক্ট') + '</span></button>' +
+    '<button type="button" data-a="nav" data-v="projects" class="' + (v === 'projects' || v === 'project' ? NAV_ON : NAV_OFF) + '">' + ic('folder', 'w-3.5 h-3.5') + '<span>' + L('Projects', 'প্রজেক্টস') + '</span></button>' +
     '<button type="button" data-a="nav" data-v="due" class="' + (v === 'due' ? NAV_ON : NAV_OFF) + '">' + ic('alert', 'w-3.5 h-3.5') + '<span>' + L('Project Due List', 'প্রজেক্ট ডিউ লিস্ট') + '</span></button>' +
     '<button type="button" data-a="nav" data-v="admin" class="' + (v === 'admin' ? NAV_DK : NAV_OFF) + '">' + ic('shield', 'w-3.5 h-3.5') + '<span>Admin</span></button></div>' +
     '<div class="flex items-center gap-1.5">' + ed + '<div class="flex items-center gap-0.5 p-0.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xs">' + [['life', 'Lifetime', 'লাইফটাইম'], ['month', 'Monthly', 'মাসিক']].map(function (x) { return '<button type="button" data-a="gper" data-v="' + x[0] + '" class="px-1.5 py-0.5 rounded-md text-[11px] font-bold cursor-pointer active:scale-95 ' + (S.gper === x[0] ? 'bg-pink-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700') + '">' + L(x[1], x[2]) + '</button>'; }).join('') + '</div><div class="' + (S.gper === 'life' ? 'pj-dim ' : '') + 'flex items-center gap-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 rounded-lg shadow-xs"><button type="button" data-a="mprev" class="p-0.5 hover:bg-slate-100 dark:hover:bg-slate-700 rounded text-slate-600 dark:text-slate-300">' + ic('cl', 'w-3.5 h-3.5') + '</button>' +
@@ -413,27 +412,9 @@ function renameCompany(old, nw) {
   if (S.co === old) S.co = nw; S.logCache = null; render();
   track(srv('saveRecords', 'projects', JSON.stringify(list), S.role)).then(function () { keys.forEach(function (k) { delete outbox[k]; }); toast(L('Company renamed in ', 'কোম্পানির নাম বদলানো হয়েছে: ') + list.length + L(' project(s)', 'টি প্রজেক্টে')); }).catch(function (e) { keys.forEach(function (k) { delete outbox[k]; }); toast(e.message, 'error'); load(true); });
 }
-function scsTypeBadge(p) { return p.type === 'onetime' ? '<span class="text-[10px] px-1.5 py-0.5 rounded-full font-bold bg-amber-100 text-amber-800 border border-amber-300 whitespace-nowrap">' + L('One-time', 'ওয়ান টাইম') + '</span>' : '<span class="text-[10px] px-1.5 py-0.5 rounded-full font-bold bg-blue-100 text-blue-800 border border-blue-300 whitespace-nowrap">' + L('Main Project', 'মূল প্রজেক্ট') + '</span>'; }
-/* v16: ওয়ান টাইম প্রজেক্ট — ছোট কাজ: সিরিয়াল, তারিখ, নাম, কাজের ধরন, বিল, পাওয়া, কবে পাওয়া, বাকি */
-function scsOneTimeView() {
-  var q = S.q.toLowerCase();
-  var list = D.projects.filter(function (p) { return p.type === 'onetime' && (!q || (p.name + ' ' + (p.work || '') + ' ' + (p.client || '')).toLowerCase().indexOf(q) >= 0); });
-  list.sort(function (a, b) { var x = a.start || a.createdAt || '', y = b.start || b.createdAt || ''; return x < y ? 1 : x > y ? -1 : 0; });
-  var T = { bill: 0, recv: 0, due: 0 };
-  var rows = list.map(function (p, i) {
-    var s = pStats(p.id), last = ''; D.bills.forEach(function (b) { if (b.pid === p.id && b.kind === 'payment' && b.date > last) last = b.date; });
-    T.bill += s.bill; T.recv += s.recv; T.due += s.due;
-    return '<tr class="hover:bg-pink-50 dark:hover:bg-slate-800 cursor-pointer" data-a="openp" data-id="' + p.id + '"><td class="' + TD + ' text-center">' + (i + 1) + '</td><td class="' + TD + ' text-center whitespace-nowrap">' + esc(p.start || String(p.createdAt || '').slice(0, 10)) + '</td><td class="' + TD + ' font-bold text-pink-700 dark:text-pink-300">' + esc(p.name) + '</td><td class="' + TD + '">' + esc(p.work || '') + '</td><td class="' + TDN + '">' + fmt(s.bill) + '</td><td class="' + TDN + ' text-emerald-700 dark:text-emerald-400">' + fmt(s.recv) + '</td><td class="' + TD + ' text-center whitespace-nowrap">' + esc(last || '—') + '</td><td class="' + TDN + ' text-rose-600 font-bold">' + fmt(s.due) + '</td></tr>';
-  }).join('') || '<tr><td colspan="8" class="' + TD + ' text-center text-slate-400 py-6">' + L('No one-time project yet. Add one with “+ Project” and choose “One-time Project”.', 'এখনো কোনো ওয়ান টাইম প্রজেক্ট নেই। “+ প্রজেক্ট” দিয়ে যোগ করে ধরন “ওয়ান টাইম প্রজেক্ট” বাছুন।') + '</td></tr>';
-  var th = function (h, c) { return '<th class="' + TH + ' ' + (c || 'text-center') + '">' + h + '</th>'; };
-  return '<div class="space-y-2"><div class="flex items-center justify-between gap-2 flex-wrap"><div><div class="text-sm font-black">' + L('One-time Projects', 'ওয়ান টাইম প্রজেক্ট') + ' <span class="text-slate-400 font-semibold">(' + list.length + ')</span></div><div class="text-[11px] text-slate-500">' + L('Small one-off jobs: bill, collection and due. Collections also go to SCS Collection → One-time Project Collection.', 'ছোট এককালীন কাজ: বিল, কালেকশন আর বাকি। কালেকশন SCS Collection → ওয়ান টাইম প্রজেক্ট কালেকশনেও যায়।') + '</div></div><button type="button" data-a="addp" class="px-3 py-1.5 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold cursor-pointer active:scale-95">+ ' + L('One-time Project', 'ওয়ান টাইম প্রজেক্ট') + '</button></div>' +
-    '<div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl p-2 shadow-xs overflow-x-auto"><table class="w-full border-collapse text-xs font-sans print-table"><thead><tr class="bg-slate-800 text-white">' + th('SL') + th(L('Date', 'তারিখ')) + th(L('Project / Name', 'প্রজেক্ট / নাম'), 'text-left') + th(L('Work type', 'কাজের ধরন'), 'text-left') + th(L('Bill', 'বিল')) + th(L('Received', 'পাওয়া')) + th(L('Received on', 'কবে পাওয়া')) + th(L('Due', 'বাকি')) + '</tr></thead><tbody>' + rows + '</tbody>' +
-    '<tfoot><tr class="bg-slate-100 dark:bg-slate-800 font-black border-t-2 border-slate-800"><td colspan="4" class="' + TD + ' text-center uppercase">' + L('Total', 'মোট') + '</td><td class="' + TDN + '">' + fmt(T.bill) + '</td><td class="' + TDN + ' text-emerald-700">' + fmt(T.recv) + '</td><td class="' + TD + '"></td><td class="' + TDN + ' text-rose-600">' + fmt(T.due) + '</td></tr></tfoot></table></div></div>';
-}
 function projectsView() {
-  if (S.st === 'onetime') return scsOneTimeView();
   var q = S.q.toLowerCase(), ord = { running: 0, hold: 1, completed: 2 };
-  var list = D.projects.filter(function (p) { return p.type !== 'onetime' && (S.st === 'all' || p.status === S.st) && (!q || (p.name + ' ' + (p.client || '') + ' ' + (p.location || '')).toLowerCase().indexOf(q) >= 0); }); list = sortP(list);
+  var list = D.projects.filter(function (p) { return (S.st === 'all' || p.status === S.st) && (!q || (p.name + ' ' + (p.client || '') + ' ' + (p.location || '')).toLowerCase().indexOf(q) >= 0); }); list = sortP(list);
   var gm = gMatch(), A = sumAll(list, gm), body, none = '<div class="text-center text-slate-400 text-xs py-8">' + L('No projects here.', 'এখানে কোনো প্রজেক্ট নেই।') + '</div>';
   if (S.vm === 'folder') {
     body = folderBody(list, gm, q);
@@ -584,8 +565,8 @@ function subTabs(key, list) {
   return '<div class="flex items-center gap-1 flex-wrap p-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 mb-3">' + list.map(function (t) { return '<button type="button" data-a="' + key + '" data-v="' + t[0] + '" class="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer active:scale-95 transition-all ' + (S[key] === t[0] ? 'bg-slate-900 text-white dark:bg-pink-600' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800') + '">' + ic(t[3], 'w-3 h-3') + '<span>' + L(t[1], t[2]) + '</span></button>'; }).join('') + '</div>';
 }
 function adminView() {
-  if (['logo', 'print', 'billset', 'data', 'sec'].indexOf(S.atab) < 0) S.atab = 'sec';
-  var tabs = [['logo', 'Logo Setup', 'লোগো সেটআপ', 'dash'], ['print', 'Print & Signature', 'প্রিন্ট ও সিগনেচার', 'print'], ['billset', 'Bill & Measurement', 'বিল ও মেজারমেন্ট', 'bill'], ['data', 'Backup, Restore & Reset', 'ব্যাকআপ, রিস্টোর ও রিসেট', 'db'], ['sec', 'Security & Privacy', 'সিকিউরিটি ও প্রাইভেসি', 'shield']].map(function (t) { return '<button type="button" data-a="atab" data-v="' + t[0] + '" class="' + (S.atab === t[0] ? TAB_ON : TAB_OFF) + '">' + ic(t[3], 'w-3.5 h-3.5') + '<span>' + L(t[1], t[2]) + '</span></button>'; }).join('');
+  if (['logo', 'print', 'billset', 'data', 'sec', 'col'].indexOf(S.atab) < 0) S.atab = 'sec';
+  var tabs = [['logo', 'Logo Setup', 'লোগো সেটআপ', 'dash'], ['print', 'Print & Signature', 'প্রিন্ট ও সিগনেচার', 'print'], ['billset', 'Bill & Measurement', 'বিল ও মেজারমেন্ট', 'bill'], ['data', 'Backup, Restore & Reset', 'ব্যাকআপ, রিস্টোর ও রিসেট', 'db'], ['sec', 'Security & Privacy', 'সিকিউরিটি ও প্রাইভেসি', 'shield'], ['col', 'SCS Collection', 'SCS কালেকশন', 'bill']].map(function (t) { return '<button type="button" data-a="atab" data-v="' + t[0] + '" class="' + (S.atab === t[0] ? TAB_ON : TAB_OFF) + '">' + ic(t[3], 'w-3.5 h-3.5') + '<span>' + L(t[1], t[2]) + '</span></button>'; }).join('');
   var pw = function (id, ph) { return '<input id="' + id + '" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="' + ph + '" class="' + INP + ' font-mono">'; };
   var body = '';
   if (S.atab === 'sec') {
@@ -598,6 +579,8 @@ function adminView() {
     body = logoTab();
   } else if (S.atab === 'print') {
     body = sigTab();
+  } else if (S.atab === 'col') {
+    body = window.scsPjColTab ? window.scsPjColTab() : '';
   } else if (S.atab === 'billset') {
     body = billSetTab();
   } else {
@@ -1012,15 +995,14 @@ function dueView() {
     var p = x.p, ph = p.cphone ? bdFmt(p.cphone) : '', dd = daysSince(x.from, asof || '');
     return '<tr class="hover:bg-pink-50/60 dark:hover:bg-slate-800/60"><td class="' + C + '">' + (i + 1) + '</td>' +
       '<td class="' + CL + '"><button type="button" data-a="openp" data-id="' + p.id + '" class="text-left font-bold hover:text-pink-600 cursor-pointer">' + esc(p.name) + '</button>' + (p.client && p.client.toUpperCase() !== String(p.name).toUpperCase() ? '<div class="text-[10px] text-slate-500">' + esc(p.client) + '</div>' : '') + '</td>' +
-      '<td class="' + C + '">' + scsTypeBadge(p) + '</td>' +
       '<td class="' + C + '">' + (p.cperson ? esc(p.cperson) : '<button type="button" data-a="editp" data-id="' + p.id + '" class="no-print text-[10px] text-slate-400 hover:text-pink-600 cursor-pointer">+ ' + L('add', 'যোগ করুন') + '</button>') + '</td>' +
       '<td class="' + C + ' font-mono whitespace-nowrap">' + (ph ? '<a href="tel:' + bdPhone(p.cphone) + '" class="text-blue-700 dark:text-blue-400 hover:underline">' + esc(ph) + '</a>' : '—') + '</td>' +
       '<td class="' + C + ' whitespace-nowrap">' + (x.from ? '<div class="font-semibold">' + esc(x.from) + '</div><div class="text-[10px] ' + (dd > 90 ? 'text-rose-600 font-bold' : dd > 30 ? 'text-amber-600 font-semibold' : 'text-slate-500') + '">' + dd + L(' days', ' দিন') + '</div>' : '—') + '</td>' +
       '<td class="' + C + ' font-mono font-black text-orange-700 dark:text-orange-400 whitespace-nowrap">' + fmt(x.due) + '</td>' +
       (past ? '<td class="' + C + ' font-mono font-black whitespace-nowrap ' + (x.now > x.due ? 'text-rose-600' : 'text-emerald-700 dark:text-emerald-400') + '">' + fmt(x.now) + '</td>' : '') + '</tr>';
-  }).join('') || '<tr><td colspan="' + (past ? 8 : 7) + '" class="' + C + ' py-6 text-slate-400">' + L('No due 🎉', 'কোনো ডিউ নেই 🎉') + '</td></tr>';
-  var head = '<tr class="bg-slate-800 text-white font-bold">' + ['SL', L('Project / Company', 'প্রজেক্ট / কোম্পানি'), L('Project Type', 'প্রজেক্টের ধরন'), L('Contact Person', 'কন্টাক্ট পারসন'), L('Mobile', 'মোবাইল'), L('Due From', 'কবে থেকে ডিউ'), asof ? L('Due on ', 'ডিউ — ') + asof : L('Due Amount', 'ডিউ টাকা')].concat(past ? [L('Due Now', 'এখন ডিউ')] : []).map(function (h, i) { return '<th class="' + TH + (i === 1 ? ' text-left' : ' text-center') + '">' + h + '</th>'; }).join('') + '</tr>';
-  var foot = '<tr class="bg-slate-100 dark:bg-slate-800 font-black border-t-2 border-slate-800"><td colspan="6" class="' + TD + ' text-center uppercase">' + L('Total Due', 'মোট ডিউ') + '</td><td class="' + C + ' font-mono text-orange-700 dark:text-orange-400">' + fmt(T.due) + '</td>' + (past ? '<td class="' + C + ' font-mono">' + fmt(T.now) + '</td>' : '') + '</tr>' +
+  }).join('') || '<tr><td colspan="' + (past ? 7 : 6) + '" class="' + C + ' py-6 text-slate-400">' + L('No due 🎉', 'কোনো ডিউ নেই 🎉') + '</td></tr>';
+  var head = '<tr class="bg-slate-800 text-white font-bold">' + ['SL', L('Project / Company', 'প্রজেক্ট / কোম্পানি'), L('Contact Person', 'কন্টাক্ট পারসন'), L('Mobile', 'মোবাইল'), L('Due From', 'কবে থেকে ডিউ'), asof ? L('Due on ', 'ডিউ — ') + asof : L('Due Amount', 'ডিউ টাকা')].concat(past ? [L('Due Now', 'এখন ডিউ')] : []).map(function (h, i) { return '<th class="' + TH + (i === 1 ? ' text-left' : ' text-center') + '">' + h + '</th>'; }).join('') + '</tr>';
+  var foot = '<tr class="bg-slate-100 dark:bg-slate-800 font-black border-t-2 border-slate-800"><td colspan="5" class="' + TD + ' text-center uppercase">' + L('Total Due', 'মোট ডিউ') + '</td><td class="' + C + ' font-mono text-orange-700 dark:text-orange-400">' + fmt(T.due) + '</td>' + (past ? '<td class="' + C + ' font-mono">' + fmt(T.now) + '</td>' : '') + '</tr>' +
     '';
   var words = '<div class="mt-2 px-3 py-2 rounded-lg border-2 border-slate-800 dark:border-slate-600 text-xs leading-relaxed"><b>' + L('In Words: ', 'কথায়: ') + '</b><span class="italic font-semibold">' + wordsBD(T.due) + '</span>' + (past ? '<div class="text-slate-500 mt-0.5"><b>' + L('Due now in words: ', 'এখনকার ডিউ কথায়: ') + '</b>' + wordsBD(T.now) + '</div>' : '') + '</div>';
   var mb = function (k, lab) { return '<button type="button" data-a="duem" data-v="' + k + '" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ' + ((S.dueMode || 'now') === k ? 'bg-pink-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700') + '">' + lab + '</button>'; };
@@ -1048,7 +1030,6 @@ function projForm(p) {
     fld(L('Project Name *', 'প্রজেক্টের নাম *'), inp('name', p.name), 'col-span-2') + fld(L('Company (folder)', 'কোম্পানি (ফোল্ডার)'), inp('client', p.client, 'text', L('e.g. Rupayan', 'যেমন: রূপায়ণ'), 'list="dl-co" autocomplete="off"') + dlist('dl-co', xCompanies().filter(Boolean))) + fld(L('Location', 'লোকেশন'), inp('location', p.location)) +
     fld(L('Contact Person (optional)', 'কন্টাক্ট পারসন (ঐচ্ছিক)'), inp('cperson', p.cperson, 'text', L('e.g. Mr. Karim, PM', 'যেমন: করিম সাহেব, পিএম'))) + fld(L('Mobile (optional)', 'মোবাইল (ঐচ্ছিক)'), inp('cphone', p.cphone ? bdFmt(p.cphone) : '', 'tel', '01XXX-XXXXXX', 'inputmode="tel" autocomplete="tel"')) +
     fld(L('Start Date', 'শুরুর তারিখ'), inp('start', p.start, 'date')) + fld(L('End Date', 'শেষের তারিখ'), inp('end', p.end, 'date')) +
-    fld(L('Project type', 'প্রজেক্টের ধরন'), '<select name="ptype" class="' + INP + '">' + [['major', 'Main Project', 'মূল প্রজেক্ট'], ['onetime', 'One-time Project', 'ওয়ান টাইম প্রজেক্ট']].map(function (o) { var cur = p.type || (S.st === 'onetime' ? 'onetime' : 'major'); return '<option value="' + o[0] + '"' + (cur === o[0] ? ' selected' : '') + '>' + L(o[1], o[2]) + '</option>'; }).join('') + '</select>') + fld(L('Work type (what was done)', 'কাজের ধরন (কী কাজ)'), inp('work', p.work, 'text', L('e.g. Roof waterproofing', 'যেমন: ছাদের ওয়াটারপ্রুফিং'))) +
     fld(L('Status', 'স্ট্যাটাস'), '<select name="status" class="' + INP + '">' + [['running', 'Running', 'চলমান'], ['completed', 'Completed', 'সম্পন্ন'], ['hold', 'On Hold', 'স্থগিত']].map(function (o) { return '<option value="' + o[0] + '"' + (p.status === o[0] ? ' selected' : '') + '>' + L(o[1], o[2]) + '</option>'; }).join('') + '</select>') + fld(L('Contract / Work Order Value', 'কন্ট্রাক্ট / ওয়ার্ক অর্ডারের মূল্য'), numi('contract', p.contract)) +
     fld(L('Note', 'নোট'), '<textarea name="note" rows="2" class="' + INP + '">' + esc(p.note || '') + '</textarea>', 'col-span-2') +
     '<div class="col-span-2 flex justify-end gap-2 pt-1"><button type="button" data-a="mclose" class="' + BTN_S + '">' + L('Cancel', 'বাতিল') + '</button><button type="submit" class="' + BTN_P + '">' + ic('check', 'w-3.5 h-3.5') + '<span>' + L('Save', 'সংরক্ষণ') + '</span></button></div></form>');
@@ -1085,7 +1066,7 @@ function submitForm(form) {
     var nm = g('name').trim(); if (!nm) return toast(L('Project name is required', 'প্রজেক্টের নাম দিন'), 'error');
     var ph = String(g('cphone') || '').trim(), phn = ph ? bdPhone(ph) : '';
     if (ph && !phn) return toast(L('Mobile number is not valid — use Bangladeshi format 01XXXXXXXXX', 'মোবাইল নম্বর সঠিক নয় — 01XXXXXXXXX ফরম্যাটে দিন'), 'error');
-    var old = proj(id) || {}, o = { id: id || uid('p'), name: nm, client: g('client').trim(), location: g('location').trim(), cperson: String(g('cperson') || '').trim(), cphone: phn, start: g('start'), end: g('end'), status: g('status'), contract: n(g('contract')), note: g('note').trim(), createdAt: old.createdAt || new Date().toISOString(), type: g('ptype') === 'onetime' ? 'onetime' : 'major', work: String(g('work') || '').trim() };
+    var old = proj(id) || {}, o = { id: id || uid('p'), name: nm, client: g('client').trim(), location: g('location').trim(), cperson: String(g('cperson') || '').trim(), cphone: phn, start: g('start'), end: g('end'), status: g('status'), contract: n(g('contract')), note: g('note').trim(), createdAt: old.createdAt || new Date().toISOString() };
     closeModal(); return save('projects', o).then(function () { if (!id) { S.pid = o.id; S.view = 'project'; render(); } });
   }
   var pid = g('pid'), note = g('note').trim(); if (!pid) return toast(L('Choose a project', 'প্রজেক্ট বাছুন'), 'error');

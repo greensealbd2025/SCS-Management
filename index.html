@@ -41,6 +41,7 @@
     <h1>SCS <span>Management</span></h1>
     <p data-i="One account for every SCS app.|এক অ্যাকাউন্টে সব SCS অ্যাপ।"></p>
     <div class="apps-mini" id="heroApps"></div>
+    <button type="button" class="btn g" id="instBtn" style="margin-top:14px;background:rgba(255,255,255,.92);color:#be185d;border:1px solid #fbcfe8;font-weight:800" data-i="📲 Install the app on this device|📲 এই ডিভাইসে অ্যাপ ইনস্টল করুন"></button>
   </div>
   <div class="card form">
     <div class="tabs" id="authTabs">
@@ -72,7 +73,7 @@
     <form id="fSignup" class="hidden" autocomplete="on">
       <div class="field"><label class="l" for="suName"><span data-i="Full name|পূর্ণ নাম"></span> <span class="req">*</span></label><input class="in-f" id="suName" autocomplete="name" required /></div>
       <div class="field"><label class="l" for="suPhone"><span data-i="Mobile number|মোবাইল নম্বর"></span> <span class="req">*</span></label><input class="in-f" id="suPhone" inputmode="tel" autocomplete="tel" placeholder="01XXXXXXXXX" required /></div>
-      <div class="field"><label class="l" for="suEmail"><span data-i="Email|ইমেইল"></span> <span class="req">*</span></label><input class="in-f" id="suEmail" type="email" autocomplete="email" required /></div>
+      <div class="field"><label class="l" for="suEmail"><span data-i="Email (optional — you can add it later)|ইমেইল (ঐচ্ছিক — পরে যোগ করা যায়)"></span></label><input class="in-f" id="suEmail" type="email" autocomplete="email" placeholder="you@example.com" /></div>
       <div class="row2">
         <div class="field"><label class="l" for="suPass" data-i="Password (min 8)|পাসওয়ার্ড (৮+ অক্ষর)"></label><input class="in-f" id="suPass" type="password" minlength="8" autocomplete="new-password" required /></div>
         <div class="field"><label class="l" for="suPass2" data-i="Confirm password|আবার দিন"></label><input class="in-f" id="suPass2" type="password" minlength="8" autocomplete="new-password" required /></div>
@@ -197,6 +198,8 @@
   if (next && !/^\/[^/]/.test(next)) next = null;
 
   SCS.applyI18n(); SCS.applyLogo();
+  // 📲 লগইনের আগেই অ্যাপ ইনস্টল (ইনস্টল করা থাকলে বাটন দেখায় না)
+  if ($('instBtn')) { if (SCS.installed()) $('instBtn').classList.add('hidden'); $('instBtn').onclick = function () { SCS.installApp().then(function (ok) { if (ok) $('instBtn').classList.add('hidden'); }); }; }
   function langSwitch() {
     return '<div class="seg"><button type="button" data-lang="en" class="' + (SCS.lang === 'en' ? 'on' : '') + '">EN</button><button type="button" data-lang="bn" class="' + (SCS.lang === 'bn' ? 'on' : '') + '">বাং</button></div>';
   }
@@ -279,6 +282,7 @@
     return { full_name: $('suName').value.trim(), phone: $('suPhone').value.replace(/[\s-]/g, ''), email: $('suEmail').value.trim(), password: $('suPass').value };
   }
   function emailSignup(d, f) {
+    if (!d.email) { busy(f, false); msg('authMsg', T('SMS codes are not set up yet, so an email is needed for now. Enter your email, or ask the admin to set up SMS.', 'SMS কোড এখনো সেট হয়নি, তাই আপাতত ইমেইল লাগবে। ইমেইল দিন, অথবা অ্যাডমিনকে SMS সেট করতে বলুন।'), 'bad'); return Promise.resolve(); }
     return sb.auth.signUp({ email: d.email, password: d.password, options: { data: { full_name: d.full_name, phone: d.phone }, emailRedirectTo: SCS.siteUrl() } }).then(function (r) {
       busy(f, false);
       if (r.error) { msg('authMsg', /registered/i.test(r.error.message) ? T('An account with this email already exists — log in.', 'এই ইমেইলে আগেই অ্যাকাউন্ট আছে — লগইন করুন।') : /rate limit/i.test(r.error.message) ? T('Email limit reached. Ask the admin to set up the SMS gateway, or try again after an hour.', 'ইমেইলের লিমিট শেষ। অ্যাডমিনকে SMS গেটওয়ে সেট করতে বলুন, অথবা ১ ঘণ্টা পর চেষ্টা করুন।') : r.error.message, 'bad'); return; }
@@ -310,8 +314,9 @@
       });
       return;
     }
-    sms({ action: 'signup', channel: su.ch, phone: d.phone, code: $('suCode').value.replace(/\D/g, ''), email: d.email, password: d.password, full_name: d.full_name }).then(function () {
-      return sb.auth.signInWithPassword({ email: d.email, password: d.password });
+    sms({ action: 'signup', channel: su.ch, phone: d.phone, code: $('suCode').value.replace(/\D/g, ''), email: d.email, password: d.password, full_name: d.full_name }).then(function (r) {
+      // ইমেইল না দিলে সার্ভার মোবাইল দিয়ে ভেতরের একটা ঠিকানা বানায় — সেটা দিয়েই লগইন
+      return sb.auth.signInWithPassword({ email: (r && r.email) || d.email, password: d.password });
     }).then(function (r) {
       busy(f, false);
       if (r.error) throw r.error;
@@ -423,7 +428,9 @@
     document.querySelectorAll('[data-music]').forEach(function (b) {
       b.classList.toggle('on', playing());
       b.title = playing() ? T('Stop the national anthem', 'জাতীয় সংগীত বন্ধ করুন') : T('Play the national anthem', 'জাতীয় সংগীত বাজান');
-      b.innerHTML = playing() ? '⏸' : '🎵';
+      b.innerHTML = playing()
+        ? '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>'
+        : '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 17.5V6.2a1 1 0 0 1 .78-.98l9-2A1 1 0 0 1 20 4.2v11.3a3 3 0 1 1-2-2.83V8.1l-7 1.56v7.84a3 3 0 1 1-2-2.83z"/></svg>';
     });
     var mini = $('shellMini'); if (mini) mini.classList.toggle('hidden', !playing());
   }

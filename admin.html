@@ -27,8 +27,8 @@
     <button type="button" data-tab="brand" title="Letterheads / pads, seals, signatures, company logo">📁 <span data-i="Documents|ডকুমেন্টস"></span></button>
     <button type="button" data-tab="sms">✉️ <span data-i="SMS & Email|SMS ও ইমেইল"></span></button>
     <button type="button" data-tab="notif">🔔 <span data-i="Notifications & Log|নোটিফিকেশন ও লগ"></span></button>
-    <button type="button" data-tab="backup">☁️ <span data-i="Backup|ব্যাকআপ"></span></button>
-    <button type="button" data-tab="tools">🧰 <span data-i="Tools|টুলস"></span></button>
+    <button type="button" data-tab="backup">☁️ <span data-i="Master Backup|মাস্টার ব্যাকআপ"></span></button>
+    <button type="button" data-tab="tools">🕘 <span data-i="Activity Log|অ্যাক্টিভিটি লগ"></span></button>
   </div>
 
   <!-- USERS -->
@@ -195,11 +195,10 @@
   </section>
 
   <!-- TOOLS -->
+  <!-- অ্যাক্টিভিটি লগ — একটাই জায়গা: সব অ্যাপ + ইউজার ও সিস্টেম; মুছে ফেলা জিনিস ফেরানো; পুরনো লগ মোছা -->
   <section id="tTools" class="hidden">
-    <div class="grid">
-      <a class="card app" style="--c:#2563eb" href="migrate.html"><div class="ic">⇪</div><div><h3 data-i="Data migration|ডাটা মাইগ্রেশন"></h3><p data-i="How to bring old data from each app (JSON backup → Restore).|প্রতিটা অ্যাপের পুরনো ডাটা আনার নিয়ম (JSON ব্যাকআপ → Restore)।"></p></div></a>
-      <a class="card app" style="--c:#7c3aed" href="activity.html?app=core"><div class="ic">🕘</div><div><h3 data-i="Access log|অ্যাক্সেস লগ"></h3><p data-i="Who approved whom, app access, PIN, logo and SMS changes.|কে কাকে অনুমোদন দিল, অ্যাক্সেস, পিন, লোগো ও SMS পরিবর্তন।"></p></div></a>
-      <a class="card app" style="--c:#059669" href="activity.html"><div class="ic">📜</div><div><h3 data-i="All activity|সব অ্যাক্টিভিটি"></h3><p data-i="Lifetime history of every app, with before → after.|সব অ্যাপের লাইফটাইম হিস্ট্রি, আগে → পরে।"></p></div></a>
+    <div class="card" style="padding:0;overflow:hidden;max-width:1100px">
+      <iframe id="actFrame" title="Activity Log" style="width:100%;height:calc(100vh - 170px);min-height:520px;border:0;display:block"></iframe>
     </div>
   </section>
 </main>
@@ -214,7 +213,7 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var T = SCS.t, esc = SCS.esc, sb = SCS.sb;
-  var SCHEMA_NEED = 18;
+  var SCHEMA_NEED = 19;
   var st = { status: 'all', q: '', profiles: [], access: [], apps: [], pins: {}, me: null, keep: {}, flash: '' };
   var tt = null;
   function toast(t) { var e = $('toast'); e.textContent = t; e.classList.remove('hidden'); clearTimeout(tt); tt = setTimeout(function () { e.classList.add('hidden'); }, 3200); }
@@ -232,6 +231,7 @@
     if (k === 'sms') { loadSms(); loadMail(); }
     if (k === 'notif') loadNotif();
     if (k === 'backup') loadBackup();
+    if (k === 'tools' && !$('actFrame').getAttribute('src')) $('actFrame').setAttribute('src', SCS.url('/activity.html') + '?embed=1&admin=1');
   }
   document.querySelectorAll('#tabs button').forEach(function (b) { b.onclick = function () { tab(b.dataset.tab); }; });
 

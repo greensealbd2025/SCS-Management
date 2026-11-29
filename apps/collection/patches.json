@@ -1,36 +1,31 @@
 [
-  { "in": "html", "find": "function tryLogin(manual) {", "replace": "window.__scsColLogin = function () { if (!S.role) { S.pin = 'scs-account'; tryLogin(true); } };\nfunction tryLogin(manual) {" },
-  { "in": "html", "find": "function pinGate(fn, why) {", "replace": "function pinGate(fn, why) {\n  /* SCS: ইউজার পিন নেই — অ্যাকাউন্টই যথেষ্ট; শুধু অ্যাডমিন পিনের জায়গায় পিন চাওয়া হয় */\n  if (!/admin|অ্যাডমিন/i.test(String(why || ''))) { closeModal(); return fn('scs-account'); }" },
-  { "in": "html", "find": "if (a === 'logout') {", "replace": "if (a === 'logout') { if (window.SCS && SCS.signOut) { SCS.signOut(); return; }" },
-  { "rx": "function loginView\\(\\) \\{.*?All Rights Reserved\\.</footer></div>';\\s*\\}", "replace": "/* SCS: পিন-লগইন স্ক্রিন বাদ (SCS অ্যাকাউন্টই লগইন) */\nfunction loginView() { return SCS.startHTML(); }" },
-  { "in": "html", "find": "L('Project Bill Collection', 'প্রজেক্ট বিল কালেকশন') + '</span></button>' +", "replace": "L('Project Bill Collection', 'প্রজেক্ট বিল কালেকশন') + '</span></button>' +\n    '<button type=\"button\" data-a=\"nav\" data-v=\"onetime\" class=\"' + (v === 'onetime' ? NAV_ON : NAV_OFF) + '\">' + ic('bill', 'w-3.5 h-3.5') + '<span>' + L('One-time Project Collection', 'ওয়ান টাইম প্রজেক্ট কালেকশন') + '</span></button>' +" },
-  { "in": "html", "find": "(v === 'dash' || v === 'bills' ||", "replace": "(v === 'dash' || v === 'bills' || v === 'onetime' ||" },
-  { "in": "html", "find": "var mod = S.view === 'bills' || S.view === 'chems';", "replace": "var mod = S.view === 'bills' || S.view === 'chems' || S.view === 'onetime', mv = S.view === 'onetime' ? 'bills' : S.view;" },
-  { "in": "html", "find": "root.innerHTML = moduleView(S.view);", "replace": "root.innerHTML = moduleView(mv);" },
-  { "in": "html", "find": "var v = mod ? moduleView(S.view) :", "replace": "var v = mod ? moduleView(mv) :" },
-  { "in": "html", "find": "function listRows(c) { var gm = gMatch(); return ord(D[c].filter(function (x) { return gm(x.date) && qMatch(x); })", "replace": "function listRows(c) { var gm = gMatch(); return ord(D[c].filter(function (x) { return gm(x.date) && qMatch(x) && (c !== 'bills' || (S.view === 'onetime') === (x.ptype === 'onetime')); })" },
-  { "in": "html", "find": "modName = function (c) { return L(MOD[c].en, MOD[c].bn); };", "replace": "modName = function (c) { if (c === 'bills' && S.view === 'onetime') return L('One-time Project Collection', 'ওয়ান টাইম প্রজেক্ট কালেকশন'); return L(MOD[c].en, MOD[c].bn); };" },
-  { "in": "html", "find": "function save(coll, o, pin) {", "replace": "function save(coll, o, pin) {\n  if (coll === 'bills' && S.view === 'onetime' && !o.ptype) o.ptype = 'onetime';" },
-  { "in": "html", "find": "return histModal(true, v || S.view);", "replace": "return histModal(true, v || (S.view === 'onetime' ? 'bills' : S.view));" },
-  { "in": "html", "find": "var o = { bill: 0, billCnt: 0,", "replace": "var o = { one: 0, oneCnt: 0, bill: 0, billCnt: 0," },
-  { "in": "html", "find": "D.bills.forEach(function (x) { if (!m(x.date)) return; o.bill += n(x.amount); o.billCnt++;", "replace": "D.bills.forEach(function (x) { if (!m(x.date)) return; if (x.ptype === 'onetime') { o.one += n(x.amount); o.oneCnt++; } else { o.bill += n(x.amount); o.billCnt++; }" },
-  { "in": "html", "find": "o.total = o.bill + o.chem; o.cnt = o.billCnt + o.chemCnt;", "replace": "o.total = o.bill + o.one + o.chem; o.cnt = o.billCnt + o.oneCnt + o.chemCnt;" },
-  { "in": "html", "find": "stat(L('Chemical Sales', 'কেমিক্যাল সেলস'), money(P.chem),", "replace": "stat(L('One-time Project', 'ওয়ান টাইম প্রজেক্ট'), money(P.one), P.oneCnt + L(' collections', 'টি কালেকশন'), 'from-amber-500 to-orange-600', 'bill', 'onetime') +\n      stat(L('Chemical Sales', 'কেমিক্যাল সেলস'), money(P.chem)," },
-  { "in": "html", "find": "if (!r) { r = g[k] = { k: k, bc: 0, b: 0, cash: 0,", "replace": "if (!r) { r = g[k] = { k: k, bc: 0, b: 0, o: 0, cash: 0," },
-  { "in": "html", "find": "if (e.c === 'bills') { r.bc++; r.b += a;", "replace": "if (e.c === 'bills') { r.bc++; if (e.x.ptype === 'onetime') r.o += a; else r.b += a;" },
-  { "in": "html", "find": "run += r.b + r.c; r.run = run; if (hasOp && opIn) since += r.b + r.c;", "replace": "run += r.b + r.o + r.c; r.run = run; if (hasOp && opIn) since += r.b + r.o + r.c;" },
-  { "in": "html", "find": "var t = r.b + r.c, i = sn++;", "replace": "var t = r.b + r.o + r.c, i = sn++;" },
-  { "in": "html", "find": "fmt(r.b) + '</td><td class=\"' + TD + ' text-center\">' + r.cc + '</td>", "replace": "fmt(r.b) + '</td><td class=\"' + TDN + ' font-bold text-amber-700 dark:text-amber-400\">' + fmt(r.o) + '</td><td class=\"' + TD + ' text-center\">' + r.cc + '</td>" },
-  { "in": "html", "find": "th(L('Project Bill', 'প্রজেক্ট বিল'), 'text-right text-blue-300') + th(L('Sales', 'সেলস'))", "replace": "th(L('Project Bill', 'প্রজেক্ট বিল'), 'text-right text-blue-300') + th(L('One-time Project', 'ওয়ান টাইম প্রজেক্ট'), 'text-right text-amber-300') + th(L('Sales', 'সেলস'))" },
-  { "in": "html", "find": "<td class=\"' + TD + ' text-center\">' + P.billCnt + '</td><td class=\"' + TDN + '\">' + fmt(P.cash)", "replace": "<td class=\"' + TD + ' text-center\">' + (P.billCnt + P.oneCnt) + '</td><td class=\"' + TDN + '\">' + fmt(P.cash)" },
-  { "in": "html", "find": "fmt(P.bill) + '</td><td class=\"' + TD + ' text-center\">' + P.chemCnt", "replace": "fmt(P.bill) + '</td><td class=\"' + TDN + '\">' + fmt(P.one) + '</td><td class=\"' + TD + ' text-center\">' + P.chemCnt" },
-  { "in": "html", "find": "<tr class=\"font-black text-amber-700 dark:text-amber-400\"><td class=\"' + TD + '\"></td><td colspan=\"8\"", "replace": "<tr class=\"font-black text-amber-700 dark:text-amber-400\"><td class=\"' + TD + '\"></td><td colspan=\"9\"" },
-  { "in": "html", "find": "<tr class=\"bg-amber-50 dark:bg-amber-950/30 font-bold\"><td class=\"' + TD + '\"></td><td colspan=\"8\"", "replace": "<tr class=\"bg-amber-50 dark:bg-amber-950/30 font-bold\"><td class=\"' + TD + '\"></td><td colspan=\"9\"" },
-  { "in": "html", "find": "<td colspan=\"9\" class=\"' + TD + ' pj-r uppercase", "replace": "<td colspan=\"10\" class=\"' + TD + ' pj-r uppercase" },
-  { "in": "html", "find": "}, 11) || emptyRow(11);", "replace": "}, 12) || emptyRow(12);" },
-  { "in": "html", "find": "'Project Bill', 'Sales', 'Chemical Sales', 'Total']);", "replace": "'Project Bill', 'One-time Project', 'Sales', 'Chemical Sales', 'Total']);" },
-  { "in": "html", "find": "out.push([r.k, r.bc, r.cash, r.cheque, r.transfer, r.b, r.cc, r.c, r.b + r.c]);", "replace": "out.push([r.k, r.bc, r.cash, r.cheque, r.transfer, r.b, r.o, r.cc, r.c, r.b + r.o + r.c]);" },
-  { "in": "html", "find": "o.cos[x.company] = 1; });", "replace": "if (x.ptype !== 'onetime') o.cos[x.company] = 1; });" },
-  { "in": "html", "find": "[['new', 'Newest first', 'নতুন আগে'], ['old', 'Oldest first', 'পুরনো আগে']].map(function (x) { return '<button type=\"button\" data-a=\"sort\" data-v=\"' + x[0] + '\" class=\"' + SEG(S.sort === x[0]) + '\">' + (x[0] === 'new' ? '↓ ' : '↑ ') + L(x[1], x[2]) + '</button>'; })", "replace": "[['new', 'Newest first', 'নতুন আগে', '↓ '], ['old', 'Oldest first', 'পুরনো আগে', '↑ '], ['az', 'A → Z', 'A → Z', ''], ['za', 'Z → A', 'Z → A', '']].map(function (x) { return '<button type=\"button\" data-a=\"sort\" data-v=\"' + x[0] + '\" class=\"' + SEG(S.sort === x[0]) + '\" title=\"' + (x[0] === 'az' || x[0] === 'za' ? L('Sort by name', 'নাম অনুযায়ী সাজান') : L('Sort by date', 'তারিখ অনুযায়ী সাজান')) + '\">' + x[3] + L(x[1], x[2]) + '</button>'; })" },
-  { "in": "html", "find": "var ord = function (arr) { return S.sort === 'new' ? arr.slice().reverse() : arr; };", "replace": "var ord = function (arr) {\n  if (S.sort === 'az' || S.sort === 'za') {   /* নাম অনুযায়ী (প্রতিষ্ঠান / ক্লায়েন্ট / অ্যাকাউন্ট); নাম না থাকলে তারিখ */\n    var nm = function (e) { var x = e && e.x ? e.x : e; return String((x && (x.company || x.client || x.name || x.from || x.note)) || (e && e.k) || (x && x.date) || ''); };\n    var r = arr.slice().sort(function (a, b) { return nm(a).localeCompare(nm(b), 'en', { numeric: true, sensitivity: 'base' }); });\n    return S.sort === 'za' ? r.reverse() : r;\n  }\n  return S.sort === 'new' ? arr.slice().reverse() : arr;\n};" }
+    {
+        "in":  "html",
+        "find":  "function tryLogin(manual) {",
+        "replace":  "window.__scsColLogin = function () { if (!S.role) { S.pin = \u0027scs-account\u0027; tryLogin(true); } };\nfunction tryLogin(manual) {"
+    },
+    {
+        "in":  "html",
+        "find":  "function pinGate(fn, why) {",
+        "replace":  "function pinGate(fn, why) {\n  /* SCS: ইউজার পিন নেই — অ্যাকাউন্টই যথেষ্ট; শুধু অ্যাডমিন পিনের জায়গায় পিন চাওয়া হয় */\n  if (!/admin|অ্যাডমিন/i.test(String(why || \u0027\u0027))) { closeModal(); return fn(\u0027scs-account\u0027); }"
+    },
+    {
+        "in":  "html",
+        "find":  "if (a === \u0027logout\u0027) {",
+        "replace":  "if (a === \u0027logout\u0027) { if (window.SCS \u0026\u0026 SCS.signOut) { SCS.signOut(); return; }"
+    },
+    {
+        "rx":  "function loginView\\(\\) \\{.*?All Rights Reserved\\.\u003c/footer\u003e\u003c/div\u003e\u0027;\\s*\\}",
+        "replace":  "/* SCS: পিন-লগইন স্ক্রিন বাদ (SCS অ্যাকাউন্টই লগইন) */\nfunction loginView() { return SCS.startHTML(); }"
+    },
+    {
+        "in":  "html",
+        "find":  "[[\u0027new\u0027, \u0027Newest first\u0027, \u0027নতুন আগে\u0027], [\u0027old\u0027, \u0027Oldest first\u0027, \u0027পুরনো আগে\u0027]].map(function (x) { return \u0027\u003cbutton type=\"button\" data-a=\"sort\" data-v=\"\u0027 + x[0] + \u0027\" class=\"\u0027 + SEG(S.sort === x[0]) + \u0027\"\u003e\u0027 + (x[0] === \u0027new\u0027 ? \u0027↓ \u0027 : \u0027↑ \u0027) + L(x[1], x[2]) + \u0027\u003c/button\u003e\u0027; })",
+        "replace":  "[[\u0027new\u0027, \u0027Newest first\u0027, \u0027নতুন আগে\u0027, \u0027↓ \u0027], [\u0027old\u0027, \u0027Oldest first\u0027, \u0027পুরনো আগে\u0027, \u0027↑ \u0027], [\u0027az\u0027, \u0027A → Z\u0027, \u0027A → Z\u0027, \u0027\u0027], [\u0027za\u0027, \u0027Z → A\u0027, \u0027Z → A\u0027, \u0027\u0027]].map(function (x) { return \u0027\u003cbutton type=\"button\" data-a=\"sort\" data-v=\"\u0027 + x[0] + \u0027\" class=\"\u0027 + SEG(S.sort === x[0]) + \u0027\" title=\"\u0027 + (x[0] === \u0027az\u0027 || x[0] === \u0027za\u0027 ? L(\u0027Sort by name\u0027, \u0027নাম অনুযায়ী সাজান\u0027) : L(\u0027Sort by date\u0027, \u0027তারিখ অনুযায়ী সাজান\u0027)) + \u0027\"\u003e\u0027 + x[3] + L(x[1], x[2]) + \u0027\u003c/button\u003e\u0027; })"
+    },
+    {
+        "in":  "html",
+        "find":  "var ord = function (arr) { return S.sort === \u0027new\u0027 ? arr.slice().reverse() : arr; };",
+        "replace":  "var ord = function (arr) {\n  if (S.sort === \u0027az\u0027 || S.sort === \u0027za\u0027) {   /* নাম অনুযায়ী (প্রতিষ্ঠান / ক্লায়েন্ট / অ্যাকাউন্ট); নাম না থাকলে তারিখ */\n    var nm = function (e) { var x = e \u0026\u0026 e.x ? e.x : e; return String((x \u0026\u0026 (x.company || x.client || x.name || x.from || x.note)) || (e \u0026\u0026 e.k) || (x \u0026\u0026 x.date) || \u0027\u0027); };\n    var r = arr.slice().sort(function (a, b) { return nm(a).localeCompare(nm(b), \u0027en\u0027, { numeric: true, sensitivity: \u0027base\u0027 }); });\n    return S.sort === \u0027za\u0027 ? r.reverse() : r;\n  }\n  return S.sort === \u0027new\u0027 ? arr.slice().reverse() : arr;\n};"
+    }
 ]
