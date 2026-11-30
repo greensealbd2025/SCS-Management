@@ -95,6 +95,7 @@ function scsPjRenameAll_(proj) {
   });
 }
 function scsPjAfterSave_(coll, list) {
+  return;   // v26: Collection অ্যাপ নিজেই নতুন কালেকশন আনে (এখান থেকে অন্য অ্যাপে লেখা হয় না); একবার গেলে আর বদলায়/মোছে না
   try {
     if (!scsPjAutoOn_()) return;                                   // Admin > SCS Collection এ বন্ধ করা থাকলে পাঠায় না
     if (coll === 'projects') { list.forEach(function (p) { scsPjRenameAll_(p); }); return; }
@@ -134,9 +135,8 @@ saveRecords = function (coll, jsonList) {
 var __scsPjDel = deleteRecords;
 deleteRecords = function (listJson) {
   var own = JSON.parse(listJson || '[]').filter(function (x) { return x && x.c === 'bills' && x.id; });   // শুধু সরাসরি ডিলিট করা কালেকশন
-  var r = __scsPjDel.apply(this, arguments);
-  try { own.forEach(function (x) { scsPjDropPay_(x.id); }); } catch (e) { Logger.log('collection delete sync: ' + e); }
-  return r;
+  // v26: প্রজেক্টে ডিলিট করলেও Collection এ যা গেছে তা থাকে (ডিলিট শুধু Collection থেকে)
+  return __scsPjDel.apply(this, arguments);
 };
 
 /** Collection অ্যাপের ব্যাংক অ্যাকাউন্টের নাম (কালেকশন ফর্মের "কোন অ্যাকাউন্টে জমা") */
@@ -159,6 +159,21 @@ function scsSyncAllCollections(pin) {
   if (!SCS_GAS.isAdmin()) throw new Error('Admin only / শুধু Admin');
   // v20: ভুল করে চাপ লেগে যেন না যায় — অ্যাপের অ্যাডমিন পিন লাগে
   if (!SCS_GAS.isAdminPin(String(pin == null ? '' : pin))) throw new Error('ভুল অ্যাডমিন পিন — কিছু পাঠানো হয়নি। / Wrong admin PIN — nothing was sent.');
+  /* v26: অন্য অ্যাপে সরাসরি লেখা নয় — নিজের "SCS_Collection_Queue" শিটে সব কালেকশনের তালিকা রাখা হয়;
+     Collection অ্যাপ খুললেই সেখান থেকে নিজে আনে (একবার এলে আর যায় না) */
+  return lock_(function () {
+    var recs = rec_(), n = recs.getLastRow(), ids = [];
+    if (n >= 2) recs.getRange(2, 1, n - 1, 3).getValues().forEach(function (v) { if (v[0] !== 'bills') return; var o = safeJ_(String(v[2])); if (o && o.kind === 'payment' && o.id) ids.push(String(o.id)); });
+    var ss = SpreadsheetApp.getActiveSpreadsheet(), q = ss.getSheetByName('SCS_Collection_Queue');
+    if (!q) { q = ss.insertSheet('SCS_Collection_Queue'); q.getRange(1, 1, 1, 2).setValues([['Payment ID', 'Queued At']]); }
+    var have = {}, last = q.getLastRow();
+    if (last >= 2) q.getRange(2, 1, last - 1, 1).getValues().forEach(function (r) { have[String(r[0])] = 1; });
+    var now = new Date().toISOString(), add = ids.filter(function (id) { return !have[id]; }).map(function (id) { return [id, now]; });
+    if (add.length) q.getRange(last + 1, 1, add.length, 2).setNumberFormat('@').setValues(add);
+    return { payments: ids.length, queued: add.length, already: ids.length - add.length, pull: true };
+  });
+}
+function scsSyncAllCollectionsOld_(pin) {
   return lock_(function () {
     var recs = rec_(), n = recs.getLastRow(), projs = {}, pays = [];
     if (n >= 2) recs.getRange(2, 1, n - 1, 3).getValues().forEach(function (v) {

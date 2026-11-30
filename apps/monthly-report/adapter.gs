@@ -146,11 +146,8 @@ function scsChemSyncMonth_(monthKey, data, sh, rows, match, cnt) {
 }
 var __scsMrSave = saveManualMonthData;
 saveManualMonthData = function (monthKey, jsonString) {
-  var r = __scsMrSave.apply(this, arguments);
-  try {
-    if (r && r.ok && !r.unchanged) { var sh = scsChemSheet_(); scsChemSyncMonth_(String(monthKey).trim(), JSON.parse(String(jsonString || '{}')), sh, scsChemRows_(sh), true, null); }
-  } catch (e) { Logger.log('chemical collection sync: ' + e); }
-  return r;
+  // v26: এখান থেকে Collection এ লেখা হয় না — Collection অ্যাপ খুললেই সব মাসের কালেকশন নিজে হুবহু নিয়ে নেয় (যোগ/বদল/বাদ)
+  return __scsMrSave.apply(this, arguments);
 };
 /** প্রথমবার: সব মাসের কালেকশন Collection অ্যাপে আনা (Admin) — আগে হাতে দেওয়া একই এন্ট্রি থাকলে সেটার সাথে যুক্ত করে */
 function scsSyncAllChemCollections() {
@@ -172,7 +169,7 @@ function scsMrAutoChemSync_() {
   P.deleteProperty('SCS_MR_COLSYNC_ERR');
   return cnt;
 }
-['getLiveReportData', 'getManualMonthData'].forEach(function (fn) {
+[].forEach(function (fn) {   // v26: বন্ধ — Collection অ্যাপ নিজেই আনে
   var orig = self[fn]; if (typeof orig !== 'function') return;
   self[fn] = function () {
     try { scsMrAutoChemSync_(); } catch (e) { Logger.log('auto chem sync: ' + e); try { PropertiesService.getScriptProperties().setProperty('SCS_MR_COLSYNC_ERR', String(e && e.message || e).slice(0, 300)); } catch (e2) {} }

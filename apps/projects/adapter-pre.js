@@ -28,7 +28,7 @@
       var on = COL.on === true, wait = COL.on === 'wait';
       var card = 'rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 mb-3';
       return '<div class="' + card + '"><div class="text-sm font-black mb-1">🔗 ' + Lx('Collections go to SCS Collection automatically', 'কালেকশন নিজে থেকে SCS Collection এ যাবে') + '</div>' +
-        '<p class="text-xs text-slate-500 mb-3">' + Lx('Every collection entered in a project goes to SCS Collection → Project Bill Collection (net amount, by date). Deleting a project does NOT remove its money there — delete it in SCS Collection by hand if needed.', 'প্রজেক্টে যেকোনো কালেকশন দিলে সেটা SCS Collection → Project Bill Collection এ চলে যায় (নিট টাকা, তারিখ অনুযায়ী)। প্রজেক্ট ডিলিট করলেও সেখানের টাকার হিসাব থেকে যায় — দরকার হলে Collection অ্যাপ থেকে হাতে মুছবেন।') + '</p>' +
+        '<p class="text-xs text-slate-500 mb-3">' + Lx('Every new collection entered in a project goes to SCS Collection → Project Bill Collection (net amount, by date) when SCS Collection is opened. Once there, it stays — deleting or editing it in Projects does not change it; edit or delete it in SCS Collection.', 'প্রজেক্টে নতুন কালেকশন দিলে SCS Collection অ্যাপ খুললেই সেটা Project Bill Collection এ চলে যায় (নিট টাকা, তারিখ অনুযায়ী)। একবার গেলে আর যায় না — প্রজেক্টে ডিলিট বা এডিট করলেও সেখানে যেমন ছিল থাকে; এডিট/ডিলিট Collection অ্যাপ থেকে করবেন।') + '</p>' +
         '<label class="flex items-center gap-2 text-sm font-bold cursor-pointer"><input type="checkbox" ' + (on ? 'checked ' : '') + (wait ? 'disabled ' : '') + 'onchange="scsPjColSet(this.checked)" class="w-4 h-4"> ' +
           (wait ? Lx('Loading…', 'লোড হচ্ছে…') : on ? Lx('ON — sends automatically', 'চালু — নিজে থেকে যায়') : Lx('OFF — nothing is sent', 'বন্ধ — কিছু যায় না')) + '</label></div>' +
         (COL.st ? '<div class="' + card + '"><div class="text-sm font-black mb-1">📊 ' + Lx('Status', 'অবস্থা') + '</div><div class="text-xs">' +
@@ -63,7 +63,7 @@
     window.scsPjColSendAll = function () {
       var bn = bnL();
       SCS.confirmBox('⚠️ সতর্কতা / Warning',
-        'আপনি কিন্তু পুরনো (আগে দেওয়া) সব কালেকশনের টাকা SCS Collection অ্যাপে পাঠিয়ে দিচ্ছেন। একই এন্ট্রি দুবার বসবে না, কিছু মুছবে না — তবে পাঠানোর পর Collection অ্যাপের হিসাব বদলে যাবে।\n\nআপনি কি রাজি?' +
+        'আপনি কিন্তু পুরনো (আগে দেওয়া) সব কালেকশনের টাকা SCS Collection অ্যাপে পাঠিয়ে দিচ্ছেন। একই এন্ট্রি দুবার বসবে না। একবার গেলে আর ফেরত আসবে না — Collection অ্যাপের হিসাব বদলে যাবে।\n\nআপনি কি রাজি?' +
         (bn ? '' : '\n\nYou are about to send ALL old project collections to SCS Collection. Do you agree?'),
         bn ? 'হ্যাঁ, আমি রাজি' : 'Yes, I agree', true).then(function (ok) {
         if (!ok) return null;
@@ -72,8 +72,9 @@
         if (!pin) return;
         google.script.run.withSuccessHandler(function (r) {
           COL.on = null; COL.st = null; setTimeout(reTab, 300);   // অবস্থা নতুন করে (কয়টা পৌঁছেছে)
-          SCS.dialog('alert', (bn ? 'হয়ে গেছে ✅\n\nমোট কালেকশন: ' : 'Done ✅\n\nCollections: ') + r.payments + (bn ? '\nআগের এন্ট্রির সাথে যুক্ত: ' : '\nLinked to existing: ') + r.linked +
-            (bn ? '\nনতুন বসানো: ' : '\nNewly added: ') + r.added + (bn ? '\nআগে থেকেই ছিল: ' : '\nAlready there: ') + r.already);
+          SCS.dialog('alert', (bn ? 'পাঠানোর জন্য তৈরি ✅\n\nমোট কালেকশন: ' : 'Ready to send ✅\n\nCollections: ') + r.payments + (bn ? '\nনতুন যোগ হলো: ' : '\nNewly queued: ') + r.queued +
+            (bn ? '\n\nএখন SCS Collection অ্যাপ খুলুন — খুললেই সব টাকা সেখানে চলে আসবে। একবার এলে আর যাবে না (প্রজেক্টে ডিলিট করলেও); এডিট/ডিলিট Collection থেকে করবেন।'
+                : '\n\nNow open the SCS Collection app — the money comes in as soon as it opens. Once there it stays (even if deleted in Projects); edit/delete it in Collection.'));
         }).withFailureHandler(function (e) { SCS.dialog('alert', e.message); }).scsSyncAllCollections(pin);
       });
     };  }
