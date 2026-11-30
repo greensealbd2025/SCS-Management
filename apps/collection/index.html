@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202611301543"></script>
-<script src="adapter-pre.js?v=202611301543"></script>
-<script src="../../assets/gas/host.js?v=202611301543" data-app="collection" data-server="adapter.gs"></script>
+<script src="../../assets/scs-core.js?v=202611301605"></script>
+<script src="adapter-pre.js?v=202611301605"></script>
+<script src="../../assets/gas/host.js?v=202611301605" data-app="collection" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
@@ -955,7 +955,7 @@ function reportView() {
   var rows = (hasOp ? '<tr class="font-black text-amber-700 dark:text-amber-400"><td class="' + TD + '"></td><td colspan="8" class="' + TD + ' text-left">' + L('Opening Balance (Cash + all banks) — ', 'ওপেনিং ব্যালেন্স (ক্যাশ + সব ব্যাংক) — ') + ar.from + '</td><td class="' + TDN + '">' + fmt(opAmt) + '</td><td class="' + TDN + '">' + fmt(opAmt) + '</td></tr>' : '') + capRows(ord(L3), function (r) {
     if (r.op) return '<tr class="bg-amber-50 dark:bg-amber-950/30 font-bold"><td class="' + TD + '"></td><td colspan="8" class="' + TD + ' text-left">' + L('Opening balance (Cash + all banks) on ', 'ওপেনিং ব্যালেন্স (ক্যাশ + সব ব্যাংক) — ') + ar.from + '</td><td class="' + TDN + ' font-black text-amber-700">' + fmt(opAmt) + '</td><td class="' + TDN + ' font-black">' + fmt(opAmt) + '</td></tr>';
     var t = r.b + r.c + (r.l || 0), i = sn++;
-    return '<tr data-a="rgo" data-v="' + r.k + '" class="cursor-pointer hover:bg-pink-50 dark:hover:bg-slate-800" title="' + L('Open this ' + unit, 'এই ' + unit + ' খুলুন') + '"><td class="' + TD + ' text-center">' + (i + 1) + '</td><td class="' + TD + ' font-bold whitespace-nowrap">' + kLbl(r.k) + '</td><td class="' + TD + ' text-center">' + r.bc + '</td><td class="' + TDN + '">' + fmt(r.cash) + '</td><td class="' + TDN + '">' + fmt(r.cheque) + '</td><td class="' + TDN + '">' + fmt(r.transfer) + '</td><td class="' + TDN + ' font-bold text-blue-700 dark:text-blue-400">' + fmt(r.b) + '</td><td class="' + TD + ' text-center">' + r.cc + '</td><td class="' + TDN + ' font-bold text-violet-700 dark:text-violet-400">' + fmt(r.c) + '</td><td class="' + TDN + ' font-black text-emerald-700 dark:text-emerald-400">' + fmt(t) + (r.l ? '<div class="text-[10px] font-bold text-amber-700">' + L('incl. loan ', 'ধারসহ ') + fmt(r.l) + '</div>' : '') + '</td><td class="' + TDN + ' text-slate-600 dark:text-slate-400">' + fmt(r.run) + '</td></tr>';
+    return '<tr class="hover:bg-pink-50 dark:hover:bg-slate-800"><td class="' + TD + ' text-center"><div class="flex items-center justify-center gap-1"><span>' + (i + 1) + '</span><button type="button" data-a="rgo" data-v="' + r.k + '" title="' + L('Open this ' + unit, 'এই ' + unit + ' খুলুন') + '" class="no-print p-0.5 rounded-md text-sky-700 hover:bg-sky-100 cursor-pointer">' + ic('eye', 'w-3.5 h-3.5') + '</button></div></td><td class="' + TD + ' font-bold whitespace-nowrap">' + kLbl(r.k) + '</td><td class="' + TD + ' text-center">' + r.bc + '</td><td class="' + TDN + '">' + fmt(r.cash) + '</td><td class="' + TDN + '">' + fmt(r.cheque) + '</td><td class="' + TDN + '">' + fmt(r.transfer) + '</td><td class="' + TDN + ' font-bold text-blue-700 dark:text-blue-400">' + fmt(r.b) + '</td><td class="' + TD + ' text-center">' + r.cc + '</td><td class="' + TDN + ' font-bold text-violet-700 dark:text-violet-400">' + fmt(r.c) + '</td><td class="' + TDN + ' font-black text-emerald-700 dark:text-emerald-400">' + fmt(t) + (r.l ? '<div class="text-[10px] font-bold text-amber-700">' + L('incl. loan ', 'ধারসহ ') + fmt(r.l) + '</div>' : '') + '</td><td class="' + TDN + ' text-slate-600 dark:text-slate-400">' + fmt(r.run) + '</td></tr>';
   }, 11) || emptyRow(11);
   var foot2 = (lnB ? '</tr><tr class="bg-amber-50 dark:bg-amber-950/30 font-black text-xs"><td colspan="9" class="' + TD + ' pj-r uppercase tracking-wider">' + L('Loan taken (borrowed)', 'ধার নেওয়া টাকা (লোন)') + ' =</td><td class="' + TDN + ' text-amber-700">' + fmt(lnB) + '</td><td class="' + TD + '"></td>' : '') +
     (hasOp || lnB ? '</tr><tr class="bg-slate-100 dark:bg-slate-800 font-black text-xs border-t-2 border-slate-800"><td colspan="9" class="' + TD + ' pj-r uppercase tracking-wider">' + L('Grand Total', 'গ্র্যান্ড টোটাল') + (lnB ? L(' (with loan)', ' (ধারসহ)') : '') + ' =</td><td class="' + TDN + ' text-emerald-700">' + fmt(grand) + '</td><td class="' + TD + '"></td>' : '');
@@ -2044,5 +2044,5 @@ init();
 })();
     </script>
   <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202611301543"></script></body>
+<script src="adapter.js?v=202611301605"></script></body>
 </html>

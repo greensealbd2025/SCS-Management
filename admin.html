@@ -231,7 +231,7 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var T = SCS.t, esc = SCS.esc, sb = SCS.sb;
-  var SCHEMA_NEED = 23;
+  var SCHEMA_NEED = 25;
   var st = { status: 'all', q: '', profiles: [], access: [], apps: [], pins: {}, me: null, keep: {}, flash: '' };
   var tt = null;
   function toast(t) { var e = $('toast'); e.textContent = t; e.classList.remove('hidden'); clearTimeout(tt); tt = setTimeout(function () { e.classList.add('hidden'); }, 3200); }
@@ -312,7 +312,7 @@
   }
 
   function render() {
-    var P = st.profiles;
+    var P = st.profiles.filter(function (p) { return !p.merged_into; });   // মার্জ হয়ে যাওয়া অ্যাকাউন্ট আর আলাদা দেখায় না
     var cnt = { all: P.length, pending: 0, active: 0, disabled: 0, super: 0 };
     P.forEach(function (p) { cnt[p.status] = (cnt[p.status] || 0) + 1; if (p.is_super_admin) cnt.super++; });
     $('cPending').textContent = cnt.pending ? '(' + cnt.pending + ')' : '';

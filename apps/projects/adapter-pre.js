@@ -23,6 +23,7 @@
       if (COL.on === null) {
         COL.on = 'wait';
         google.script.run.withSuccessHandler(function (r) { COL.on = !!(r && r.on); reTab(); }).withFailureHandler(function () { COL.on = true; reTab(); }).scsPjAutoColGet();
+        google.script.run.withSuccessHandler(function (s) { COL.st = s; reTab(); }).withFailureHandler(function (e) { COL.st = { payments: 0, inCollection: 0, readErr: e.message }; reTab(); }).scsPjColStatus();
       }
       var on = COL.on === true, wait = COL.on === 'wait';
       var card = 'rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 mb-3';
@@ -30,6 +31,11 @@
         '<p class="text-xs text-slate-500 mb-3">' + Lx('Every collection entered in a project goes to SCS Collection → Project Bill Collection (net amount, by date). Deleting a project does NOT remove its money there — delete it in SCS Collection by hand if needed.', 'প্রজেক্টে যেকোনো কালেকশন দিলে সেটা SCS Collection → Project Bill Collection এ চলে যায় (নিট টাকা, তারিখ অনুযায়ী)। প্রজেক্ট ডিলিট করলেও সেখানের টাকার হিসাব থেকে যায় — দরকার হলে Collection অ্যাপ থেকে হাতে মুছবেন।') + '</p>' +
         '<label class="flex items-center gap-2 text-sm font-bold cursor-pointer"><input type="checkbox" ' + (on ? 'checked ' : '') + (wait ? 'disabled ' : '') + 'onchange="scsPjColSet(this.checked)" class="w-4 h-4"> ' +
           (wait ? Lx('Loading…', 'লোড হচ্ছে…') : on ? Lx('ON — sends automatically', 'চালু — নিজে থেকে যায়') : Lx('OFF — nothing is sent', 'বন্ধ — কিছু যায় না')) + '</label></div>' +
+        (COL.st ? '<div class="' + card + '"><div class="text-sm font-black mb-1">📊 ' + Lx('Status', 'অবস্থা') + '</div><div class="text-xs">' +
+          Lx('Collections in projects: ', 'প্রজেক্টে কালেকশন: ') + '<b>' + COL.st.payments + '</b> · ' + Lx('Reached SCS Collection: ', 'SCS Collection এ পৌঁছেছে: ') + '<b style="color:' + (COL.st.inCollection >= COL.st.payments ? '#059669' : '#dc2626') + '">' + COL.st.inCollection + '</b>' +
+          (COL.st.inCollection < COL.st.payments ? '<div class="mt-1" style="color:#b45309">⚠ ' + Lx('Some are not there yet — press "Send all now" below.', 'কিছু এখনো যায়নি — নিচের "এখনই সব পাঠান" চাপুন।') + '</div>' : '') +
+          (COL.st.err ? '<div class="mt-1" style="color:#dc2626">⚠ ' + Lx('Last problem: ', 'শেষ সমস্যা: ') + String(COL.st.err).replace(/</g, '&lt;') + '</div>' : '') +
+          (COL.st.readErr ? '<div class="mt-1" style="color:#dc2626">⚠ ' + Lx('Cannot open SCS Collection: ', 'SCS Collection খোলা যাচ্ছে না: ') + String(COL.st.readErr).replace(/</g, '&lt;') + '<br>' + Lx('Run the latest supabase/schema.sql in Supabase.', 'Supabase এ নতুন supabase/schema.sql Run করুন।') + '</div>' : '') + '</div></div>' : '') +
         '<div class="' + card + '"><div class="text-sm font-black mb-1">📤 ' + Lx('Send all existing collections now', 'আগের সব কালেকশন এখনই পাঠান') + '</div>' +
         '<p class="text-xs text-slate-500 mb-3">' + Lx('For collections entered before. Entries already in SCS Collection with the same date, amount and name are linked, not duplicated. Nothing is deleted.', 'আগে দেওয়া কালেকশনের জন্য। SCS Collection এ একই তারিখ, একই টাকা আর একই নামের এন্ট্রি থাকলে নতুন বসে না — সেটার সাথেই যুক্ত হয়। কিছু মোছে না।') + '</p>' +
         '<button type="button" onclick="scsPjColSendAll()" class="px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold cursor-pointer">📤 ' + Lx('Send all now', 'এখনই সব পাঠান') + '</button></div>';
@@ -65,6 +71,7 @@
       }).then(function (pin) {
         if (!pin) return;
         google.script.run.withSuccessHandler(function (r) {
+          COL.on = null; COL.st = null; setTimeout(reTab, 300);   // অবস্থা নতুন করে (কয়টা পৌঁছেছে)
           SCS.dialog('alert', (bn ? 'হয়ে গেছে ✅\n\nমোট কালেকশন: ' : 'Done ✅\n\nCollections: ') + r.payments + (bn ? '\nআগের এন্ট্রির সাথে যুক্ত: ' : '\nLinked to existing: ') + r.linked +
             (bn ? '\nনতুন বসানো: ' : '\nNewly added: ') + r.added + (bn ? '\nআগে থেকেই ছিল: ' : '\nAlready there: ') + r.already);
         }).withFailureHandler(function (e) { SCS.dialog('alert', e.message); }).scsSyncAllCollections(pin);

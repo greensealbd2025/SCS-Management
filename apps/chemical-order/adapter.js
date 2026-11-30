@@ -229,6 +229,118 @@
 })();
 
 /* =====================================================================
+ *  v25: প্রোডাক্ট বাছাই — সব প্রোডাক্ট ড্রপডাউনে, সাথে খোঁজা
+ *  - কম্পিউটার: ঘরে ক্লিক করলেই পুরো তালিকা (লিখলে ছেঁকে নেয়), পাশে ▾ বাটন
+ *  - মোবাইল: পুরো পর্দার তালিকা — উপরে খোঁজার ঘর, নিচে তালিকা; কিবোর্ড উঠলেও তালিকা কিবোর্ডের উপরে থাকে, পাতা লাফায় না
+ * ===================================================================== */
+(function () {
+  var F = window.__scsChemFx;
+  if (!F || typeof F.products !== 'function') return;
+  function T(en, bn) { return (window.SCS && SCS.lang === 'bn') ? bn : en; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function mobile() { return window.innerWidth <= 768 || (window.matchMedia && matchMedia('(pointer: coarse)').matches); }
+  var css = document.createElement('style');
+  css.textContent =
+    '.prow .f-name{padding-right:34px!important}' +
+    '.pp-tg{position:absolute;right:6px;bottom:6px;width:26px;height:26px;border:0;border-radius:8px;background:rgba(219,39,119,.1);color:#db2777;font-size:13px;font-weight:900;cursor:pointer;line-height:26px;padding:0}' +
+    '.prow .ac{max-height:min(320px,45vh)!important}' +
+    '.prow .ac [data-act=pickProd]{font-size:13px!important;padding:9px 12px!important}' +
+    '#ppSheet{position:fixed;left:0;right:0;top:0;z-index:2147483500;display:flex;flex-direction:column;background:#fff;color:#0f172a}' +
+    '.dark #ppSheet{background:#0f172a;color:#f1f5f9}' +
+    '#ppSheet .hd{display:flex;gap:8px;align-items:center;padding:10px 10px 8px;border-bottom:1px solid #e2e8f0;flex:none}' +
+    '#ppSheet .hd input{flex:1;min-width:0;font-size:16px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:12px;outline:none;background:inherit;color:inherit}' +
+    '#ppSheet .hd input:focus{border-color:#db2777;box-shadow:0 0 0 3px rgba(219,39,119,.15)}' +
+    '#ppSheet .hd button{flex:none;border:0;border-radius:12px;padding:10px 12px;font-weight:800;background:#f1f5f9;color:#0f172a;font-size:14px}' +
+    '#ppSheet .ls{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}' +
+    '#ppSheet .it{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #f1f5f9;background:none;color:inherit;padding:13px 14px;font-size:15px;font-weight:600}' +
+    '#ppSheet .it.on{background:rgba(219,39,119,.08);color:#db2777}' +
+    '#ppSheet .em{padding:30px 14px;text-align:center;color:#64748b;font-size:14px}' +
+    '#ppSheet .cnt{font-size:11px;color:#64748b;padding:6px 14px 0;flex:none}';
+  document.head.appendChild(css);
+
+  function locked(inp) { return !inp || inp.disabled || inp.hasAttribute('readonly') && inp.getAttribute('data-pp') !== '1'; }
+  function choose(row, name) {
+    var inp = row.querySelector('.f-name');
+    F.chooseProduct(row, name, true);
+    inp.value = name;
+    try { F.recalc(); } catch (e) {}
+    var u = row.querySelector('.f-unit'); if (u && !u.value) u.focus();
+  }
+  /* ---------- কম্পিউটার: পুরো তালিকা ---------- */
+  function showList(inp, all) {
+    var row = inp.closest('.prow'), ac = row && row.querySelector('.ac'); if (!ac) return;
+    var list = F.products(), q = all ? '' : inp.value.toLowerCase().trim();
+    if (q && list.indexOf(inp.value) > -1) q = '';
+    var L = list.filter(function (n) { return !q || n.toLowerCase().indexOf(q) > -1; });
+    ac.innerHTML = L.length ? L.map(function (n) { return '<div data-act="pickProd" data-v="' + esc(n) + '" class="px-3 py-2 text-xs cursor-pointer hover:bg-pink-50 dark:hover:bg-slate-700 border-b border-slate-100 dark:border-slate-700' + (n === inp.value ? ' font-bold text-pink-600' : '') + '">' + esc(n) + '</div>'; }).join('')
+      : '<div class="px-3 py-3 text-xs text-slate-500">' + T('No product found', 'কোনো প্রোডাক্ট পাওয়া যায়নি') + '</div>';
+    ac.classList.remove('hidden');
+  }
+  /* ---------- মোবাইল: পুরো পর্দার তালিকা ---------- */
+  var sheet = null, cur = null;
+  function size() { if (!sheet) return; var vv = window.visualViewport; sheet.style.height = (vv ? vv.height : window.innerHeight) + 'px'; sheet.style.top = (vv ? vv.offsetTop : 0) + 'px'; }
+  function paint() {
+    var q = sheet.querySelector('input').value.toLowerCase().trim(), list = F.products(), now = cur ? cur.querySelector('.f-name').value : '';
+    var L = list.filter(function (n) { return !q || n.toLowerCase().indexOf(q) > -1; });
+    sheet.querySelector('.cnt').textContent = L.length + ' / ' + list.length + T(' products', ' টি প্রোডাক্ট');
+    sheet.querySelector('.ls').innerHTML = L.length ? L.map(function (n) { return '<button type="button" class="it' + (n === now ? ' on' : '') + '" data-pp="' + esc(n) + '">' + esc(n) + '</button>'; }).join('')
+      : '<div class="em">' + T('No product found', 'কোনো প্রোডাক্ট পাওয়া যায়নি') + '</div>';
+  }
+  function closeSheet() { if (sheet) sheet.remove(); sheet = null; cur = null; document.documentElement.style.overflow = ''; }
+  function openSheet(row) {
+    if (sheet && cur === row) return;   // একই চাপে দুবার খোলা নয়
+    closeSheet(); cur = row;
+    sheet = document.createElement('div'); sheet.id = 'ppSheet';
+    sheet.innerHTML = '<div class="hd"><input type="search" autocomplete="off" enterkeyhint="search" placeholder="' + T('Search product…', 'প্রোডাক্ট খুঁজুন…') + '"><button type="button" data-ppx>✕</button></div><div class="cnt"></div><div class="ls"></div>';
+    document.body.appendChild(sheet); document.documentElement.style.overflow = 'hidden';
+    size(); paint();
+    var inp = sheet.querySelector('input');
+    inp.addEventListener('input', paint);
+    // তালিকা স্ক্রল করলে কিবোর্ড নামে, যাতে পুরো তালিকা দেখা যায়
+    sheet.querySelector('.ls').addEventListener('touchstart', function () { if (document.activeElement === inp) inp.blur(); }, { passive: true });
+    sheet.addEventListener('click', function (e) {
+      if (e.target.closest('[data-ppx]')) { closeSheet(); return; }
+      var b = e.target.closest('[data-pp]'); if (!b) return;
+      var r = cur, n = b.getAttribute('data-pp'); closeSheet(); choose(r, n);
+    });
+    setTimeout(function () { try { inp.focus({ preventScroll: true }); } catch (e) { inp.focus(); } }, 60);
+  }
+  if (window.visualViewport) { visualViewport.addEventListener('resize', size); visualViewport.addEventListener('scroll', size); }
+
+  /* প্রতিটা প্রোডাক্টের ঘরে ▾ বাটন; মোবাইলে ঘরে চাপলে কিবোর্ড নয়, তালিকা খোলে */
+  function decorate() {
+    document.querySelectorAll('#productRows .prow .f-name').forEach(function (inp) {
+      var box = inp.parentNode;
+      if (!box.querySelector('.pp-tg')) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'pp-tg'; b.textContent = '▾'; b.title = T('Show all products', 'সব প্রোডাক্ট দেখুন'); b.setAttribute('data-lock', '');
+        box.appendChild(b);
+      }
+      var m = mobile();
+      if (m && !inp.disabled) { inp.setAttribute('readonly', ''); inp.setAttribute('data-pp', '1'); inp.setAttribute('inputmode', 'none'); }
+      else if (inp.getAttribute('data-pp') === '1') { inp.removeAttribute('readonly'); inp.removeAttribute('data-pp'); inp.removeAttribute('inputmode'); }
+    });
+  }
+  new MutationObserver(function () { clearTimeout(decorate._t); decorate._t = setTimeout(decorate, 40); }).observe(document.body, { childList: true, subtree: true });
+  window.addEventListener('resize', function () { clearTimeout(decorate._r); decorate._r = setTimeout(decorate, 150); });
+  decorate();
+
+  document.addEventListener('click', function (e) {
+    var tg = e.target.closest('.pp-tg');
+    var inp = tg ? tg.parentNode.querySelector('.f-name') : (e.target.classList && e.target.classList.contains('f-name') ? e.target : null);
+    if (!inp || inp.disabled) return;
+    if (mobile()) { e.preventDefault(); openSheet(inp.closest('.prow')); return; }
+    if (tg) { e.preventDefault(); var ac = inp.closest('.prow').querySelector('.ac'); if (ac && !ac.classList.contains('hidden')) { ac.classList.add('hidden'); return; } inp.focus(); showList(inp, true); return; }
+    showList(inp, false);
+  }, true);
+  document.addEventListener('focusin', function (e) {
+    var inp = e.target; if (!inp.classList || !inp.classList.contains('f-name') || inp.disabled) return;
+    if (mobile()) { inp.blur(); openSheet(inp.closest('.prow')); return; }
+    showList(inp, false);
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && sheet) closeSheet(); });
+})();
+
+/* =====================================================================
  *  কন্টাক্ট থেকে নম্বর — সব ফোনে
  *  - Android Chrome: ফোনের কন্টাক্ট লিস্ট সরাসরি খোলে (আগের মতো)
  *  - iPhone / অন্য ব্রাউজার (যেখানে সরাসরি লিস্ট খোলে না): ছোট মেনু —

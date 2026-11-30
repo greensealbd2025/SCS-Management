@@ -17,7 +17,7 @@
     {
         "in":  "html",
         "find":  "var ACT = {",
-        "replace":  "/* SCS: adapter.js যেন ফর্মের ফাংশনগুলো বাড়াতে পারে (একাধিক প্যাক সাইজ, Order By) */\nvar __scsFx = window.__scsChemFx = { addRow: addRow, chooseProduct: chooseProduct, rowsData: rowsData, recalc: recalc, lockAll: lockAll, clearForm: clearForm, fillOrderBy: fillOrderBy, isResub: isResub, fmt: fmt, $: $ };\naddRow = function () { return __scsFx.addRow.apply(this, arguments); };\nchooseProduct = function () { return __scsFx.chooseProduct.apply(this, arguments); };\nrowsData = function () { return __scsFx.rowsData.apply(this, arguments); };\nrecalc = function () { return __scsFx.recalc.apply(this, arguments); };\nlockAll = function () { return __scsFx.lockAll.apply(this, arguments); };\nclearForm = function () { return __scsFx.clearForm.apply(this, arguments); };\nfillOrderBy = function () { return __scsFx.fillOrderBy.apply(this, arguments); };\nvar ACT = {"
+        "replace":  "/* SCS: adapter.js যেন ফর্মের ফাংশনগুলো বাড়াতে পারে (একাধিক প্যাক সাইজ, Order By) */\nvar __scsFx = window.__scsChemFx = { products: function () { return (S.app \u0026\u0026 S.app.productNameList) || []; }, addRow: addRow, chooseProduct: chooseProduct, rowsData: rowsData, recalc: recalc, lockAll: lockAll, clearForm: clearForm, fillOrderBy: fillOrderBy, isResub: isResub, fmt: fmt, $: $ };\naddRow = function () { return __scsFx.addRow.apply(this, arguments); };\nchooseProduct = function () { return __scsFx.chooseProduct.apply(this, arguments); };\nrowsData = function () { return __scsFx.rowsData.apply(this, arguments); };\nrecalc = function () { return __scsFx.recalc.apply(this, arguments); };\nlockAll = function () { return __scsFx.lockAll.apply(this, arguments); };\nclearForm = function () { return __scsFx.clearForm.apply(this, arguments); };\nfillOrderBy = function () { return __scsFx.fillOrderBy.apply(this, arguments); };\nvar ACT = {"
     },
     {
         "in":  "html",
@@ -128,5 +128,10 @@
         "in":  "html",
         "find":  "function moveMonth(d) { S.m += d;",
         "replace":  "/* v24: মাস / বছর / লাইফটাইম আর মাস-বছর বাছাই এক জায়গায় — বছর বাছলে মাসের ঘর লুকায়, লাইফটাইমে তারিখের ঘর লুকায় */\nfunction scsScopeUi() {\n  var sc = S.scope || \u0027month\u0027, ms = $(\u0027monthSel\u0027), ys = $(\u0027yearSel\u0027);\n  if (!ms || !ys) return;\n  ms.style.display = sc === \u0027month\u0027 ? \u0027\u0027 : \u0027none\u0027;\n  if (ms.nextElementSibling \u0026\u0026 !ms.nextElementSibling.matches(\u0027select\u0027)) ms.nextElementSibling.style.display = sc === \u0027month\u0027 ? \u0027\u0027 : \u0027none\u0027;\n  ys.style.display = sc === \u0027all\u0027 ? \u0027none\u0027 : \u0027\u0027;\n  document.querySelectorAll(\u0027[data-act=\"prevMonth\"],[data-act=\"nextMonth\"]\u0027).forEach(function (b) { b.style.display = sc === \u0027all\u0027 ? \u0027none\u0027 : \u0027\u0027; b.title = sc === \u0027year\u0027 ? t(\u0027Previous / next year\u0027, \u0027আগের / পরের বছর\u0027) : t(\u0027Previous / next month\u0027, \u0027আগের / পরের মাস\u0027); });\n  var cal = ms.parentNode.querySelector(\u0027[data-ic=\"cal\"]\u0027); if (cal) cal.style.display = sc === \u0027all\u0027 ? \u0027none\u0027 : \u0027\u0027;\n}\nfunction moveMonth(d) { if (S.scope === \u0027year\u0027) { S.y += d; buildMonthSel(); loadOrders(); return; } S.m += d;"
+    },
+    {
+        "in":  "html",
+        "find":  "var list = S.app.productNameList.filter(function (n) { return !q || n.toLowerCase().indexOf(q) \u003e -1; }).slice(0, 10);",
+        "replace":  "var list = S.app.productNameList.filter(function (n) { return !q || n.toLowerCase().indexOf(q) \u003e -1; }).slice(0, 1000);   /* v25: সব প্রোডাক্ট (আগে শুধু ১০টা) */"
     }
 ]

@@ -1223,7 +1223,7 @@ function stockTableHTML() {
     var p = x.p, low = p.min > 0 && x.stock < p.min;
     tot.c += x.stock;
     var first = `<td class="${TD} text-center text-slate-500 font-mono">${life ? p.order : i + 1}</td><td class="${TD} text-center font-mono font-bold whitespace-nowrap">${esc(p.code)}</td>
-      <td class="${TD} font-semibold ${low ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-slate-100'}"><button type="button" data-act="stk-ledger" data-pid="${esc(p.id)}" class="text-left hover:underline cursor-pointer">${esc(p.name)}</button>${tag(p, low)}</td>
+      <td class="${TD} font-semibold ${low ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-slate-100'}"><span>${esc(p.name)}</span> <button type="button" data-act="stk-ledger" data-pid="${esc(p.id)}" title="${L('Product history', 'প্রোডাক্টের হিস্টোরি')}" class="no-print ml-1 px-1 rounded-md text-[11px] text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-800 cursor-pointer align-middle">🕘</button>${tag(p, low)}</td>
       <td class="${TD} text-center font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap">${esc(p.pack || '-')}</td><td class="${TD} text-center">${esc(p.unit || '-')}</td>`;
     if (life) return `<tr class="${TR}${p.status !== 'ACTIVE' ? ' opacity-60' : ''}">${first}<td class="${TD} text-center text-slate-500">${esc(p.cat || '-')}</td>
       <td class="${TD} text-center font-mono font-black stk-cur bg-cyan-50 dark:bg-cyan-950/30">${fmtN(x.stock)}</td><td class="${TD} text-center font-mono text-slate-500">${p.min ? fmtN(p.min) : '-'}</td></tr>`;

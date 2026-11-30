@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202611301544"></script>
-<script src="adapter-pre.js?v=202611301544"></script>
-<script src="../../assets/gas/host.js?v=202611301544" data-app="chemical-order" data-server="adapter.gs"></script>
+<script src="../../assets/scs-core.js?v=202611301602"></script>
+<script src="adapter-pre.js?v=202611301602"></script>
+<script src="../../assets/gas/host.js?v=202611301602" data-app="chemical-order" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
@@ -811,7 +811,7 @@ function chooseProduct(row, name, auto) {
 }
 function onProdInput(inp) {
   var row = inp.closest('.prow'), ac = row.querySelector('.ac'), q = inp.value.toLowerCase().trim();
-  var list = S.app.productNameList.filter(function (n) { return !q || n.toLowerCase().indexOf(q) > -1; }).slice(0, 10);
+  var list = S.app.productNameList.filter(function (n) { return !q || n.toLowerCase().indexOf(q) > -1; }).slice(0, 1000);   /* v25: সব প্রোডাক্ট (আগে শুধু ১০টা) */
   if (S.app.productNameList.indexOf(inp.value) > -1) { chooseProduct(row, inp.value, true); return; }
   if (!list.length) { ac.classList.add('hidden'); return; }
   ac.innerHTML = list.map(function (n) { return '<div data-act="pickProd" data-v="' + esc(n) + '" class="px-3 py-2 text-xs cursor-pointer hover:bg-pink-50 dark:hover:bg-slate-700 border-b border-slate-100 dark:border-slate-700">' + esc(n) + '</div>'; }).join('');
@@ -1620,7 +1620,7 @@ function rebuildRows() {
   recalc(); fillOrderBy(S.app.orderByList); setFormTexts();
 }
 /* SCS: adapter.js যেন ফর্মের ফাংশনগুলো বাড়াতে পারে (একাধিক প্যাক সাইজ, Order By) */
-var __scsFx = window.__scsChemFx = { addRow: addRow, chooseProduct: chooseProduct, rowsData: rowsData, recalc: recalc, lockAll: lockAll, clearForm: clearForm, fillOrderBy: fillOrderBy, isResub: isResub, fmt: fmt, $: $ };
+var __scsFx = window.__scsChemFx = { products: function () { return (S.app && S.app.productNameList) || []; }, addRow: addRow, chooseProduct: chooseProduct, rowsData: rowsData, recalc: recalc, lockAll: lockAll, clearForm: clearForm, fillOrderBy: fillOrderBy, isResub: isResub, fmt: fmt, $: $ };
 addRow = function () { return __scsFx.addRow.apply(this, arguments); };
 chooseProduct = function () { return __scsFx.chooseProduct.apply(this, arguments); };
 rowsData = function () { return __scsFx.rowsData.apply(this, arguments); };
@@ -1874,5 +1874,5 @@ if (ses) { S.role = ses.role || 'user'; bootstrap(); }
 })();
 </script>
 <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202611301544"></script></body>
+<script src="adapter.js?v=202611301602"></script></body>
 </html>

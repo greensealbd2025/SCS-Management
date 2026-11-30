@@ -38,5 +38,9 @@
     {
         "replace":  "function withPin(run, done, sub) {\n  /* SCS: ইউজার পিন নেই — অ্যাকাউন্টই যথেষ্ট; Admin প্যানেলে অ্যাডমিন পিন আগের মতো */\n  if (S.view !== \u0027admin\u0027) { return Promise.resolve().then(function () { return run(\u0027scs-account\u0027); }).then(function (r) { if (done) done(r); }).catch(function (e) { toast((e \u0026\u0026 e.message) || String(e), \u0027error\u0027); }); }",
         "find":  "function withPin(run, done, sub) {"
+    },
+    {
+        "find":  "\u003cbutton type=\"button\" data-act=\"stk-ledger\" data-pid=\"${esc(p.id)}\" class=\"text-left hover:underline cursor-pointer\"\u003e${esc(p.name)}\u003c/button\u003e",
+        "replace":  "\u003cspan\u003e${esc(p.name)}\u003c/span\u003e \u003cbutton type=\"button\" data-act=\"stk-ledger\" data-pid=\"${esc(p.id)}\" title=\"${L(\u0027Product history\u0027, \u0027প্রোডাক্টের হিস্টোরি\u0027)}\" class=\"no-print ml-1 px-1 rounded-md text-[11px] text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-800 cursor-pointer align-middle\"\u003e🕘\u003c/button\u003e"
     }
 ]

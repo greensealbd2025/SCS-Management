@@ -112,5 +112,10 @@
         "in":  "html",
         "find":  "out.push([r.k, r.bc, r.cash, r.cheque, r.transfer, r.b, r.cc, r.c, r.b + r.c]); });",
         "replace":  "out.push([r.k, r.bc, r.cash, r.cheque, r.transfer, r.b, r.cc, r.c, r.b + r.c + (r.l || 0), r.l || 0]); });"
+    },
+    {
+        "in":  "html",
+        "find":  "\u003ctr data-a=\"rgo\" data-v=\"\u0027 + r.k + \u0027\" class=\"cursor-pointer hover:bg-pink-50 dark:hover:bg-slate-800\" title=\"\u0027 + L(\u0027Open this \u0027 + unit, \u0027এই \u0027 + unit + \u0027 খুলুন\u0027) + \u0027\"\u003e\u003ctd class=\"\u0027 + TD + \u0027 text-center\"\u003e\u0027 + (i + 1) + \u0027\u003c/td\u003e",
+        "replace":  "\u003ctr class=\"hover:bg-pink-50 dark:hover:bg-slate-800\"\u003e\u003ctd class=\"\u0027 + TD + \u0027 text-center\"\u003e\u003cdiv class=\"flex items-center justify-center gap-1\"\u003e\u003cspan\u003e\u0027 + (i + 1) + \u0027\u003c/span\u003e\u003cbutton type=\"button\" data-a=\"rgo\" data-v=\"\u0027 + r.k + \u0027\" title=\"\u0027 + L(\u0027Open this \u0027 + unit, \u0027এই \u0027 + unit + \u0027 খুলুন\u0027) + \u0027\" class=\"no-print p-0.5 rounded-md text-sky-700 hover:bg-sky-100 cursor-pointer\"\u003e\u0027 + ic(\u0027eye\u0027, \u0027w-3.5 h-3.5\u0027) + \u0027\u003c/button\u003e\u003c/div\u003e\u003c/td\u003e"
     }
 ]

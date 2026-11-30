@@ -115,9 +115,11 @@ function scsChemSyncMonth_(monthKey, data, sh, rows, match, cnt) {
   var pre = 'report:' + monthKey + ':', keep = {}, now = new Date().toISOString(), mx = 0;
   rows.forEach(function (r) { mx = Math.max(mx, Number(r[1]) || 0); });
   var dstr = function (d) { return d instanceof Date ? Utilities.formatDate(d, 'Asia/Dhaka', 'yyyy-MM-dd') : String(d || '').slice(0, 10); };
-  (data.collections || []).forEach(function (c) {
-    if (!c || !c.id || c.returned || !(Number(c.collectedAmount) > 0)) return;
-    var src = pre + c.id; keep[src] = 1;
+  (data.collections || []).forEach(function (c, ci) {
+    if (!c || c.returned || !(Number(c.collectedAmount) > 0)) return;
+    // পুরনো অ্যাপ থেকে আনা কালেকশনে id না থাকলে: অর্ডার নং + তারিখ + টাকা থেকে স্থায়ী id
+    var cid = c.id || ('h' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, [c.orderNo, c.collectionDate, c.collectedAmount, ci].join('|'))).slice(0, 12));
+    var src = pre + cid; keep[src] = 1;
     var at = -1; for (var i = 0; i < rows.length; i++) if (String(rows[i][10]) === src) { at = i; break; }
     var date = String(c.collectionDate || '').slice(0, 10), amt = Math.round(Number(c.collectedAmount) * 100) / 100;
     if (at < 0 && match) {   // আগে হাতে দেওয়া: একই তারিখ + টাকা (+ অর্ডার নং থাকলে সেটাও)
@@ -130,7 +132,7 @@ function scsChemSyncMonth_(monthKey, data, sh, rows, match, cnt) {
       if (at === -2) return;
     }
     var old = at >= 0 ? rows[at] : null;
-    var row = [old ? old[0] : 'R' + String(c.id).replace(/[^\w-]/g, '').slice(0, 40), old ? old[1] : ++mx, String(c.orderNo || ''), date,
+    var row = [old ? old[0] : 'R' + String(cid).replace(/[^\w-]/g, '').slice(0, 40), old ? old[1] : ++mx, String(c.orderNo || ''), date,
       scsChemClient_(data, c), scsChemMobile_(data, c), amt, old ? old[7] : now, now, old ? old[9] : '', src];
     if (old && old.slice(2, 7).join('|') === row.slice(2, 7).join('|')) { if (cnt) cnt.already++; return; }
     var rr = at >= 0 ? at + 2 : sh.getLastRow() + 1;
@@ -153,6 +155,31 @@ saveManualMonthData = function (monthKey, jsonString) {
 /** প্রথমবার: সব মাসের কালেকশন Collection অ্যাপে আনা (Admin) — আগে হাতে দেওয়া একই এন্ট্রি থাকলে সেটার সাথে যুক্ত করে */
 function scsSyncAllChemCollections() {
   if (!SCS_GAS.isAdmin()) throw new Error('Admin only / শুধু Admin');
+  return scsMrChemSyncAll_();
+}
+/* v25: বাটন লাগে না — Monthly Report খুললেই (ডাটা বা Collection এর শিট বদলে থাকলে) সব মাসের কালেকশন নিজে থেকে Collection এ যায় */
+function scsMrAutoChemSync_() {
+  var P = PropertiesService.getScriptProperties();
+  var src = getHome_().getSheetByName(SCS.SHEET_MANUAL), n = src ? src.getLastRow() : 0;
+  if (n < 2) return null;
+  var v = src.getRange(2, 1, n - 1, 4).getValues(), len = 0, mx = '';
+  v.forEach(function (r) { len += String(r[2] || '').length; var u = String(r[3] || ''); if (u > mx) mx = u; });
+  var csh = scsChemSheet_(), sig = n + ':' + len + ':' + mx + ':' + csh.getLastRow() + ':v25';
+  if (P.getProperty('SCS_MR_COLSYNC') === sig) return null;
+  var cnt = scsMrChemSyncAll_();
+  P.setProperty('SCS_MR_COLSYNC', n + ':' + len + ':' + mx + ':' + csh.getLastRow() + ':v25');
+  P.setProperty('SCS_MR_COLSYNC_AT', new Date().toISOString() + ' · +' + cnt.added + ' / linked ' + cnt.linked);
+  P.deleteProperty('SCS_MR_COLSYNC_ERR');
+  return cnt;
+}
+['getLiveReportData', 'getManualMonthData'].forEach(function (fn) {
+  var orig = self[fn]; if (typeof orig !== 'function') return;
+  self[fn] = function () {
+    try { scsMrAutoChemSync_(); } catch (e) { Logger.log('auto chem sync: ' + e); try { PropertiesService.getScriptProperties().setProperty('SCS_MR_COLSYNC_ERR', String(e && e.message || e).slice(0, 300)); } catch (e2) {} }
+    return orig.apply(this, arguments);
+  };
+});
+function scsMrChemSyncAll_() {
   var src = getHome_().getSheetByName(SCS.SHEET_MANUAL); if (!src) return { months: 0, added: 0, linked: 0, already: 0, removed: 0 };
   var n = src.getLastRow(), byMonth = {};
   if (n >= 2) src.getRange(2, 1, n - 1, 3).getValues().forEach(function (v) {

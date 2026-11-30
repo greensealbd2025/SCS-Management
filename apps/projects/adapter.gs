@@ -105,7 +105,19 @@ function scsPjAfterSave_(coll, list) {
       var p = projs[b.pid] || (projs[b.pid] = scsPjRecord_('projects', b.pid));
       scsPjPushPay_(b, p, sh, rows);
     });
-  } catch (e) { Logger.log('collection sync: ' + e); }
+  } catch (e) {
+    Logger.log('collection sync: ' + e);
+    try { PropertiesService.getScriptProperties().setProperty('SCS_PJ_COLERR', new Date().toISOString().slice(0, 16) + ' · ' + String(e && e.message || e).slice(0, 250)); } catch (e2) {}
+  }
+}
+/** v25: অবস্থা — প্রজেক্টে কয়টা কালেকশন, Collection অ্যাপে তার কয়টা পৌঁছেছে, শেষ সমস্যা */
+function scsPjColStatus() {
+  var recs = rec_(), n = recs.getLastRow(), pays = 0, out = { payments: 0, inCollection: 0, auto: scsPjAutoOn_(), err: PropertiesService.getScriptProperties().getProperty('SCS_PJ_COLERR') || '' };
+  if (n >= 2) recs.getRange(2, 1, n - 1, 3).getValues().forEach(function (v) { if (v[0] !== 'bills') return; var o = safeJ_(String(v[2])); if (o && o.kind === 'payment') pays++; });
+  out.payments = pays;
+  try { out.inCollection = scsColRows_(scsColBills_()).filter(function (r) { return /^projects:/.test(String(r[17] || '')); }).length; }
+  catch (e) { out.readErr = String(e && e.message || e).slice(0, 250); }
+  return out;
 }
 var __scsPjSave = saveRecord;
 saveRecord = function (coll, json) {
