@@ -143,7 +143,7 @@ function scsLoanSave(json, who) {
     var sh = scsLnSheet_(), n = sh.getLastRow(), row = 0, now = new Date().toISOString(), prev = null;
     if (n >= 2) { var ids = sh.getRange(2, 1, n - 1, 1).getValues(); for (var i = 0; i < ids.length; i++) if (String(ids[i][0]) === c.id) { row = i + 2; break; } }
     if (row) prev = sh.getRange(row, 1, 1, SCS_LN_COLS.length).getValues()[0];
-    var vals = [c.id, c.date, c.lender, c.phone, c.amount, c.account, c.due, c.note, JSON.stringify(c.pays), prev ? String(prev[9] || now) : now, now, String(Session.getActiveUser().getEmail() || who || '')];
+    var vals = [c.id, c.date, c.lender, c.phone, c.amount, c.account, c.due, c.note, JSON.stringify(c.pays), prev ? String(prev[9] || now) : now, now, String(Session.getActiveUser().getUsername() || Session.getActiveUser().getEmail() || who || '')];
     sh.getRange(row || n + 1, 1, 1, vals.length).setNumberFormat('@').setValues([vals.map(String)]);
     var paid = c.pays.reduce(function (s, p) { return s + p.amount; }, 0);
     writeLog_(row ? 'edit' : 'add', 'loans', c.id, 'Loan ' + c.date + ' · ' + c.lender + ' · ' + c.amount + ' · repaid ' + paid + ' · due ' + Math.round((c.amount - paid) * 100) / 100, who);
@@ -179,48 +179,69 @@ function scsTryClean_(coll, o, out, label) {
 function scsPullDate_(v) { return v instanceof Date ? Utilities.formatDate(v, 'Asia/Dhaka', 'yyyy-MM-dd') : String(v == null ? '' : v).slice(0, 10); }
 function scsPullIso_(v) { return v instanceof Date ? v.toISOString() : String(v == null ? '' : v); }
 function scsPullFromProjects_(out, P) {
+  /* v27: প্রজেক্টের আগের ও নতুন সব কালেকশন নিজে থেকে আসে (বাটন লাগে না)
+   *  - প্রজেক্টে এডিট করলে এখানেও বদলায়
+   *  - শুধু কালেকশনটা প্রজেক্টে মুছলে (প্রজেক্ট আছে) এখান থেকেও যায়
+   *  - পুরো প্রজেক্ট ডিলিট হলে তার কালেকশনের টাকা এখানে থেকে যায়
+   *  - এখান থেকে কেউ মুছে দিলে আর ফিরে আসে না */
   var ps; try { ps = SpreadsheetApp.openById('scs-projects'); } catch (e) { out.err.push('Projects: ' + e.message); return; }
   var rec = ps.getSheetByName('DB_Records');
   if (!rec) { out.err.push('Projects: ' + 'DB_Records পাওয়া যায়নি / not readable'); return; }
-  var from = P.getProperty('SCS_PJ_PULL_FROM');
-  if (!from) { from = new Date().toISOString(); P.setProperty('SCS_PJ_PULL_FROM', from); }
-  var seen = {}; String(P.getProperty('SCS_PJ_SEEN') || '').split(',').forEach(function (x) { if (x) seen[x] = 1; });
-  var queue = {}, qs = ps.getSheetByName('SCS_Collection_Queue');
-  if (qs && qs.getLastRow() > 1) qs.getRange(2, 1, qs.getLastRow() - 1, 1).getValues().forEach(function (r) { if (r[0]) queue[String(r[0])] = 1; });
-  var n = rec.getLastRow(), projs = {}, pays = [];
+  var seen = {}, raw = String(P.getProperty('SCS_PJ_SEEN') || '');
+  if (/^\s*\{/.test(raw)) { try { seen = JSON.parse(raw) || {}; } catch (e) { seen = {}; } }
+  else raw.split(',').forEach(function (x) { if (x) seen[x] = ''; });   // আগের ধরনের তালিকা
+  var n = rec.getLastRow(), projs = {}, pays = {}, order = [];
   if (n >= 2) rec.getRange(2, 1, n - 1, 4).getValues().forEach(function (v) {
     var o; try { o = JSON.parse(String(v[2] || '')); } catch (e) { return; }
     if (!o || !o.id) return;
-    if (v[0] === 'projects') projs[o.id] = o; else if (v[0] === 'bills' && o.kind === 'payment') pays.push({ o: o, at: scsPullIso_(v[3]) });
+    if (v[0] === 'projects') projs[o.id] = o; else if (v[0] === 'bills' && o.kind === 'payment') { pays[o.id] = o; order.push(o.id); }
   });
-  out.pjTotal = pays.length;
-  var sh = dataSheet_('bills'), w = F.bills.length, isrc = F.bills.map(function (f) { return f[0]; }).indexOf('src');
-  var rows = sh.getLastRow() >= 2 ? sh.getRange(2, 1, sh.getLastRow() - 1, w).getValues() : [], have = {}, sl = 0;
-  rows.forEach(function (r) { var s = String(r[isrc] || ''); if (s) have[s] = 1; sl = Math.max(sl, Number(r[1]) || 0); });
-  var add = [], now = new Date().toISOString();
-  pays.forEach(function (p) {
-    var b = p.o, src = 'projects:' + b.id;
-    if (have[src]) { seen[b.id] = 1; return; }
-    if (seen[b.id]) return;                                       // আগে এসেছিল, পরে এখান থেকে মোছা — আর আনবে না
-    if (!(queue[b.id] || p.at >= from)) return;                    // পুরনো: শুধু "এখনই সব পাঠান" চাপলে
+  out.pjTotal = order.length;
+  var keys = F.bills.map(function (f) { return f[0]; }), w = keys.length, isrc = keys.indexOf('src');
+  var sh = dataSheet_('bills'), rows = sh.getLastRow() >= 2 ? sh.getRange(2, 1, sh.getLastRow() - 1, w).getValues() : [], at = {}, sl = 0, now = new Date().toISOString();
+  rows.forEach(function (r, i) { var s = String(r[isrc] || ''); if (/^projects:/.test(s)) at[s.slice(9)] = i; sl = Math.max(sl, Number(r[1]) || 0); });
+  var build = function (b, base) {
     var pj = projs[b.pid] || {}, meth = /^(cheque|transfer)$/i.test(String(b.method || '')) ? String(b.method).toLowerCase() : 'cash';
     var net = Math.round(((Number(b.amount) || 0) - (Number(b.vat) || 0) - (Number(b.tax) || 0) - (Number(b.ait) || 0)) * 100) / 100;
-    var cc = scsTryClean_('bills', { id: 'P' + String(b.id).replace(/[^\w-]/g, '').slice(0, 40), sl: sl + 1, billNo: String(b.billNo || ''), date: String(b.date || '').slice(0, 10),
-      company: String(pj.name || b.company || 'Project'), contact: String(b.contact || pj.contact || ''), amount: net, method: meth,
+    return {
+      id: base ? base.id : 'P' + String(b.id).replace(/[^\w-]/g, '').slice(0, 40), sl: base ? base.sl : sl + 1, billNo: String(b.billNo || ''), date: String(b.date || '').slice(0, 10),
+      company: String(pj.name || b.company || (base && base.company) || 'Project'), contact: String(b.contact || pj.contact || ''), amount: net, method: meth,
       bank: meth === 'cash' ? '' : String(b.bank || ''), chequeNo: meth === 'cheque' ? String(b.chequeNo || '') : '', chequeDate: meth === 'cheque' ? String(b.chequeDate || '') : '',
-      receiver: String(b.receiver || ''), remark: String(b.remark || b.note || ''), createdAt: now, updatedAt: now, acct: String(b.acct || ''), src: src, ptype: 'major' }, out, (pj.name || 'Project') + ' ' + (b.date || ''));
-    if (!cc) return;
-    sl++; add.push(cc);
-    seen[b.id] = 1;
+      receiver: String(b.receiver || (base && base.receiver) || ''), remark: String(b.remark || b.note || (base && base.remark) || ''),
+      createdAt: base ? base.createdAt : now, updatedAt: now, acct: String(b.acct || (base && base.acct) || ''), src: 'projects:' + b.id, ptype: 'major'
+    };
+  };
+  var add = [], del = [], fmts = rowFmts_('bills');
+  order.forEach(function (bid) {
+    var b = pays[bid];
+    if (at[bid] !== undefined) {                                   // আছে — প্রজেক্টে বদলালে এখানেও
+      var r = rows[at[bid]], base = rowToObj_('bills', r, false), o = build(b, base);
+      var same = ['billNo', 'date', 'company', 'contact', 'amount', 'method', 'bank', 'chequeNo', 'chequeDate', 'receiver', 'remark', 'acct'].every(function (k) { return String(base[k] == null ? '' : base[k]) === String(o[k] == null ? '' : o[k]); });
+      if (!same) {
+        var cc = scsTryClean_('bills', o, out, (o.company || '') + ' ' + o.date);
+        if (cc) { cc.sl = base.sl; cc.createdAt = base.createdAt; cc.updatedAt = now; var vals = rowVals_('bills', cc); vals[keys.indexOf('sig')] = r[keys.indexOf('sig')]; sh.getRange(at[bid] + 2, 1, 1, w).setNumberFormats([fmts]).setValues([vals]); out.pjUpd = (out.pjUpd || 0) + 1; }
+      }
+      seen[bid] = b.pid || ''; return;
+    }
+    if (seen[bid] !== undefined) return;                           // আগে এসেছিল, এখান থেকে মোছা হয়েছে — আর আনে না
+    var c2 = scsTryClean_('bills', build(b, null), out, (projs[b.pid] || {}).name + ' ' + (b.date || ''));
+    if (!c2) return;
+    sl++; c2.sl = sl; add.push(c2); seen[bid] = b.pid || '';
   });
-  if (add.length) { add.forEach(function (o) { o.sl = o.sl || 0; }); writeRows_('bills', add); }
-  out.pj = add.length;
-  P.setProperty('SCS_PJ_SEEN', Object.keys(seen).join(','));
-}
-function scsPullFromReport_(out) {
+  // প্রজেক্টে আর নেই: প্রজেক্ট থাকলে (শুধু কালেকশনটা মোছা) এখান থেকেও যায়; প্রজেক্টই মুছে গেলে টাকা থাকে
+  Object.keys(at).forEach(function (bid) {
+    if (pays[bid]) return;
+    var pid = seen[bid];
+    if (pid && projs[pid]) del.push(at[bid] + 2);
+  });
+  if (add.length) writeRows_('bills', add);
+  del.sort(function (a, b) { return b - a; }).forEach(function (rw) { sh.deleteRow(rw); });
+  out.pj = add.length; out.pjDel = del.length;
+  P.setProperty('SCS_PJ_SEEN', JSON.stringify(seen));
+}function scsPullFromReport_(out) {
   var ms; try { ms = SpreadsheetApp.openById('scs-monthly-report'); } catch (e) { out.err.push('Monthly Report: ' + e.message); return; }
   var man = ms.getSheetByName('DB_ManualData');
-  if (!man) { out.err.push('Monthly Report: ' + 'DB_ManualData পাওয়া যায়নি / not readable'); return; }
+  if (!man) { out.note = 'Monthly Report: ' + 'এখনো কোনো মাসের ডাটা নেই, অথবা পড়ার অনুমতি নেই (SQL Run করুন) / no month data yet, or not readable'; return; }
   var n = man.getLastRow(), byMonth = {};
   if (n >= 2) man.getRange(2, 1, n - 1, 3).getValues().forEach(function (v) {
     var mk = String(v[0]).trim(); if (!/^\d{4}-\d{2}$/.test(mk)) return;
@@ -305,6 +326,18 @@ function scsColPull_(force) {
 }
 /** বোতাম থেকে: এখনই আনুন + ফলাফল (কয়টা এলো, কোথায় সমস্যা) */
 function scsColPullNow() { return scsColPull_(true); }
+/* অ্যাপ খোলা থাকলে (নতুন ডাটা আছে কি না দেখার সময়) — সর্বোচ্চ ৪০ সেকেন্ডে একবার প্রজেক্ট ও রিপোর্ট দেখে নেয়;
+   বদল এলে খোলা পর্দা নিজে থেকেই নতুন ডাটা নেয় */
+(function () {
+  var orig = self.getRev; if (typeof orig !== 'function') return;
+  self.getRev = function () {
+    try {
+      var P = PropertiesService.getScriptProperties(), last = Number(P.getProperty('SCS_COL_PULL_TS') || 0);
+      if (Date.now() - last > 40000) { P.setProperty('SCS_COL_PULL_TS', String(Date.now())); scsColPull_(false); }
+    } catch (e) { Logger.log('pull on rev: ' + e); }
+    return orig.apply(this, arguments);
+  };
+})();
 ['loadAll', 'loginLoad'].forEach(function (fn) {
   var orig = self[fn]; if (typeof orig !== 'function') return;
   self[fn] = function () {

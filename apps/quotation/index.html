@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202611301309"></script>
-<script src="adapter-pre.js?v=202611301309"></script>
-<script src="../../assets/gas/host.js?v=202611301309" data-app="quotation" data-server="adapter.gs"></script>
+<script src="../../assets/scs-core.js?v=202611302352"></script>
+<script src="adapter-pre.js?v=202611302352"></script>
+<script src="../../assets/gas/host.js?v=202611302352" data-app="quotation" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3795,7 +3795,7 @@ function shapePicker() {
 }
 
 /* ---- fonts / color / arrange (props) ---- */
-var FONTS = ['Arial', 'Helvetica', 'Times New Roman', 'Georgia', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Courier New', 'Calibri', 'Cambria', 'Roboto', 'Open Sans', 'Lato', 'Montserrat', 'Poppins', 'Raleway', 'Nunito', 'Ubuntu', 'Oswald', 'Inter', 'Source Sans 3', 'Playfair Display', 'Merriweather', 'Lora', 'Cormorant Garamond', 'Dancing Script', 'Noto Sans Bengali', 'Hind Siliguri', 'Tiro Bangla', 'Baloo Da 2', 'Noto Serif Bengali'];
+var FONTS = ['Arial', 'Helvetica', 'Times New Roman', 'Georgia', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Courier New', 'Calibri', 'Cambria', 'Roboto', 'Open Sans', 'Lato', 'Montserrat', 'Poppins', 'Raleway', 'Nunito', 'Ubuntu', 'Oswald', 'Inter', 'Source Sans 3', 'Playfair Display', 'Merriweather', 'Lora', 'Cormorant Garamond', 'Dancing Script', 'Noto Sans Bengali', 'Hind Siliguri', 'Tiro Bangla', 'Baloo Da 2', 'Noto Serif Bengali', 'Anek Bangla', 'SolaimanLipi', 'Kalpurush', 'Nikosh', 'Galada', 'Atma', 'Mina'];   /* SCS: অফিসের বাংলা ফন্ট + স্টাইলিশ ফন্ট */
 function fontStack(f) { return /Times|Georgia|Playfair|Merriweather|Lora|Cormorant|Cambria|Serif/.test(f) ? "'" + f + "', serif" : /Courier/.test(f) ? "'" + f + "', monospace" : "'" + f + "', sans-serif"; }
 var _commonSection6 = commonSection;
 commonSection = function (el) {
@@ -3987,7 +3987,7 @@ function init5() {
   // Google fonts
   try {
     var lk = document.createElement('link'); lk.rel = 'stylesheet';
-    lk.href = 'https://fonts.googleapis.com/css2?' + ['Roboto', 'Open+Sans', 'Lato', 'Montserrat', 'Poppins', 'Raleway', 'Nunito', 'Ubuntu', 'Oswald', 'Inter', 'Source+Sans+3', 'Playfair+Display', 'Merriweather', 'Lora', 'Cormorant+Garamond', 'Dancing+Script', 'Noto+Sans+Bengali', 'Hind+Siliguri', 'Tiro+Bangla', 'Baloo+Da+2', 'Noto+Serif+Bengali'].map(function (f) { return 'family=' + f; }).join('&') + '&display=swap';
+    lk.href = 'https://fonts.googleapis.com/css2?' + ['Roboto', 'Open+Sans', 'Lato', 'Montserrat', 'Poppins', 'Raleway', 'Nunito', 'Ubuntu', 'Oswald', 'Inter', 'Source+Sans+3', 'Playfair+Display', 'Merriweather', 'Lora', 'Cormorant+Garamond', 'Dancing+Script', 'Noto+Sans+Bengali', 'Hind+Siliguri', 'Tiro+Bangla', 'Baloo+Da+2', 'Noto+Serif+Bengali', 'Anek+Bangla', 'Galada', 'Atma', 'Mina'].map(function (f) { return 'family=' + f; }).join('&') + '&display=swap';
     document.head.appendChild(lk);
   } catch (e) {}
   // inline colours for selected words
@@ -9900,5 +9900,5 @@ window.SCSQ_VERSION = 'v7.0';
 })();
 </script>
 <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202611301309"></script></body>
+<script src="adapter.js?v=202611302352"></script></body>
 </html>

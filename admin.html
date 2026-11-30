@@ -231,7 +231,7 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var T = SCS.t, esc = SCS.esc, sb = SCS.sb;
-  var SCHEMA_NEED = 26;
+  var SCHEMA_NEED = 27;
   var st = { status: 'all', q: '', profiles: [], access: [], apps: [], pins: {}, me: null, keep: {}, flash: '' };
   var tt = null;
   function toast(t) { var e = $('toast'); e.textContent = t; e.classList.remove('hidden'); clearTimeout(tt); tt = setTimeout(function () { e.classList.add('hidden'); }, 3200); }
@@ -563,7 +563,17 @@
   function empMergeView(all, q) {
     var sel = st.emp.sel.filter(function (k) { return all.some(function (x) { return x.key === k; }); }); st.emp.sel = sel;
     var pick = sel.map(function (k) { return all.filter(function (x) { return x.key === k; })[0]; });
-    $('empBar').innerHTML = '<div class="msg info" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;position:sticky;top:6px;z-index:5"><span style="flex:1;min-width:220px">' +
+    // একই নামের জোড়া: পুরনো রেকর্ড / সাবেক ↔ ঠিক একটা চলমান অ্যাকাউন্ট (নাম হুবহু, বড়-ছোট অক্ষর যাই হোক)
+    var pairs = [];
+    all.forEach(function (x) {
+      if (x.type === 'acct') return;
+      var k = normName(x.name); if (!k) return;
+      var acc = all.filter(function (y) { return y.type === 'acct' && y.state === 'running' && normName(y.name) === k; });
+      if (acc.length === 1) pairs.push({ keep: acc[0], drop: x });
+    });
+    st.emp.pairs = pairs;
+    $('empBar').innerHTML = (pairs.length ? '<div class="msg ok" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px"><span style="flex:1;min-width:220px">⚡ ' + pairs.length + T(' old records have exactly the same name as a running account.', 'টি পুরনো রেকর্ডের নাম কোনো চলমান অ্যাকাউন্টের নামের সাথে হুবহু মেলে।') + '</span><button type="button" class="btn p s" data-empall>⚡ ' + T('Merge all same-name now', 'একই নামের সবগুলো এখনই মার্জ করুন') + '</button></div>' : '') +
+      '<div class="msg info" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;position:sticky;top:6px;z-index:5"><span style="flex:1;min-width:220px">' +
       (pick.length ? '✔ ' + pick.map(function (x) { return '<b>' + esc(x.name) + '</b>' + (x.emp ? ' (' + esc(x.emp) + ')' : ''); }).join(' + ') : '') +
       (pick.length < 2 ? (pick.length ? ' — ' : '') + T('Tick the two people who are the same person, then press Merge.', 'একই মানুষের দুটো নাম টিক দিন, তারপর "মার্জ" চাপুন।') : '') + '</span>' +
       (pick.length ? '<button type="button" class="btn g s" data-empclr>✕ ' + T('Clear', 'বাদ দিন') + '</button>' : '') +
@@ -643,6 +653,22 @@
     }
     if (e.target.closest('[data-empclr]')) { st.emp.sel = []; empRender(); return; }
     if (e.target.closest('[data-empmerge]')) { empDoMerge(); return; }
+    var ea = e.target.closest('[data-empall]');
+    if (ea) {
+      var P2 = st.emp.pairs || []; if (!P2.length) return;
+      var js = function (x) { return { type: x.type, user_id: x.user_id || null, hist_id: x.hist_id || null, app: x.app || null, id: x.id || x.emp || '', name: x.name || '' }; };
+      SCS.confirmBox(T('Merge all same-name?', 'একই নামের সবগুলো মার্জ করবেন?'), P2.map(function (p) { return p.drop.name + ' (' + p.drop.where + ') → ' + p.keep.name + (p.keep.emp ? ' · ' + p.keep.emp : ''); }).join('\n'), T('Merge all', 'সব মার্জ করুন')).then(function (ok) {
+        if (!ok) return;
+        ea.disabled = true; ea.textContent = T('Merging…', 'মার্জ হচ্ছে…');
+        var fails = [], ch = Promise.resolve();
+        P2.forEach(function (p) { ch = ch.then(function () { return SCS.q(sb.rpc('scs_emp_merge2', { p_keep: js(p.keep), p_drop: js(p.drop) })).then(function (r) { if (r && r.ban) return SCS.callFn('password-reset', { action: 'adminUser', op: 'ban', userId: r.ban }).catch(function () {}); }).catch(function (er) { fails.push(p.drop.name + ': ' + SCS.err(er)); }); }); });
+        ch.then(function () {
+          if (fails.length) SCS.dialog('alert', T('Some could not be merged:\n', 'কয়েকটা মার্জ হয়নি:\n') + fails.join('\n')); else toast('✅ ' + T('All merged. Apps update when opened.', 'সব মার্জ হয়েছে। অ্যাপ খুললেই আপডেট হবে।'));
+          st.emp.sel = []; return load().then(empLoadLegacy);
+        });
+      });
+      return;
+    }
     if (e.target.closest('[data-empcsv]')) { empCsv(); return; }
     if (e.target.closest('[data-empprint]')) { empPrint(); return; }
   });

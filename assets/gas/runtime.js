@@ -1248,7 +1248,7 @@ var ContentService = {
 /* ------------------------------------------------------------------ Session / Logger */
 var Session = {
   getScriptTimeZone: function () { return CFG.tz; },
-  getActiveUser: function () { return { getEmail: function () { return CFG.user.email || ''; }, getUsername: function () { return CFG.user.name || ''; } }; },
+  getActiveUser: function () { return { getEmail: function () { return CFG.user.email || ''; }, getUsername: function () { return CFG.user.name || ''; }, getPhotoUrl: function () { return CFG.user.photo || ''; } }; },
   getEffectiveUser: function () { return Session.getActiveUser(); },
   getTemporaryActiveUserKey: function () { return CFG.user.id; },
   getActiveUserLocale: function () { return CFG.lang === 'bn' ? 'bn' : 'en'; },

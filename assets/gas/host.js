@@ -250,7 +250,7 @@
           store: 'supabase', url: String(SCS.config.SUPABASE_URL).replace(/\/+$/, ''), anon: SCS.config.SUPABASE_ANON_KEY,
           token: r[0], api: SCS.apiUrl ? SCS.apiUrl() : String(SCS.config.SUPABASE_URL).replace(/\/+$/, '') + '/functions/v1/scs-api',
           role: SCS.role, adminPin: SCS.adminPin, tz: (SCS.config.TIMEZONE || 'Asia/Dhaka'), lang: SCS.lang,
-          site: SCS.siteUrl(), user: { id: meInfo.id, email: meInfo.email, name: meInfo.name, employeeId: meInfo.profile.employee_id || '' },
+          site: SCS.siteUrl(), user: { id: meInfo.id, email: meInfo.email, name: meInfo.name, photo: /^data:/.test(meInfo.photo || '') ? '' : (meInfo.photo || ''), employeeId: meInfo.profile.employee_id || '' },
           employees: r[1] || [], empRekeys: r[2] || []
         };
         start({ cfg: cfg, serverAdapter: H.serverAdapterUrl || SERVER_ADAPTER });

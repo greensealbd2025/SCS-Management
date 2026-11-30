@@ -18,5 +18,15 @@
         "replace":  "function askPin() {\n  /* SCS: ইউজার পিন নেই — অ্যাকাউন্টই যথেষ্ট */\n  return Promise.resolve(\u0027scs-account\u0027);\n}\nfunction __scsOldAskPin() {",
         "in":  "html",
         "find":  "function askPin() {"
+    },
+    {
+        "in":  "html",
+        "find":  "\u0027Baloo Da 2\u0027, \u0027Noto Serif Bengali\u0027];",
+        "replace":  "\u0027Baloo Da 2\u0027, \u0027Noto Serif Bengali\u0027, \u0027Anek Bangla\u0027, \u0027SolaimanLipi\u0027, \u0027Kalpurush\u0027, \u0027Nikosh\u0027, \u0027Galada\u0027, \u0027Atma\u0027, \u0027Mina\u0027];   /* SCS: অফিসের বাংলা ফন্ট + স্টাইলিশ ফন্ট */"
+    },
+    {
+        "in":  "html",
+        "find":  "\u0027Baloo+Da+2\u0027, \u0027Noto+Serif+Bengali\u0027]",
+        "replace":  "\u0027Baloo+Da+2\u0027, \u0027Noto+Serif+Bengali\u0027, \u0027Anek+Bangla\u0027, \u0027Galada\u0027, \u0027Atma\u0027, \u0027Mina\u0027]"
     }
 ]

@@ -901,7 +901,7 @@ function signModal(M){
     '<div class="rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-600 bg-white overflow-hidden"><canvas id="sign-pad" class="w-full block touch-none cursor-crosshair" style="height:170px"></canvas></div>'+
     '<div class="flex flex-wrap items-center justify-between gap-2 mt-2"><div class="flex gap-1.5"><button type="button" onclick="signUndo()" class="'+b+'">'+ic('undo-2','w-3.5 h-3.5')+h(bn?'আন্ডু':'Undo')+'</button><button type="button" onclick="signRedo()" class="'+b+'">'+ic('redo-2','w-3.5 h-3.5')+h(bn?'রিডু':'Redo')+'</button><button type="button" onclick="signClear()" class="'+b+' text-rose-600">'+ic('eraser','w-3.5 h-3.5')+h(bn?'ক্লিয়ার':'Clear')+'</button></div>'+
     '<div class="flex gap-1.5 ml-auto"><button type="button" onclick="signNext(true)" class="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 text-xs font-bold cursor-pointer active:scale-95">'+h(bn?'সিগনেচার ছাড়া':'Skip signature')+'</button>'+
-    '<button type="button" onclick="signNext()" class="flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold cursor-pointer active:scale-95">'+h(bn?'পরবর্তী: পিন':'Next: PIN')+ic('arrow-right','w-3.5 h-3.5')+'</button></div></div></div></div>';
+    '<button type="button" onclick="signNext()" class="flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold cursor-pointer active:scale-95">'+h(bn?'সাবমিট':'Submit')+ic('arrow-right','w-3.5 h-3.5')+'</button></div></div></div></div>';
 }
 var SP=null;
 function initSignPad(){
@@ -1052,12 +1052,12 @@ function renderAll(){
       seg("setAll('mode','%V')",[['date',bn?'তারিখ':'Date'],['range',bn?'ডেট রেঞ্জ':'Date range'],['month',bn?'মাসিক':'Monthly'],['year',bn?'বছর':'Year'],['lifetime',bn?'লাইফটাইম':'Lifetime']],a.mode)+periodIn+sep+
       seg("setAll('status','%V')",[['All',bn?'সব':'All'],['Submitted',t('Submitted')],['Approved',t('Approved')]],a.status)+sep+
       seg("setAll('sort','%V')",[['new',bn?'নতুন আগে':'Newest first','arrow-down-wide-narrow'],['old',bn?'পুরনো আগে':'Oldest first','arrow-up-narrow-wide']],a.sort)+sep+
-      seg("setAllView('%V')",[['table',bn?'টেবিল':'Table','table-2'],['cards',bn?'কার্ড':'Card','layout-grid'],['list',bn?'লিস্ট':'List','list']],a.view)+
+      seg("setAllView('%V')",[['table',bn?'টেবিল':'Table','table-2'],['cards',bn?'কার্ড':'Card','layout-grid'],['list',bn?'লিস্ট':'List','list']],a.view)+sep+
+      /* SCS: এমপ্লয়ি বাছাই — ছোট ড্রপডাউন (আগে সারি ধরে নামের বোতাম ছিল) */
+      '<label class="flex items-center gap-1" title="'+h(bn?'এমপ্লয়ি অনুযায়ী':'By employee')+'"><span class="text-slate-400">'+ic('users','w-3.5 h-3.5')+'</span><select onchange="setAll(\'empId\',this.value)" class="'+inputCls('!py-1 !px-2 !w-auto max-w-[11rem] text-[11px] font-bold')+'">'+
+        [['',bn?'সব এমপ্লয়ি':'All employees']].concat(emps().map(function(e){ return [e.id, e.name]; })).map(function(o){ return '<option value="'+h(o[0])+'"'+(String(a.empId||'')===o[0]?' selected':'')+'>'+h(o[1])+'</option>'; }).join('')+
+      '</select></label>'+
     '</div>'+
-    '<div class="flex items-center gap-1.5 min-w-0"><span class="text-[10px] font-bold uppercase text-slate-400 shrink-0">'+ic('users','w-3.5 h-3.5 inline -mt-0.5')+'</span><div class="flex-1 min-w-0 overflow-x-auto custom-scrollbar"><div class="flex gap-1 w-max">'+
-      [['',bn?'সব এমপ্লয়ি':'All employees']].concat(emps().map(function(e){ return [e.id, e.name]; })).map(function(o){ var on=String(a.empId||'')===o[0];
-        return '<button type="button" onclick="setAll(\'empId\',\''+h(o[0])+'\')" class="px-2 py-0.5 rounded-full text-[11px] font-bold border whitespace-nowrap cursor-pointer '+(on?'bg-pink-600 border-pink-600 text-white':'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-pink-400 hover:text-pink-600')+'">'+h(o[1])+'</button>'; }).join('')+
-    '</div></div></div>'+
   '</div>';
   var loading = a.data===null || a.loading;
   var inner = loading ? '<div class="py-16 flex flex-col items-center gap-3 text-slate-400 text-sm">'+ic('loader-circle','w-8 h-8 animate-spin text-pink-600')+'<span>'+h(t('loading'))+'</span></div>' : voucherViews(sortedData(), a.view, false);
@@ -1427,11 +1427,25 @@ function renderModal(){
   el._m=M; el.innerHTML=html;
 }
 function pinModal(M){
-  /* SCS: ইউজার/কর্মীর পিন নেই — অ্যাকাউন্টই যথেষ্ট; অ্যাডমিন পিন আগের মতো; ডিলিটের আগে শুধু 'নিশ্চিত?' প্রশ্ন */
-  if ((M.purpose==='submit' || (M.purpose==='cb' && !/admin|অ্যাডমিন/i.test(String(M.title||'')+' '+String(M.sub||'')))) && !M.__scs) {
+  /* SCS: ইউজার/কর্মীর পিন নেই — অ্যাকাউন্টই যথেষ্ট; অ্যাডমিন পিন আগের মতো
+     সাবমিট: সিগনেচার (বা স্কিপ) → "সাবমিট করবেন?" → সরাসরি সাবমিট (কোনো কিপ্যাড নয়); ডিলিট: শুধু "নিশ্চিত?" প্রশ্ন */
+  var __noPin = (M.purpose==='submit' || (M.purpose==='cb' && !/admin|অ্যাডমিন/i.test(String(M.title||'')+' '+String(M.sub||''))));
+  if (__noPin && M.__scs && M.__go && !M.busy) { setTimeout(function(){ if(S.modal!==M) return; S.modal=(M.purpose==='submit'&&M.prevSign)?M.prevSign:null; renderModal(); if(S.modal&&S.modal.type==='sign') setTimeout(function(){ try{ initSignPad(); }catch(e){} },30); },0); }   /* ভুল হলে (বার্তা দেখায়) আগের ধাপে ফেরা */
+  if (__noPin && M.__scs) return '<div class="p-6 text-center text-sm text-slate-500"><div class="inline-block w-6 h-6 border-2 border-pink-600 border-t-transparent rounded-full animate-spin mb-2"></div><div>'+(S.lang==='bn'?'হচ্ছে…':'Working…')+'</div></div>';
+  if (__noPin) {
     M.__scs=1;
     var __del = M.purpose==='cb' && /delete|ডিলিট|মুছ/i.test(String(M.title||''));
-    setTimeout(function(){ if(S.modal!==M) return; var go=function(){ if(S.modal===M){ M.pin='scs-account'; mPinGo(); } }; if(__del) SCS.dialog('confirm', String(M.title||'').replace(/পিন দিন|Enter PIN to /g,'').trim()+'?').then(function(ok){ if(ok) go(); else { S.modal=null; renderModal(); } }); else go(); },0);
+    var __q = M.purpose==='submit' ? (S.lang==='bn'?'এই ভাউচারটি সাবমিট করবেন?':'Are you sure you want to submit this voucher?')+(M.extra?'\n\n'+M.extra:'') : __del ? String(M.title||'').replace(/পিন দিন|Enter PIN to /g,'').trim()+'?' : '';
+    setTimeout(function(){
+      if(S.modal!==M) return;
+      var go=function(){ if(S.modal===M){ M.pin='scs-account'; M.__go=1; mPinGo(); } };
+      if(!__q) { go(); return; }
+      SCS.dialog('confirm', __q).then(function(ok){
+        if(ok) { go(); return; }
+        if(M.purpose==='submit' && M.prevSign){ S.modal=M.prevSign; renderModal(); setTimeout(function(){ try{ initSignPad(); }catch(e){} },30); }
+        else { S.modal=null; renderModal(); }
+      });
+    },0);
     return '<div class="p-6 text-center text-sm text-slate-500">…</div>';
   }
   var len = Math.max(4, M.pin.length);

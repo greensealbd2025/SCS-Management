@@ -220,11 +220,48 @@
 
   /* ------------------------------------------------------------ ব্যাকআপ ফাইল পড়া */
   function isGz(file) { return file.slice(0, 2).arrayBuffer().then(function (b) { var u = new Uint8Array(b); return u[0] === 0x1f && u[1] === 0x8b; }); }
+  /* v27: সার্ভারের বড় ব্যাকআপ কয়েকটা gzip অংশ জোড়া (প্রতি ধাপে একটা) — ব্রাউজার একসাথে পড়তে পারে না,
+     তাই শুরুর ১০ বাইটের হেডার ফাইলে আবার কোথায় এসেছে দেখে অংশগুলো আলাদা করে পরপর খোলা হয় */
+  function gzMembers(file) {
+    return file.slice(0, 10).arrayBuffer().then(function (hb) {
+      var h = new Uint8Array(hb), starts = [0], STEP = 8 * 1024 * 1024, pos = 10;
+      function scan() {
+        if (pos >= file.size) return starts;
+        return file.slice(pos, Math.min(file.size, pos + STEP + 9)).arrayBuffer().then(function (ab) {
+          var u = new Uint8Array(ab), lim = Math.min(u.length - 9, STEP);
+          for (var i = 0; i < lim; i++) {
+            if (u[i] !== 0x1f || u[i + 1] !== 0x8b) continue;
+            var ok = true; for (var j = 2; j < 10; j++) if (u[i + j] !== h[j]) { ok = false; break; }
+            if (ok) starts.push(pos + i);
+          }
+          pos += STEP; return scan();
+        });
+      }
+      return scan();
+    });
+  }
+  function gzStream(file, starts) {
+    if (starts.length < 2) return file.stream().pipeThrough(new DecompressionStream('gzip'));
+    var i = 0, rd = null;
+    return new ReadableStream({
+      pull: function (ctl) {
+        function next() {
+          if (!rd) {
+            if (i >= starts.length) { ctl.close(); return; }
+            var a = starts[i], b = i + 1 < starts.length ? starts[i + 1] : file.size; i++;
+            rd = file.slice(a, b).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+          }
+          return rd.read().then(function (x) { if (x.done) { rd = null; return next(); } ctl.enqueue(x.value); });
+        }
+        return next();
+      }
+    });
+  }
   function textStream(file) {
     return isGz(file).then(function (gz) {
-      var s = file.stream();
-      if (gz) { if (typeof DecompressionStream === 'undefined') throw new Error(T('This browser cannot open .gz backups. Use the latest Chrome / Edge.', 'এই ব্রাউজারে .gz ব্যাকআপ খোলে না। নতুন Chrome / Edge ব্যবহার করুন।')); s = s.pipeThrough(new DecompressionStream('gzip')); }
-      return s.pipeThrough(new TextDecoderStream());
+      if (!gz) return file.stream().pipeThrough(new TextDecoderStream());
+      if (typeof DecompressionStream === 'undefined') throw new Error(T('This browser cannot open .gz backups. Use the latest Chrome / Edge.', 'এই ব্রাউজারে .gz ব্যাকআপ খোলে না। নতুন Chrome / Edge ব্যবহার করুন।'));
+      return gzMembers(file).then(function (starts) { return gzStream(file, starts).pipeThrough(new TextDecoderStream()); });
     });
   }
   /** প্রথম কয়েকটা অক্ষর: NDJSON (নতুন) নাকি পুরো JSON (পুরনো) */

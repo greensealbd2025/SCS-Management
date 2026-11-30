@@ -22,25 +22,20 @@
     window.scsPjColTab = function () {
       if (COL.on === null) {
         COL.on = 'wait';
-        google.script.run.withSuccessHandler(function (r) { COL.on = !!(r && r.on); reTab(); }).withFailureHandler(function () { COL.on = true; reTab(); }).scsPjAutoColGet();
-        google.script.run.withSuccessHandler(function (s) { COL.st = s; reTab(); }).withFailureHandler(function (e) { COL.st = { payments: 0, inCollection: 0, readErr: e.message }; reTab(); }).scsPjColStatus();
+        google.script.run.withSuccessHandler(function (s) { COL.on = true; COL.st = s; reTab(); }).withFailureHandler(function (e) { COL.on = true; COL.st = { payments: 0, inCollection: 0, readErr: e.message }; reTab(); }).scsPjColStatus();
       }
-      var on = COL.on === true, wait = COL.on === 'wait';
       var card = 'rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 mb-3';
-      return '<div class="' + card + '"><div class="text-sm font-black mb-1">🔗 ' + Lx('Collections go to SCS Collection automatically', 'কালেকশন নিজে থেকে SCS Collection এ যাবে') + '</div>' +
-        '<p class="text-xs text-slate-500 mb-3">' + Lx('Every new collection entered in a project goes to SCS Collection → Project Bill Collection (net amount, by date) when SCS Collection is opened. Once there, it stays — deleting or editing it in Projects does not change it; edit or delete it in SCS Collection.', 'প্রজেক্টে নতুন কালেকশন দিলে SCS Collection অ্যাপ খুললেই সেটা Project Bill Collection এ চলে যায় (নিট টাকা, তারিখ অনুযায়ী)। একবার গেলে আর যায় না — প্রজেক্টে ডিলিট বা এডিট করলেও সেখানে যেমন ছিল থাকে; এডিট/ডিলিট Collection অ্যাপ থেকে করবেন।') + '</p>' +
-        '<label class="flex items-center gap-2 text-sm font-bold cursor-pointer"><input type="checkbox" ' + (on ? 'checked ' : '') + (wait ? 'disabled ' : '') + 'onchange="scsPjColSet(this.checked)" class="w-4 h-4"> ' +
-          (wait ? Lx('Loading…', 'লোড হচ্ছে…') : on ? Lx('ON — sends automatically', 'চালু — নিজে থেকে যায়') : Lx('OFF — nothing is sent', 'বন্ধ — কিছু যায় না')) + '</label></div>' +
+      return '<div class="' + card + '"><div class="text-sm font-black mb-1">🔗 ' + Lx('Collections go to SCS Collection automatically', 'কালেকশন নিজে থেকে SCS Collection এ যায়') + '</div>' +
+        '<p class="text-xs text-slate-500 mb-1">' + Lx('All project collections (old and new) go to SCS Collection → Project Bill Collection by themselves (net amount, by date) — no button needed.', 'প্রজেক্টের আগের ও নতুন সব কালেকশন নিজে থেকেই SCS Collection → Project Bill Collection এ যায় (নিট টাকা, তারিখ অনুযায়ী) — কোনো বাটন লাগে না।') + '</p>' +
+        '<ul class="text-xs text-slate-500 list-disc ml-5 mb-0">' +
+          '<li>' + Lx('Edited here → changes there too.', 'এখানে এডিট করলে সেখানেও বদলায়।') + '</li>' +
+          '<li>' + Lx('Only the collection deleted here (project still exists) → removed there too.', 'শুধু কালেকশনটা এখানে মুছলে (প্রজেক্ট আছে) সেখান থেকেও যায়।') + '</li>' +
+          '<li>' + Lx('Whole project deleted → its money stays in SCS Collection.', 'পুরো প্রজেক্ট ডিলিট করলে তার কালেকশনের টাকা SCS Collection এ থেকে যায়।') + '</li></ul></div>' +
         (COL.st ? '<div class="' + card + '"><div class="text-sm font-black mb-1">📊 ' + Lx('Status', 'অবস্থা') + '</div><div class="text-xs">' +
-          Lx('Collections in projects: ', 'প্রজেক্টে কালেকশন: ') + '<b>' + COL.st.payments + '</b> · ' + Lx('Reached SCS Collection: ', 'SCS Collection এ পৌঁছেছে: ') + '<b style="color:' + (COL.st.inCollection >= COL.st.payments ? '#059669' : '#dc2626') + '">' + COL.st.inCollection + '</b>' +
-          (COL.st.inCollection < COL.st.payments ? '<div class="mt-1" style="color:#b45309">⚠ ' + Lx('Some are not there yet — press "Send all now" below.', 'কিছু এখনো যায়নি — নিচের "এখনই সব পাঠান" চাপুন।') + '</div>' : '') +
-          (COL.st.err ? '<div class="mt-1" style="color:#dc2626">⚠ ' + Lx('Last problem: ', 'শেষ সমস্যা: ') + String(COL.st.err).replace(/</g, '&lt;') + '</div>' : '') +
-          (COL.st.readErr ? '<div class="mt-1" style="color:#dc2626">⚠ ' + Lx('Cannot open SCS Collection: ', 'SCS Collection খোলা যাচ্ছে না: ') + String(COL.st.readErr).replace(/</g, '&lt;') + '<br>' + Lx('Run the latest supabase/schema.sql in Supabase.', 'Supabase এ নতুন supabase/schema.sql Run করুন।') + '</div>' : '') + '</div></div>' : '') +
-        '<div class="' + card + '"><div class="text-sm font-black mb-1">📤 ' + Lx('Send all existing collections now', 'আগের সব কালেকশন এখনই পাঠান') + '</div>' +
-        '<p class="text-xs text-slate-500 mb-3">' + Lx('For collections entered before. Entries already in SCS Collection with the same date, amount and name are linked, not duplicated. Nothing is deleted.', 'আগে দেওয়া কালেকশনের জন্য। SCS Collection এ একই তারিখ, একই টাকা আর একই নামের এন্ট্রি থাকলে নতুন বসে না — সেটার সাথেই যুক্ত হয়। কিছু মোছে না।') + '</p>' +
-        '<button type="button" onclick="scsPjColSendAll()" class="px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold cursor-pointer">📤 ' + Lx('Send all now', 'এখনই সব পাঠান') + '</button></div>';
-    };
-    window.scsPjColSet = function (on) {
+          Lx('Collections in projects: ', 'প্রজেক্টে কালেকশন: ') + '<b>' + COL.st.payments + '</b> · ' + Lx('In SCS Collection: ', 'SCS Collection এ আছে: ') + '<b style="color:' + (COL.st.inCollection >= COL.st.payments ? '#059669' : '#b45309') + '">' + COL.st.inCollection + '</b>' +
+          (COL.st.inCollection < COL.st.payments ? '<div class="mt-1" style="color:#b45309">⏳ ' + Lx('The rest arrive when SCS Collection is opened.', 'বাকিগুলো SCS Collection অ্যাপ খুললেই চলে আসবে।') + '</div>' : '') +
+          (COL.st.readErr ? '<div class="mt-1" style="color:#dc2626">⚠ ' + Lx('Cannot open SCS Collection: ', 'SCS Collection খোলা যাচ্ছে না: ') + String(COL.st.readErr).replace(/</g, '&lt;') + '</div>' : '') + '</div></div>' : '');
+    };    window.scsPjColSet = function (on) {
       COL.on = 'wait'; reTab();
       google.script.run.withSuccessHandler(function (r) { COL.on = !!r.on; reTab(); })
         .withFailureHandler(function (e) { COL.on = null; reTab(); SCS.dialog('alert', e.message); }).scsPjAutoColSet(!!on);

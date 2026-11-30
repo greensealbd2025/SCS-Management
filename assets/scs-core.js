@@ -1555,10 +1555,11 @@
       if (b.closest(DLG_SEL)) return null;                  // প্রশ্নের পপআপের ভেতরের বাটন নিজেই নিশ্চিতকরণ
       var ttl = ((b.getAttribute('title') || '') + ' ' + (b.getAttribute('aria-label') || '')).trim();
       var txt = (b.textContent || '').replace(/\s+/g, ' ').trim();
-      var lbl = txt.length <= 40 ? ttl + ' ' + txt : ttl;
+      // বাটনে নিজের লেখা থাকলে শুধু সেটাই দেখা হয় (টুলটিপে "edit or delete" থাকলেও "এন্ট্রি হিস্টোরি" বাটন ডিলিট নয়)
+      var lbl = /[a-zঀ-৿]{2}/i.test(txt) && txt.length <= 40 ? txt : ttl;
+      if (/history|হিস্ট|log\b|লগ|view|দেখুন|দেখান|open|খুলুন|filter|ফিল্টার|select all|সব বাছাই/i.test(lbl)) return null;
       var act = (b.getAttribute('data-a') || b.getAttribute('data-act') || '').trim();
       var onc = String(b.getAttribute('onclick') || '');
-      if (/select all|সব বাছাই|filter|ফিল্টার/i.test(lbl)) return null;
       if (DEL_TXT.test(lbl) || (act && DEL_ACT.test(act)) || /\b(delete|remove|del)\w*\s*\(/i.test(onc) ||
           b.querySelector('svg[class*="trash"],.lucide-trash,.lucide-trash-2,[data-lucide*="trash"],i[class*="trash"]')) return b;
       return null;

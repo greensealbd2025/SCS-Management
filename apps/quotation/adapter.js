@@ -143,3 +143,6 @@
     };
   }
 })();
+
+/* SCS: বিজয় (ANSI) → ইউনিকোড — লেখা সিলেক্ট করলে পাশে ছোট বাটন; ⚙ মেনুতেও */
+(function () { if (window.SCS && SCS.loadScript) SCS.loadScript(SCS.url('/assets/bangla-convert.js?v=27')); })();

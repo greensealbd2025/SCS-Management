@@ -38,5 +38,25 @@
         "in":  "html",
         "find":  "[\u0027logo\u0027,B(\u0027লোগো সেটআপ\u0027,\u0027Logo Setup\u0027),\u0027img\u0027],",
         "replace":  "/* SCS: লোগো শুধু Admin Console থেকে */"
+    },
+    {
+        "in":  "html",
+        "find":  "th(B(\u0027এডিট / ডিলিট\u0027,\u0027Edit / Delete\u0027),\u0027no-print\u0027)",
+        "replace":  "th(B(\u0027কে দিয়েছেন\u0027,\u0027Entered by\u0027))+th(B(\u0027এডিট / ডিলিট\u0027,\u0027Edit / Delete\u0027),\u0027no-print\u0027)"
+    },
+    {
+        "in":  "html",
+        "find":  "${td(`\u003cdiv class=\"flex gap-1 justify-center\"\u003e\u003cbutton type=\"button\" data-act=\"hedit\"",
+        "replace":  "${td(q.by?`\u003cspan class=\"inline-flex items-center gap-1 text-[11px] font-bold\" title=\"${esc(q.by)}${q.byAt?\u0027 · \u0027+esc(new Date(q.byAt).toLocaleString(\u0027en-GB\u0027)):\u0027\u0027}${q.edBy?\u0027 · \u0027+B(\u0027এডিট\u0027,\u0027edited\u0027)+\u0027: \u0027+esc(q.edBy):\u0027\u0027}\"\u003e${q.byPhoto?`\u003cimg src=\"${esc(q.byPhoto)}\" alt=\"\" class=\"w-5 h-5 rounded-full object-cover\"\u003e`:`\u003cspan class=\"w-5 h-5 rounded-full bg-indigo-100 text-indigo-800 inline-flex items-center justify-center text-[10px] font-black\"\u003e${esc(String(q.by).trim().charAt(0).toUpperCase())}\u003c/span\u003e`}\u003cspan class=\"max-w-[110px] truncate\"\u003e${esc(q.by)}\u003c/span\u003e\u003c/span\u003e`:\u0027\u003cspan class=\"text-slate-400\"\u003e—\u003c/span\u003e\u0027,\u0027whitespace-nowrap\u0027)}${td(`\u003cdiv class=\"flex gap-1 justify-center\"\u003e\u003cbutton type=\"button\" data-act=\"hedit\""
+    },
+    {
+        "in":  "html",
+        "find":  "emptyRow(9,B(\u0027এই সময়ে কোনো এন্ট্রি নেই\u0027",
+        "replace":  "emptyRow(10,B(\u0027এই সময়ে কোনো এন্ট্রি নেই\u0027"
+    },
+    {
+        "in":  "html",
+        "find":  "${tf(\u0027−\u0027+tk(minus),\u0027text-rose-600\u0027)}${tf(\u0027\u0027,\u0027no-print\u0027)}\u003c/tr\u003e",
+        "replace":  "${tf(\u0027−\u0027+tk(minus),\u0027text-rose-600\u0027)}${tf(\u0027\u0027,\u0027no-print\u0027,2)}\u003c/tr\u003e"
     }
 ]

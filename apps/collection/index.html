@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202611301723"></script>
-<script src="adapter-pre.js?v=202611301723"></script>
-<script src="../../assets/gas/host.js?v=202611301723" data-app="collection" data-server="adapter.gs"></script>
+<script src="../../assets/scs-core.js?v=202611302352"></script>
+<script src="adapter-pre.js?v=202611302352"></script>
+<script src="../../assets/gas/host.js?v=202611302352" data-app="collection" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
@@ -1114,7 +1114,7 @@ function moduleTable(c, R, FS) {
   var rows = capRows(R, function (x, ri) {
     var first = FS
       ? '<td class="' + TD + ' pj-sl text-center whitespace-nowrap"><div class="flex items-center gap-1"><b class="w-6 text-center">' + (ri + 1) + '</b><button type="button" data-a="fed" data-c="' + c + '" data-id="' + esc(x.id) + '" title="' + L('Edit', 'এডিট') + '" class="p-1 rounded-lg hover:bg-amber-100 text-amber-700 cursor-pointer">' + ic('edit', 'w-3.5 h-3.5') + '</button><button type="button" data-a="frm" data-c="' + c + '" data-id="' + esc(x.id) + '" title="' + L('Delete', 'ডিলিট') + '" class="p-1 rounded-lg hover:bg-rose-100 text-rose-600 cursor-pointer">' + ic('trash', 'w-3.5 h-3.5') + '</button></div></td>'
-      : '<td class="' + TD + ' pj-sl text-center font-bold whitespace-nowrap"><div class="flex items-center justify-center gap-1"><span class="min-w-5">' + (ri + 1) + '</span><button type="button" data-a="view" data-c="' + c + '" data-id="' + esc(x.id) + '" title="' + L('View', 'দেখুন') + '" class="no-print p-0.5 rounded-md text-sky-700 hover:bg-sky-100 dark:text-sky-300 dark:hover:bg-slate-700 cursor-pointer">' + ic('eye', 'w-3.5 h-3.5') + '</button></div></td>';
+      : '<td class="' + TD + ' pj-sl text-center font-bold whitespace-nowrap"><div class="flex items-center justify-center gap-1">' + tickBox(c, x) + '<span class="min-w-5">' + (ri + 1) + '</span><button type="button" data-a="view" data-c="' + c + '" data-id="' + esc(x.id) + '" title="' + L('View', 'দেখুন') + '" class="no-print p-0.5 rounded-md text-sky-700 hover:bg-sky-100 dark:text-sky-300 dark:hover:bg-slate-700 cursor-pointer">' + ic('eye', 'w-3.5 h-3.5') + '</button></div></td>';
     return '<tr class="pj-row">' + first + cols.map(function (col) { return cellHtml(c, x, col); }).join('') + '</tr>';
   }, cols.length + 1) || emptyRow(cols.length + 1);
   var head = '<tr class="bg-slate-800 text-white font-bold text-center">' + '<th class="' + TH + ' pj-sl bg-slate-800">' + (FS ? L('SL / Action', 'ক্রমিক / এডিট') : L('SL', 'ক্রমিক')) + '</th>' + cols.map(function (col) { return '<th class="' + TH + (col[2] === 'b' || col[2] === 'w' ? ' text-left' : '') + ' whitespace-nowrap">' + col[1] + '</th>'; }).join('') + '</tr>';
@@ -1147,7 +1147,7 @@ function moduleView(c) {
       '<div class="ml-auto flex items-center gap-1"><button type="button" data-a="fsfold" title="' + (S.fsFold ? L('Show menu', 'মেনু দেখান') : L('Fold menu', 'মেনু ভাঁজ করুন')) + '" class="' + fb + '">' + ic(S.fsFold ? 'cd' : 'up2', 'w-3.5 h-3.5') + '</button><button type="button" data-a="fsclose" title="' + L('Close Edit Mode (Esc)', 'এডিট মোড বন্ধ (Esc)') + '" class="p-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white cursor-pointer">' + ic('x', 'w-3.5 h-3.5') + '</button></div></div>' +
       '<div class="pj-fs-scroll" id="fsScroll">' + t.html + '</div></div>';
   }
-  return '<div class="space-y-2"><div class="no-print flex flex-col lg:flex-row lg:items-center justify-between gap-1.5 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl px-3 py-1.5 shadow-xs"><div class="flex items-center flex-wrap gap-2">' + info + searchBox() + '</div><div class="flex items-center flex-wrap gap-1.5">' + toolBtns(c, false) + '</div></div>' +
+  return '<div class="space-y-2"><div class="no-print flex flex-col lg:flex-row lg:items-center justify-between gap-1.5 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl px-3 py-1.5 shadow-xs"><div class="flex items-center flex-wrap gap-2">' + info + searchBox() + qChip(c, R) + '</div><div class="flex items-center flex-wrap gap-1.5">' + toolBtns(c, false) + '</div></div>' +
     '<div class="pj-card bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl p-2 shadow-xs" data-pc="' + c + '">' + printHead(modName(c).toUpperCase() + ' — ' + gLabel()) + modBlocks(c, R) +    '<div class="no-print text-[11px] text-slate-500 dark:text-slate-400 mb-1.5 flex flex-wrap items-center gap-x-4 gap-y-1"><span>🔒 ' + L('Rows cannot be edited directly. Use the 👁 button for details; Edit Mode or Entry History (PIN) to edit / delete.', 'সারি সরাসরি এডিট করা যায় না। বিস্তারিত দেখতে 👁 বাটন; এডিট / ডিলিটের জন্য এডিট মোড বা এন্ট্রি হিস্ট্রি (পিন)।') + '</span><button type="button" data-a="focus" title="' + L('Edit Mode — full screen with frozen header', 'এডিট মোড — ফুল স্ক্রিন, হেডার ফ্রিজ') + '" class="no-print ml-auto flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 hover:bg-amber-100 cursor-pointer text-[10px] font-bold">' + ic('max', 'w-3 h-3') + L('Edit Mode', 'এডিট মোড') + '</button><button type="button" data-a="print1" data-v="' + c + '" title="' + L('Print this table', 'শুধু এই টেবিল প্রিন্ট') + '" class="no-print p-1 rounded-md border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-pink-600 cursor-pointer">' + ic('print', 'w-3 h-3') + '</button></div>' +
     '<div class="overflow-x-auto pj-tscroll">' + t.html + '</div>' + wordsLine(t.total) + sigHtml(c) + '</div></div>';
 }
@@ -1331,7 +1331,8 @@ function loansView() {
     sel('lns', S.lns || 'new', [['new', '↓ ' + L('Newest first', 'নতুন আগে')], ['old', '↑ ' + L('Oldest first', 'পুরনো আগে')], ['big', L('Highest amount', 'বেশি টাকা আগে')], ['left', L('Most remaining', 'বেশি বাকি আগে')], ['due', L('Due date', 'শোধের তারিখ')], ['az', L('Lender A → Z', 'নাম A → Z')]]) +
     '<input id="lnq" value="' + esc(S.lnq || '') + '" placeholder="' + L('Search name / phone…', 'নাম / ফোন খুঁজুন…') + '" class="no-print text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 w-40">' +
     '</div><div class="flex items-center flex-wrap gap-1.5">' +
-    '<button type="button" data-a="lnadd" class="' + BTN_P + '">' + ic('plus', 'w-3.5 h-3.5') + '<span>' + L('New loan', 'নতুন ধার') + '</span></button>' +
+    '<button type="button" data-a="lnadd" class="' + BTN_P + '">' + ic('plus', 'w-3.5 h-3.5') + '<span>' + L('Add Entry', 'অ্যাড এন্ট্রি') + '</span></button>' +
+    '<button type="button" data-a="lnhist" class="' + BTN_S + '">' + ic('refresh', 'w-3.5 h-3.5') + '<span>' + L('Entry History', 'এন্ট্রি হিস্টোরি') + '</span></button>' +
     '<button type="button" data-a="lncsv" class="' + BTN_S + '">' + ic('down', 'w-3.5 h-3.5') + '<span>CSV</span></button>' +
     '<button type="button" data-a="printp" class="' + BTN_S + '">' + ic('print', 'w-3.5 h-3.5') + '<span>' + L('Print all', 'সব প্রিন্ট') + '</span></button>' +
     '<button type="button" data-a="lnref" title="' + L('Refresh', 'রিফ্রেশ') + '" class="' + BTN_S + '">' + ic('refresh', 'w-3.5 h-3.5') + '</button></div></div>';
@@ -1346,12 +1347,11 @@ function loansView() {
       '<td class="' + TDN + '">' + fmt(x.amount) + '</td><td class="' + TDN + ' text-emerald-700">' + fmt(paid) + '</td><td class="' + TDN + ' font-black ' + (left > 0 ? 'text-rose-600' : '') + '">' + fmt(left) + '</td>' +
       '<td class="' + TD + ' text-center whitespace-nowrap">' + esc(x.due || '—') + '</td>' +
       '<td class="' + TD + ' text-center"><span class="text-[10px] px-1.5 py-0.5 rounded-full font-bold border whitespace-nowrap ' + st[2] + '">' + st[1] + '</span></td>' +
-      '<td class="' + TD + ' text-center no-print whitespace-nowrap"><button type="button" data-a="lnview" data-id="' + esc(x.id) + '" title="' + L('Repayments', 'শোধের হিসাব') + '" class="p-1 rounded-md text-emerald-700 hover:bg-emerald-50 cursor-pointer">' + ic('wallet', 'w-3.5 h-3.5') + '</button>' +
-      '<button type="button" data-a="lned" data-id="' + esc(x.id) + '" title="' + L('Edit', 'এডিট') + '" class="p-1 rounded-md text-sky-700 hover:bg-sky-50 cursor-pointer">' + ic('edit', 'w-3.5 h-3.5') + '</button>' +
-      '<button type="button" data-a="lnrm" data-id="' + esc(x.id) + '" title="' + L('Delete', 'ডিলিট') + '" class="p-1 rounded-md text-rose-600 hover:bg-rose-50 cursor-pointer">' + ic('trash', 'w-3.5 h-3.5') + '</button></td></tr>';
-  }).join('') : emptyRow(10, L('No loans yet. Tap "New loan" to add one.', 'এখনো কোনো ধার নেই। "নতুন ধার" চাপুন।'));
+      '<td class="' + TD + ' text-center no-print whitespace-nowrap"><button type="button" data-a="lnview" data-id="' + esc(x.id) + '" title="' + L('Repayments — add / see', 'শোধ — যোগ / দেখুন') + '" class="p-1 rounded-md text-emerald-700 hover:bg-emerald-50 cursor-pointer">' + ic('wallet', 'w-3.5 h-3.5') + '</button>' +
+      '<button type="button" data-a="lnhist" data-id="' + esc(x.id) + '" title="' + L('Entry history of this entry (edit / delete)', 'এই এন্ট্রির হিস্টোরি (এডিট / ডিলিট)') + '" class="p-0.5 rounded text-slate-400 hover:text-sky-700 hover:bg-sky-50 cursor-pointer text-[11px] leading-none">🕘</button></td></tr>';
+  }).join('') : emptyRow(10, L('No loans yet. Tap "Add Entry" to add one.', 'এখনো কোনো ধার নেই। "অ্যাড এন্ট্রি" চাপুন।'));
   var foot = '<td colspan="4" class="' + TD + ' text-center uppercase tracking-wider">Total =</td><td class="' + TDN + '">' + fmt(tb) + '</td><td class="' + TDN + '">' + fmt(tp) + '</td><td class="' + TDN + '">' + fmt(tl) + '</td><td colspan="3" class="' + TD + '"></td>';
-  var card1 = tableCard(L('Loan list', 'ধারের তালিকা'), th('SL', 'w-10') + th(L('Date', 'তারিখ')) + th(L('From whom', 'কার কাছ থেকে'), 'text-left') + th(L('Received in', 'কোথায় এসেছে'), 'text-left') + th(L('Borrowed', 'ধার')) + th(L('Repaid', 'শোধ'), 'text-emerald-300') + th(L('Remaining', 'বাকি'), 'text-rose-300') + th(L('Repay by', 'শোধের তারিখ')) + th(L('Status', 'অবস্থা')) + th('', 'no-print w-24'),
+  var card1 = tableCard(L('Loan list', 'ধারের তালিকা'), th('SL', 'w-10') + th(L('Date', 'তারিখ')) + th(L('From whom', 'কার কাছ থেকে'), 'text-left') + th(L('Received in', 'কোথায় এসেছে'), 'text-left') + th(L('Borrowed', 'ধার')) + th(L('Repaid', 'শোধ'), 'text-emerald-300') + th(L('Remaining', 'বাকি'), 'text-rose-300') + th(L('Repay by', 'শোধের তারিখ')) + th(L('Status', 'অবস্থা')) + th('', 'no-print w-14'),
     rows, foot, '', { key: 'ln1', words: tl, ptitle: L('Loan / Borrowed amount', 'ধার / লোন') + ' — ' + gLabel() });
   // কার কাছে কত (নাম অনুযায়ী)
   var by = {};
@@ -1360,7 +1360,7 @@ function loansView() {
   var rows2 = names.length ? names.map(function (k, i) { var o = by[k]; return '<tr><td class="' + TD + ' text-center">' + (i + 1) + '</td><td class="' + TD + ' text-left font-bold">' + esc(k) + '</td><td class="' + TD + ' text-center">' + o.c + '</td><td class="' + TDN + '">' + fmt(o.b) + '</td><td class="' + TDN + ' text-emerald-700">' + fmt(o.p) + '</td><td class="' + TDN + ' font-black ' + (o.l > 0 ? 'text-rose-600' : '') + '">' + fmt(o.l) + '</td></tr>'; }).join('') : emptyRow(6, '—');
   var card2 = tableCard(L('By lender', 'কার কাছে কত'), th('SL', 'w-10') + th(L('Lender', 'নাম'), 'text-left') + th(L('Loans', 'কয়বার')) + th(L('Borrowed', 'ধার')) + th(L('Repaid', 'শোধ'), 'text-emerald-300') + th(L('Remaining', 'বাকি'), 'text-rose-300'),
     rows2, '<td colspan="3" class="' + TD + ' text-center uppercase tracking-wider">Total =</td><td class="' + TDN + '">' + fmt(tb) + '</td><td class="' + TDN + '">' + fmt(tp) + '</td><td class="' + TDN + '">' + fmt(tl) + '</td>', '', { key: 'ln2', ptitle: L('Loans by lender', 'কার কাছে কত ধার') + ' — ' + gLabel() });
-  return '<div class="space-y-3">' + bar + '<p class="no-print text-[11px] text-slate-500 -mt-1 px-1">ℹ️ ' + L('Loans are kept separately — they are not added to collections or to Cash & Bank.', 'ধারের হিসাব আলাদা থাকে — কালেকশন বা ক্যাশ ও ব্যাংকের হিসাবে যোগ হয় না।') + '</p>' + tiles + card1 + card2 + '</div>';
+  return '<div class="space-y-3">' + bar + '<p class="no-print text-[11px] text-slate-500 -mt-1 px-1">ℹ️ ' + L('The borrowed amount is added to the Total Amount report. Repayments are never subtracted there — they are kept only here.', 'ধার নেওয়া টাকা টোটাল অ্যামাউন্ট রিপোর্টে যোগ হয়। শোধের টাকা সেখানে কখনো বিয়োগ হয় না — শুধু এখানে থাকে।') + '</p>' + tiles + card1 + card2 + '</div>';
 }
 function lnAccSel(name, val) {
   return '<select name="' + name + '" class="' + INP + '"><option value="">—</option>' + accList().map(function (a) { return '<option value="' + esc(a.id) + '"' + (a.id === val ? ' selected' : '') + '>' + esc(a.name) + '</option>'; }).join('') + '</select>';
@@ -1399,6 +1399,42 @@ function lnPayModal(id) {
       '<div class="flex justify-end gap-2"><button type="button" data-a="lnpfull" data-v="' + left + '" class="' + BTN_S + '">' + L('Pay the rest', 'বাকি সব') + '</button><button type="button" data-a="lnpadd" data-id="' + esc(x.id) + '" class="' + BTN_G + '">' + ic('check', 'w-3.5 h-3.5') + '<span>' + L('Save repayment', 'শোধ সেভ করুন') + '</span></button></div></form>'
       : '<div class="rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold p-2 text-center">✅ ' + L('This loan is fully repaid.', 'এই ধার পুরো শোধ হয়েছে।') + '</div>'), true);
 }
+/* এন্ট্রি হিস্টোরি: তারিখ দিয়ে ছাঁকা, কে দিয়েছে, এডিট / ডিলিট এখান থেকে (only = শুধু একটা এন্ট্রি) */
+function lnHist(only) {
+  S.lnh = S.lnh || { from: '', to: '', q: '' };
+  if (only !== undefined) S.lnh.only = only || '';
+  var h = S.lnh, q = String(h.q || '').toLowerCase().trim();
+  var list = (LN || []).filter(function (x) {
+    if (h.only && x.id !== h.only) return false;
+    if (h.from && x.date < h.from) return false;
+    if (h.to && x.date > h.to) return false;
+    if (q && (x.lender + ' ' + (x.phone || '') + ' ' + (x.note || '') + ' ' + (x.by || '')).toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+  var who = function (b) {
+    b = String(b || ''); if (!b) return '—';
+    var nm = /@/.test(b) ? b.replace(/@.*$/, '').replace(/[._]/g, ' ') : b;
+    return '<span class="inline-flex items-center gap-1"><span class="w-5 h-5 rounded-full bg-pink-100 text-pink-700 text-[10px] font-black inline-flex items-center justify-center">' + esc(nm.charAt(0).toUpperCase()) + '</span>' + esc(nm) + '</span>';
+  };
+  var rows = list.length ? list.map(function (x) {
+    var pays = (x.pays || []).map(function (p) { return '<div class="text-[10.5px] text-emerald-700">↳ ' + esc(p.date) + ' · ' + L('repaid ', 'শোধ ') + money(p.amount) + (p.note ? ' · ' + esc(p.note) : '') + '</div>'; }).join('');
+    return '<tr class="border-b border-slate-100 dark:border-slate-800 align-top"><td class="py-1.5 px-2 whitespace-nowrap">' + esc(x.date) + '</td><td class="py-1.5 px-2"><b>' + esc(x.lender) + '</b>' + pays + '</td><td class="py-1.5 px-2 text-right font-mono whitespace-nowrap">' + fmt(x.amount) + '</td>' +
+      '<td class="py-1.5 px-2 text-[11px] whitespace-nowrap">' + who(x.by) + '<div class="text-[10px] text-slate-400">' + esc(String(x.updatedAt || x.createdAt || '').slice(0, 16).replace('T', ' ')) + '</div></td>' +
+      '<td class="py-1.5 px-2 whitespace-nowrap text-right"><button type="button" data-a="lned" data-id="' + esc(x.id) + '" class="' + BTN_S + ' !inline-flex !py-1">' + ic('edit', 'w-3 h-3') + '<span>' + L('Edit', 'এডিট') + '</span></button> <button type="button" data-a="lnrm" data-id="' + esc(x.id) + '" class="' + BTN_D + ' !inline-flex !py-1">' + ic('trash', 'w-3 h-3') + '<span>' + L('Delete', 'ডিলিট') + '</span></button></td></tr>';
+  }).join('') : '<tr><td colspan="5" class="py-6 text-center text-xs text-slate-500">' + L('No entries in this period.', 'এই সময়ে কোনো এন্ট্রি নেই।') + '</td></tr>';
+  modal(mHead(L('Entry History — Loan / Borrowed', 'এন্ট্রি হিস্টোরি — ধার / লোন')) +
+    '<div class="flex flex-wrap items-end gap-2 mb-3 text-xs">' +
+      '<label class="flex flex-col gap-0.5"><span class="text-[10px] font-bold text-slate-500">' + L('From', 'থেকে') + '</span><input type="date" id="lnhF" value="' + esc(h.from) + '" class="' + INP + ' !w-auto"></label>' +
+      '<label class="flex flex-col gap-0.5"><span class="text-[10px] font-bold text-slate-500">' + L('To', 'পর্যন্ত') + '</span><input type="date" id="lnhT" value="' + esc(h.to) + '" class="' + INP + ' !w-auto"></label>' +
+      '<input id="lnhQ" value="' + esc(h.q) + '" placeholder="' + L('Search name / note / who…', 'নাম / নোট / কে দিয়েছে খুঁজুন…') + '" class="' + INP + ' !w-48">' +
+      (h.only ? '<button type="button" data-a="lnhall" class="' + BTN_S + '">✕ ' + L('Show all entries', 'সব এন্ট্রি দেখুন') + '</button>' : '') +
+      (h.from || h.to || h.q ? '<button type="button" data-a="lnhclr" class="' + BTN_S + '">' + L('Clear filter', 'ফিল্টার মুছুন') + '</button>' : '') +
+    '</div><div class="overflow-x-auto max-h-[60vh]"><table class="w-full text-xs"><thead><tr class="text-left text-[10px] uppercase text-slate-500 border-b border-slate-200 dark:border-slate-700"><th class="py-1 px-2">' + L('Date', 'তারিখ') + '</th><th class="py-1 px-2">' + L('From whom', 'কার কাছ থেকে') + '</th><th class="py-1 px-2 text-right">' + L('Borrowed', 'ধার') + '</th><th class="py-1 px-2">' + L('Entered by', 'কে দিয়েছে') + '</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>', true);
+  var go = function () { S.lnh.from = ($('#lnhF') || {}).value || ''; S.lnh.to = ($('#lnhT') || {}).value || ''; lnHist(); };
+  if ($('#lnhF')) $('#lnhF').onchange = go;
+  if ($('#lnhT')) $('#lnhT').onchange = go;
+  if ($('#lnhQ')) $('#lnhQ').oninput = function () { var v = this.value, pos = this.selectionStart; clearTimeout(lnHist._t); lnHist._t = setTimeout(function () { S.lnh.q = v; lnHist(); var e = $('#lnhQ'); if (e) { e.focus(); try { e.setSelectionRange(pos, pos); } catch (er) {} } }, 250); };
+}
 function lnCsv() {
   var cell = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   var out = [['SL', 'Date', 'Lender', 'Phone', 'Received in', 'Borrowed', 'Repaid', 'Remaining', 'Repay by', 'Status', 'Note']];
@@ -1411,6 +1447,9 @@ function lnClick(a, v, id, t) {
   if (a === 'lncsv') return lnCsv();
   if (a === 'lned') { var x0 = lnFind(id); if (x0) lnForm(JSON.parse(JSON.stringify(x0))); return; }
   if (a === 'lnview') return lnPayModal(id);
+  if (a === 'lnhist') return lnHist(id || '');
+  if (a === 'lnhall') return lnHist('');
+  if (a === 'lnhclr') { S.lnh = { from: '', to: '', q: '', only: (S.lnh || {}).only || '' }; return lnHist(); }
   if (a === 'lnsave') {
     var f = $('#lnf2'), g = function (k) { var el = f.querySelector('[name=' + k + ']'); return el ? el.value : ''; };
     var old = id ? lnFind(id) : null;
@@ -1459,6 +1498,31 @@ document.addEventListener('input', function (e) {
   clearTimeout(lnClick._t); lnClick._t = setTimeout(function () { render(); var q = $('#lnq'); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (er) {} } }, 250);
 });
 
+/* ===== v27: সার্চ / টিক দেওয়া সারির যোগফল — সার্চের পাশে ছোট চিপ, Σ চাপলে প্রতিটা সারিতে ছোট টিক ===== */
+S.ticks = S.ticks || {};
+function qChip(c, R) {
+  var tk = S.ticks[c] || {}, ids = Object.keys(tk), on = !!S.tickOn;
+  var sel = ids.length ? R.filter(function (x) { return tk[x.id]; }) : [];
+  var sum = function (L2) { return L2.reduce(function (s, x) { return s + n(x.amount); }, 0); };
+  var chip = '';
+  if (sel.length) chip = '<span class="no-print inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap" title="' + L('Sum of ticked rows', 'টিক দেওয়া সারির যোগফল') + '">✔ ' + sel.length + ' · ' + money(sum(sel)) + '<button type="button" data-a="tickclr" data-v="' + c + '" class="ml-0.5 cursor-pointer opacity-70 hover:opacity-100">✕</button></span>';
+  else if (String(S.q || '').trim()) chip = '<span class="no-print inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 whitespace-nowrap" title="' + L('Total of the search result', 'সার্চে পাওয়া সবগুলোর যোগফল') + '">🔎 ' + R.length + ' · ' + money(sum(R)) + '</span>';
+  return '<button type="button" data-a="tickon" title="' + (on ? L('Hide tick boxes', 'টিক বক্স লুকান') : L('Tick rows to add them up', 'সারিতে টিক দিয়ে যোগফল দেখুন')) + '" class="no-print w-6 h-6 rounded-md text-[12px] font-black cursor-pointer border ' + (on ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700') + '">Σ</button>' + chip;
+}
+function tickBox(c, x) {
+  if (!S.tickOn) return '';
+  var on = !!((S.ticks[c] || {})[x.id]);
+  return '<input type="checkbox" data-a="tick" data-c="' + c + '" data-id="' + esc(x.id) + '"' + (on ? ' checked' : '') + ' class="no-print w-3 h-3 accent-emerald-600 cursor-pointer" title="' + L('Add to the sum', 'যোগফলে নিন') + '">';
+}
+function tickAct(a, t) {
+  if (a === 'tickon') { S.tickOn = !S.tickOn; return render(); }
+  if (a === 'tickclr') { S.ticks[t.getAttribute('data-v')] = {}; return render(); }
+  if (a === 'tick') {
+    var c = t.getAttribute('data-c'), id = t.getAttribute('data-id'), m = S.ticks[c] = S.ticks[c] || {};
+    if (m[id]) delete m[id]; else m[id] = 1;
+    var sc = window.scrollY; render(); window.scrollTo(0, sc);
+  }
+}
 function render() {
   BAL = {};
   document.documentElement.classList.toggle('dark', S.theme === 'dark');
@@ -1829,6 +1893,7 @@ function onClick(ev) {
   var a = t.getAttribute('data-a'), v = t.getAttribute('data-v'), id = t.getAttribute('data-id'), c = t.getAttribute('data-c');
   if (a === 'mbox') return;
   if (/^ln[a-z]+$/.test(a)) return lnClick(a, v, id, t);
+  if (a === 'tick' || a === 'tickon' || a === 'tickclr') return tickAct(a, t);
   if (a === 'mbg') { if (ev.target === t && !$('#mf') && !$('#gatepin')) closeModal(); return; }
   if (a === 'k') return pinKey(v);
   if (a === 'kc') { S.pin = ''; return render(); }
@@ -2044,5 +2109,5 @@ init();
 })();
     </script>
   <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202611301723"></script></body>
+<script src="adapter.js?v=202611302352"></script></body>
 </html>
