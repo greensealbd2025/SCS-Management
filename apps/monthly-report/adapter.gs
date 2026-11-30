@@ -12,8 +12,16 @@ openSource_ = function (url) {
 var __scsReadOrders = readOrders_;
 readOrders_ = function (ss, tabName) {
   if (ss && !ss.getSheetByName(tabName)) return [];
-  return __scsReadOrders.apply(this, arguments);
+  // v24: পুরনো অ্যাপ থেকে আনার সময় "SCS Order" শিটে প্রোডাক্ট লিস্টের সারি (Chemical-1, প্রোডাক্টের নাম, একক, প্যাক…) ঢুকে গেছে —
+  // সেগুলো অর্ডার নয়, তাই বাদ (না হলে কলাম উল্টোপাল্টা আর সব 0 দেখায়)। আসল অর্ডার: নম্বর 202611-01 এর মতো, বা তারিখসহ টাইমস্ট্যাম্প
+  return (__scsReadOrders.apply(this, arguments) || []).filter(scsIsRealOrder_);
 };
+function scsIsRealOrder_(o) {
+  var no = String((o && o.orderNo) || '').trim(), ts = String((o && o.timestamp) || '').trim();
+  if (/^\d{6}-\d+/.test(no)) return true;
+  if (/^chemical-\d+$/i.test(no)) return false;
+  return /\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{2,4}/.test(ts);
+}
 // আগের ইঞ্জিন মাসের টাইটেল (merge করা ঘর) সব ঘরে লিখত -> Google Sheets এর মতো শুধু প্রথম ঘরে রাখা
 function scsFixTitles_() {
   var sh = getHome_().getSheetByName('Employee Attendance');

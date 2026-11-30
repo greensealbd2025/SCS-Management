@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202611301309"></script>
-<script src="adapter-pre.js?v=202611301309"></script>
-<script src="../../assets/gas/host.js?v=202611301309" data-app="chemical-order" data-server="adapter.gs"></script>
+<script src="../../assets/scs-core.js?v=202611301544"></script>
+<script src="adapter-pre.js?v=202611301544"></script>
+<script src="../../assets/gas/host.js?v=202611301544" data-app="chemical-order" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
@@ -307,6 +307,7 @@ html.dark .dark\:bg-emerald-950\/60{background-color:#022c2299}html.dark .dark\:
   <div id="viewOrders" class="hidden">
     <div class="flex flex-wrap items-center gap-2 mb-3">
       <div class="flex items-center gap-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-1.5 py-1 rounded-2xl shadow-sm shrink-0">
+        <select id="fScope" title="Period / সময়" class="sel-pill font-bold text-xs text-slate-800 dark:text-slate-100" style="max-width:6.2rem"><option value="month" data-i="🗓 Month|🗓 মাস"></option><option value="year" data-i="📆 Year|📆 বছর"></option><option value="all" data-i="♾ Lifetime|♾ লাইফটাইম"></option></select><span class="w-px h-4 bg-slate-200 dark:bg-slate-700" data-scope-sep></span>
         <button type="button" data-act="prevMonth" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg text-slate-600 dark:text-slate-300 cursor-pointer"><span data-ic="left" data-cls="w-4 h-4"></span></button>
         <span data-ic="cal" data-cls="w-4 h-4 text-pink-600 shrink-0"></span>
         <select id="monthSel" class="sel-pill font-bold text-xs text-slate-800 dark:text-slate-100"></select>
@@ -318,7 +319,7 @@ html.dark .dark\:bg-emerald-950\/60{background-color:#022c2299}html.dark .dark\:
         <span class="absolute left-2.5 top-2 text-slate-400" data-ic="search" data-cls="w-4 h-4"></span>
         <input id="sumSearch" class="inp pl-8" data-ph="Search name, mobile, order no, product...|নাম, মোবাইল, অর্ডার নং, প্রোডাক্ট..." autocomplete="off" />
       </div>
-      <select id="fScope" class="inp" title="Period / সময়" style="width:auto;max-width:6.5rem;padding-left:6px;padding-right:4px;font-size:11.5px;font-weight:700"><option value="month" data-i="🗓 Month|🗓 মাস"></option><option value="year" data-i="📆 Year|📆 বছর"></option><option value="all" data-i="♾ Lifetime|♾ লাইফটাইম"></option></select>
+      
       <select id="fSeller" class="inp" style="width:auto;max-width:8rem"></select>
       <select id="fSort" class="inp" style="width:auto;max-width:7.5rem">
         <option value="new" data-i="Newest|নতুন আগে"></option><option value="old" data-i="Oldest|পুরোনো আগে"></option><option value="high" data-i="Highest amount|বেশি টাকা আগে"></option><option value="low" data-i="Lowest amount|কম টাকা আগে"></option><option value="qty" data-i="Most quantity|বেশি পরিমাণ আগে"></option><option value="az" data-i="Client A → Z|ক্লায়েন্ট A → Z"></option><option value="za" data-i="Client Z → A|ক্লায়েন্ট Z → A"></option><option value="seller" data-i="By seller|সেলার অনুযায়ী"></option><option value="ono" data-i="Order no.|অর্ডার নং অনুযায়ী"></option>
@@ -1112,13 +1113,23 @@ function buildMonthSel() {
   for (var y = cy - 5; y <= cy + 1; y++) h += '<option value="' + y + '"' + (y === S.y ? ' selected' : '') + '>' + y + '</option>';
   ys.innerHTML = h;
 }
-function moveMonth(d) { S.m += d; if (S.m < 1) { S.m = 12; S.y--; } if (S.m > 12) { S.m = 1; S.y++; } buildMonthSel(); loadOrders(); }
+/* v24: মাস / বছর / লাইফটাইম আর মাস-বছর বাছাই এক জায়গায় — বছর বাছলে মাসের ঘর লুকায়, লাইফটাইমে তারিখের ঘর লুকায় */
+function scsScopeUi() {
+  var sc = S.scope || 'month', ms = $('monthSel'), ys = $('yearSel');
+  if (!ms || !ys) return;
+  ms.style.display = sc === 'month' ? '' : 'none';
+  if (ms.nextElementSibling && !ms.nextElementSibling.matches('select')) ms.nextElementSibling.style.display = sc === 'month' ? '' : 'none';
+  ys.style.display = sc === 'all' ? 'none' : '';
+  document.querySelectorAll('[data-act="prevMonth"],[data-act="nextMonth"]').forEach(function (b) { b.style.display = sc === 'all' ? 'none' : ''; b.title = sc === 'year' ? t('Previous / next year', 'আগের / পরের বছর') : t('Previous / next month', 'আগের / পরের মাস'); });
+  var cal = ms.parentNode.querySelector('[data-ic="cal"]'); if (cal) cal.style.display = sc === 'all' ? 'none' : '';
+}
+function moveMonth(d) { if (S.scope === 'year') { S.y += d; buildMonthSel(); loadOrders(); return; } S.m += d; if (S.m < 1) { S.m = 12; S.y--; } if (S.m > 12) { S.m = 1; S.y++; } buildMonthSel(); loadOrders(); }
 function buildFilters() {
   var vm = [['cards', 'grid', 'Cards', 'কার্ড'], ['list', 'list', 'List', 'লিস্ট'], ['table', 'table', 'Table', 'টেবিল'], ['time', 'tl', 'Timeline', 'টাইমলাইন']];
   $('viewModes').innerHTML = vm.map(function (v) { return '<button type="button" title="' + t(v[2], v[3]) + '" data-act="viewMode" data-v="' + v[0] + '" class="p-2 cursor-pointer ' + (S.view === v[0] ? 'bg-pink-600 text-white' : 'text-slate-600 dark:text-slate-300') + '">' + ic(v[1], 'w-4 h-4') + '</button>'; }).join('');
   var sel = $('fSeller'), cur = S.seller;
   sel.innerHTML = '<option value="">' + t('All sellers', 'সব সেলার') + '</option>' + (S.app.orderByList || []).map(function (s) { return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('');
-  sel.value = cur; $('fScope').value = S.scope; buildMonthSel();
+  sel.value = cur; $('fScope').value = S.scope; buildMonthSel(); scsScopeUi();
 }
 function loadOrders() {
   buildMonthSel(); if (searchMode()) doSearch(true);
@@ -1808,7 +1819,7 @@ document.addEventListener('change', function (e) {
   if (el.id === 'yearSel') { S.y = Number(el.value); loadOrders(); }
   if (el.id === 'lhIdFile' || el.id === 'lhIdA4File') readLetterhead(el);
   if (el.id === 'noPack') { $('packBox').classList.toggle('hidden', el.checked); }
-  if (el.id === 'fScope') { S.scope = el.value; if (searchMode()) doSearch(true); else { S.srch = null; renderOrders(); } }
+  if (el.id === 'fScope') { S.scope = el.value; scsScopeUi(); if (searchMode()) doSearch(true); else { S.srch = null; renderOrders(); } }
   if (el.id === 'fSeller') { S.seller = el.value; renderOrders(); }
   if (el.id === 'fSort') { S.sort = el.value; renderOrders(); }
 });
@@ -1863,5 +1874,5 @@ if (ses) { S.role = ses.role || 'user'; bootstrap(); }
 })();
 </script>
 <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202611301309"></script></body>
+<script src="adapter.js?v=202611301544"></script></body>
 </html>

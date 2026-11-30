@@ -66,7 +66,7 @@
     {
         "in":  "html",
         "find":  "var withOp = opAmt + since, sn = 0;",
-        "replace":  "var withOp = opAmt + since, sn = 0;\n  /* v20.1: ধার নেওয়া টাকা (শোধ বাদ দেওয়া নয় — যত নেওয়া হয়েছে) টোটাল অ্যামাউন্টে যোগ হয় */\n  if (!LN) lnLoad(); var gmL = gMatch(), lnB = (LN || []).filter(function (x) { return gmL(x.date); }).reduce(function (s, x) { return s + n(x.amount); }, 0), grand = (hasOp ? withOp : P.total) + lnB;"
+        "replace":  "var withOp = opAmt + since, sn = 0;\n  /* v20.1: ধার নেওয়া টাকা (শোধ বাদ দেওয়া নয় — যত নেওয়া হয়েছে) টোটাল অ্যামাউন্টে যোগ হয় */\n  if (!LN) lnLoad(); var gmL = gMatch(), lnB = (LN || []).filter(function (x) { return gmL(x.date); }).reduce(function (s, x) { return s + n(x.amount); }, 0), grand = hasOp ? withOp : P.total + lnB;"
     },
     {
         "in":  "html",
@@ -82,5 +82,35 @@
         "in":  "html",
         "find":  ".concat(hasOp ? [[L(\u0027Total Amount (with opening)\u0027, \u0027টোটাল অ্যামাউন্ট (ওপেনিং সহ)\u0027), money(withOp), BC.g]] : [])",
         "replace":  ".concat(lnB ? [[\u0027\u003cspan style=\"color:#b45309\"\u003e\u0027 + L(\u0027Loan taken (borrowed)\u0027, \u0027ধার নেওয়া টাকা\u0027) + \u0027\u003c/span\u003e\u0027, money(lnB), \u0027#b45309\u0027]] : []).concat(hasOp || lnB ? [[hasOp \u0026\u0026 lnB ? L(\u0027Total Amount (with opening + loan)\u0027, \u0027টোটাল অ্যামাউন্ট (ওপেনিং + ধারসহ)\u0027) : hasOp ? L(\u0027Total Amount (with opening)\u0027, \u0027টোটাল অ্যামাউন্ট (ওপেনিং সহ)\u0027) : L(\u0027Total Amount (with loan)\u0027, \u0027টোটাল অ্যামাউন্ট (ধারসহ)\u0027), money(grand), BC.g]] : [])"
+    },
+    {
+        "in":  "html",
+        "find":  "  return keys.map(function (k) { return g[k]; });",
+        "replace":  "  /* v24: ধার নেওয়া টাকা (যত নেওয়া হয়েছে) সেই দিনের / মাসের টোটালে যোগ — ওপেনিং ব্যালেন্সের মতো চলমান মোটেও */\n  if (typeof LN !== \u0027undefined\u0027 \u0026\u0026 LN) {\n    var gmL = gMatch();\n    LN.forEach(function (x) {\n      if (!x || !x.date || !gmL(x.date)) return;\n      var k = byMonth ? x.date.slice(0, 7) : x.date, r = g[k];\n      if (!r) { r = g[k] = { k: k, bc: 0, b: 0, cash: 0, cheque: 0, transfer: 0, cc: 0, c: 0 }; keys.push(k); }\n      r.l = (r.l || 0) + n(x.amount);\n    });\n    keys.sort();\n  }\n  return keys.map(function (k) { return g[k]; });"
+    },
+    {
+        "in":  "html",
+        "find":  "G.forEach(function (r) { if (hasOp \u0026\u0026 !opIn \u0026\u0026 r.k \u003e= opKey) { run = opAmt; opIn = true; L2.push(opRow); } run += r.b + r.c; r.run = run; if (hasOp \u0026\u0026 opIn) since += r.b + r.c; L2.push(r); });",
+        "replace":  "G.forEach(function (r) { if (hasOp \u0026\u0026 !opIn \u0026\u0026 r.k \u003e= opKey) { run = opAmt; opIn = true; L2.push(opRow); } run += r.b + r.c + (r.l || 0); r.run = run; if (hasOp \u0026\u0026 opIn) since += r.b + r.c + (r.l || 0); L2.push(r); });"
+    },
+    {
+        "in":  "html",
+        "find":  "var t = r.b + r.c, i = sn++;",
+        "replace":  "var t = r.b + r.c + (r.l || 0), i = sn++;"
+    },
+    {
+        "in":  "html",
+        "find":  "fmt(t) + \u0027\u003c/td\u003e\u003ctd class=\"\u0027 + TDN + \u0027 text-slate-600 dark:text-slate-400\"\u003e\u0027 + fmt(r.run)",
+        "replace":  "fmt(t) + (r.l ? \u0027\u003cdiv class=\"text-[10px] font-bold text-amber-700\"\u003e\u0027 + L(\u0027incl. loan \u0027, \u0027ধারসহ \u0027) + fmt(r.l) + \u0027\u003c/div\u003e\u0027 : \u0027\u0027) + \u0027\u003c/td\u003e\u003ctd class=\"\u0027 + TDN + \u0027 text-slate-600 dark:text-slate-400\"\u003e\u0027 + fmt(r.run)"
+    },
+    {
+        "in":  "html",
+        "find":  "fmt(P.chem) + \u0027\u003c/td\u003e\u003ctd class=\"\u0027 + TDN + \u0027\"\u003e\u0027 + fmt(P.total) + \u0027\u003c/td\u003e\u003ctd class=\"\u0027 + TD + \u0027\"\u003e\u003c/td\u003e\u0027 + foot2;",
+        "replace":  "fmt(P.chem) + \u0027\u003c/td\u003e\u003ctd class=\"\u0027 + TDN + \u0027\"\u003e\u0027 + fmt(P.total + lnB) + \u0027\u003c/td\u003e\u003ctd class=\"\u0027 + TD + \u0027\"\u003e\u003c/td\u003e\u0027 + foot2;"
+    },
+    {
+        "in":  "html",
+        "find":  "out.push([r.k, r.bc, r.cash, r.cheque, r.transfer, r.b, r.cc, r.c, r.b + r.c]); });",
+        "replace":  "out.push([r.k, r.bc, r.cash, r.cheque, r.transfer, r.b, r.cc, r.c, r.b + r.c + (r.l || 0), r.l || 0]); });"
     }
 ]

@@ -170,6 +170,8 @@ function scsOrdersRange(pre, q) {
     var vals = sh.getRange(2, 1, sh.getLastRow() - 1, headers.length).getValues(), groups = {}, order = [];
     vals.forEach(function (r) {
       var no = String(r[1] || '').trim(); if (!no) return;
+      // পুরনো অ্যাপ থেকে আসা প্রোডাক্ট লিস্টের সারি (Chemical-1 …) অর্ডার নয়
+      if (!/^\d{6}-\d+/.test(no) && !(r[0] instanceof Date) && !/\d{4}-\d{2}-\d{2}/.test(String(r[0] || ''))) return;
       if (pre && no.replace(/[^0-9]/g, '').indexOf(pre) !== 0) return;
       if (!groups[no]) { groups[no] = []; order.push(no); }
       groups[no].push(r);

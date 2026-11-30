@@ -47,7 +47,7 @@
     {
         "in":  "html",
         "find":  "\u003cselect id=\"fScope\" class=\"inp\" style=\"width:auto;max-width:8rem\"\u003e\u003coption value=\"month\" data-i=\"Selected month|নির্বাচিত মাস\"\u003e\u003c/option\u003e\u003coption value=\"all\" data-i=\"Lifetime (all months)|লাইফটাইম (সব মাস)\"\u003e\u003c/option\u003e\u003c/select\u003e",
-        "replace":  "\u003cselect id=\"fScope\" class=\"inp\" title=\"Period / সময়\" style=\"width:auto;max-width:6.5rem;padding-left:6px;padding-right:4px;font-size:11.5px;font-weight:700\"\u003e\u003coption value=\"month\" data-i=\"🗓 Month|🗓 মাস\"\u003e\u003c/option\u003e\u003coption value=\"year\" data-i=\"📆 Year|📆 বছর\"\u003e\u003c/option\u003e\u003coption value=\"all\" data-i=\"♾ Lifetime|♾ লাইফটাইম\"\u003e\u003c/option\u003e\u003c/select\u003e"
+        "replace":  ""
     },
     {
         "in":  "html",
@@ -108,5 +108,25 @@
         "in":  "html",
         "rx":  ",\\s*\\{ id: \u0027history\u0027, icon: \u0027🕘\u0027, en: \u0027History\u0027, bn: \u0027হিস্ট্রি\u0027 \\}",
         "replace":  ""
+    },
+    {
+        "in":  "html",
+        "find":  "\u003cdiv class=\"flex items-center gap-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-1.5 py-1 rounded-2xl shadow-sm shrink-0\"\u003e",
+        "replace":  "\u003cdiv class=\"flex items-center gap-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-1.5 py-1 rounded-2xl shadow-sm shrink-0\"\u003e\n        \u003cselect id=\"fScope\" title=\"Period / সময়\" class=\"sel-pill font-bold text-xs text-slate-800 dark:text-slate-100\" style=\"max-width:6.2rem\"\u003e\u003coption value=\"month\" data-i=\"🗓 Month|🗓 মাস\"\u003e\u003c/option\u003e\u003coption value=\"year\" data-i=\"📆 Year|📆 বছর\"\u003e\u003c/option\u003e\u003coption value=\"all\" data-i=\"♾ Lifetime|♾ লাইফটাইম\"\u003e\u003c/option\u003e\u003c/select\u003e\u003cspan class=\"w-px h-4 bg-slate-200 dark:bg-slate-700\" data-scope-sep\u003e\u003c/span\u003e"
+    },
+    {
+        "in":  "html",
+        "find":  "if (el.id === \u0027fScope\u0027) { S.scope = el.value;",
+        "replace":  "if (el.id === \u0027fScope\u0027) { S.scope = el.value; scsScopeUi();"
+    },
+    {
+        "in":  "html",
+        "find":  "sel.value = cur; $(\u0027fScope\u0027).value = S.scope; buildMonthSel();",
+        "replace":  "sel.value = cur; $(\u0027fScope\u0027).value = S.scope; buildMonthSel(); scsScopeUi();"
+    },
+    {
+        "in":  "html",
+        "find":  "function moveMonth(d) { S.m += d;",
+        "replace":  "/* v24: মাস / বছর / লাইফটাইম আর মাস-বছর বাছাই এক জায়গায় — বছর বাছলে মাসের ঘর লুকায়, লাইফটাইমে তারিখের ঘর লুকায় */\nfunction scsScopeUi() {\n  var sc = S.scope || \u0027month\u0027, ms = $(\u0027monthSel\u0027), ys = $(\u0027yearSel\u0027);\n  if (!ms || !ys) return;\n  ms.style.display = sc === \u0027month\u0027 ? \u0027\u0027 : \u0027none\u0027;\n  if (ms.nextElementSibling \u0026\u0026 !ms.nextElementSibling.matches(\u0027select\u0027)) ms.nextElementSibling.style.display = sc === \u0027month\u0027 ? \u0027\u0027 : \u0027none\u0027;\n  ys.style.display = sc === \u0027all\u0027 ? \u0027none\u0027 : \u0027\u0027;\n  document.querySelectorAll(\u0027[data-act=\"prevMonth\"],[data-act=\"nextMonth\"]\u0027).forEach(function (b) { b.style.display = sc === \u0027all\u0027 ? \u0027none\u0027 : \u0027\u0027; b.title = sc === \u0027year\u0027 ? t(\u0027Previous / next year\u0027, \u0027আগের / পরের বছর\u0027) : t(\u0027Previous / next month\u0027, \u0027আগের / পরের মাস\u0027); });\n  var cal = ms.parentNode.querySelector(\u0027[data-ic=\"cal\"]\u0027); if (cal) cal.style.display = sc === \u0027all\u0027 ? \u0027none\u0027 : \u0027\u0027;\n}\nfunction moveMonth(d) { if (S.scope === \u0027year\u0027) { S.y += d; buildMonthSel(); loadOrders(); return; } S.m += d;"
     }
 ]
