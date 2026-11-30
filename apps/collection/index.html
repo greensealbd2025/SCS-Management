@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202611300454"></script>
-<script src="adapter-pre.js?v=202611300454"></script>
-<script src="../../assets/gas/host.js?v=202611300454" data-app="collection" data-server="adapter.gs"></script>
+<script src="../../assets/scs-core.js?v=202611301232"></script>
+<script src="adapter-pre.js?v=202611301232"></script>
+<script src="../../assets/gas/host.js?v=202611301232" data-app="collection" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
@@ -937,6 +937,8 @@ function reportView() {
   G.forEach(function (r) { if (hasOp && !opIn && r.k >= opKey) { run = opAmt; opIn = true; L2.push(opRow); } run += r.b + r.c; r.run = run; if (hasOp && opIn) since += r.b + r.c; L2.push(r); });
   if (hasOp && !opIn) L2.push(opRow);
   var withOp = opAmt + since, sn = 0;
+  /* v20.1: ধার নেওয়া টাকা (শোধ বাদ দেওয়া নয় — যত নেওয়া হয়েছে) টোটাল অ্যামাউন্টে যোগ হয় */
+  if (!LN) lnLoad(); var gmL = gMatch(), lnB = (LN || []).filter(function (x) { return gmL(x.date); }).reduce(function (s, x) { return s + n(x.amount); }, 0), grand = (hasOp ? withOp : P.total) + lnB;
   var kLbl = function (k) { return byMonth ? mo[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4) : k; }, unit = byMonth ? L('month', 'মাস') : L('day', 'দিন');
   var opTop = L2.indexOf(opRow) >= 0, L3 = L2.filter(function (r) { return !r.op; });
   var rows = (hasOp ? '<tr class="font-black text-amber-700 dark:text-amber-400"><td class="' + TD + '"></td><td colspan="8" class="' + TD + ' text-left">' + L('Opening Balance (Cash + all banks) — ', 'ওপেনিং ব্যালেন্স (ক্যাশ + সব ব্যাংক) — ') + ar.from + '</td><td class="' + TDN + '">' + fmt(opAmt) + '</td><td class="' + TDN + '">' + fmt(opAmt) + '</td></tr>' : '') + capRows(ord(L3), function (r) {
@@ -944,13 +946,14 @@ function reportView() {
     var t = r.b + r.c, i = sn++;
     return '<tr data-a="rgo" data-v="' + r.k + '" class="cursor-pointer hover:bg-pink-50 dark:hover:bg-slate-800" title="' + L('Open this ' + unit, 'এই ' + unit + ' খুলুন') + '"><td class="' + TD + ' text-center">' + (i + 1) + '</td><td class="' + TD + ' font-bold whitespace-nowrap">' + kLbl(r.k) + '</td><td class="' + TD + ' text-center">' + r.bc + '</td><td class="' + TDN + '">' + fmt(r.cash) + '</td><td class="' + TDN + '">' + fmt(r.cheque) + '</td><td class="' + TDN + '">' + fmt(r.transfer) + '</td><td class="' + TDN + ' font-bold text-blue-700 dark:text-blue-400">' + fmt(r.b) + '</td><td class="' + TD + ' text-center">' + r.cc + '</td><td class="' + TDN + ' font-bold text-violet-700 dark:text-violet-400">' + fmt(r.c) + '</td><td class="' + TDN + ' font-black text-emerald-700 dark:text-emerald-400">' + fmt(t) + '</td><td class="' + TDN + ' text-slate-600 dark:text-slate-400">' + fmt(r.run) + '</td></tr>';
   }, 11) || emptyRow(11);
-  var foot2 = hasOp ? '</tr><tr class="bg-slate-100 dark:bg-slate-800 font-black text-xs border-t-2 border-slate-800"><td colspan="9" class="' + TD + ' pj-r uppercase tracking-wider">' + L('Grand Total', 'গ্র্যান্ড টোটাল') + ' =</td><td class="' + TDN + ' text-emerald-700">' + fmt(withOp) + '</td><td class="' + TD + '"></td>' : '';
+  var foot2 = (lnB ? '</tr><tr class="bg-amber-50 dark:bg-amber-950/30 font-black text-xs"><td colspan="9" class="' + TD + ' pj-r uppercase tracking-wider">' + L('Loan taken (borrowed)', 'ধার নেওয়া টাকা (লোন)') + ' =</td><td class="' + TDN + ' text-amber-700">' + fmt(lnB) + '</td><td class="' + TD + '"></td>' : '') +
+    (hasOp || lnB ? '</tr><tr class="bg-slate-100 dark:bg-slate-800 font-black text-xs border-t-2 border-slate-800"><td colspan="9" class="' + TD + ' pj-r uppercase tracking-wider">' + L('Grand Total', 'গ্র্যান্ড টোটাল') + (lnB ? L(' (with loan)', ' (ধারসহ)') : '') + ' =</td><td class="' + TDN + ' text-emerald-700">' + fmt(grand) + '</td><td class="' + TD + '"></td>' : '');
   var foot = '<td colspan="2" class="' + TD + ' text-center uppercase tracking-wider">Total =</td><td class="' + TD + ' text-center">' + P.billCnt + '</td><td class="' + TDN + '">' + fmt(P.cash) + '</td><td class="' + TDN + '">' + fmt(P.cheque) + '</td><td class="' + TDN + '">' + fmt(P.transfer) + '</td><td class="' + TDN + '">' + fmt(P.bill) + '</td><td class="' + TD + ' text-center">' + P.chemCnt + '</td><td class="' + TDN + '">' + fmt(P.chem) + '</td><td class="' + TDN + '">' + fmt(P.total) + '</td><td class="' + TD + '"></td>' + foot2;
   var grpSeg = '<div class="no-print flex items-center gap-0.5 p-0.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">' + [['day', 'Day-wise', 'দিন অনুযায়ী'], ['month', 'Month-wise', 'মাস অনুযায়ী']].map(function (x) { return '<button type="button" data-a="rgrp" data-v="' + x[0] + '" class="' + SEG((S.rgrp || 'day') === x[0]) + '">' + L(x[1], x[2]) + '</button>'; }).join('') + '</div>';
   var sumTitle = (byMonth ? L('Month-wise', 'মাস অনুযায়ী') : L('Day-wise', 'দিন অনুযায়ী')) + L(' collection — Project Bill + Chemical Sales', ' কালেকশন — প্রজেক্ট বিল + কেমিক্যাল সেলস');
   var sumT = tableCard(sumTitle,
     th('SL', 'w-10') + th(byMonth ? L('Month', 'মাস') : L('Date', 'তারিখ'), 'text-left') + th(L('Bills', 'বিল')) + th(L('Cash', 'ক্যাশ'), 'text-right') + th(L('Cheque', 'চেক'), 'text-right') + th(L('Transfer', 'ট্রান্সফার'), 'text-right') + th(L('Project Bill', 'প্রজেক্ট বিল'), 'text-right text-blue-300') + th(L('Sales', 'সেলস')) + th(L('Chemical Sales', 'কেমিক্যাল সেলস'), 'text-right text-violet-300') + th(L('Total Amount', 'টোটাল অ্যামাউন্ট'), 'text-emerald-300') + th(hasOp ? L('Running total (with opening)', 'ওপেনিং সহ চলমান মোট') : L('Running total', 'ক্রমযোজিত মোট'), 'pj-nar'),
-    rows, foot, gPill() + grpSeg + sortSeg(), { key: 'rsum', words: hasOp ? withOp : P.total, wlbl: hasOp ? L('Grand Total in words', 'গ্র্যান্ড টোটাল কথায়') : '', ptitle: RPT() + ' — ' + sumTitle + ' — ' + gLabel(), blocks: blocks([['<span style="color:#b45309">' + L('Opening balance', 'ওপেনিং ব্যালেন্স') + '</span>', hasOp ? money(opAmt) : '—', '#b45309'], [L('Total collection', 'মোট কালেকশন'), money(P.total), BC.g]].concat(hasOp ? [[L('Total Amount (with opening)', 'টোটাল অ্যামাউন্ট (ওপেনিং সহ)'), money(withOp), BC.g]] : []).concat([[L('Project Bill', 'প্রজেক্ট বিল'), money(P.bill), BC.b], [L('Chemical Sales', 'কেমিক্যাল সেলস'), money(P.chem), BC.v], [L('Cash', 'ক্যাশ'), money(P.cash), BC.o], [L('Cheque', 'চেক'), money(P.cheque), BC.p], [L('Fund Transfer', 'ফান্ড ট্রান্সফার'), money(P.transfer), BC.s], [L('Bills · Sales', 'বিল · সেলস'), P.billCnt + ' · ' + P.chemCnt], [byMonth ? L('Months', 'মাস') : L('Days', 'দিন'), G.length]])) });
+    rows, foot, gPill() + grpSeg + sortSeg(), { key: 'rsum', words: hasOp || lnB ? grand : P.total, wlbl: hasOp || lnB ? L('Grand Total in words', 'গ্র্যান্ড টোটাল কথায়') : '', ptitle: RPT() + ' — ' + sumTitle + ' — ' + gLabel(), blocks: blocks([['<span style="color:#b45309">' + L('Opening balance', 'ওপেনিং ব্যালেন্স') + '</span>', hasOp ? money(opAmt) : '—', '#b45309'], [L('Total collection', 'মোট কালেকশন'), money(P.total), BC.g]].concat(lnB ? [['<span style="color:#b45309">' + L('Loan taken (borrowed)', 'ধার নেওয়া টাকা') + '</span>', money(lnB), '#b45309']] : []).concat(hasOp || lnB ? [[hasOp && lnB ? L('Total Amount (with opening + loan)', 'টোটাল অ্যামাউন্ট (ওপেনিং + ধারসহ)') : hasOp ? L('Total Amount (with opening)', 'টোটাল অ্যামাউন্ট (ওপেনিং সহ)') : L('Total Amount (with loan)', 'টোটাল অ্যামাউন্ট (ধারসহ)'), money(grand), BC.g]] : []).concat([[L('Project Bill', 'প্রজেক্ট বিল'), money(P.bill), BC.b], [L('Chemical Sales', 'কেমিক্যাল সেলস'), money(P.chem), BC.v], [L('Cash', 'ক্যাশ'), money(P.cash), BC.o], [L('Cheque', 'চেক'), money(P.cheque), BC.p], [L('Fund Transfer', 'ফান্ড ট্রান্সফার'), money(P.transfer), BC.s], [L('Bills · Sales', 'বিল · সেলস'), P.billCnt + ' · ' + P.chemCnt], [byMonth ? L('Months', 'মাস') : L('Days', 'দিন'), G.length]])) });
   var det = '';
   if (S.rdet) {
     var dr = capRows(ord(all), function (e, i) { var x = e.x, b = e.c === 'bills'; return '<tr><td class="' + TD + ' text-center">' + (i + 1) + '</td><td class="' + TD + ' whitespace-nowrap">' + esc(x.date) + '</td><td class="' + TD + ' text-center"><span class="text-[10px] px-1.5 py-0.5 rounded-full font-bold border whitespace-nowrap ' + (b ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-violet-50 text-violet-700 border-violet-200') + '">' + (b ? L('Project Bill', 'প্রজেক্ট বিল') : L('Chemical', 'কেমিক্যাল')) + '</span></td><td class="' + TD + ' whitespace-nowrap">' + esc(b ? x.billNo : x.orderNo) + '</td><td class="' + TD + ' font-bold text-left">' + esc(b ? x.company : x.client) + '</td><td class="' + TD + ' whitespace-nowrap font-mono">' + esc(bdPhone(b ? x.contact : x.mobile)) + '</td><td class="' + TD + ' text-center">' + (b ? pmPill(x.method) : '—') + '</td><td class="' + TD + ' text-left">' + esc(b ? x.receiver : '') + '</td><td class="' + TDN + ' font-bold">' + fmt(x.amount) + '</td></tr>'; }, 9) || emptyRow(9);
@@ -1273,7 +1276,7 @@ var LN = null, LNbusy = false;
 function lnLoad(force) {
   if (LNbusy || (LN && !force)) return;
   LNbusy = true;
-  srv('scsLoanList').then(function (l) { LN = l || []; LNbusy = false; if (S.view === 'loans') render(); })
+  srv('scsLoanList').then(function (l) { LN = l || []; LNbusy = false; if (S.view === 'loans' || S.view === 'report') render(); })
     .catch(function (e) { LNbusy = false; LN = LN || []; toast(e.message, 'error'); if (S.view === 'loans') render(); });
 }
 function lnPaid(x) { return (x.pays || []).reduce(function (s, p) { return s + n(p.amount); }, 0); }
@@ -2030,5 +2033,5 @@ init();
 })();
     </script>
   <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202611300454"></script></body>
+<script src="adapter.js?v=202611301232"></script></body>
 </html>

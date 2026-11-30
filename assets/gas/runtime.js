@@ -1268,6 +1268,36 @@ var SCS_GAS = {
   adminPinLen: function () { return String(CFG.adminPin || '0000').length; },
   /** SCS অ্যাকাউন্টের এমপ্লয়ি তালিকা (প্রোফাইল থেকে) — host পাঠায় */
   employees: function () { return CFG.employees || []; },
+  /** v21: এমপ্লয়ির ডাটা সরানো/মেলানো — { id, kind: 'left'|'merge', from_key, to_key, from_name, to_name, user_id }
+   *  left  = চাকরি ছেড়েছে: তার পুরনো ID (from_key) এর সব ডাটা আর্কাইভ ID (to_key) তে, যাতে নতুন কেউ ওই ID পেলে মিশে না যায়
+   *  merge = অ্যাকাউন্টের আগের (পুরনো) নাম/ID এর ডাটা এখনকার অ্যাকাউন্টের Employee ID (to_key) তে */
+  empRekeys: function () { return CFG.empRekeys || []; },
+  /** একটা শিটের একটা কলামে from -> to (বড়-ছোট হাতের অক্ষর আলাদা ধরে না)। col = 1-ভিত্তিক নম্বর বা হেডারের নাম(গুলো)। ফেরত = কয়টা বদলাল */
+  rekeyCol: function (sheetName, col, from, to) {
+    var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
+    if (!sh || sh.getLastRow() < 2) return 0;
+    var c = col;
+    if (typeof col !== 'number') {
+      var want = [].concat(col).map(function (x) { return String(x).trim().toLowerCase(); });
+      var head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (x) { return String(x).trim().toLowerCase(); });
+      c = 0; head.some(function (h, i) { if (want.indexOf(h) >= 0) { c = i + 1; return true; } return false; });
+      if (!c) return 0;
+    }
+    var rg = sh.getRange(2, c, sh.getLastRow() - 1, 1), v = rg.getValues(), lf = String(from).trim().toLowerCase(), n = 0;
+    v.forEach(function (row) { if (String(row[0]).trim().toLowerCase() === lf) { row[0] = to; n++; } });
+    if (n) rg.setValues(v);
+    return n;
+  },
+  /** এই অ্যাপে এখনো না-করা rekey গুলো একবার করে (পুরনো থেকে নতুন ক্রমে) fn(r) দিয়ে চালায়; ফেরত = কয়টা হলো */
+  eachNewRekey: function (fn) {
+    var rs = (CFG.empRekeys || []).slice().sort(function (a, b) { return Number(a.id) - Number(b.id); });
+    if (!rs.length) return 0;
+    var P = PropertiesService.getScriptProperties(), set = {}, n = 0;
+    String(P.getProperty('SCS_EMP_REKEY_DONE') || '').split(',').forEach(function (x) { if (x) set[x] = 1; });
+    rs.forEach(function (r) { if (set[String(r.id)]) return; try { fn(r); set[String(r.id)] = 1; n++; } catch (e) { Logger.log('rekey ' + r.id + ': ' + e); } });
+    if (n) P.setProperty('SCS_EMP_REKEY_DONE', Object.keys(set).join(','));
+    return n;
+  },
   rest: function (method, path, body, prefer) { return STORE.rest ? STORE.rest(method, path, body, prefer) : null; },
   notify: function (event, title, body, url, target, task) { self.postMessage({ type: 'notify', event: event, title: title, body: body, url: url, target: target || null, task: task || null }); },
   tx: function () { return TX; }

@@ -49,7 +49,30 @@ changePin = function (token, kind) {
   return __scsChangePin.apply(this, arguments);
 };
 
+/* v21: চাকরি ছাড়া (left) / পুরনো নাম-ID মার্জ (merge) — কর্মী মেলানোর আগে একবার করে */
+function scsExpRekeys_() {
+  SCS_GAS.eachNewRekey(function (r) {
+    var from = str_(r.from_key), to = str_(r.to_key);
+    if (!from || !to || from.toLowerCase() === to.toLowerCase()) return;
+    var rows = readTable_(APP.SH_EMP), lf = from.toLowerCase(), lt = to.toLowerCase();
+    if (r.kind === 'merge') {
+      var tgt = rows.filter(function (x) { return str_(x.EmpID).toLowerCase() === lt; })[0];
+      var leg = rows.filter(function (x) { return str_(x.EmpID).toLowerCase() === lf; });
+      if (leg.length) {
+        var sh = sheet_(APP.SH_EMP);
+        if (!tgt) { var f = leg.shift(); f.EmpID = to; writeObj_(APP.SH_EMP, f, f._row); }
+        leg.map(function (x) { return x._row; }).sort(function (a, b) { return b - a; }).forEach(function (rw) { sh.deleteRow(rw); });
+      }
+    } else {
+      rows.forEach(function (x) { if (str_(x.EmpID).toLowerCase() === lf) { x.EmpID = to; x.Active = 'false'; x.UpdatedAt = now_(); writeObj_(APP.SH_EMP, x, x._row); } });
+    }
+    SCS_GAS.rekeyCol(APP.SH_VOU, 'EmpID', from, to);
+    SCS_GAS.rekeyCol(APP.SH_ITEM, 'EmpID', from, to);
+    if (typeof _TBL === 'object') Object.keys(_TBL).forEach(function (k) { delete _TBL[k]; });   // পড়া টেবিলের ক্যাশ মোছা
+  });
+}
 function scsExpSyncEmployees_() {
+  try { scsExpRekeys_(); } catch (e) { Logger.log('rekey: ' + e); }
   var emps = SCS_GAS.employees();
   if (!emps || !emps.length) return;
   var rows = readTable_(APP.SH_EMP), have = {}, maxSort = 0;

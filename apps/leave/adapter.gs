@@ -14,7 +14,26 @@ changeAdminPin = function () {
   return { ok: false, error: 'Change the admin PIN in SCS Management → Admin Console → Apps & admin PINs. / অ্যাডমিন পিন Admin Console থেকে বদলান।' };
 };
 
+/* v21: চাকরি ছাড়া (left) / পুরনো নাম-ID মার্জ (merge) — কর্মী মেলানোর আগে একবার করে */
+function scsLeaveRekeys_() {
+  SCS_GAS.eachNewRekey(function (r) {
+    var from = String(r.from_key || '').trim(), to = String(r.to_key || '').trim();
+    if (!from || !to || from.toLowerCase() === to.toLowerCase()) return;
+    var sh = getSheet_(APP_CONFIG.EMPLOYEE_SHEET), data = sh.getDataRange().getValues(), lf = from.toLowerCase(), lt = to.toLowerCase();
+    if (r.kind === 'merge') {
+      var tgt = -1, leg = [];
+      for (var i = 1; i < data.length; i++) { var e = String(data[i][4]).trim().toLowerCase(); if (e === lt) tgt = i; else if (e === lf) leg.push(i); }
+      if (leg.length) {
+        if (tgt < 0) { sh.getRange(leg[0] + 1, 5).setValue(to); leg = leg.slice(1); }
+        leg.sort(function (a, b) { return b - a; }).forEach(function (i2) { sh.deleteRow(i2 + 1); });
+      }
+    } else SCS_GAS.rekeyCol(APP_CONFIG.EMPLOYEE_SHEET, 5, from, to);
+    SCS_GAS.rekeyCol(APP_CONFIG.APPLICATION_SHEET, 3, from, to);
+    SCS_GAS.rekeyCol(APP_CONFIG.LEAVE_RECORD_SHEET, ['Employee ID', 'EmployeeID', 'Emp ID', 'EmpID'], from, to);
+  });
+}
 function scsLeaveSyncEmployees_() {
+  try { scsLeaveRekeys_(); } catch (e) { Logger.log('rekey: ' + e); }
   var emps = SCS_GAS.employees();
   if (!emps || !emps.length) return;
   var sh = getSheet_(APP_CONFIG.EMPLOYEE_SHEET);

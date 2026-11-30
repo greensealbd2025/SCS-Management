@@ -213,7 +213,7 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var T = SCS.t, esc = SCS.esc, sb = SCS.sb;
-  var SCHEMA_NEED = 20;
+  var SCHEMA_NEED = 21;
   var st = { status: 'all', q: '', profiles: [], access: [], apps: [], pins: {}, me: null, keep: {}, flash: '' };
   var tt = null;
   function toast(t) { var e = $('toast'); e.textContent = t; e.classList.remove('hidden'); clearTimeout(tt); tt = setTimeout(function () { e.classList.add('hidden'); }, 3200); }
@@ -246,8 +246,9 @@
       SCS.q(sb.from('profiles').select('*').order('created_at', { ascending: false })),
       SCS.q(sb.from('app_access').select('*')),
       SCS.q(sb.from('apps').select('*').order('sort_order')),
-      SCS.q(sb.from('profile_change_requests').select('user_id').eq('status', 'pending')).catch(function () { return []; })
-    ]).then(function (r) { st.profiles = r[0] || []; st.access = r[1] || []; st.apps = r[2] || []; st.reqU = {}; (r[3] || []).forEach(function (x) { st.reqU[x.user_id] = 1; }); st.loaded = true; render(); })
+      SCS.q(sb.from('profile_change_requests').select('user_id').eq('status', 'pending')).catch(function () { return []; }),
+      SCS.q(sb.from('employee_history').select('*').order('left_on', { ascending: false })).catch(function () { return []; })
+    ]).then(function (r) { st.profiles = r[0] || []; st.access = r[1] || []; st.apps = r[2] || []; st.reqU = {}; (r[3] || []).forEach(function (x) { st.reqU[x.user_id] = 1; }); st.hist = r[4] || []; st.loaded = true; render(); })
       .catch(function (e) { showErr(SCS.err(e)); if (!st.loaded) $('list').innerHTML = '<div class="empty">' + esc(SCS.err(e)) + '</div>'; })
       .then(function () { $('uReload').disabled = false; });
   }
@@ -283,6 +284,7 @@
       (p.status !== 'active' ? '<span class="badge ' + stB + '">' + esc(stLabel(p.status)) + '</span> ' : '') +
       (self ? '<span class="badge">' + T('you', 'আপনি') + '</span> ' : '') +
       (p.employee_id ? '<span class="badge user">' + esc(p.employee_id) + '</span> ' : '') +
+      (p.staff_code ? '<span class="badge" title="' + T('Permanent staff code (never changes)', 'স্থায়ী স্টাফ কোড (কখনো বদলায় না)') + '" style="opacity:.75">🔒 ' + esc(p.staff_code) + '</span> ' : '') +
       (p.left_at ? '<span class="badge">' + T('Left', 'চলে গেছে') + ' ' + esc(SCS.fmt(p.left_at, 'd MMM yyyy')) + '</span> ' : '') +
       (st.reqU && st.reqU[p.id] ? '<span class="badge warn">⏳ ' + T('change request', 'বদলের অনুরোধ') + '</span>' : '') +
       '<div class="small">' + esc(p.email || '') + (p.phone ? ' · ' + esc(p.phone) : '') + (p.designation ? ' · ' + esc(p.designation) : '') + '</div></div>' +
@@ -295,10 +297,12 @@
     P.forEach(function (p) { cnt[p.status] = (cnt[p.status] || 0) + 1; if (p.is_super_admin) cnt.super++; });
     $('cPending').textContent = cnt.pending ? '(' + cnt.pending + ')' : '';
     var S = [['all', T('All users', 'সব ইউজার'), '#334155'], ['pending', T('Waiting approval', 'অনুমোদনের অপেক্ষায়'), '#d97706'],
-      ['active', T('Active', 'সক্রিয়'), '#059669'], ['disabled', T('Disabled', 'বন্ধ'), '#dc2626'], ['super', 'Super Admin', '#e91e63']];
+      ['active', T('Active', 'সক্রিয়'), '#059669'], ['disabled', T('Disabled', 'বন্ধ'), '#dc2626'], ['super', 'Super Admin', '#e91e63'], ['former', '👋 ' + T('Former employees', 'সাবেক এমপ্লয়ি'), '#64748b']];
+    cnt.former = (st.hist || []).length;
     $('uStats').innerHTML = S.map(function (s) {
       return '<button type="button" class="ustat' + (st.status === s[0] ? ' on' : '') + '" data-ufilter="' + s[0] + '" style="--c:' + s[2] + '"><b>' + cnt[s[0]] + '</b><span>' + s[1] + '</span></button>';
-    }).join('');
+    }).join('') + '<button type="button" class="ustat" data-merge-open style="--c:#7c3aed"><b>🔗</b><span>' + T('Merge old records', 'পুরনো রেকর্ড মেলান') + '</span></button>';
+    if (st.status === 'former') { $('pendBox').innerHTML = ''; $('fNote').innerHTML = ''; $('list').classList.remove('hidden'); $('list').innerHTML = formerHtml(st.q.trim().toLowerCase()); return; }
 
     var q = st.q.trim().toLowerCase();
     function matchQ(p) { return !q || [p.full_name, p.email, p.phone, p.employee_id, p.designation, p.department].join(' ').toLowerCase().indexOf(q) > -1; }
@@ -321,6 +325,106 @@
     $('list').classList.toggle('hidden', pendBox && !rows.length);
     $('list').innerHTML = rows.length ? rows.map(urow).join('') : '<div class="empty">' + T('No users here.', 'এখানে কোনো ইউজার নেই।') + '</div>';
     if (st.flash) { var f = st.flash; setTimeout(function () { if (st.flash === f) st.flash = ''; var el = document.querySelector('.urow.flash'); if (el) el.classList.remove('flash'); }, 1800); }
+  }
+
+  /* ---------- 👋 সাবেক এমপ্লয়ি (চাকরি ছেড়ে যাওয়া) — কবে যোগ, কবে ছাড়, কতদিন, কোন ID ---------- */
+  function dur(a, b) {
+    if (!a) return '—';
+    var d1 = new Date(a + 'T00:00:00'), d2 = b ? new Date(b + 'T00:00:00') : new Date();
+    if (isNaN(d1) || isNaN(d2) || d2 < d1) return '—';
+    var y = d2.getFullYear() - d1.getFullYear(), m = d2.getMonth() - d1.getMonth(), d = d2.getDate() - d1.getDate();
+    if (d < 0) { m--; d += new Date(d2.getFullYear(), d2.getMonth(), 0).getDate(); }
+    if (m < 0) { y--; m += 12; }
+    var out = [];
+    if (y) out.push(y + T(y > 1 ? ' years' : ' year', ' বছর'));
+    if (m) out.push(m + T(m > 1 ? ' months' : ' month', ' মাস'));
+    if (d || !out.length) out.push(d + T(d === 1 ? ' day' : ' days', ' দিন'));
+    return out.join(' ');
+  }
+  function day(v) { return v ? SCS.fmt(v, 'd MMM yyyy') : '—'; }
+  function formerRows(q) {
+    return (st.hist || []).filter(function (h) { return !q || [h.full_name, h.employee_id, h.staff_code, h.phone, h.email, h.designation, h.reason].join(' ').toLowerCase().indexOf(q) > -1; });
+  }
+  function formerHtml(q) {
+    var L = formerRows(q);
+    var head = '<div class="toolbar" style="margin:10px;flex-wrap:wrap;gap:6px"><b style="flex:1;min-width:200px">👋 ' + T('Former employees — left the company (history kept)', 'সাবেক এমপ্লয়ি — চাকরি ছেড়েছেন (সব ইতিহাস রাখা আছে)') + ' · ' + L.length + '</b>' +
+      '<button type="button" class="btn g s" data-fcsv>⬇ CSV</button><button type="button" class="btn g s" data-fprint>🖨 ' + T('Print', 'প্রিন্ট') + '</button></div>';
+    if (!L.length) return head + '<div class="empty">' + T('No former employees yet. When someone leaves, use their account → Delete account… → "Left the company".', 'এখনো কেউ নেই। কেউ চাকরি ছাড়লে তার অ্যাকাউন্ট → অ্যাকাউন্ট ডিলিট… → "চাকরি ছেড়েছে" দিন।') + '</div>';
+    return head + '<div style="overflow-x:auto" id="formerTbl"><table class="ftbl"><thead><tr><th>#</th><th style="text-align:left">' + T('Name', 'নাম') + '</th><th>' + T('Employee ID', 'এমপ্লয়ি আইডি') + '</th><th>' + T('Staff code', 'স্টাফ কোড') + '</th><th>' + T('Designation', 'পদবি') + '</th><th>' + T('Mobile', 'মোবাইল') + '</th><th>' + T('Joined', 'যোগদান') + '</th><th>' + T('Left', 'ছেড়েছেন') + '</th><th>' + T('Worked', 'কাজ করেছেন') + '</th><th>' + T('Reason / note', 'কারণ / নোট') + '</th><th class="np"></th></tr></thead><tbody>' +
+      L.map(function (h, i) {
+        return '<tr><td>' + (i + 1) + '</td><td style="text-align:left;white-space:nowrap">' + (h.photo_url ? '<img src="' + esc(h.photo_url) + '" alt="" style="width:26px;height:26px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:6px">' : '') + '<b>' + esc(h.full_name || '—') + '</b>' + (h.email ? '<div class="small">' + esc(h.email) + '</div>' : '') + '</td>' +
+          '<td><b>' + esc(h.employee_id || '—') + '</b>' + (h.archive_key ? '<div class="small" title="' + T('Their old records in the apps are kept under this ID', 'অ্যাপে তার পুরনো রেকর্ড এই ID তে রাখা আছে') + '">' + esc(h.archive_key) + '</div>' : '') + '</td><td>' + esc(h.staff_code || '—') + '</td><td>' + esc(h.designation || '') + '</td><td style="white-space:nowrap">' + esc(h.phone || '') + '</td>' +
+          '<td style="white-space:nowrap">' + esc(day(h.joined_on)) + '</td><td style="white-space:nowrap">' + esc(day(h.left_on)) + '</td><td style="white-space:nowrap"><b>' + esc(dur(h.joined_on, h.left_on)) + '</b></td><td style="text-align:left">' + esc(h.reason || '') + (h.note ? '<div class="small">' + esc(h.note) + '</div>' : '') + '</td>' +
+          '<td class="np"><button type="button" class="btn g s" data-fedit="' + h.id + '">✎</button></td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+  function formerCsv() {
+    var cell = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var out = [['SL', 'Name', 'Employee ID', 'Archive ID', 'Staff code', 'Designation', 'Department', 'Mobile', 'Email', 'Joined', 'Left', 'Worked', 'Reason', 'Note']];
+    formerRows(st.q.trim().toLowerCase()).forEach(function (h, i) { out.push([i + 1, h.full_name, h.employee_id, h.archive_key, h.staff_code, h.designation, h.department, h.phone, h.email, h.joined_on, h.left_on, dur(h.joined_on, h.left_on), h.reason, h.note]); });
+    var b = new Blob(['﻿' + out.map(function (r) { return r.map(cell).join(','); }).join('\r\n')], { type: 'text/csv' }), a = document.createElement('a');
+    a.href = URL.createObjectURL(b); a.download = 'Former_employees_' + SCS.fmt(new Date(), 'yyyy-MM-dd') + '.csv'; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 500);
+  }
+  function formerEdit(id) {
+    var h = (st.hist || []).filter(function (x) { return x.id === id; })[0]; if (!h) return;
+    modal('<div class="mg-hd"><div><h2>✎ ' + esc(h.full_name || '') + '</h2><div class="small">' + esc(h.employee_id || '') + ' · ' + esc(h.staff_code || '') + '</div></div><button type="button" class="x" data-close>✕</button></div>' +
+      '<div class="mg-bd"><div class="row2"><div class="field"><label class="l">' + T('Joined on', 'যোগদানের তারিখ') + '</label><input class="in-f" type="date" id="fhJ" value="' + esc(h.joined_on || '') + '"></div>' +
+      '<div class="field"><label class="l">' + T('Left on', 'ছেড়ে যাওয়ার তারিখ') + '</label><input class="in-f" type="date" id="fhL" value="' + esc(h.left_on || '') + '"></div></div>' +
+      '<div class="field"><label class="l">' + T('Reason', 'কারণ') + '</label><input class="in-f" id="fhR" value="' + esc(h.reason || '') + '"></div>' +
+      '<div class="field"><label class="l">' + T('Note', 'নোট') + '</label><input class="in-f" id="fhN" value="' + esc(h.note || '') + '"></div></div>' +
+      '<div class="mg-ft"><button type="button" class="btn g" data-close>' + T('Cancel', 'বাতিল') + '</button><button type="button" class="btn p" id="fhSave">' + T('Save', 'সেভ') + '</button></div>');
+    $('fhSave').onclick = function () {
+      var upd = { joined_on: $('fhJ').value || null, left_on: $('fhL').value || null, reason: $('fhR').value.trim(), note: $('fhN').value.trim() };
+      SCS.q(sb.from('employee_history').update(upd).eq('id', id).select('id')).then(function () { Object.assign(h, upd); closeModal(); render(); toast(T('Saved', 'সেভ হয়েছে')); }).catch(function (er) { toast(SCS.err(er)); });
+    };
+  }
+  /* ---------- 🔗 পুরনো রেকর্ড মেলানো: অ্যাকাউন্ট খোলার আগের নাম/ID এর হাজিরা, ছুটি, খরচ, বিক্রি -> এখনকার অ্যাকাউন্ট ---------- */
+  var APPN = { attendance: 'Employee Attendance', leave: 'Leave', 'daily-expense': 'Daily Expense', 'chemical-order': T('Chemical Order (seller name)', 'Chemical Order (বিক্রেতার নাম)') };
+  function normName(s) { return String(s || '').toLowerCase().replace(/\b(md|mohammad|muhammad|mohd|mr|mrs|ms)\.?\b/g, '').replace(/[^a-zঀ-৿0-9]+/g, ''); }
+  function guessUser(c) {
+    var n = normName(c.name); if (!n) return '';
+    var best = '', score = 0;
+    st.profiles.forEach(function (p) {
+      if (p.status !== 'active' || !p.is_employee) return;
+      var pn = normName(p.full_name), s = 0;
+      if (!pn) return;
+      if (pn === n) s = 3; else if (pn.indexOf(n) >= 0 || n.indexOf(pn) >= 0) s = 2;
+      if (c.id && p.former_employee_id && p.former_employee_id.toLowerCase() === String(c.id).toLowerCase()) s = 4;
+      if (s > score) { score = s; best = p.id; }
+    });
+    return best;
+  }
+  function openMerge() {
+    var emps = st.profiles.filter(function (p) { return p.status === 'active'; }).sort(function (a, b) { return String(a.full_name || '').localeCompare(String(b.full_name || '')); });
+    modal('<div class="mg-hd"><div><h2>🔗 ' + T('Merge old records with accounts', 'পুরনো রেকর্ড অ্যাকাউন্টের সাথে মেলান') + '</h2><div class="small">' +
+      T('People found in the apps from before accounts existed (or with another name / ID). Pick the account they belong to and press Merge — their attendance, leave, expenses and sales come under that one account.', 'অ্যাকাউন্ট খোলার আগের (বা অন্য নাম / ID দিয়ে থাকা) মানুষগুলো, যারা অ্যাপে আলাদা দেখায়। কোন অ্যাকাউন্টের মানুষ সেটা বাছাই করে "মেলান" চাপুন — তার হাজিরা, ছুটি, খরচ আর বিক্রি এক অ্যাকাউন্টের নিচে চলে আসবে।') +
+      '</div></div><button type="button" class="x" data-close>✕</button></div><div class="mg-bd" id="mgList"><div class="spin"></div></div>' +
+      '<div class="mg-ft"><span class="note">' + T('The apps update the next time they are opened.', 'অ্যাপ পরের বার খুললেই নিজে থেকে মিলে যাবে।') + '</span><button type="button" class="btn g" data-close>' + T('Close', 'বন্ধ') + '</button></div>', 'wide');
+    var opts = function (sel) { return '<option value="">— ' + T('choose account', 'অ্যাকাউন্ট বাছুন') + ' —</option>' + emps.map(function (p) { return '<option value="' + p.id + '"' + (p.id === sel ? ' selected' : '') + '>' + esc((p.full_name || p.email) + (p.employee_id ? ' · ' + p.employee_id : '') + (p.staff_code ? ' · ' + p.staff_code : '')) + '</option>'; }).join(''); };
+    SCS.q(sb.rpc('scs_emp_candidates')).then(function (list) {
+      list = (list || []).filter(function (c) { return c && (c.id || c.name); });
+      // একই নামের বিক্রেতা আর ঠিক অ্যাকাউন্টের নামের সাথে মেলে এমনগুলো বাদ
+      list = list.filter(function (c) { if (c.app !== 'chemical-order') return true; return !emps.some(function (p) { return String(p.full_name || '').trim().toLowerCase() === String(c.name).trim().toLowerCase(); }); });
+      if (!list.length) { $('mgList').innerHTML = '<div class="empty">✅ ' + T('Nothing to merge — every person in the apps is linked to an account.', 'মেলানোর কিছু নেই — অ্যাপের সবাই অ্যাকাউন্টের সাথে যুক্ত।') + '</div>'; return; }
+      $('mgList').innerHTML = '<div style="overflow-x:auto"><table class="ftbl"><thead><tr><th>' + T('App', 'অ্যাপ') + '</th><th>' + T('Old ID', 'পুরনো ID') + '</th><th style="text-align:left">' + T('Old name', 'পুরনো নাম') + '</th><th style="text-align:left">' + T('Belongs to account', 'কোন অ্যাকাউন্টের') + '</th><th></th></tr></thead><tbody>' +
+        list.map(function (c, i) {
+          return '<tr data-mrow="' + i + '"><td style="white-space:nowrap">' + esc(APPN[c.app] || c.app) + '</td><td><b>' + esc(c.id || '—') + '</b></td><td style="text-align:left">' + esc(c.name || '') + '</td>' +
+            '<td style="text-align:left"><select class="in-f" data-msel style="min-width:220px">' + opts(guessUser(c)) + '</select></td><td><button type="button" class="btn p s" data-mgo="' + i + '">🔗 ' + T('Merge', 'মেলান') + '</button></td></tr>';
+        }).join('') + '</tbody></table></div>';
+      $('mgList').onclick = function (e) {
+        var b = e.target.closest('[data-mgo]'); if (!b) return;
+        var c = list[+b.getAttribute('data-mgo')], tr = b.closest('tr'), uid = tr.querySelector('[data-msel]').value;
+        if (!uid) { toast(T('Choose the account first', 'আগে অ্যাকাউন্ট বাছুন')); return; }
+        var p = prof(uid);
+        SCS.confirmBox(T('Merge?', 'মেলাবেন?'), (c.id ? c.id + ' · ' : '') + (c.name || '') + ' → ' + (p.full_name || p.email) + (p.employee_id ? ' (' + p.employee_id + ')' : '') + '\n' + T('Their old records in ', 'এর পুরনো রেকর্ড — ') + (APPN[c.app] || c.app) + T(' will be shown under this account.', ' — এই অ্যাকাউন্টের নিচে দেখাবে।'), T('Merge', 'মেলান')).then(function (ok) {
+          if (!ok) return;
+          b.disabled = true;
+          SCS.q(sb.rpc('scs_emp_merge', { p_user: uid, p_old_id: c.app === 'chemical-order' ? '' : (c.id || ''), p_old_name: c.name || '', p_apps: [c.app] })).then(function () {
+            tr.style.opacity = '.45'; b.textContent = '✓ ' + T('Merged', 'মিলেছে'); toast(T('Merged — the app updates when it is opened.', 'মিলেছে — অ্যাপ খুললেই আপডেট হবে।'));
+          }).catch(function (er) { b.disabled = false; toast(SCS.err(er)); });
+        });
+      };
+    }).catch(function (e) { $('mgList').innerHTML = '<div class="msg bad">' + esc(SCS.err(e)) + '<br>' + T('Run the latest supabase/schema.sql (v21).', 'নতুন supabase/schema.sql (v21) Run করুন।') + '</div>'; });
   }
 
   function showErr(text) {
@@ -364,6 +468,7 @@
       if (!d.super) st.apps.forEach(function (a) { if ((d.acc[a.key] || '') !== (oldAcc[a.key] || '')) n++; });
       ['full_name', 'phone', 'employee_id', 'designation', 'department'].forEach(function (k) { var el = $('m_' + k); if (el && el.value.trim() !== String(p[k] || '')) n++; });
       if ($('m_emp') && $('m_emp').checked !== !!p.is_employee) n++;
+      if ($('m_joined_on') && ($('m_joined_on').value || '') !== String(p.joined_on || '')) n++;
       return n;
     }
     function paint() {
@@ -378,7 +483,8 @@
     }
     modal('<div class="mg-hd">' + avatar(p) + '<div style="min-width:0"><h2>' + esc(p.full_name || p.email) + '</h2>' +
       '<div class="small">' + esc(p.email || '') + (p.phone ? ' · ' + esc(p.phone) : '') + '</div>' +
-      '<div class="small">' + T('Joined', 'যোগদান') + ' ' + esc(SCS.fmt(p.created_at, 'd MMM yyyy')) + (p.employee_id ? ' · ' + esc(p.employee_id) : '') + '</div></div>' +
+      '<div class="small">' + T('Joined', 'যোগদান') + ' ' + esc(SCS.fmt(p.joined_on || p.created_at, 'd MMM yyyy')) + (p.employee_id ? ' · ' + esc(p.employee_id) : '') +
+        (p.staff_code ? ' · 🔒 ' + T('Staff code', 'স্টাফ কোড') + ' <b>' + esc(p.staff_code) + '</b>' : '') + (p.former_employee_id && !p.employee_id ? ' · ' + T('old ID ', 'আগের ID ') + esc(p.former_employee_id) : '') + '</div></div>' +
       '<button type="button" class="x" data-close>✕</button></div>' +
       '<div class="mg-bd"><div id="mgMsg"></div>' +
       '<div class="mg-sec"><div class="t">' + T('Account status', 'অ্যাকাউন্টের অবস্থা') + '</div><div id="mgStatus"></div></div>' +
@@ -388,7 +494,9 @@
       '<div class="mg-sec"><div class="t">' + T('Employee details', 'এমপ্লয়ির তথ্য') + '</div>' +
       '<div class="row2">' + fld('full_name', T('Full name', 'পূর্ণ নাম')) + fld('phone', T('Mobile', 'মোবাইল')) + '</div>' +
       '<div class="row2">' + fld('employee_id', T('Employee ID', 'এমপ্লয়ি আইডি'), T('any format, e.g. SCS-104', 'যেকোনো ফরম্যাট, যেমন SCS-104')) + fld('designation', T('Designation', 'পদবি')) + '</div>' +
-      fld('department', T('Department', 'বিভাগ')) +
+      '<div class="row2">' + fld('department', T('Department', 'বিভাগ')) +
+        '<div class="field"><label class="l">' + T('Joined the company on', 'কোম্পানিতে যোগদানের তারিখ') + '</label><input class="in-f" type="date" id="m_joined_on" value="' + esc(p.joined_on || '') + '" /></div></div>' +
+      '<div class="small" style="margin:-4px 0 8px">🔒 ' + T('Staff code ', 'স্টাফ কোড ') + '<b>' + esc(p.staff_code || '—') + '</b> — ' + T('set automatically when the account is made and never changes, so this person\'s data always stays theirs even if the name or Employee ID changes. The Employee ID can be given to someone new after this person leaves.', 'অ্যাকাউন্ট খুললেই নিজে থেকে তৈরি হয় আর কখনো বদলায় না — তাই নাম বা Employee ID বদলালেও এই মানুষের ডাটা তারই থাকে। এই মানুষ চলে যাওয়ার পর তার Employee ID নতুন কাউকে দেওয়া যায়।') + '</div>' +
       '<label class="switch"><input type="checkbox" id="m_emp"' + (p.is_employee ? ' checked' : '') + ' /> ' + T('Show in Employee Attendance (is an employee)', 'Employee Attendance এ দেখাবে (কর্মচারী)') + '</label></div>' +
       '<div class="mg-sec"><div class="t">' + T('Documents', 'ডকুমেন্ট') + '</div><div id="eDocs" class="docs"><div class="small">…</div></div></div>' +
       '<div id="mgReq"></div>' +
@@ -423,6 +531,12 @@
         var v = $('m_' + k).value.trim(); if (v !== String(p[k] || '')) upd[k] = (k === 'employee_id' && !v) ? null : v;
       });
       if ($('m_emp').checked !== !!p.is_employee) upd.is_employee = $('m_emp').checked;
+      if (($('m_joined_on').value || '') !== String(p.joined_on || '')) upd.joined_on = $('m_joined_on').value || null;
+      // একই Employee ID অন্য সক্রিয় কারো থাকলে আগেই বলে দেওয়া (চলে যাওয়া মানুষের ID ছেড়ে দেওয়া থাকলে নতুনকে দেওয়া যায়)
+      if (upd.employee_id) {
+        var dup = st.profiles.filter(function (x) { return x.id !== uid && String(x.employee_id || '').toLowerCase() === upd.employee_id.toLowerCase(); })[0];
+        if (dup) { $('mgMsg').innerHTML = '<div class="msg bad">' + T('This Employee ID is used by ', 'এই Employee ID এখন আছে: ') + esc(dup.full_name || dup.email) + (dup.status !== 'active' ? T(' (account closed — use "Delete account… → Left the company" on that account to free the ID)', ' (অ্যাকাউন্ট বন্ধ — ID ছাড়াতে ওই অ্যাকাউন্টে "অ্যাকাউন্ট ডিলিট… → চাকরি ছেড়েছে" দিন)') : '') + '</div>'; return; }
+      }
       if (!('full_name' in upd) || upd.full_name) { /* ok */ } else { $('mgMsg').innerHTML = '<div class="msg bad">' + T('Name cannot be empty', 'নাম ফাঁকা রাখা যাবে না') + '</div>'; return; }
       if (upd.employee_id && upd.employee_id.length > 40) { $('mgMsg').innerHTML = '<div class="msg bad">' + T('Employee ID is too long (max 40)', 'Employee ID খুব বড় (সর্বোচ্চ ৪০)') + '</div>'; return; }
       if (d.status !== p.status) upd.status = d.status;
@@ -524,17 +638,24 @@
       if (act === 'delete') {
         box.innerHTML = '<div style="margin-top:10px;padding:12px;border-radius:12px;background:#fef2f2;border:1px solid #fecaca">' +
           '<label style="display:block;margin:4px 0"><input type="radio" name="delMode" value="left" checked> <b>' + T('Left the company — keep the history', 'চাকরি ছেড়েছে — আগের কাজের ইতিহাস থাকবে') + '</b><div class="small" style="margin-left:22px">' +
-            T('Login is blocked, app access removed, no longer listed as employee. Name, attendance, orders, logs and all past work stay.', 'লগইন বন্ধ, অ্যাপের অ্যাক্সেস বাদ, এমপ্লয়ি তালিকায় আর থাকবে না। নাম, হাজিরা, অর্ডার, লগসহ আগের সব কাজ থেকে যাবে।') + '</div></label>' +
+            T('Login is blocked, app access removed, no longer listed as employee. Name, attendance, orders, logs and all past work stay. The person goes to "👋 Former employees" with join date, leave date and how long they worked.', 'লগইন বন্ধ, অ্যাপের অ্যাক্সেস বাদ, এমপ্লয়ি তালিকায় আর থাকবে না। নাম, হাজিরা, অর্ডার, লগসহ আগের সব কাজ থেকে যাবে। "👋 সাবেক এমপ্লয়ি" তালিকায় যাবে — কবে যোগ, কবে ছাড়, কতদিন কাজ করেছে সহ।') + '</div>' +
+            '<div id="leftOpts" style="margin:8px 0 0 22px"><div class="row2"><div class="field"><label class="l">' + T('Last working day', 'শেষ কর্মদিবস') + '</label><input class="in-f" type="date" id="lfDate" value="' + SCS.fmt(new Date(), 'yyyy-MM-dd') + '"></div>' +
+            '<div class="field"><label class="l">' + T('Reason (optional)', 'কারণ (ঐচ্ছিক)') + '</label><input class="in-f" id="lfWhy" placeholder="' + T('e.g. resigned, contract ended', 'যেমন চাকরি ছেড়েছেন, চুক্তি শেষ') + '"></div></div>' +
+            (p.employee_id ? '<label class="switch" style="margin-top:2px"><input type="checkbox" id="lfRel" checked> ' + T('Free the Employee ID ', 'Employee ID ') + '<b>' + esc(p.employee_id) + '</b>' + T(' so it can be given to a new person', ' ছেড়ে দিন — নতুন কাউকে দেওয়া যাবে') + '</label>' +
+              '<div class="small" style="margin-left:4px">' + T('This person\'s old attendance / leave / expense records move to "', 'এই মানুষের পুরনো হাজিরা / ছুটি / খরচ "') + esc(p.employee_id) + ' (left ' + esc(p.staff_code || '…') + ')' + T('" in the apps, so they never mix with the new person.', '" নামে আলাদা থাকবে, তাই নতুন মানুষের সাথে কখনো মিশবে না।') + '</div>' : '') + '</div></label>' +
           '<label style="display:block;margin:8px 0 4px"><input type="radio" name="delMode" value="purge"> <b>' + T('Created by mistake — remove the account completely', 'ভুল করে খোলা — অ্যাকাউন্ট পুরো মুছে ফেলা') + '</b><div class="small" style="margin-left:22px">' +
             T('The login, profile, photo, documents, access and notifications are deleted. Cannot be undone.', 'লগইন, প্রোফাইল, ছবি, ডকুমেন্ট, অ্যাক্সেস আর নোটিফিকেশন মুছে যাবে। আর ফেরানো যাবে না।') + '</div></label>' +
-          '<div class="field" style="margin-top:8px"><label class="l">' + T('Type the person\'s email to confirm', 'নিশ্চিত করতে ব্যক্তির ইমেইল লিখুন') + '</label><input class="in-f" id="delConf" autocomplete="off" /></div>' +
+          '<div class="field" style="margin-top:8px"><label class="l">' + T('To confirm, type the person\'s email or mobile number', 'নিশ্চিত করতে ব্যক্তির ইমেইল বা মোবাইল নম্বর লিখুন') + '</label><input class="in-f" id="delConf" autocomplete="off" placeholder="' + esc(SCS.realEmail(p.email) || p.phone || '') + '" /></div>' +
           '<button type="button" class="btn" id="delGo" style="background:#dc2626;color:#fff">' + T('Delete', 'ডিলিট') + '</button></div>';
         $('delGo').onclick = function () {
           var mode = (document.querySelector('input[name=delMode]:checked') || {}).value;
-          if ($('delConf').value.trim().toLowerCase() !== String(p.email || '').toLowerCase()) { toast(T('The email does not match.', 'ইমেইল মেলেনি।')); return; }
+          var cv = $('delConf').value.trim().toLowerCase(), dg = function (x) { return String(x || '').replace(/\D/g, '').slice(-11); };
+          if (!cv || !(cv === String(p.email || '').toLowerCase() || (dg(cv).length === 11 && dg(cv) === dg(p.phone)))) { toast(T('The email / mobile does not match.', 'ইমেইল / মোবাইল মেলেনি।')); return; }
           var b = this; b.disabled = true;
           var run = mode === 'purge' ? api('delete')
-            : SCS.q(sb.rpc('scs_user_left', { p_user: uid })).then(function () { return api('ban').catch(function () {}); });
+            : SCS.q(sb.rpc('scs_user_left2', { p_user: uid, p_left: $('lfDate').value || null, p_reason: $('lfWhy').value.trim(), p_release: $('lfRel') ? $('lfRel').checked : true }))
+                .catch(function (er) { if (/scs_user_left2|does not exist|schema cache/i.test(SCS.err(er))) return SCS.q(sb.rpc('scs_user_left', { p_user: uid })); throw er; })
+                .then(function () { return api('ban').catch(function () {}); });
           run.then(function () { toast(mode === 'purge' ? T('Account deleted', 'অ্যাকাউন্ট মুছে ফেলা হয়েছে') : T('Marked as left — history kept', 'চলে গেছে হিসেবে বন্ধ — ইতিহাস রাখা হয়েছে')); closeModal(); load(); })
             .catch(function (er) { b.disabled = false; toast(SCS.err(er)); });
         };
@@ -559,6 +680,15 @@
     var t = e.target;
     var f = t.closest('[data-ufilter]');
     if (f) { st.status = f.getAttribute('data-ufilter'); st.keep = {}; render(); return; }
+    if (t.closest('[data-merge-open]')) { openMerge(); return; }
+    if (t.closest('[data-fcsv]')) { formerCsv(); return; }
+    if (t.closest('[data-fprint]')) {
+      var tb = $('formerTbl'); if (!tb) return;
+      var w2 = window.open('', '_blank'); if (!w2) return;
+      w2.document.write('<!doctype html><meta charset="utf-8"><title>Former employees</title><style>body{font:12px "Hind Siliguri",Arial,sans-serif;padding:16px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:4px 6px;text-align:center}th{background:#1e293b;color:#fff}.np{display:none}.small{font-size:10px;color:#555}img{display:none}</style><h2>' + esc(T('Former employees', 'সাবেক এমপ্লয়ি')) + ' — ' + esc(SCS.fmt(new Date(), 'd MMM yyyy')) + '</h2>' + tb.innerHTML);
+      w2.document.close(); setTimeout(function () { w2.print(); }, 300); return;
+    }
+    var fe = t.closest('[data-fedit]'); if (fe) { formerEdit(Number(fe.getAttribute('data-fedit'))); return; }
     if (t.closest('[data-qclear]') || t.closest('#qClear')) { $('q').value = ''; st.q = ''; render(); return; }
     var dop = t.closest('[data-docopen]');
     if (dop) { var w = window.open('', '_blank'); SCS.signedUrl(dop.getAttribute('data-docopen'), 600).then(function (u) { w.location = u; }).catch(function (er) { w.close(); toast(SCS.err(er)); }); return; }

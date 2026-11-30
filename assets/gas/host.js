@@ -222,6 +222,10 @@
     // এমপ্লয়ি অটো-সিঙ্ক: সক্রিয় এমপ্লয়ি প্রোফাইল (নাম, মোবাইল, ছবি, ID, পদবি)
     return SCS.q(SCS.sb.rpc('scs_app_employees', { p_app: APP })).catch(function () { return []; });
   }
+  // v21: এমপ্লয়ির ডাটা সরানো/মেলানোর তালিকা (চাকরি ছাড়লে পুরনো ID আর্কাইভে, পুরনো নাম/ID অ্যাকাউন্টের সাথে মার্জ)
+  function rekeysForEngine() {
+    return SCS.q(SCS.sb.rpc('scs_emp_rekeys', { p_app: APP })).catch(function () { return []; });
+  }
 
   if (test) {
     // লোকাল পরীক্ষা: মেমরি ডাটাবেস, Admin রোল (পিন 2026)
@@ -230,7 +234,7 @@
     if (window.SCS) { SCS.role = TROLE; SCS.adminPin = TROLE === 'admin' ? '2026' : null; SCS._delGuard = true; }
     window.addEventListener('DOMContentLoaded', function () {
       if (window.SCS && SCS._navWatch) setTimeout(function () { SCS._navWatch(APP); }, 500);
-      start({ cfg: { app: APP, appName: APP, store: 'memory', role: TROLE, adminPin: TROLE === 'admin' ? '2026' : null, user: { id: 'test-user', email: 'tester@example.com', name: 'Test Admin' }, site: location.origin + '/', tz: 'Asia/Dhaka', employees: window.SCS_GAS_TEST_EMPLOYEES || [] }, serverAdapter: H.serverAdapterUrl || SERVER_ADAPTER, seed: window.SCS_GAS_TEST_SEED });
+      start({ cfg: { app: APP, appName: APP, store: 'memory', role: TROLE, adminPin: TROLE === 'admin' ? '2026' : null, user: { id: 'test-user', email: 'tester@example.com', name: 'Test Admin' }, site: location.origin + '/', tz: 'Asia/Dhaka', employees: window.SCS_GAS_TEST_EMPLOYEES || [], empRekeys: window.SCS_GAS_TEST_REKEYS || [] }, serverAdapter: H.serverAdapterUrl || SERVER_ADAPTER, seed: window.SCS_GAS_TEST_SEED });
     });
     return;
   }
@@ -240,14 +244,14 @@
     if (!window.SCS) { setTimeout(boot, 30); return; }
     SCS.bootApp(APP, [], H.bootOpts || {});
     SCS.ready.then(function (meInfo) {
-      return Promise.all([SCS.accessToken(), profilesForEngine()]).then(function (r) {
+      return Promise.all([SCS.accessToken(), profilesForEngine(), rekeysForEngine()]).then(function (r) {
         var cfg = {
           app: APP, appName: ((meInfo.apps || []).filter(function (a) { return a.key === APP; })[0] || {}).name || APP,
           store: 'supabase', url: String(SCS.config.SUPABASE_URL).replace(/\/+$/, ''), anon: SCS.config.SUPABASE_ANON_KEY,
           token: r[0], api: SCS.apiUrl ? SCS.apiUrl() : String(SCS.config.SUPABASE_URL).replace(/\/+$/, '') + '/functions/v1/scs-api',
           role: SCS.role, adminPin: SCS.adminPin, tz: (SCS.config.TIMEZONE || 'Asia/Dhaka'), lang: SCS.lang,
           site: SCS.siteUrl(), user: { id: meInfo.id, email: meInfo.email, name: meInfo.name, employeeId: meInfo.profile.employee_id || '' },
-          employees: r[1] || []
+          employees: r[1] || [], empRekeys: r[2] || []
         };
         start({ cfg: cfg, serverAdapter: H.serverAdapterUrl || SERVER_ADAPTER });
         // টোকেন নবায়ন হলে worker কে দেওয়া

@@ -193,3 +193,28 @@ function scsOrdersRange(pre, q) {
   });
   return { ok: true, headers: headers, rows: rows, sheets: sheets, sheetName: '', edited: editedMap_(), more: count >= MAX };
 }
+/* =====================================================================
+ *  v21: একই মানুষের আলাদা নাম মেলানো (Admin Console → Employees → মার্জ)
+ *  "Order By" (বিক্রেতা) কলামে পুরনো নাম -> এখনকার নাম; সেলার তালিকায় পুরনো নাম থাকলে বাদ
+ * ===================================================================== */
+function scsChemNameRekeys_() {
+  SCS_GAS.eachNewRekey(function (r) {
+    var from = String(r.from_name || '').trim(), to = String(r.to_name || '').trim();
+    if (!from || !to || from.toLowerCase() === to.toLowerCase()) return;
+    orderSheets_().forEach(function (sh) { if (sh.getLastRow() >= 2) SCS_GAS.rekeyCol(sh.getName(), 17, from, to); });
+    var ss = dbSheet_(DB.SELLERS), n = ss.getLastRow();
+    if (n >= 2) {
+      var v = ss.getRange(2, 2, n - 1, 1).getValues(), lf = from.toLowerCase(), lt = to.toLowerCase(), hasTo = false, rm = [];
+      v.forEach(function (x, i) { var s = String(x[0]).trim().toLowerCase(); if (s === lt) hasTo = true; if (s === lf) rm.push(i + 2); });
+      if (rm.length) {
+        if (!hasTo) { ss.getRange(rm[0], 2).setValue(to); rm = rm.slice(1); }
+        rm.sort(function (a, b) { return b - a; }).forEach(function (rw) { ss.deleteRow(rw); });
+      }
+    }
+    try { props_().deleteProperty('APP_CACHE'); } catch (e) {}
+  });
+}
+['getBootstrapData', 'getSummary', 'getAllStats', 'getLists', 'searchOrdersAll', 'scsOrdersRange'].forEach(function (fn) {
+  var orig = self[fn]; if (typeof orig !== 'function') return;
+  self[fn] = function () { try { scsChemNameRekeys_(); } catch (e) { Logger.log('name rekey: ' + e); } return orig.apply(this, arguments); };
+});

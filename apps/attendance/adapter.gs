@@ -11,7 +11,26 @@ function scsEmpSheet_() {
   if (!sh) { sh = ss.insertSheet('Employees'); sh.appendRow(SCS_EMP_HEADER); }
   return sh;
 }
+/* v21: চাকরি ছাড়া (left) / পুরনো নাম-ID মার্জ (merge) — এমপ্লয়ি মেলানোর আগে একবার করে */
+function scsAttRekeys_() {
+  SCS_GAS.eachNewRekey(function (r) {
+    var from = String(r.from_key || '').trim(), to = String(r.to_key || '').trim();
+    if (!from || !to || from.toLowerCase() === to.toLowerCase()) return;
+    var sh = scsEmpSheet_(), data = sh.getDataRange().getValues(), lf = from.toLowerCase(), lt = to.toLowerCase();
+    if (r.kind === 'merge') {
+      // পুরনো (অ্যাকাউন্ট ছাড়া) সারি: অ্যাকাউন্টের সারি থাকলে মুছে যায়, না থাকলে সেটাই অ্যাকাউন্টের ID পায়
+      var tgt = -1, leg = [];
+      for (var i = 1; i < data.length; i++) { var e = String(data[i][1]).trim().toLowerCase(); if (e === lt) tgt = i; else if (e === lf) leg.push(i); }
+      if (leg.length) {
+        if (tgt < 0) { sh.getRange(leg[0] + 1, 2).setValue(to); leg = leg.slice(1); }
+        leg.sort(function (a, b) { return b - a; }).forEach(function (i2) { sh.deleteRow(i2 + 1); });
+      }
+    } else SCS_GAS.rekeyCol(sh.getName(), 2, from, to);
+    SCS_GAS.rekeyCol('Attendance', 2, from, to);
+  });
+}
 function scsSyncEmployees_() {
+  try { scsAttRekeys_(); } catch (e) { Logger.log('rekey: ' + e); }
   var emps = SCS_GAS.employees();
   if (!emps || !emps.length) return;
   var sh = scsEmpSheet_();
