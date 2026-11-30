@@ -164,6 +164,12 @@
   <!-- BACKUP -->
   <section id="tBackup" class="hidden">
     <!-- সব অ্যাপ + সিস্টেম: ব্যাকআপ · রিস্টোর · রিসেট (assets/scs-backup.js — প্রতিটা অ্যাপের ভেতরেও একই প্যানেল) -->
+    <!-- কোন অংশের ব্যাকআপ / রিস্টোর / রিসেট: সব অ্যাপ (মাস্টার) বা একটা অ্যাপ — শুধু এখানে (অ্যাপের ⚙ মেনুতে নেই) -->
+    <div class="card pad sec" style="max-width:860px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+      <b data-i="Backup · Restore · Reset for:|ব্যাকআপ · রিস্টোর · রিসেট — কোনটার:"></b>
+      <select id="bkScope" class="in-f" style="flex:1;min-width:220px;max-width:380px"></select>
+      <span class="small" data-i="Only Super Admins can open this.|শুধু Super Admin এটা খুলতে পারেন।"></span>
+    </div>
     <div class="card sec" style="max-width:860px;padding:0;overflow:hidden;background:#f5f5f7" id="bkPanel"><div class="spin" style="margin:30px auto"></div></div>
 
     <div class="card pad sec" style="max-width:860px">
@@ -213,7 +219,7 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var T = SCS.t, esc = SCS.esc, sb = SCS.sb;
-  var SCHEMA_NEED = 21;
+  var SCHEMA_NEED = 22;
   var st = { status: 'all', q: '', profiles: [], access: [], apps: [], pins: {}, me: null, keep: {}, flash: '' };
   var tt = null;
   function toast(t) { var e = $('toast'); e.textContent = t; e.classList.remove('hidden'); clearTimeout(tt); tt = setTimeout(function () { e.classList.add('hidden'); }, 3200); }
@@ -381,8 +387,9 @@
   /* ---------- 🔗 পুরনো রেকর্ড মেলানো: অ্যাকাউন্ট খোলার আগের নাম/ID এর হাজিরা, ছুটি, খরচ, বিক্রি -> এখনকার অ্যাকাউন্ট ---------- */
   var APPN = { attendance: 'Employee Attendance', leave: 'Leave', 'daily-expense': 'Daily Expense', 'chemical-order': T('Chemical Order (seller name)', 'Chemical Order (বিক্রেতার নাম)') };
   function normName(s) { return String(s || '').toLowerCase().replace(/\b(md|mohammad|muhammad|mohd|mr|mrs|ms)\.?\b/g, '').replace(/[^a-zঀ-৿0-9]+/g, ''); }
+  function guessScore(c) { guessUser(c); return guessUser._s || 0; }
   function guessUser(c) {
-    var n = normName(c.name); if (!n) return '';
+    var n = normName(c.name); guessUser._s = 0; if (!n) return '';
     var best = '', score = 0;
     st.profiles.forEach(function (p) {
       if (p.status !== 'active' || !p.is_employee) return;
@@ -392,6 +399,7 @@
       if (c.id && p.former_employee_id && p.former_employee_id.toLowerCase() === String(c.id).toLowerCase()) s = 4;
       if (s > score) { score = s; best = p.id; }
     });
+    guessUser._s = score;
     return best;
   }
   function openMerge() {
@@ -401,16 +409,63 @@
       '</div></div><button type="button" class="x" data-close>✕</button></div><div class="mg-bd" id="mgList"><div class="spin"></div></div>' +
       '<div class="mg-ft"><span class="note">' + T('The apps update the next time they are opened.', 'অ্যাপ পরের বার খুললেই নিজে থেকে মিলে যাবে।') + '</span><button type="button" class="btn g" data-close>' + T('Close', 'বন্ধ') + '</button></div>', 'wide');
     var opts = function (sel) { return '<option value="">— ' + T('choose account', 'অ্যাকাউন্ট বাছুন') + ' —</option>' + emps.map(function (p) { return '<option value="' + p.id + '"' + (p.id === sel ? ' selected' : '') + '>' + esc((p.full_name || p.email) + (p.employee_id ? ' · ' + p.employee_id : '') + (p.staff_code ? ' · ' + p.staff_code : '')) + '</option>'; }).join(''); };
+    function wireManual() {
+      var go = $('mmGo'); if (!go) return;
+      go.onclick = function () {
+        var oid = $('mmId').value.trim(), onm = $('mmName').value.trim(), uid = $('mmUser').value;
+        var apps = [].filter.call(document.querySelectorAll('[data-mmapp]'), function (x) { return x.checked; }).map(function (x) { return x.getAttribute('data-mmapp'); });
+        if (!oid && !onm) { toast(T('Write the old ID or name', 'পুরনো ID বা নাম লিখুন')); return; }
+        if (!uid) { toast(T('Choose the account', 'অ্যাকাউন্ট বাছুন')); return; }
+        if (!apps.length) { toast(T('Tick at least one app', 'অন্তত একটা অ্যাপ টিক দিন')); return; }
+        var p = prof(uid);
+        SCS.confirmBox(T('Merge?', 'মেলাবেন?'), (oid ? oid + ' · ' : '') + onm + ' → ' + (p.full_name || p.email) + (p.employee_id ? ' (' + p.employee_id + ')' : ''), T('Merge', 'মেলান')).then(function (ok) {
+          if (!ok) return;
+          go.disabled = true;
+          // ID দিলে: হাজিরা/ছুটি/খরচ ID দিয়ে; নাম দিলে: Chemical Order এর বিক্রেতার নামও
+          var idApps = apps.filter(function (a) { return a !== 'chemical-order'; }), jobs = [];
+          if (oid && idApps.length) jobs.push(SCS.q(sb.rpc('scs_emp_merge', { p_user: uid, p_old_id: oid, p_old_name: onm, p_apps: idApps })));
+          if (onm && apps.indexOf('chemical-order') >= 0) jobs.push(SCS.q(sb.rpc('scs_emp_merge', { p_user: uid, p_old_id: '', p_old_name: onm, p_apps: ['chemical-order'] })));
+          if (!jobs.length) { go.disabled = false; toast(T('For attendance / leave / expense the old ID is needed.', 'হাজিরা / ছুটি / খরচের জন্য পুরনো ID লাগবে।')); return; }
+          Promise.all(jobs).then(function () { go.disabled = false; $('mmId').value = ''; $('mmName').value = ''; toast(T('Merged — apps update when opened.', 'মিলেছে — অ্যাপ খুললেই আপডেট হবে।')); })
+            .catch(function (er) { go.disabled = false; toast(SCS.err(er)); });
+        });
+      };
+    }
     SCS.q(sb.rpc('scs_emp_candidates')).then(function (list) {
       list = (list || []).filter(function (c) { return c && (c.id || c.name); });
       // একই নামের বিক্রেতা আর ঠিক অ্যাকাউন্টের নামের সাথে মেলে এমনগুলো বাদ
       list = list.filter(function (c) { if (c.app !== 'chemical-order') return true; return !emps.some(function (p) { return String(p.full_name || '').trim().toLowerCase() === String(c.name).trim().toLowerCase(); }); });
-      if (!list.length) { $('mgList').innerHTML = '<div class="empty">✅ ' + T('Nothing to merge — every person in the apps is linked to an account.', 'মেলানোর কিছু নেই — অ্যাপের সবাই অ্যাকাউন্টের সাথে যুক্ত।') + '</div>'; return; }
-      $('mgList').innerHTML = '<div style="overflow-x:auto"><table class="ftbl"><thead><tr><th>' + T('App', 'অ্যাপ') + '</th><th>' + T('Old ID', 'পুরনো ID') + '</th><th style="text-align:left">' + T('Old name', 'পুরনো নাম') + '</th><th style="text-align:left">' + T('Belongs to account', 'কোন অ্যাকাউন্টের') + '</th><th></th></tr></thead><tbody>' +
+      // ঠিক একই নামের (একটাই অ্যাকাউন্ট) — একসাথে এক ক্লিকে
+      var exact = list.map(function (c, i) {
+        var n = normName(c.name); if (!n) return null;
+        var ms = emps.filter(function (p) { return normName(p.full_name) === n; });
+        return ms.length === 1 ? { i: i, c: c, uid: ms[0].id } : null;
+      }).filter(Boolean);
+      var manual = '<div class="card pad" style="margin-bottom:12px;background:var(--soft)"><b>✋ ' + T('Merge two people by hand', 'হাতে দুজনকে মেলান') + '</b>' +
+        '<div class="small" style="margin:2px 0 8px">' + T('Old name or ID (as written in the app) → the account it belongs to. Use this when the list below does not show someone.', 'পুরনো নাম বা ID (অ্যাপে যেভাবে লেখা) → যে অ্যাকাউন্টের মানুষ। নিচের তালিকায় কাউকে না পেলে এটা ব্যবহার করুন।') + '</div>' +
+        '<div class="row2"><div class="field"><label class="l">' + T('Old Employee ID (optional)', 'পুরনো Employee ID (ঐচ্ছিক)') + '</label><input class="in-f" id="mmId" placeholder="E-07"></div>' +
+        '<div class="field"><label class="l">' + T('Old name', 'পুরনো নাম') + '</label><input class="in-f" id="mmName" placeholder="' + T('e.g. Rahim', 'যেমন রহিম') + '"></div></div>' +
+        '<div class="field"><label class="l">' + T('Merge into account', 'যে অ্যাকাউন্টে মেলাবেন') + '</label><select class="in-f" id="mmUser">' + opts('') + '</select></div>' +
+        '<div class="small" style="margin:4px 0">' + Object.keys(APPN).map(function (k) { return '<label style="margin-right:12px;white-space:nowrap"><input type="checkbox" data-mmapp="' + k + '" checked> ' + esc(APPN[k]) + '</label>'; }).join('') + '</div>' +
+        '<button type="button" class="btn p s" id="mmGo">🔗 ' + T('Merge', 'মেলান') + '</button></div>';
+      if (!list.length) { $('mgList').innerHTML = manual + '<div class="empty">✅ ' + T('Nothing found to merge — every person in the apps is linked to an account.', 'মেলানোর মতো কিছু পাওয়া যায়নি — অ্যাপের সবাই অ্যাকাউন্টের সাথে যুক্ত।') + '</div>'; wireManual(); return; }
+      $('mgList').innerHTML = manual + (exact.length ? '<div class="msg info" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px"><span style="flex:1;min-width:200px">⚡ ' + exact.length + T(' old records have exactly the same name as an account.', 'টি পুরনো রেকর্ডের নাম কোনো অ্যাকাউন্টের নামের সাথে হুবহু মেলে।') + '</span><button type="button" class="btn p s" id="mgAll">⚡ ' + T('Merge all same-name now', 'একই নামের সবগুলো এখনই মেলান') + '</button></div>' : '') +
+        '<div style="overflow-x:auto"><table class="ftbl"><thead><tr><th>' + T('App', 'অ্যাপ') + '</th><th>' + T('Old ID', 'পুরনো ID') + '</th><th style="text-align:left">' + T('Old name', 'পুরনো নাম') + '</th><th style="text-align:left">' + T('Belongs to account', 'কোন অ্যাকাউন্টের') + '</th><th></th></tr></thead><tbody>' +
         list.map(function (c, i) {
           return '<tr data-mrow="' + i + '"><td style="white-space:nowrap">' + esc(APPN[c.app] || c.app) + '</td><td><b>' + esc(c.id || '—') + '</b></td><td style="text-align:left">' + esc(c.name || '') + '</td>' +
             '<td style="text-align:left"><select class="in-f" data-msel style="min-width:220px">' + opts(guessUser(c)) + '</select></td><td><button type="button" class="btn p s" data-mgo="' + i + '">🔗 ' + T('Merge', 'মেলান') + '</button></td></tr>';
         }).join('') + '</tbody></table></div>';
+      wireManual();
+      var doMerge = function (c, uid) { return SCS.q(sb.rpc('scs_emp_merge', { p_user: uid, p_old_id: c.app === 'chemical-order' ? '' : (c.id || ''), p_old_name: c.name || '', p_apps: [c.app] })); };
+      if ($('mgAll')) $('mgAll').onclick = function () {
+        var ab = this;
+        SCS.confirmBox(T('Merge all same-name records?', 'একই নামের সবগুলো মেলাবেন?'), exact.map(function (x) { var p = prof(x.uid); return (x.c.id ? x.c.id + ' · ' : '') + x.c.name + ' (' + (APPN[x.c.app] || x.c.app) + ') → ' + (p.full_name || '') + (p.employee_id ? ' ' + p.employee_id : ''); }).join('\n'), T('Merge all', 'সব মেলান')).then(function (ok) {
+          if (!ok) return;
+          ab.disabled = true; var fails = 0, ch = Promise.resolve();
+          exact.forEach(function (x) { ch = ch.then(function () { return doMerge(x.c, x.uid).then(function () { var tr = document.querySelector('[data-mrow="' + x.i + '"]'); if (tr) { tr.style.opacity = '.45'; var bb = tr.querySelector('[data-mgo]'); if (bb) { bb.disabled = true; bb.textContent = '✓'; } } }).catch(function () { fails++; }); }); });
+          ch.then(function () { ab.textContent = '✓ ' + T('Done', 'হয়ে গেছে'); toast(fails ? fails + T(' could not be merged', 'টি মেলানো যায়নি') : T('All merged — apps update when opened.', 'সব মিলেছে — অ্যাপ খুললেই আপডেট হবে।')); });
+        });
+      };
       $('mgList').onclick = function (e) {
         var b = e.target.closest('[data-mgo]'); if (!b) return;
         var c = list[+b.getAttribute('data-mgo')], tr = b.closest('tr'), uid = tr.querySelector('[data-msel]').value;
@@ -1066,9 +1121,16 @@
   };
   function bkMsg(t, type) { $('bkMsg').innerHTML = t ? '<div class="msg ' + (type || 'info') + '">' + esc(t) + '</div>' : ''; }
   function loadBackup() {
+    // অ্যাপ বাছাই: সব অ্যাপ (মাস্টার) বা আলাদা একটা অ্যাপ
+    var sel = $('bkScope');
+    if (sel.options.length < 2) {
+      sel.innerHTML = '<option value="*">☁️ ' + T('Master — all 12 apps & system', 'মাস্টার — সব (১২টা) অ্যাপ ও সিস্টেম') + '</option>' +
+        (st.apps || []).map(function (a) { return '<option value="' + esc(a.key) + '">🧩 ' + esc(SCS.lang === 'bn' && a.name_bn ? a.name_bn : a.name) + T(' — this app only', ' — শুধু এই অ্যাপ') + '</option>'; }).join('');
+      sel.onchange = function () { bk.panel = null; bk.scope = sel.value; $('bkPanel').innerHTML = '<div class="spin" style="margin:30px auto"></div>'; loadBackup(); };
+    }
     if (!bk.panel) {
       SCS.openBackup && SCS.loadScript(SCS.url('/assets/scs-backup.js?v=' + (SCS.BACKUP_V || '15'))).then(function () {
-        $('bkPanel').innerHTML = ''; bk.panel = window.SCSBackup.mount($('bkPanel'), '*');
+        $('bkPanel').innerHTML = ''; bk.panel = window.SCSBackup.mount($('bkPanel'), bk.scope || '*');
       }).catch(function (e) { $('bkPanel').innerHTML = '<div class="msg bad" style="margin:14px">' + esc(SCS.err(e)) + '</div>'; });
     } else bk.panel.reload();
     SCS.q(sb.from('sys_settings').select('value').eq('key', 'backup').maybeSingle()).then(function (r) {

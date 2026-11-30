@@ -901,8 +901,7 @@
       h += '<button type="button" class="it" data-m="install"><span class="ic">📲</span>' + (SCS.installed() ? T('App installed on this device', 'এই ডিভাইসে অ্যাপ ইনস্টল করা আছে') : T('Install the app on this device', 'এই ডিভাইসে অ্যাপ ইনস্টল করুন')) + '</button>';
       if (me.active) h += '<button type="button" class="it" data-m="activity"><span class="ic">🕘</span>' + T('Activity Log', 'অ্যাক্টিভিটি লগ') + '</button>';
       if (opts.appKey && opts.role === 'admin' && opts.onAdmin) h += '<button type="button" class="it" data-m="admin"><span class="ic">🔐</span>' + T('Admin panel', 'অ্যাডমিন প্যানেল') + '</button>';
-      // 🧹 ফুল রিসেট (এই অ্যাপের সব ডাটা; চাইলে সেটিংসও) — শুধু অ্যাপের Admin
-      if (opts.appKey && opts.role === 'admin') h += '<button type="button" class="it" data-m="reset"><span class="ic">🧹</span>' + T('Backup · Full reset (this app)', 'ব্যাকআপ · ফুল রিসেট (এই অ্যাপ)') + '</button>';
+      // ব্যাকআপ · রিস্টোর · রিসেট এখানে নেই (যে কেউ ঢুকে মুছে ফেলতে না পারে) — শুধু Admin Console → Master Backup এ, অ্যাপ বাছাই করে
       // ব্যাকআপ · রিস্টোর · রিসেট এখানে নেই: প্রতিটা অ্যাপের নিজের Admin এর ভেতরে, আর সব অ্যাপ একসাথে Admin Console > Backup এ
       // অ্যাপের নিজের সেটিং/লগ বাটন (উপরে আলাদা আইকন না রেখে এই মেনুতেই)
       (SCS.gearExtras || []).forEach(function (x, i) {
@@ -958,7 +957,6 @@
         if (k === 'activity') SCS.openActivity(o.appKey || '');
         if (k === 'admin' && o.onAdmin) o.onAdmin();
         if (k === 'backup') SCS.openBackup(o.appKey || '');
-        if (k === 'reset') SCS.openBackup(o.appKey || '', 'reset');
         if (k === 'out') SCS.signOut();
         if (k === 'install') SCS.installApp();
         if (k === 'push') {
