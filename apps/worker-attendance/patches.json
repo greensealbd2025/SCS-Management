@@ -1,9 +1,42 @@
 [
-  { "in": "html", "find": "window.BOOT=<?!= boot ?>;", "replace": "window.BOOT={v:String(new URLSearchParams(location.search).get('v')||'').replace(/[^A-Za-z0-9]/g,'').slice(0,64)};   /* SCS: ?v= থাকলে ভিজিটর (শুধু দেখা), না থাকলে অ্যাকাউন্ট দিয়ে */" },
-  { "in": "html", "find": "async function boot(){if(S.mode=='admin'){S.screen='gate';render();return}", "replace": "async function boot(){if(S.mode=='admin'){S.admin=true;S.token='scs-session';S.screen='app';S.loading=true;render();load();return}" },
-  { "in": "html", "find": "else if(a=='logout'){if(S.token)run('logout',S.token).catch(()=>{});toGate();render()}", "replace": "else if(a=='logout'){if(window.SCS&&SCS.signOut){SCS.signOut();return}if(S.token)run('logout',S.token).catch(()=>{});toGate();render()}" },
-  { "in": "html", "rx": "if\\(sc=='gate'\\)return wrap\\(card\\('lock'[^\\n]*", "replace": "if(sc=='gate')return SCS.startHTML();" },
-  { "in": "html", "find": "function attReg(rows,m){", "replace": "/* SCS: রেজিস্টারের নিচে ফুটার — প্রতিটা তারিখে কতজন উপস্থিত / অর্ধদিন / অনুপস্থিত, মোট কতজন কাজ করেছে */\nfunction scsRegFoot(rows,ds){if(!rows.length)return'';const C=ds.map(d=>{const c={P:0,H:0,A:0};rows.forEach(({w})=>{const r=S.am[d+'|'+w.id];if(r&&c[r.status]!=null)c[r.status]++});return c});const sum=k=>rows.reduce((a,{s})=>a+(s[k]||0),0);const tot=rows.reduce((a,{s})=>a+attAmt(s),0);const cell=(v,c)=>tf(v?v:'',c+' scs-day');const row=(lbl,k,c,last)=>`<tr class=\"bg-slate-50 dark:bg-slate-800/60\">${tf(lbl,'text-left whitespace-nowrap '+c,2)}${C.map(x=>cell(k=='W'?(x.P+x.H):x[k],c)).join('')}${last}</tr>`;return row('✓ '+B('উপস্থিত (জন)','Present (people)'),'P','text-emerald-600',tf(sum('p'),'text-emerald-600')+tf('')+tf('')+tf(''))+row('½ '+B('অর্ধদিন (জন)','Half day (people)'),'H','text-amber-600',tf('')+tf(sum('h'),'text-amber-600')+tf('')+tf(''))+row('✗ '+B('অনুপস্থিত (জন)','Absent (people)'),'A','text-rose-600',tf('')+tf('')+tf(sum('a'),'text-rose-600')+tf(''))+`<tr class=\"bg-slate-100 dark:bg-slate-800 font-bold border-t-2 border-slate-800\">${tf(B('মোট কাজ করেছে (জন)','Total worked (people)'),'text-left whitespace-nowrap',2)}${C.map(x=>tf((x.P+x.H)||'','scs-day')).join('')}${tf(sum('p'),'text-emerald-600')}${tf(sum('h'),'text-amber-600')}${tf(sum('a'),'text-rose-600')}${tf(num(tot))}</tr>`}\nfunction attReg(rows,m){" },
-  { "in": "html", "find": "||emptyRow(nd+6),'','scs-reg')", "replace": "||emptyRow(nd+6),scsRegFoot(rows,ds),'scs-reg')" },
-  { "in": "html", "find": "function toGate(){", "replace": "function toGate(){if(window.SCS&&SCS.reloadApp&&S.mode=='admin'){SCS.reloadApp();return}" }
+    {
+        "in":  "html",
+        "find":  "window.BOOT=\u003c?!= boot ?\u003e;",
+        "replace":  "window.BOOT={v:String(new URLSearchParams(location.search).get(\u0027v\u0027)||\u0027\u0027).replace(/[^A-Za-z0-9]/g,\u0027\u0027).slice(0,64)};   /* SCS: ?v= থাকলে ভিজিটর (শুধু দেখা), না থাকলে অ্যাকাউন্ট দিয়ে */"
+    },
+    {
+        "in":  "html",
+        "find":  "async function boot(){if(S.mode==\u0027admin\u0027){S.screen=\u0027gate\u0027;render();return}",
+        "replace":  "async function boot(){if(S.mode==\u0027admin\u0027){S.admin=true;S.token=\u0027scs-session\u0027;S.screen=\u0027app\u0027;S.loading=true;render();load();return}"
+    },
+    {
+        "in":  "html",
+        "find":  "else if(a==\u0027logout\u0027){if(S.token)run(\u0027logout\u0027,S.token).catch(()=\u003e{});toGate();render()}",
+        "replace":  "else if(a==\u0027logout\u0027){if(window.SCS\u0026\u0026SCS.signOut){SCS.signOut();return}if(S.token)run(\u0027logout\u0027,S.token).catch(()=\u003e{});toGate();render()}"
+    },
+    {
+        "in":  "html",
+        "rx":  "if\\(sc==\u0027gate\u0027\\)return wrap\\(card\\(\u0027lock\u0027[^\\n]*",
+        "replace":  "if(sc==\u0027gate\u0027)return SCS.startHTML();"
+    },
+    {
+        "in":  "html",
+        "find":  "function attReg(rows,m){",
+        "replace":  "/* SCS: রেজিস্টারের নিচে ফুটার — প্রতিটা তারিখে কতজন উপস্থিত / অর্ধদিন / অনুপস্থিত, মোট কতজন কাজ করেছে */\nfunction scsRegFoot(rows,ds){if(!rows.length)return\u0027\u0027;const C=ds.map(d=\u003e{const c={P:0,H:0,A:0};rows.forEach(({w})=\u003e{const r=S.am[d+\u0027|\u0027+w.id];if(r\u0026\u0026c[r.status]!=null)c[r.status]++});return c});const sum=k=\u003erows.reduce((a,{s})=\u003ea+(s[k]||0),0);const tot=rows.reduce((a,{s})=\u003ea+attAmt(s),0);const cell=(v,c)=\u003etf(v?v:\u0027\u0027,c+\u0027 scs-day\u0027);const row=(lbl,k,c,last)=\u003e`\u003ctr class=\"bg-slate-50 dark:bg-slate-800/60\"\u003e${tf(lbl,\u0027text-left whitespace-nowrap \u0027+c,2)}${C.map(x=\u003ecell(k==\u0027W\u0027?(x.P+x.H):x[k],c)).join(\u0027\u0027)}${last}\u003c/tr\u003e`;return row(\u0027✓ \u0027+B(\u0027উপস্থিত (জন)\u0027,\u0027Present (people)\u0027),\u0027P\u0027,\u0027text-emerald-600\u0027,tf(sum(\u0027p\u0027),\u0027text-emerald-600\u0027)+tf(\u0027\u0027)+tf(\u0027\u0027)+tf(\u0027\u0027))+row(\u0027½ \u0027+B(\u0027অর্ধদিন (জন)\u0027,\u0027Half day (people)\u0027),\u0027H\u0027,\u0027text-amber-600\u0027,tf(\u0027\u0027)+tf(sum(\u0027h\u0027),\u0027text-amber-600\u0027)+tf(\u0027\u0027)+tf(\u0027\u0027))+row(\u0027✗ \u0027+B(\u0027অনুপস্থিত (জন)\u0027,\u0027Absent (people)\u0027),\u0027A\u0027,\u0027text-rose-600\u0027,tf(\u0027\u0027)+tf(\u0027\u0027)+tf(sum(\u0027a\u0027),\u0027text-rose-600\u0027)+tf(\u0027\u0027))+`\u003ctr class=\"bg-slate-100 dark:bg-slate-800 font-bold border-t-2 border-slate-800\"\u003e${tf(B(\u0027মোট কাজ করেছে (জন)\u0027,\u0027Total worked (people)\u0027),\u0027text-left whitespace-nowrap\u0027,2)}${C.map(x=\u003etf((x.P+x.H)||\u0027\u0027,\u0027scs-day\u0027)).join(\u0027\u0027)}${tf(sum(\u0027p\u0027),\u0027text-emerald-600\u0027)}${tf(sum(\u0027h\u0027),\u0027text-amber-600\u0027)}${tf(sum(\u0027a\u0027),\u0027text-rose-600\u0027)}${tf(num(tot))}\u003c/tr\u003e`}\nfunction attReg(rows,m){"
+    },
+    {
+        "in":  "html",
+        "find":  "||emptyRow(nd+6),\u0027\u0027,\u0027scs-reg\u0027)",
+        "replace":  "||emptyRow(nd+6),scsRegFoot(rows,ds),\u0027scs-reg\u0027)"
+    },
+    {
+        "in":  "html",
+        "find":  "function toGate(){",
+        "replace":  "function toGate(){if(window.SCS\u0026\u0026SCS.reloadApp\u0026\u0026S.mode==\u0027admin\u0027){SCS.reloadApp();return}"
+    },
+    {
+        "in":  "html",
+        "find":  "[\u0027logo\u0027,B(\u0027লোগো সেটআপ\u0027,\u0027Logo Setup\u0027),\u0027img\u0027],",
+        "replace":  "/* SCS: লোগো শুধু Admin Console থেকে */"
+    }
 ]

@@ -39,14 +39,35 @@
       google.script.run.withSuccessHandler(function (r) { COL.on = !!r.on; reTab(); })
         .withFailureHandler(function (e) { COL.on = null; reTab(); SCS.dialog('alert', e.message); }).scsPjAutoColSet(!!on);
     };
+    /* v20: হুট করে চাপ লেগে যেন না যায় — আগে বাংলায় সতর্কবার্তা, তারপর অ্যাডমিন পিন */
+    var askPinBox = function (bn) {
+      return new Promise(function (res) {
+        if (SCS.dialogCss) SCS.dialogCss();
+        var d = document.createElement('div'); d.className = 'scs-dlg';
+        d.innerHTML = '<div class="bx" role="dialog" aria-modal="true"><div class="ic">🔐</div><div class="tx"><b>' + (bn ? 'অ্যাডমিন পিন দিন' : 'Enter the admin PIN') + '</b><br>' + (bn ? 'পিন দিলে তবেই পুরনো কালেকশনের টাকা পাঠানো হবে।' : 'The old collections are sent only after the PIN.') + '</div>' +
+          '<input type="password" inputmode="numeric" autocomplete="off" maxlength="12" style="letter-spacing:6px;text-align:center;font-size:20px">' +
+          '<div class="bt"><button type="button" class="n">' + (bn ? 'বাতিল' : 'Cancel') + '</button><button type="button" class="y">' + (bn ? 'পাঠান' : 'Send') + '</button></div></div>';
+        var inp = d.querySelector('input'), done = function (v) { d.remove(); res(v); };
+        d.querySelector('.n').onclick = function () { done(null); };
+        d.querySelector('.y').onclick = function () { done(inp.value.trim() || null); };
+        inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') done(inp.value.trim() || null); if (e.key === 'Escape') done(null); });
+        document.body.appendChild(d); setTimeout(function () { inp.focus(); }, 30);
+      });
+    };
     window.scsPjColSendAll = function () {
       var bn = bnL();
-      SCS.dialog('confirm', bn ? 'প্রজেক্টের সব কালেকশন SCS Collection এ পাঠানো হবে। একই এন্ট্রি দুবার বসবে না, কিছু মুছবে না।' : 'All project collections will be sent to SCS Collection. Nothing is duplicated or deleted.').then(function (ok) {
-        if (!ok) return;
+      SCS.confirmBox('⚠️ সতর্কতা / Warning',
+        'আপনি কিন্তু পুরনো (আগে দেওয়া) সব কালেকশনের টাকা SCS Collection অ্যাপে পাঠিয়ে দিচ্ছেন। একই এন্ট্রি দুবার বসবে না, কিছু মুছবে না — তবে পাঠানোর পর Collection অ্যাপের হিসাব বদলে যাবে।\n\nআপনি কি রাজি?' +
+        (bn ? '' : '\n\nYou are about to send ALL old project collections to SCS Collection. Do you agree?'),
+        bn ? 'হ্যাঁ, আমি রাজি' : 'Yes, I agree', true).then(function (ok) {
+        if (!ok) return null;
+        return askPinBox(bn);
+      }).then(function (pin) {
+        if (!pin) return;
         google.script.run.withSuccessHandler(function (r) {
           SCS.dialog('alert', (bn ? 'হয়ে গেছে ✅\n\nমোট কালেকশন: ' : 'Done ✅\n\nCollections: ') + r.payments + (bn ? '\nআগের এন্ট্রির সাথে যুক্ত: ' : '\nLinked to existing: ') + r.linked +
             (bn ? '\nনতুন বসানো: ' : '\nNewly added: ') + r.added + (bn ? '\nআগে থেকেই ছিল: ' : '\nAlready there: ') + r.already);
-        }).withFailureHandler(function (e) { SCS.dialog('alert', e.message); }).scsSyncAllCollections();
+        }).withFailureHandler(function (e) { SCS.dialog('alert', e.message); }).scsSyncAllCollections(pin);
       });
     };  }
   // আলাদা ট্যাবে বিল পাতা (bill.html): পিন লগইন ছাড়া সরাসরি

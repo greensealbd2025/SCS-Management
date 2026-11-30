@@ -11,6 +11,14 @@
   document.head.appendChild(st);
   // History: সবাই দেখতে ও ফিল্টার করতে পারে; মোছার বাটন এখানে নেই (মোছা যায় শুধু Admin পাতার ভেতর থেকে)
   st.textContent += '#viewHistory [data-act="histClear"],#viewHistory [data-act="histDel"]{display:none!important}';
+  // v20: ড্যাশবোর্ডের "আজ" অংশ — Monthly Report অ্যাপের মতো কালো (নেভি) কার্ড
+  st.textContent += '#dToday{background:linear-gradient(135deg,#0f172a,#1e293b 55%,#0f172a)!important;color:#f8fafc!important;border:1px solid rgba(51,65,85,.6)!important;border-radius:24px!important;box-shadow:0 18px 40px rgba(15,23,42,.25)!important}' +
+    '#dToday .bg-gradient-to-br{background:rgba(30,41,59,.75)!important;border-color:rgba(71,85,105,.6)!important;border-radius:16px!important}' +
+    '#dToday .bg-gradient-to-br>div:first-child{color:#94a3b8!important}#dToday .bg-gradient-to-br .text-slate-900{color:inherit!important;font-size:1.2rem}' +
+    '#dToday .text-pink-600{color:#f472b6!important}#dToday .text-emerald-600{color:#34d399!important}#dToday .text-blue-600{color:#60a5fa!important}#dToday .text-purple-600{color:#c084fc!important}#dToday .text-rose-600{color:#fb7185!important}#dToday .text-amber-600{color:#fbbf24!important}' +
+    '#dToday .text-slate-500{color:#94a3b8!important}#dToday h3,#dToday h4{color:#e2e8f0!important}' +
+    '#dToday table{background:transparent!important;color:#e2e8f0!important}#dToday th{background:#0b1220!important;color:#cbd5e1!important;border-color:#334155!important}#dToday td{border-color:#334155!important;background:transparent!important;color:#e2e8f0!important}' +
+    '#dToday .bg-white,#dToday .bg-slate-50,#dToday .bg-slate-100{background:rgba(30,41,59,.6)!important}#dToday .border-slate-100,#dToday .border-slate-200{border-color:#334155!important}';
   function T(en, bn) { return (window.SCS && SCS.lang === 'bn') ? bn : en; }
   function call(fn) {
     var a = [].slice.call(arguments, 1);

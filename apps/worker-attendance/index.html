@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202611300006"></script>
-<script src="adapter-pre.js?v=202611300006"></script>
-<script src="../../assets/gas/host.js?v=202611300006" data-app="worker-attendance" data-server="adapter.gs"></script>
+<script src="../../assets/scs-core.js?v=202611300452"></script>
+<script src="adapter-pre.js?v=202611300452"></script>
+<script src="../../assets/gas/host.js?v=202611300452" data-app="worker-attendance" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -1104,7 +1104,7 @@ const BTND='px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text
 const BTNO='px-4 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 justify-center hover:border-pink-300';
 const BTNR='px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 justify-center disabled:opacity-40';
 const sbox=(title,sub,body,cls='')=>`<div class="bg-white dark:bg-slate-900 rounded-2xl p-3 border border-slate-300 dark:border-slate-700 mb-2.5 ${cls}"><div class="text-xs font-bold mb-0.5">${title}</div>${sub?`<p class="text-[11px] text-slate-500 mb-2">${sub}</p>`:''}${body}</div>`;
-const ATABS=()=>[['workers',t('wk'),'users'],['visitor',t('visTab'),'link'],['sheet',B('শিট ও ডাটাবেজ','Sheet & Database'),'sheet'],['music',B('রবীন্দ্র সংগীত','Rabindra Sangeet'),'music'],['deploy',B('অ্যাপস স্ক্রিপ্ট','Apps Script'),'code'],['logo',B('লোগো সেটআপ','Logo Setup'),'img'],['sig',B('সিগনেচার সেটআপ','Signature Setup'),'pen'],['backup',B('ব্যাকআপ, রিস্টোর ও রিসেট','Backup, Restore & Reset'),'db'],['control',B('পিন ও রিপোর্ট এক্সপোর্ট','PIN & Report Export'),'key']];
+const ATABS=()=>[['workers',t('wk'),'users'],['visitor',t('visTab'),'link'],['sheet',B('শিট ও ডাটাবেজ','Sheet & Database'),'sheet'],['music',B('রবীন্দ্র সংগীত','Rabindra Sangeet'),'music'],['deploy',B('অ্যাপস স্ক্রিপ্ট','Apps Script'),'code'],/* SCS: লোগো শুধু Admin Console থেকে */['sig',B('সিগনেচার সেটআপ','Signature Setup'),'pen'],['backup',B('ব্যাকআপ, রিস্টোর ও রিসেট','Backup, Restore & Reset'),'db'],['control',B('পিন ও রিপোর্ট এক্সপোর্ট','PIN & Report Export'),'key']];
 // এডমিন মেনু লক থাকলে পিন কীপ্যাড
 function adminLockScreen(){return`<div class="flex justify-center py-4"><div class="w-full max-w-sm rounded-2xl p-5 shadow-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"><div class="flex flex-col items-center mb-4"><div class="w-12 h-12 rounded-2xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 flex items-center justify-center mb-2">${ic('lock','w-6 h-6')}</div><h2 class="text-base font-bold text-slate-900 dark:text-slate-100 text-center">${B('এডমিন মেনু লক করা আছে','Admin menu is locked')}</h2><p class="text-xs text-slate-600 dark:text-slate-300 mt-1 text-center">${B('খুলতে এডমিন পিন দিন। "এডমিন লক" না চাপা পর্যন্ত খোলা থাকবে।','Enter the admin PIN. It stays open until you press "Lock Admin".')}</p></div>${keypad('apw','aUnlock',B('এডমিন মেনু খুলুন','Unlock admin menu'),'',1)}</div></div>`}
 function vAdmin(){if(!S.admin)return cardBox(`<div class="text-center py-10 text-slate-500 font-bold">${t('entryOnly')}</div>`);

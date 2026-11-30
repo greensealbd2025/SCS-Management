@@ -58,22 +58,27 @@
     var nidB = st.docs.filter(function (d) { return d.kind === 'nid_back'; })[0];
     var certs = st.docs.filter(function (d) { return d.kind === 'certificate' || d.kind === 'other'; });
     var photo = st.photo || p.photo_url;
+    // 🔒 এডিট লক: "✏️ এডিট" চাপার আগে কিছু বদলানো যায় না (প্রথমবার প্রোফাইল পূরণের সময় খোলা থাকে)
+    var ed = st.edit || !me.complete, ro = ed ? '' : ' readonly';
     $('body').innerHTML =
-      '<div class="card pad sec">' +
-        '<h2 class="h2">' + T('Personal information', 'ব্যক্তিগত তথ্য') + '</h2>' +
-        '<div class="photo-up" style="margin-bottom:18px">' +
+      '<div class="card pad sec' + (ed ? '' : ' pf-lock') + '">' +
+        '<div style="display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap"><h2 class="h2" style="margin:0">' + T('Personal information', 'ব্যক্তিগত তথ্য') + '</h2>' +
+          (me.complete ? (ed ? '<button type="button" class="btn g s" id="lockEdit">🔒 ' + T('Done / lock', 'শেষ / লক করুন') + '</button>'
+                            : '<button type="button" class="btn p s" id="unlockEdit">✏️ ' + T('Edit', 'এডিট') + '</button>') : '') + '</div>' +
+        (ed ? '' : '<p class="small" style="margin:6px 0 0">🔒 ' + T('Locked. Tap "Edit" to change your information.', 'লক করা আছে। তথ্য বদলাতে "এডিট" চাপুন।') + '</p>') +
+        '<div class="photo-up" style="margin:14px 0 18px">' +
           (photo ? '<img class="ph" src="' + esc(photo) + '" alt="" />' : '<div class="ph">👤</div>') +
-          '<div><button type="button" class="btn g s" id="pickPhoto">📷 ' + (photo ? T('Change photo', 'ছবি বদলান') : T('Upload photo', 'ছবি আপলোড করুন')) + '</button>' +
-          '<div class="small" style="margin-top:6px">' + T('Required. A clear photo of your face.', 'বাধ্যতামূলক। মুখের পরিষ্কার ছবি।') + '</div></div>' +
+          (ed ? '<div><button type="button" class="btn g s" id="pickPhoto">📷 ' + (photo ? T('Change photo', 'ছবি বদলান') : T('Upload photo', 'ছবি আপলোড করুন')) + '</button>' +
+          '<div class="small" style="margin-top:6px">' + T('Required. A clear photo of your face.', 'বাধ্যতামূলক। মুখের পরিষ্কার ছবি।') + '</div></div>' : '') +
         '</div>' +
         '<div class="row2">' +
-          '<div class="field"><label class="l">' + T('Full name', 'পূর্ণ নাম') + ' <span class="req">*</span></label><input class="in-f" id="pName" value="' + esc(p.full_name || '') + '" /></div>' +
+          '<div class="field"><label class="l">' + T('Full name', 'পূর্ণ নাম') + ' <span class="req">*</span></label><input class="in-f" id="pName"' + ro + ' value="' + esc(p.full_name || '') + '" /></div>' +
           '<div class="field"><label class="l">' + T('Mobile number', 'মোবাইল নম্বর') + ' <span class="req">*</span></label>' +
-            (p.phone ? '<input class="in-f" id="pPhone" readonly value="' + esc(p.phone) + '" />' + reqLine('phone')
+            (p.phone ? '<input class="in-f" id="pPhone" readonly value="' + esc(p.phone) + '" />' + (ed ? reqLine('phone') : '')
                      : '<input class="in-f" id="pPhone" inputmode="tel" placeholder="01XXXXXXXXX" value="" />') + '</div>' +
         '</div>' +
         '<div class="row2">' +
-          '<div class="field"><label class="l">' + T('Email', 'ইমেইল') + '</label><input class="in-f" readonly value="' + esc(me.email) + '" placeholder="' + T('No email yet (mobile-only account)', 'এখনো ইমেইল নেই (শুধু মোবাইলের অ্যাকাউন্ট)') + '" />' + (me.email ? reqLine('email') : '<button type="button" class="link" data-reqchange="email" style="font-size:12.5px;margin-top:4px">➕ ' + T('Add an email', 'ইমেইল যোগ করুন') + '</button>') + '</div>' +
+          '<div class="field"><label class="l">' + T('Email', 'ইমেইল') + '</label><input class="in-f" readonly value="' + esc(me.email) + '" placeholder="' + T('No email yet (mobile-only account)', 'এখনো ইমেইল নেই (শুধু মোবাইলের অ্যাকাউন্ট)') + '" />' + (!ed ? '' : me.email ? reqLine('email') : '<button type="button" class="link" data-reqchange="email" style="font-size:12.5px;margin-top:4px">➕ ' + T('Add an email', 'ইমেইল যোগ করুন') + '</button>') + '</div>' +
           '<div class="field"><label class="l">' + T('Employee ID', 'এমপ্লয়ি আইডি') + '</label><input class="in-f" id="pEmp" readonly value="' + esc(p.employee_id || '') + '" placeholder="' + T('Set by the admin', 'অ্যাডমিন দেবেন') + '" />' +
             '<div class="small" style="margin-top:4px">' + T('Only the Super Admin can set or change the Employee ID.', 'Employee ID শুধু Super Admin দিতে বা বদলাতে পারেন।') + '</div></div>' +
         '</div>' +
@@ -81,7 +86,7 @@
         '<div class="row2"><div class="field"><label class="l">' + T('Designation', 'পদবি') + '</label><input class="in-f" readonly value="' + esc(p.designation || '') + '" placeholder="' + T('Set by the admin', 'অ্যাডমিন দেবেন') + '" /></div>' +
         '<div class="field"><label class="l">' + T('Department', 'বিভাগ') + '</label><input class="in-f" readonly value="' + esc(p.department || '') + '" placeholder="' + T('Set by the admin', 'অ্যাডমিন দেবেন') + '" /></div></div>' +
         '<p class="small" style="margin:0 0 14px">' + T('Your name and photo are shown in Employee Attendance and all other SCS apps.', 'এই নাম ও ছবিই Employee Attendance সহ সব SCS অ্যাপে দেখাবে।') + '</p>' +
-        '<button type="button" class="btn p" id="save">' + T('Save profile', 'প্রোফাইল সেভ করুন') + '</button>' +
+        (ed ? '<button type="button" class="btn p" id="save">' + T('Save profile', 'প্রোফাইল সেভ করুন') + '</button>' : '') +
       '</div>' +
 
       '<div class="card pad sec">' +
@@ -92,7 +97,7 @@
       '<div class="card pad sec">' +
         '<h2 class="h2">' + T('Educational certificates', 'শিক্ষাগত যোগ্যতার সনদপত্র') + ' <small>· ' + T('optional', 'ঐচ্ছিক') + '</small></h2>' +
         '<div class="docs">' + certs.map(function (d) { return docBox(d, d.kind); }).join('') +
-          '<div class="doc add" data-add="certificate">＋<br>' + T('Add certificate', 'সনদপত্র যোগ করুন') + '</div></div>' +
+          (ed ? '<div class="doc add" data-add="certificate">＋<br>' + T('Add certificate', 'সনদপত্র যোগ করুন') + '</div>' : '') + '</div>' +
         '<p class="small" style="margin:10px 0 0">' + T('Photo (JPG/PNG) or PDF, up to 10 MB each. Only you and the Super Admin can see these documents.', 'ছবি (JPG/PNG) বা PDF, প্রতিটি সর্বোচ্চ ১০ MB। এই ডকুমেন্টগুলো শুধু আপনি ও Super Admin দেখতে পারবেন।') + '</p>' +
       '</div>' +
 
@@ -109,6 +114,11 @@
         '<h2 class="h2">🔔 ' + T('My notifications', 'আমার নোটিফিকেশন') + '</h2>' +
         '<p class="small" style="margin:0 0 10px">' + T('Choose which notifications you want. Security alerts always come.', 'কোন নোটিফিকেশন পেতে চান বেছে নিন। নিরাপত্তার সতর্কতা সবসময় আসবে।') + '</p>' +
         '<div id="nfList"><div class="small">…</div></div>' +
+      '</div>' +
+
+      '<div class="card pad sec" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between">' +
+        '<button type="button" class="btn g" id="pfInstall">📲 ' + T('Install the app on this device', 'এই ডিভাইসে অ্যাপ ইনস্টল করুন') + '</button>' +
+        '<button type="button" class="btn" id="pfOut" style="background:#fee2e2;color:#b91c1c;border:1px solid #fecaca">↩ ' + T('Logout', 'লগআউট') + '</button>' +
       '</div>';
     st.docs.forEach(function (d) { if (/^image\//.test(d.mime) && !st.urls[d.id]) loadThumb(d); });
     loadNotifPrefs();
@@ -229,6 +239,10 @@
         .catch(function (er) { toast(SCS.err(er)); });
       return;
     }
+    if (e.target.closest('#unlockEdit')) { st.edit = true; render(); return; }
+    if (e.target.closest('#lockEdit')) { st.edit = false; render(); return; }
+    if (e.target.closest('#pfInstall')) { SCS.installApp(); return; }
+    if (e.target.closest('#pfOut')) { SCS.signOut(); return; }
     if (e.target.closest('#save')) saveProfile();
     if (e.target.closest('#savePass')) savePass();
   });

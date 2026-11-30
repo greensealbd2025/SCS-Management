@@ -471,9 +471,9 @@
     '@media (max-width:520px){.scs-bk .wrap{padding:12px 10px 30px}.scs-bk .tabs button{font-size:12.5px;padding:9px 4px}}';
   function css() { if (document.getElementById('scs-bk-css')) return; var s = document.createElement('style'); s.id = 'scs-bk-css'; s.textContent = CSS; document.head.appendChild(s); }
 
-  function Panel(root, scope) {
+  function Panel(root, scope, tab0) {
     css();
-    var P = { tab: 'backup', info: null, busy: '', msg: null, file: null, ix: null, sel: null, mode: 'full', rs: { step: 1 }, timer: null };
+    var P = { tab: tab0 || 'backup', info: null, busy: '', msg: null, file: null, ix: null, sel: null, mode: 'full', rs: { step: 1 }, timer: null };
     var isAll = scope === '*';
     var title = isAll ? T('Master Backup — all 12 apps & system', 'মাস্টার ব্যাকআপ — সব (১২টা) অ্যাপ ও সিস্টেম') : appName(scope);
     root.classList.add('scs-bk');
@@ -530,10 +530,18 @@
       h += '</div>';
       var runs = i.runs || [];
       if (runs.length) {
-        h += '<div class="card"><h3>🧾 ' + T('History', 'ইতিহাস') + '</h3><table><tr><th>' + T('Time', 'সময়') + '</th><th>' + T('What', 'কী') + '</th><th>' + T('Result', 'ফলাফল') + '</th></tr>' + runs.map(function (r) {
+        // v20: কয়বার অটো, কয়বার হাতে — উপরে গোনা; পুরো তালিকা ভেতরে ঢোকানো (চাপলে খোলে)
+        var cn = i.counts || {}, cget = function (ks) { var o = { n: 0, last: null }; ks.forEach(function (k) { var c = cn[k]; if (!c) { runs.forEach(function (r) { if (r.kind === k) { o.n++; if (!o.last || r.at > o.last) o.last = r.at; } }); return; } o.n += c.n || 0; if (c.last && (!o.last || c.last > o.last)) o.last = c.last; }); return o; };
+        var ca = cget(['auto', 'auto-all']), cm = cget(['manual']), cd = cget(['download']), cr = cget(['restore']), cz = cget(['reset']);
+        var pill = function (ic, lb, o) { return '<span class="pill" style="display:inline-flex;flex-direction:column;align-items:flex-start;gap:1px;padding:6px 10px;border-radius:12px"><b>' + ic + ' ' + lb + ': ' + o.n + T(' times', ' বার') + '</b>' + (o.last ? '<span class="mut" style="font-size:11px">' + T('last ', 'শেষ ') + esc(when(o.last)) + '</span>' : '') + '</span>'; };
+        h += '<div class="card"><h3>🧾 ' + T('Backup history', 'ব্যাকআপের ইতিহাস') + '</h3><div class="row" style="flex-wrap:wrap;gap:6px">' +
+          pill('⏱', T('Automatic', 'অটোমেটিক'), ca) + pill('☁️', T('Manual → Drive', 'হাতে → Drive'), cm) + pill('⬇', T('Downloaded', 'ডাউনলোড'), cd) +
+          (cr.n ? pill('♻️', T('Restore', 'রিস্টোর'), cr) : '') + (cz.n ? pill('🧹', T('Reset', 'রিসেট'), cz) : '') + '</div>' +
+          '<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:800;font-size:13px;padding:6px 0">📋 ' + T('Show every backup with time', 'প্রতিটা ব্যাকআপ সময়সহ দেখুন') + ' (' + runs.length + ')</summary>' +
+          '<table><tr><th>' + T('Time', 'সময়') + '</th><th>' + T('What', 'কী') + '</th><th>' + T('Result', 'ফলাফল') + '</th></tr>' + runs.map(function (r) {
           var k = { auto: T('Auto → Drive', 'অটো → Drive'), 'auto-all': T('Auto → Drive (one app)', 'অটো → Drive (একটা অ্যাপ)'), manual: T('Manual → Drive', 'হাতে → Drive'), download: T('Downloaded', 'ডাউনলোড'), restore: T('Restore', 'রিস্টোর'), reset: T('Reset', 'রিসেট') }[r.kind] || r.kind;
           return '<tr><td>' + esc(when(r.at)) + '</td><td>' + esc(k) + '<br><span class="mut">' + esc(r.file || '') + (r.size ? ' · ' + mb(r.size) : '') + '</span></td><td>' + (r.ok ? '<span class="pill ok">OK</span>' : r.ok === false ? '<span class="pill bad">' + esc(r.error || 'Failed') + '</span>' : '<span class="pill wait">…</span>') + '</td></tr>';
-        }).join('') + '</table></div>';
+        }).join('') + '</table></details></div>';
       }
       return h;
     }
@@ -582,8 +590,10 @@
       var s = P.rs.step, left = markLeft(i), fresh = left > 0 && (isAll || dataSig(i.mark.sig) === dataSig(i.sig));
       var h = '<div class="card danger"><h3 style="color:#b91c1c">⚠️ ' + (isAll ? T('Reset ALL 12 apps', 'সব (১২টা) অ্যাপ রিসেট') : T('Reset this app', 'এই অ্যাপ রিসেট')) + '</h3>' +
         '<table style="margin:4px 0 8px"><tr><td style="width:50%;vertical-align:top"><b style="color:#b91c1c">🗑 ' + T('Erased', 'মুছে যাবে') + '</b><br><span class="mut">' +
-          (isAll ? T('All data, settings and files of every app', 'প্রতিটা অ্যাপের সব ডাটা, সেটিং আর ফাইল') : T('All data, settings and files of this app', 'এই অ্যাপের সব ডাটা, সেটিং আর ফাইল')) + '</span></td>' +
-          '<td style="vertical-align:top"><b style="color:#047857">✅ ' + T('Stays', 'থেকে যাবে') + '</b><br><span class="mut">' + T('Accounts, app access, admin PINs, Admin Console settings', 'অ্যাকাউন্ট, অ্যাপের অনুমতি, অ্যাডমিন পিন, Admin Console এর সেটিং') + '</span></td></tr></table>' +
+          (isAll ? T('ALL data of every app (entries, cash & bank, opening balances, logs, files)', 'প্রতিটা অ্যাপের সব ডাটা (এন্ট্রি, ক্যাশ ও ব্যাংক, ওপেনিং ব্যালেন্স, লগ, ফাইল)') : T('ALL data of this app (entries, cash & bank, opening balances, logs, files)', 'এই অ্যাপের সব ডাটা (এন্ট্রি, ক্যাশ ও ব্যাংক, ওপেনিং ব্যালেন্স, লগ, ফাইল)')) +
+          (P.rs.settings ? '<br><b style="color:#b91c1c">+ ' + T('all settings', 'সব সেটিংস') + '</b>' : '') + '</span></td>' +
+          '<td style="vertical-align:top"><b style="color:#047857">✅ ' + T('Stays', 'থেকে যাবে') + '</b><br><span class="mut">' + (P.rs.settings ? '' : T('App settings (company, logo, accounts list…), ', 'অ্যাপের সেটিংস (কোম্পানি, লোগো, অ্যাকাউন্টের তালিকা…), ')) + T('Accounts, app access, admin PINs, Admin Console settings', 'অ্যাকাউন্ট, অ্যাপের অনুমতি, অ্যাডমিন পিন, Admin Console এর সেটিং') + '</span></td></tr></table>' +
+        '<label class="sw" style="margin:0 0 8px"><input type="checkbox" id="rsSet"' + (P.rs.settings ? ' checked' : '') + '><span><b>⚙️ ' + T('Also reset the settings', 'সেটিংসও রিসেট করুন') + '</b><br><span class="mut">' + T('Ticked: settings go back to the start too. Not ticked: only the data is erased, settings stay.', 'টিক দিলে: সেটিংসও শুরুর মতো হয়ে যাবে। টিক না দিলে: শুধু ডাটা মুছবে, সেটিংস থাকবে।') + '</span></span></label>' +
         '<div class="steps">' + [1, 2, 3].map(function (n) { return '<span class="' + (n <= s ? 'on' : '') + '"></span>'; }).join('') + '</div>';
       if (s === 1) {
         h += '<p style="margin:6px 0 4px;font-weight:800">' + T('Step 1 of 3 · Are you sure?', 'ধাপ ১/৩ · আপনি কি নিশ্চিত?') + '</p>' +
@@ -639,6 +649,8 @@
         }).catch(function (e) { P.file = null; done(esc(SCS.err(e)), 'bad'); });
       };
       root.querySelectorAll('[data-do]').forEach(function (b) { b.onclick = function () { act(b.getAttribute('data-do')); }; });
+      var rsSet = root.querySelector('#rsSet');
+      if (rsSet) rsSet.onchange = function () { P.rs.settings = rsSet.checked; render(); };
       if (P.tab === 'reset') tick();
     }
 
@@ -701,10 +713,10 @@
       if (k === 'rsx') { P.rs = { step: 1 }; P.tab = 'backup'; render(); }
       if (k === 'rs1') {
         if (!root.querySelector('#rsC1').checked) { P.rs.err = T('Tick the box to confirm you understand.', 'বুঝেছেন নিশ্চিত করতে বক্সে টিক দিন।'); render(); return; }
-        P.rs = { step: 2 }; render();
+        P.rs = { step: 2, settings: P.rs.settings }; render();
       }
       if (k === 'rsbk') { P.rs.err = ''; act('dl'); }
-      if (k === 'rs2') { P.rs = { step: 3 }; render(); }
+      if (k === 'rs2') { P.rs = { step: 3, settings: P.rs.settings }; render(); }
       if (k === 'rscode') {
         SCS.callFn('password-reset', { action: 'resetCode' }).then(function (r) { P.rs.sent = r.to; P.rs.err = ''; render(); }, function (e) { P.rs.err = SCS.err(e); render(); });
       }
@@ -712,10 +724,12 @@
         var ph = (root.querySelector('#rsPhrase').value || '').trim(), pin = (root.querySelector('#rsPin').value || '').trim();
         if (ph !== (isAll ? 'ERASE ALL DATA' : 'RESET')) { P.rs.err = T('The text does not match.', 'লেখা মেলেনি।'); render(); return; }
         if (!pin) { P.rs.err = isAll ? T('Enter your account password.', 'আপনার অ্যাকাউন্টের পাসওয়ার্ড দিন।') : T('Enter the admin PIN.', 'অ্যাডমিন পিন দিন।'); render(); return; }
-        SCS.confirmBox(T('Erase everything now?', 'এখনই সব মুছবেন?'), T('This is the final confirmation. It cannot be undone without the backup file.', 'এটাই শেষ নিশ্চিতকরণ। ব্যাকআপ ফাইল ছাড়া ফেরানো যাবে না।'), T('Erase', 'মুছে ফেলুন'), true).then(function (ok) {
+        var withSet = !!P.rs.settings;
+        SCS.confirmBox(T('Erase everything now?', 'এখনই সব মুছবেন?'), (withSet ? T('ALL data AND all settings will be erased. ', 'সব ডাটা আর সব সেটিংস মুছে যাবে। ') : T('ALL data will be erased (settings stay). ', 'সব ডাটা মুছে যাবে (সেটিংস থাকবে)। ')) + T('This is the final confirmation. It cannot be undone without the backup file.', 'এটাই শেষ নিশ্চিতকরণ। ব্যাকআপ ফাইল ছাড়া ফেরানো যাবে না।'), T('Erase', 'মুছে ফেলুন'), true).then(function (ok) {
           if (!ok) return;
           setBusy(T('Erasing…', 'মোছা হচ্ছে…'));
-          var p = isAll ? rpc('scs_reset_all_pw', { p_password: pin, p_phrase: ph }) : rpc('scs_app_reset', { p_app: scope, p_pin: pin, p_phrase: ph });
+          var p = isAll ? rpc('scs_reset_all_pw2', { p_password: pin, p_phrase: ph, p_settings: withSet }) : rpc('scs_app_reset2', { p_app: scope, p_pin: pin, p_phrase: ph, p_settings: withSet });
+          p = p.catch(function (e) { if (/scs_(app_reset2|reset_all_pw2)|function .* does not exist|schema cache/i.test(SCS.err(e))) throw new Error(T('Run the latest supabase/schema.sql (v20) in Supabase first.', 'আগে Supabase এ নতুন supabase/schema.sql (v20) চালান।')); throw e; });
           p.then(function (r) {
             if (r && r.ok === false) throw new Error(r.error || 'Failed');
             var paths = (r && r.paths) || [];
@@ -736,7 +750,7 @@
   }
 
   /** অ্যাপ থেকে: পুরো পর্দার প্যানেল (SCS গিয়ার মেনু > ব্যাকআপ · রিস্টোর · রিসেট) */
-  function open(scope) {
+  function open(scope, tab0) {
     var sh = document.createElement('div');
     sh.className = 'scs-ui scs-sheet';
     sh.innerHTML = '<div class="pn"><div class="hd"><b>💾 ' + esc(T('Backup · Restore · Reset', 'ব্যাকআপ · রিস্টোর · রিসেট')) + '</b><button type="button" data-x>✕ ' + esc(T('Close', 'বন্ধ')) + '</button></div><div class="bd"></div></div>';
@@ -744,7 +758,7 @@
     var close = function () { sh.remove(); };
     sh.querySelector('[data-x]').onclick = close;
     sh.addEventListener('click', function (e) { if (e.target === sh) close(); });
-    Panel(sh.querySelector('.bd'), scope || '*');
+    Panel(sh.querySelector('.bd'), scope || '*', tab0);
   }
 
   window.SCSBackup = { open: open, mount: function (el, scope) { return Panel(el, scope || '*'); }, _: { splitChunks: splitChunks, strHash: strHash, indexBackup: indexBackup, legacyIndex: legacyIndex, eachLine: eachLine } };

@@ -157,3 +157,39 @@ function scsChemOrderGone_(orderNo) {
     return r;
   };
 })();
+
+/* =====================================================================
+ *  v20: সব অর্ডার — লাইফটাইম / বছর / মাস, আর সার্চ সবসময় সব মাসে (A থেকে Z)
+ *  pre: '' = লাইফটাইম, '2026' = বছর, '202611' = মাস · q: খোঁজার লেখা (ফাঁকা = সব)
+ * ===================================================================== */
+function scsOrdersRange(pre, q) {
+  pre = String(pre || '').replace(/[^0-9]/g, ''); q = String(q || '').toLowerCase().trim();
+  var headers = getOrderHeaders_(), rows = [], sheets = {}, count = 0, MAX = 5000;
+  orderSheets_().forEach(function (sh) {
+    if (sh.getLastRow() < 2) return;
+    var vals = sh.getRange(2, 1, sh.getLastRow() - 1, headers.length).getValues(), groups = {}, order = [];
+    vals.forEach(function (r) {
+      var no = String(r[1] || '').trim(); if (!no) return;
+      if (pre && no.replace(/[^0-9]/g, '').indexOf(pre) !== 0) return;
+      if (!groups[no]) { groups[no] = []; order.push(no); }
+      groups[no].push(r);
+    });
+    order.forEach(function (no) {
+      if (count >= MAX) return;
+      var g = groups[no], f = g[0];
+      if (q) {
+        var hay = (no + ' ' + f[3] + ' ' + f[4] + ' ' + f[5] + ' ' + f[16] + ' ' + f[19] + ' ' + g.map(function (r) { return r[6]; }).join(' ')).toLowerCase();
+        if (hay.indexOf(q) === -1) return;
+      }
+      count++; sheets[no] = sh.getName();
+      g.forEach(function (r) {
+        rows.push(r.map(function (c) {
+          if (c instanceof Date) return Utilities.formatDate(c, APP_CONFIG.TIMEZONE, 'yyyy-MM-dd HH:mm:ss');
+          if (typeof c === 'string') return c.replace(/^'/, '');
+          return c === null || c === undefined ? '' : c;
+        }));
+      });
+    });
+  });
+  return { ok: true, headers: headers, rows: rows, sheets: sheets, sheetName: '', edited: editedMap_(), more: count >= MAX };
+}

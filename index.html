@@ -421,9 +421,10 @@
   }
 
   /* ---------- 🎵 জাতীয় সংগীত: হোম পেজ থেকে বাজে; বাজার সময় অ্যাপ খুললে হোমের ভেতরেই খোলে, তাই থামে না ---------- */
-  var ANTHEM = 'assets/Aamr%20sonar%20bangla%20ami%20tomay%20valobasi%20bangladesh%20er%20jatiyo%20sangit.mp3';
-  var audio = new Audio(); audio.preload = 'none'; audio.src = ANTHEM;
-  function playing() { return !audio.paused && !audio.ended; }
+  // গানের ইঞ্জিন scs-core.js এ (SCS.music) — হোম, অ্যাপ সব জায়গায় একই; থামালে যেখানে ছিল মনে থাকে
+  window.SCS_HOME_MUSIC = true;
+  var M = SCS.music;
+  function playing() { return M.playing(); }
   function paintMusic() {
     document.querySelectorAll('[data-music]').forEach(function (b) {
       b.classList.toggle('on', playing());
@@ -432,31 +433,14 @@
         ? '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>'
         : '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 17.5V6.2a1 1 0 0 1 .78-.98l9-2A1 1 0 0 1 20 4.2v11.3a3 3 0 1 1-2-2.83V8.1l-7 1.56v7.84a3 3 0 1 1-2-2.83z"/></svg>';
     });
-    var mini = $('shellMini'); if (mini) mini.classList.toggle('hidden', !playing());
   }
-  function toggleMusic() {
-    if (playing()) { audio.pause(); audio.currentTime = 0; saveMusic(); }
-    else audio.play().catch(function (e) { toast(SCS.err(e)); });
-  }
-  ['play', 'pause', 'ended'].forEach(function (ev) { audio.addEventListener(ev, function () { paintMusic(); saveMusic(); }); });
+  // উপরের বাটন: চাপলে থামে (যেখানে ছিল মনে থাকে), আবার চাপলে সেখান থেকেই
+  function toggleMusic() { M.toggle(); }
+  M.onChange(paintMusic);
+  // হোমের ভেতরে অ্যাপ খোলা থাকলে নিচে বামে ছোট 🎵 বাটন
+  M.addMini(function () { var sh = $('appShell'); return !!sh && !sh.classList.contains('hidden'); });
   // পাতা নতুন করে খুললেও গান যেখানে ছিল সেখান থেকে চলতে থাকে
-  function saveMusic() { try { sessionStorage.setItem('scs_music', JSON.stringify({ on: playing(), t: audio.currentTime || 0, at: Date.now() })); } catch (e) {} }
-  window.addEventListener('pagehide', saveMusic);
-  setInterval(function () { if (playing()) saveMusic(); }, 2000);
-  (function resumeMusic() {
-    var st = null; try { st = JSON.parse(sessionStorage.getItem('scs_music') || 'null'); } catch (e) {}
-    if (!st || !st.on || Date.now() - st.at > 60000) return;
-    audio.preload = 'auto';
-    var go = function () { audio.currentTime = Math.max(0, st.t + (Date.now() - st.at) / 1000); return audio.play(); };
-    var start = function () {
-      go().catch(function () {   // ব্রাউজার নিজে চালু করতে না দিলে: প্রথম ক্লিক/টাচে চলবে
-        var once = function () { document.removeEventListener('pointerdown', once, true); go().catch(function () {}); };
-        document.addEventListener('pointerdown', once, true);
-      });
-    };
-    if (audio.readyState >= 1) start(); else audio.addEventListener('loadedmetadata', start, { once: true });
-    audio.load();
-  })();
+  M.resume();
   function musicBtn() {
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'scs-ui scs-gear'; b.setAttribute('data-music', '1');
@@ -465,18 +449,14 @@
     return b;
   }
   // অ্যাপ খোলা: গান বাজলে হোমের ভেতরে পুরো স্ক্রিনে (গান চলতে থাকে), না বাজলে সাধারণভাবে
-  function openShell(url) {
+  function openShell(url, noPush) {
     var sh = $('appShell');
     if (!sh) {
       sh = document.createElement('div'); sh.id = 'appShell';
-      sh.innerHTML = '<iframe id="shellFrame" title="app" allow="camera; microphone; geolocation; clipboard-write; fullscreen"></iframe>' +
-        '<button type="button" id="shellMini" class="hidden" title="' + T('Stop the national anthem', 'জাতীয় সংগীত বন্ধ করুন') + '">🎵 ⏸</button>';
+      sh.innerHTML = '<iframe id="shellFrame" title="app" allow="camera; microphone; geolocation; clipboard-write; fullscreen"></iframe>';
       document.body.appendChild(sh);
-      $('shellMini').onclick = function () { audio.pause(); audio.currentTime = 0; };
       var css = document.createElement('style');
-      css.textContent = '#appShell{position:fixed;inset:0;z-index:2147483000;background:var(--bg)}#appShell iframe{border:0;width:100%;height:100%;display:block}' +
-        '#shellMini{position:fixed;left:8px;bottom:10px;z-index:2147483001;border:0;border-radius:99px;padding:3px 7px;font-size:10.5px;line-height:1.2;font-weight:800;background:#e91e63;color:#fff;box-shadow:0 5px 14px rgba(233,30,99,.4);cursor:pointer;opacity:.9;animation:scsPulse 2s ease-in-out infinite}' +
-        '@keyframes scsPulse{50%{box-shadow:0 5px 18px rgba(233,30,99,.7)}}';
+      css.textContent = '#appShell{position:fixed;inset:0;z-index:2147483000;background:var(--bg)}#appShell.hidden{display:none}#appShell iframe{border:0;width:100%;height:100%;display:block}';
       document.head.appendChild(css);
       // অ্যাপের নিজের হোম বাটনে ফ্রেমের ভেতরে হোম পেজ খুললে: ফ্রেম বন্ধ করে আসল হোমে (গান চলতে থাকে)
       $('shellFrame').addEventListener('load', function () {
@@ -488,17 +468,24 @@
     }
     $('shellFrame').src = url;
     sh.classList.remove('hidden'); document.documentElement.style.overflow = 'hidden';
-    paintMusic();
-    history.pushState({ shell: url }, '', location.pathname + location.search + '#app');
+    M.paint();
+    if (!noPush) history.pushState({ shell: url }, '', location.pathname + location.search + '#app');
   }
   function closeShell() {
     var sh = $('appShell'); if (!sh || sh.classList.contains('hidden')) return;
     sh.classList.add('hidden'); $('shellFrame').src = 'about:blank'; document.documentElement.style.overflow = '';
+    M.paint();
   }
   window.SCS_SHELL = { close: function () { if (location.hash === '#app') history.back(); else closeShell(); }, playing: playing };
   window.addEventListener('popstate', function () { if (location.hash !== '#app') closeShell(); });
+  // পাতা রিফ্রেশ: যে অ্যাপ খোলা ছিল সেটাই আবার খোলে (গান যেখানে ছিল সেখান থেকে)
+  function reopenShell() {
+    var st = history.state;
+    if (location.hash === '#app' && st && st.shell && M.live()) openShell(st.shell, true);
+    else if (location.hash === '#app') history.replaceState(null, '', location.pathname + location.search);
+  }
   document.addEventListener('click', function (e) {
-    var a = e.target.closest('a[href]'); if (!a || !playing() || a.target === '_blank' || e.ctrlKey || e.metaKey) return;
+    var a = e.target.closest('a[href]'); if (!a || !M.live() || a.target === '_blank' || e.ctrlKey || e.metaKey) return;
     if (!/\/apps\//.test(a.href) || a.origin !== location.origin) return;   // যেকোনো অ্যাপের লিংক (টাইল, উপরের ছোট আইকন…)
     var href = a.getAttribute('href'); if (!href || href === '#') return;
     e.preventDefault(); openShell(a.href);
@@ -639,7 +626,7 @@
         var key = (next.match(/^\/apps\/([^/]+)/) || [])[1];
         if (!key || SCS.roleFor(me, key)) { location.replace(next); return; }
       }
-      renderHome(me); show('vHome');
+      renderHome(me); show('vHome'); reopenShell();
     }).catch(function (e) { topBar(null); show('vAuth'); msg('authMsg', SCS.err(e), 'bad'); });
   }
 

@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202611300006"></script>
-<script src="adapter-pre.js?v=202611300006"></script>
-<script src="../../assets/gas/host.js?v=202611300006" data-app="chemical-order" data-server="adapter.gs"></script>
+<script src="../../assets/scs-core.js?v=202611300452"></script>
+<script src="adapter-pre.js?v=202611300452"></script>
+<script src="../../assets/gas/host.js?v=202611300452" data-app="chemical-order" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
@@ -318,10 +318,10 @@ html.dark .dark\:bg-emerald-950\/60{background-color:#022c2299}html.dark .dark\:
         <span class="absolute left-2.5 top-2 text-slate-400" data-ic="search" data-cls="w-4 h-4"></span>
         <input id="sumSearch" class="inp pl-8" data-ph="Search name, mobile, order no, product...|নাম, মোবাইল, অর্ডার নং, প্রোডাক্ট..." autocomplete="off" />
       </div>
-      <select id="fScope" class="inp" style="width:auto;max-width:8rem"><option value="month" data-i="Selected month|নির্বাচিত মাস"></option><option value="all" data-i="Lifetime (all months)|লাইফটাইম (সব মাস)"></option></select>
+      <select id="fScope" class="inp" title="Period / সময়" style="width:auto;max-width:6.5rem;padding-left:6px;padding-right:4px;font-size:11.5px;font-weight:700"><option value="month" data-i="🗓 Month|🗓 মাস"></option><option value="year" data-i="📆 Year|📆 বছর"></option><option value="all" data-i="♾ Lifetime|♾ লাইফটাইম"></option></select>
       <select id="fSeller" class="inp" style="width:auto;max-width:8rem"></select>
       <select id="fSort" class="inp" style="width:auto;max-width:7.5rem">
-        <option value="new" data-i="Newest|নতুন আগে"></option><option value="old" data-i="Oldest|পুরোনো আগে"></option><option value="high" data-i="Highest amount|বেশি টাকা আগে"></option>
+        <option value="new" data-i="Newest|নতুন আগে"></option><option value="old" data-i="Oldest|পুরোনো আগে"></option><option value="high" data-i="Highest amount|বেশি টাকা আগে"></option><option value="low" data-i="Lowest amount|কম টাকা আগে"></option><option value="qty" data-i="Most quantity|বেশি পরিমাণ আগে"></option><option value="az" data-i="Client A → Z|ক্লায়েন্ট A → Z"></option><option value="za" data-i="Client Z → A|ক্লায়েন্ট Z → A"></option><option value="seller" data-i="By seller|সেলার অনুযায়ী"></option><option value="ono" data-i="Order no.|অর্ডার নং অনুযায়ী"></option>
       </select>
       <div id="viewModes" class="flex rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shrink-0"></div>
     </div>
@@ -690,8 +690,7 @@ function navItems() {
     { id: 'dash', icon: '🏠', en: 'Dashboard', bn: 'ড্যাশবোর্ড' },
     { id: 'order', icon: '🧾', en: 'New Order', bn: 'নতুন অর্ডার' },
     { id: 'orders', icon: '📋', en: 'All Orders', bn: 'সব অর্ডার' },
-    { id: 'admin', icon: '⚙️', en: 'Admin', bn: 'অ্যাডমিন' },
-    { id: 'history', icon: '🕘', en: 'History', bn: 'হিস্ট্রি' }
+    { id: 'admin', icon: '⚙️', en: 'Admin', bn: 'অ্যাডমিন' }
   ];
 }
 function renderNav() {
@@ -1051,23 +1050,31 @@ function renderDash() {
   loadMonth(y, m, function (n) { if (S.tab === 'dash' && $('dToday')) drawToday(n.orders); });
   loadDashMonth(); loadStats();
 }
-function loadDashMonth() { loadMonth(S.dy, S.dm, function (n) { if (S.tab === 'dash' && $('dMonth')) drawMonth(n.orders); }); }
+function loadDashMonth() {
+  if (!S.dper) { try { S.dper = localStorage.getItem('scs_chem_dper') || 'month'; } catch (e) { S.dper = 'month'; } }
+  if (S.dper === 'year' || S.dper === 'all') {
+    loading(true);
+    gs('scsOrdersRange', S.dper === 'year' ? String(S.dy) : '', '').then(function (d) { loading(false); if (S.tab === 'dash' && $('dMonth')) drawMonth(parseOrders(d)); }).catch(function (e) { loading(false); toast(e.message, 'error'); });
+    return;
+  }
+  loadMonth(S.dy, S.dm, function (n) { if (S.tab === 'dash' && $('dMonth')) drawMonth(n.orders); });
+}
 function drawToday(all) {
   var now = new Date(), today = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
   var os = all.filter(function (o) { return o.ts.slice(0, 10) === today; }), ag = aggOrders(os);
   var list = os.map(function (o) { return '<div class="flex items-center justify-between gap-2 py-1.5 border-b border-slate-100 dark:border-slate-800 last:border-0"><div class="min-w-0"><div class="text-xs font-bold truncate">' + esc(o.client) + ' ' + editedBadge(o) + '</div><div class="text-[10px] text-slate-500 truncate">' + esc(o.orderNo) + ' · ' + esc(o.orderBy) + ' · ' + esc(o.items.map(function (i) { return i.name + ' ' + fmt(i.qty); }).join(', ')) + '</div></div><div class="text-xs font-black text-emerald-600 dark:text-emerald-400 shrink-0">৳' + fmt(o.net) + '</div></div>'; }).join('') || '<div class="text-xs text-slate-500 py-3 text-center">' + t('No orders today.', 'আজ এখনো কোনো অর্ডার নেই।') + '</div>';
-  $('dToday').innerHTML = '<div class="flex items-center justify-between mb-3"><div class="text-sm font-extrabold">☀️ ' + t('Today', 'আজ') + '</div><div class="text-[11px] text-slate-500">' + today + '</div></div>' +
+  $('dToday').innerHTML = '<div class="flex items-center justify-between gap-2 mb-3 pb-3 border-b border-slate-700/70"><div><div class="text-sm sm:text-base font-black flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>' + t("Today's Live Orders & Sales", 'আজকের লাইভ অর্ডার ও বিক্রি') + '<span class="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">LIVE</span></div><div class="text-[11px] text-slate-400 mt-0.5">' + t('Real-time view of today\'s orders, sales, commission and transport', 'আজকের অর্ডার, বিক্রি, কমিশন আর ট্রান্সপোর্টের লাইভ হিসাব') + '</div></div><div class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 whitespace-nowrap">📅 ' + today + '</div></div>' +
     '<div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">' + kpi(os.length, t('Orders', 'অর্ডার'), 'pink') + kpi('৳' + fmt(sumBy(os, function (o) { return o.net; })), t('Net Sales', 'নীট বিক্রি'), 'emerald') + kpi(fmt(sumBy(os, function (o) { return o.qty; })), t('Total Qty', 'মোট পরিমাণ'), 'blue') + kpi('৳' + fmt(sumBy(os, function (o) { return o.gross; })), t('Total Price', 'মোট মূল্য'), 'purple') +
     kpi('৳' + fmt(sumBy(os, function (o) { return o.disc; })), t('Discount', 'ডিসকাউন্ট'), 'rose') + kpi('৳' + fmt(sumBy(os, function (o) { return o.comm; })), t('Commission', 'কমিশন'), 'amber') + kpi('৳' + fmt(sumBy(os, function (o) { return o.transport; })), t('Transport Fee', 'ট্রান্সপোর্ট ফি'), 'purple') + kpi('৳' + fmt(sumBy(os, function (o) { return Number(o.scsT || 0); })), t('SCS Transport Cost', 'এসসিএস ট্রান্সপোর্ট খরচ'), 'blue') + '</div>' +
     h3(t('Seller-wise', 'সেলার ভিত্তিক')) + sellerTbl(ag.sellers) + h3(t('Product-wise', 'প্রোডাক্ট ভিত্তিক')) + productTbl(ag.products) + h3(t("Today's Orders", 'আজকের অর্ডার')) + '<div>' + list + '</div>';
 }
 function drawMonth(os) {
-  var y = S.dy, m = S.dm, ag = aggOrders(os), days = new Date(y, m, 0).getDate(), perDay = [], now = new Date();
+  var y = S.dy, m = S.dm, ag = aggOrders(os), days = S.dper && S.dper !== 'month' ? 12 : new Date(y, m, 0).getDate(), perDay = [], now = new Date();
   for (var i = 0; i < days; i++) perDay.push(0);
-  os.forEach(function (o) { var d = parseInt(o.ts.slice(8, 10), 10); if (d >= 1 && d <= days) perDay[d - 1] += o.net; });
+  os.forEach(function (o) { var d = S.dper && S.dper !== 'month' ? parseInt(o.ts.slice(5, 7), 10) : parseInt(o.ts.slice(8, 10), 10); if (d >= 1 && d <= days) perDay[d - 1] += o.net; });
   var mx = Math.max.apply(null, perDay.concat([1])), isCur = y === now.getFullYear() && m === now.getMonth() + 1;
   var pend = os.filter(function (o) { return String(o.sms).indexOf('Sent') === -1 && o.sms !== 'SMS Off'; }).length, nopdf = os.filter(function (o) { return o.pdf !== 'Pdf Uploaded'; }).length;
-  $('dMonth').innerHTML = '<div class="flex items-center justify-between gap-2 mb-3"><div class="text-sm font-extrabold">📅 ' + t('Month Report', 'মাসের রিপোর্ট') + '</div><div class="flex items-center gap-1"><button type="button" data-act="dmPrev" class="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 cursor-pointer">' + ic('left', 'w-4 h-4') + '</button><span class="px-2 text-xs font-extrabold text-pink-600 dark:text-pink-400 min-w-[7rem] text-center">' + (S.lang === 'bn' ? MONTHS_BN : MONTHS_EN)[m - 1] + ' ' + y + '</span><button type="button" data-act="dmNext" class="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 cursor-pointer">' + ic('right', 'w-4 h-4') + '</button><button type="button" data-act="printSummary" class="ml-1 btn-p ' + K.green + ' !py-1.5">' + ic('print', 'w-3.5 h-3.5') + '</button></div></div>' +
+  $('dMonth').innerHTML = '<div class="flex items-center justify-between gap-2 mb-3"><div class="text-sm font-extrabold">📅 ' + (S.dper === 'year' ? t('Year Report', 'বছরের রিপোর্ট') : S.dper === 'all' ? t('Lifetime Report', 'লাইফটাইম রিপোর্ট') : t('Month Report', 'মাসের রিপোর্ট')) + '</div><div class="flex items-center gap-1 flex-wrap justify-end"><span class="inline-flex rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 mr-1">' + [['month', t('Month', 'মাস')], ['year', t('Year', 'বছর')], ['all', t('Lifetime', 'লাইফটাইম')]].map(function (p) { return '<button type="button" data-act="dmPer" data-v="' + p[0] + '" class="px-2 py-1 text-[10.5px] font-bold cursor-pointer ' + ((S.dper || 'month') === p[0] ? 'bg-pink-600 text-white' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300') + '">' + p[1] + '</button>'; }).join('') + '</span><button type="button" data-act="dmPrev"' + (S.dper === 'all' ? ' style="display:none"' : '') + ' class="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 cursor-pointer">' + ic('left', 'w-4 h-4') + '</button><span class="px-2 text-xs font-extrabold text-pink-600 dark:text-pink-400 min-w-[7rem] text-center">' + (S.dper === 'year' ? String(y) : S.dper === 'all' ? t('All time', 'শুরু থেকে আজ') : (S.lang === 'bn' ? MONTHS_BN : MONTHS_EN)[m - 1] + ' ' + y) + '</span><button type="button" data-act="dmNext"' + (S.dper === 'all' ? ' style="display:none"' : '') + ' class="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 cursor-pointer">' + ic('right', 'w-4 h-4') + '</button><button type="button" data-act="printSummary" class="ml-1 btn-p ' + K.green + ' !py-1.5">' + ic('print', 'w-3.5 h-3.5') + '</button></div></div>' +
     '<div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">' + kpi(os.length, t('Orders', 'অর্ডার'), 'pink') + kpi('৳' + fmt(sumBy(os, function (o) { return o.net; })), t('Net Sales', 'নীট বিক্রি'), 'emerald') + kpi(fmt(sumBy(os, function (o) { return o.qty; })), t('Total Qty', 'মোট পরিমাণ'), 'blue') + kpi('৳' + fmt(sumBy(os, function (o) { return o.gross; })), t('Total Price', 'মোট মূল্য'), 'purple') +
     kpi('৳' + fmt(sumBy(os, function (o) { return o.disc; })), t('Discount', 'ডিসকাউন্ট'), 'rose') + kpi('৳' + fmt(sumBy(os, function (o) { return o.comm; })), t('Commission', 'কমিশন'), 'amber') + kpi('৳' + fmt(sumBy(os, function (o) { return o.transport; })), t('Transport Fee', 'ট্রান্সপোর্ট ফি'), 'purple') + kpi('৳' + fmt(sumBy(os, function (o) { return Number(o.scsT || 0); })), t('SCS Transport Cost', 'এসসিএস ট্রান্সপোর্ট খরচ'), 'blue') +
     kpi(fmt(sumBy(os, function (o) { return o.net; }) - sumBy(os, function (o) { return o.comm; })), t('Net Money Left', 'নীট অবশিষ্ট'), 'emerald') + kpi(pend, t('SMS Pending', 'এসএমএস পেন্ডিং'), 'amber') + kpi(nopdf, t('PDF Pending', 'PDF পেন্ডিং'), 'blue') + '</div>' +
@@ -1211,7 +1218,8 @@ function tableHtml(os) {
     [t('Order No', 'অর্ডার'), t('Date', 'তারিখ'), t('Client', 'ক্লায়েন্ট'), t('Mobile', 'মোবাইল'), t('Products', 'প্রোডাক্ট'), t('Qty', 'পরিমাণ'), t('Net', 'নীট'), t('Seller', 'সেলার'), 'SMS', 'PDF', ''].map(function (h) { return '<th class="' + th + '">' + h + '</th>'; }).join('') + '</tr></thead><tbody>' +
     os.map(function (o) { return '<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50"><td class="' + td + ' font-extrabold text-pink-600 dark:text-pink-400 whitespace-nowrap">' + esc(o.orderNo) + ' ' + editedBadge(o) + '</td><td class="' + td + ' whitespace-nowrap">' + esc(o.ts.slice(0, 10)) + '</td><td class="' + td + ' font-semibold">' + esc(o.client) + '</td><td class="' + td + '">' + esc(o.mobile) + '</td><td class="' + td + '">' + esc(o.items.map(function (i) { return i.name; }).join(', ')) + '</td><td class="' + td + '">' + fmt(o.qty) + '</td><td class="' + td + ' font-black text-emerald-600 dark:text-emerald-400">৳' + fmt(o.net) + '</td><td class="' + td + '">' + esc(o.orderBy) + '</td><td class="' + td + '">' + esc(o.sms) + '</td><td class="' + td + '">' + (o.pdf === 'Pdf Uploaded' ? '✅' : '—') + '</td><td class="' + td + '">' + icons(o, true) + '</td></tr>'; }).join('') + '</tbody></table></div>';
 }
-function searchMode() { var q = S.q.trim(); return q.length >= 2 && (S.scope === 'all' || /^\d{6}-\d+$/.test(q)); }
+/* v20: সার্চ সবসময় সব মাসে (লাইফটাইম); বছর / লাইফটাইম বাছলে সেই সময়ের সব অর্ডার */
+function searchMode() { var q = S.q.trim(); return q.length >= 2 || S.scope === 'all' || S.scope === 'year'; }
 function baseList() { return searchMode() && S.srch ? S.srch : S.cur; }
 var sTimer = null, sSeq = 0;
 function doSearch(now) {
@@ -1219,12 +1227,19 @@ function doSearch(now) {
   clearTimeout(sTimer);
   sTimer = setTimeout(function () {
     var seq = ++sSeq; loading(true);
-    gs('searchOrdersAll', S.q.trim()).then(function (d) { loading(false); if (seq !== sSeq || !searchMode()) return; S.srch = parseOrders(d); S.limit = 40; renderOrders(); }).catch(function (e) { loading(false); toast(e.message, 'error'); });
+    gs('scsOrdersRange', S.q.trim().length >= 2 ? '' : (S.scope === 'year' ? String(S.y) : ''), S.q.trim().length >= 2 ? S.q.trim() : '').then(function (d) { loading(false); if (seq !== sSeq || !searchMode()) return; S.srch = parseOrders(d); S.limit = 40; renderOrders(); }).catch(function (e) { loading(false); toast(e.message, 'error'); });
   }, now ? 0 : 350);
 }
 function filtered() {
   var q = S.q.toLowerCase().trim(), os = baseList().filter(function (o) { return (!q || o.hay.indexOf(q) > -1) && (!S.seller || o.orderBy === S.seller); });
+  var byTs = function (a, b) { return String(b.ts || '').localeCompare(String(a.ts || '')); }, cmpS = function (x, y2) { return String(x || '').localeCompare(String(y2 || ''), 'en', { sensitivity: 'base', numeric: true }); };
+  if (S.scope !== 'month' || searchMode()) os = os.slice().sort(byTs);   /* কয়েক মাস একসাথে: নতুন আগে */
   if (S.sort === 'old') os = os.slice().reverse(); else if (S.sort === 'high') os = os.slice().sort(function (a, b) { return b.net - a.net; });
+  else if (S.sort === 'low') os = os.slice().sort(function (a, b) { return a.net - b.net; });
+  else if (S.sort === 'qty') os = os.slice().sort(function (a, b) { return (b.qty || 0) - (a.qty || 0); });
+  else if (S.sort === 'az' || S.sort === 'za') { os = os.slice().sort(function (a, b) { return cmpS(a.client, b.client); }); if (S.sort === 'za') os.reverse(); }
+  else if (S.sort === 'seller') os = os.slice().sort(function (a, b) { return cmpS(a.orderBy, b.orderBy) || byTs(a, b); });
+  else if (S.sort === 'ono') os = os.slice().sort(function (a, b) { return cmpS(b.orderNo, a.orderNo); });
   return os;
 }
 function renderOrders() {
@@ -1652,7 +1667,8 @@ var ACT = {
   tcSave: saveTc, tcClose: function () { $('tcModal').classList.add('hidden'); },
   prClose: function () { $('prModal').classList.add('hidden'); },
   prGo: function () { var p = S.pr, lh = document.querySelector('input[name=prLh]:checked').value, paper = $('prPaper').value; $('prModal').classList.add('hidden'); if (p.mode === 'pdf') pdfDownload(p.no, lh, paper); else printOrder(p.no, lh, paper); },
-  dmPrev: function () { S.dm--; if (S.dm < 1) { S.dm = 12; S.dy--; } loadDashMonth(); }, dmNext: function () { S.dm++; if (S.dm > 12) { S.dm = 1; S.dy++; } loadDashMonth(); },
+  dmPrev: function () { if (S.dper === 'year') { S.dy--; return loadDashMonth(); } S.dm--; if (S.dm < 1) { S.dm = 12; S.dy--; } loadDashMonth(); }, dmNext: function () { if (S.dper === 'year') { S.dy++; return loadDashMonth(); } S.dm++; if (S.dm > 12) { S.dm = 1; S.dy++; } loadDashMonth(); },
+  dmPer: function (el) { S.dper = el.dataset.v; try { localStorage.setItem('scs_chem_dper', S.dper); } catch (e) {} loadDashMonth(); },
   statMonth: function (el) { S.statOpen = S.statOpen === el.dataset.ym ? '-' : el.dataset.ym; drawTotal(); },
   printSummary: printSummary,
   histDel: function (el) { histDelete([el.dataset.id]); },
@@ -1847,5 +1863,5 @@ if (ses) { S.role = ses.role || 'user'; bootstrap(); }
 })();
 </script>
 <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202611300006"></script></body>
+<script src="adapter.js?v=202611300452"></script></body>
 </html>

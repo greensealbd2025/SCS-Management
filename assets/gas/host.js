@@ -227,7 +227,7 @@
     // লোকাল পরীক্ষা: মেমরি ডাটাবেস, Admin রোল (পিন 2026)
     var TROLE = /[?&]scs_role=user/.test(location.search) ? 'user' : 'admin';   // ?scs_role=user = সাধারণ ইউজার হিসেবে পরীক্ষা
     window.SCS_ROLE = TROLE;
-    if (window.SCS) { SCS.role = TROLE; SCS.adminPin = TROLE === 'admin' ? '2026' : null; }
+    if (window.SCS) { SCS.role = TROLE; SCS.adminPin = TROLE === 'admin' ? '2026' : null; SCS._delGuard = true; }
     window.addEventListener('DOMContentLoaded', function () {
       if (window.SCS && SCS._navWatch) setTimeout(function () { SCS._navWatch(APP); }, 500);
       start({ cfg: { app: APP, appName: APP, store: 'memory', role: TROLE, adminPin: TROLE === 'admin' ? '2026' : null, user: { id: 'test-user', email: 'tester@example.com', name: 'Test Admin' }, site: location.origin + '/', tz: 'Asia/Dhaka', employees: window.SCS_GAS_TEST_EMPLOYEES || [] }, serverAdapter: H.serverAdapterUrl || SERVER_ADAPTER, seed: window.SCS_GAS_TEST_SEED });

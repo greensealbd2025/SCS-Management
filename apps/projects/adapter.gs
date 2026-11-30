@@ -143,8 +143,10 @@ function scsColAccounts() {
  * প্রথমবার: প্রজেক্টের সব কালেকশন Collection অ্যাপে আনা (Admin)।
  * আগে হাতে দেওয়া একই তারিখ + একই টাকা + একই নামের এন্ট্রি থাকলে নতুন বসায় না — সেটার সাথে যুক্ত করে (ব্যাংক/চেকের তথ্য থাকে)।
  */
-function scsSyncAllCollections() {
+function scsSyncAllCollections(pin) {
   if (!SCS_GAS.isAdmin()) throw new Error('Admin only / শুধু Admin');
+  // v20: ভুল করে চাপ লেগে যেন না যায় — অ্যাপের অ্যাডমিন পিন লাগে
+  if (!SCS_GAS.isAdminPin(String(pin == null ? '' : pin))) throw new Error('ভুল অ্যাডমিন পিন — কিছু পাঠানো হয়নি। / Wrong admin PIN — nothing was sent.');
   return lock_(function () {
     var recs = rec_(), n = recs.getLastRow(), projs = {}, pays = [];
     if (n >= 2) recs.getRange(2, 1, n - 1, 3).getValues().forEach(function (v) {

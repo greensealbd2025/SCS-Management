@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202611300006"></script>
-<script src="adapter-pre.js?v=202611300006"></script>
-<script src="../../assets/gas/host.js?v=202611300006" data-app="collection" data-server="adapter.gs"></script>
+<script src="../../assets/scs-core.js?v=202611300454"></script>
+<script src="adapter-pre.js?v=202611300454"></script>
+<script src="../../assets/gas/host.js?v=202611300454" data-app="collection" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
@@ -795,9 +795,10 @@ function nav() {
     '<button type="button" data-a="nav" data-v="bills" class="' + (v === 'bills' ? NAV_ON : NAV_OFF) + '">' + ic('bill', 'w-3.5 h-3.5') + '<span>' + L('Project Bill Collection', 'প্রজেক্ট বিল কালেকশন') + '</span></button>' +
     '<button type="button" data-a="nav" data-v="chems" class="' + (v === 'chems' ? NAV_ON : NAV_OFF) + '">' + ic('flask', 'w-3.5 h-3.5') + '<span>' + L('Chemical Sales Collection', 'কেমিক্যাল সেলস কালেকশন') + '</span></button>' +
     '<button type="button" data-a="nav" data-v="accts" class="' + (v === 'accts' ? NAV_ON : NAV_OFF) + '">' + ic('bank', 'w-3.5 h-3.5') + '<span>' + L('Cash & Bank', 'ক্যাশ ও ব্যাংক') + '</span></button>' +
+    '<button type="button" data-a="nav" data-v="loans" class="' + (v === 'loans' ? NAV_ON : NAV_OFF) + '">' + ic('wallet', 'w-3.5 h-3.5') + '<span>' + L('Loan / Borrowed', 'ধার / লোন') + '</span></button>' +
     '<button type="button" data-a="nav" data-v="report" class="' + (v === 'report' ? NAV_ON : NAV_OFF) + '">' + ic('sheet', 'w-3.5 h-3.5') + '<span>' + RPT() + '</span></button>' +
     '<button type="button" data-a="nav" data-v="admin" class="' + (v === 'admin' ? NAV_DK : NAV_OFF) + '">' + ic('shield', 'w-3.5 h-3.5') + '<span>Admin</span></button></div>' +
-    (v === 'dash' || v === 'bills' || v === 'chems' || v === 'report' || v === 'accts' ? perPicker() : '') + '</div></div></nav></div>';
+    (v === 'dash' || v === 'bills' || v === 'chems' || v === 'report' || v === 'accts' || v === 'loans' ? perPicker() : '') + '</div></div></nav></div>';
 }
 function stat(label, val, sub, grad, icn, go) {
   return '<div ' + (go ? 'data-a="nav" data-v="' + go + '" ' : '') + 'class="group ' + (go ? 'cursor-pointer ' : '') + 'rounded-3xl p-5 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-md hover:shadow-xl hover:border-pink-300 dark:hover:border-pink-900/50 transition-all duration-200 flex flex-col justify-between"><div class="flex items-center justify-between mb-3"><span class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide">' + label + '</span><div class="p-2.5 rounded-2xl bg-gradient-to-tr ' + grad + ' shadow-sm group-hover:scale-110 transition-transform text-white">' + ic(icn, 'w-5 h-5') + '</div></div><div><div class="text-xl md:text-2xl font-black text-slate-900 dark:text-slate-100 font-sans tracking-tight">' + val + '</div><div class="mt-1 flex items-center justify-between text-[11px] text-slate-400"><span>' + sub + '</span>' + (go ? '<span class="text-pink-600 dark:text-pink-400 font-bold group-hover:translate-x-1 transition-transform">' + L('View', 'দেখুন') + ' →</span>' : '') + '</div></div></div>';
@@ -1182,8 +1183,8 @@ function adminView() {
   var body = '';
   if (S.atab === 'brand') {
     body = '<div class="' + CARD + '"><div class="text-xs font-bold mb-1">' + L('Company name, tagline & currency', 'কোম্পানির নাম, ট্যাগলাইন ও মুদ্রা') + '</div><p class="text-[11px] text-slate-500 mb-2">' + L('Shown in the header, login screen, reports and print.', 'হেডার, লগইন স্ক্রিন, রিপোর্ট ও প্রিন্টে দেখানো হবে।') + '</p><div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-2"><input id="s-co" value="' + esc(C.company) + '" placeholder="' + L('Company name', 'কোম্পানির নাম') + '" class="' + INP + '"><input id="s-tag" value="' + esc(C.tagline) + '" placeholder="' + L('Tagline', 'ট্যাগলাইন') + '" class="' + INP + '"><input id="s-cur" maxlength="4" value="' + esc(C.currency) + '" placeholder="৳" class="' + INP + '"></div>' +
-      '<div class="text-xs font-bold mb-1 mt-3">' + L('Logo', 'লোগো') + '</div><p class="text-[11px] text-slate-500 mb-2">' + L('Best: choose the PNG file from your phone / computer. The logo is stored inside the app with its transparent background, so the background colour below shows exactly. A Google Drive link also works — press "Load" and it is copied into the app the same way.', 'সবচেয়ে ভালো: ফোন / কম্পিউটার থেকে PNG ফাইল বাছাই করুন। লোগোটি স্বচ্ছ ব্যাকগ্রাউন্ডসহ অ্যাপের ভিতরেই রাখা হবে, তাই নিচের ব্যাকগ্রাউন্ড রঙ ঠিক সেভাবেই দেখাবে। গুগল ড্রাইভ লিংক দিলে "আনুন" চাপুন, সেটাও একইভাবে অ্যাপে কপি হবে।') + '</p><input type="hidden" id="logodata" value="' + esc(C.logoData || '') + '"><div class="flex items-center flex-wrap gap-2 mb-2"><span class="pj-lgbox shrink-0"><img id="logoprev" data-logo="1" src="' + esc(logoSrc()) + '" class="h-14 w-auto max-w-[160px] object-contain"></span><label class="' + BTN_P + ' shrink-0 cursor-pointer">' + ic('up', 'w-3.5 h-3.5') + '<span>' + L('Choose PNG file', 'PNG ফাইল বাছাই') + '</span><input type="file" id="logofile" accept="image/png,image/webp,image/svg+xml,image/jpeg" class="hidden"></label><button type="button" data-a="lclr" class="' + BTN_S + ' shrink-0">' + L('Default logo', 'ডিফল্ট লোগো') + '</button><span id="logoinfo" class="text-[11px] text-slate-500">' + (C.logoData ? L('Logo stored in the app ✔', 'লোগো অ্যাপে রাখা আছে ✔') : '') + '</span></div><div class="flex items-center gap-2 mb-3"><input id="logourl" value="' + esc(C.logo || '') + '" placeholder="' + L('or Google Drive link: https://drive.google.com/file/d/…/view', 'অথবা গুগল ড্রাইভ লিংক: https://drive.google.com/file/d/…/view') + '" class="' + INP + '"><button type="button" data-a="lprev" class="' + BTN_S + ' shrink-0">' + L('Load', 'আনুন') + '</button></div>' +
-      '<div class="text-xs font-bold mb-1">' + L('Logo background', 'লোগোর ব্যাকগ্রাউন্ড') + '</div><p class="text-[11px] text-slate-500 mb-2">' + L('If a PNG logo shows a black or wrong background, pick a colour here. "No colour" keeps it transparent.', 'PNG লোগোতে কালো বা ভুল ব্যাকগ্রাউন্ড দেখালে এখানে রঙ বাছাই করুন। "কোনো রঙ নয়" দিলে স্বচ্ছ থাকবে।') + '</p><input type="hidden" id="logobg" value="' + esc(C.logoBg || '') + '"><div class="flex items-center flex-wrap gap-1.5 mb-3">' + [['', L('No colour', 'কোনো রঙ নয়')], ['#ffffff', L('White', 'সাদা')], ['#f1f5f9', L('Light grey', 'হালকা ধূসর')], ['#fdf2f8', L('Light pink', 'হালকা গোলাপি')], ['#fef9c3', L('Light yellow', 'হালকা হলুদ')], ['#e0f2fe', L('Light blue', 'হালকা নীল')], ['#000000', L('Black', 'কালো')]].map(function (x) { var on = (C.logoBg || '') === x[0]; return '<button type="button" data-a="lbg" data-v="' + x[0] + '" class="flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ' + (on ? 'border-pink-600 ring-2 ring-pink-300' : 'border-slate-300 dark:border-slate-700') + '"><span class="w-4 h-4 rounded border border-slate-400" style="background:' + (x[0] || 'repeating-conic-gradient(#cbd5e1 0 25%,#fff 0 50%) 0 0/8px 8px') + '"></span>' + x[1] + '</button>'; }).join('') + '<label class="flex items-center gap-1.5 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-[11px] font-bold cursor-pointer">' + L('Other', 'অন্য রঙ') + '<input type="color" id="logobgc" value="' + (/^#[0-9a-f]{6}$/i.test(C.logoBg || '') ? C.logoBg : '#ffffff') + '" class="w-6 h-5 p-0 border-0 bg-transparent cursor-pointer"></label></div>' +
+      /* SCS: লোগো শুধু Admin Console থেকে — এখানের লোগো সেটআপ লুকানো */ '<div style="display:none" data-scs-nologo="1"><div class="text-xs font-bold mb-1 mt-3">' + L('Logo', 'লোগো') + '</div><p class="text-[11px] text-slate-500 mb-2">' + L('Best: choose the PNG file from your phone / computer. The logo is stored inside the app with its transparent background, so the background colour below shows exactly. A Google Drive link also works — press "Load" and it is copied into the app the same way.', 'সবচেয়ে ভালো: ফোন / কম্পিউটার থেকে PNG ফাইল বাছাই করুন। লোগোটি স্বচ্ছ ব্যাকগ্রাউন্ডসহ অ্যাপের ভিতরেই রাখা হবে, তাই নিচের ব্যাকগ্রাউন্ড রঙ ঠিক সেভাবেই দেখাবে। গুগল ড্রাইভ লিংক দিলে "আনুন" চাপুন, সেটাও একইভাবে অ্যাপে কপি হবে।') + '</p><input type="hidden" id="logodata" value="' + esc(C.logoData || '') + '"><div class="flex items-center flex-wrap gap-2 mb-2"><span class="pj-lgbox shrink-0"><img id="logoprev" data-logo="1" src="' + esc(logoSrc()) + '" class="h-14 w-auto max-w-[160px] object-contain"></span><label class="' + BTN_P + ' shrink-0 cursor-pointer">' + ic('up', 'w-3.5 h-3.5') + '<span>' + L('Choose PNG file', 'PNG ফাইল বাছাই') + '</span><input type="file" id="logofile" accept="image/png,image/webp,image/svg+xml,image/jpeg" class="hidden"></label><button type="button" data-a="lclr" class="' + BTN_S + ' shrink-0">' + L('Default logo', 'ডিফল্ট লোগো') + '</button><span id="logoinfo" class="text-[11px] text-slate-500">' + (C.logoData ? L('Logo stored in the app ✔', 'লোগো অ্যাপে রাখা আছে ✔') : '') + '</span></div><div class="flex items-center gap-2 mb-3"><input id="logourl" value="' + esc(C.logo || '') + '" placeholder="' + L('or Google Drive link: https://drive.google.com/file/d/…/view', 'অথবা গুগল ড্রাইভ লিংক: https://drive.google.com/file/d/…/view') + '" class="' + INP + '"><button type="button" data-a="lprev" class="' + BTN_S + ' shrink-0">' + L('Load', 'আনুন') + '</button></div>' +
+      '<div class="text-xs font-bold mb-1">' + L('Logo background', 'লোগোর ব্যাকগ্রাউন্ড') + '</div><p class="text-[11px] text-slate-500 mb-2">' + L('If a PNG logo shows a black or wrong background, pick a colour here. "No colour" keeps it transparent.', 'PNG লোগোতে কালো বা ভুল ব্যাকগ্রাউন্ড দেখালে এখানে রঙ বাছাই করুন। "কোনো রঙ নয়" দিলে স্বচ্ছ থাকবে।') + '</p><input type="hidden" id="logobg" value="' + esc(C.logoBg || '') + '"><div class="flex items-center flex-wrap gap-1.5 mb-3">' + [['', L('No colour', 'কোনো রঙ নয়')], ['#ffffff', L('White', 'সাদা')], ['#f1f5f9', L('Light grey', 'হালকা ধূসর')], ['#fdf2f8', L('Light pink', 'হালকা গোলাপি')], ['#fef9c3', L('Light yellow', 'হালকা হলুদ')], ['#e0f2fe', L('Light blue', 'হালকা নীল')], ['#000000', L('Black', 'কালো')]].map(function (x) { var on = (C.logoBg || '') === x[0]; return '<button type="button" data-a="lbg" data-v="' + x[0] + '" class="flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ' + (on ? 'border-pink-600 ring-2 ring-pink-300' : 'border-slate-300 dark:border-slate-700') + '"><span class="w-4 h-4 rounded border border-slate-400" style="background:' + (x[0] || 'repeating-conic-gradient(#cbd5e1 0 25%,#fff 0 50%) 0 0/8px 8px') + '"></span>' + x[1] + '</button>'; }).join('') + '<label class="flex items-center gap-1.5 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-[11px] font-bold cursor-pointer">' + L('Other', 'অন্য রঙ') + '<input type="color" id="logobgc" value="' + (/^#[0-9a-f]{6}$/i.test(C.logoBg || '') ? C.logoBg : '#ffffff') + '" class="w-6 h-5 p-0 border-0 bg-transparent cursor-pointer"></label></div></div>' +
       '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">' + pw('brpin', L('Admin PIN', 'অ্যাডমিন পিন')) + '<button type="button" data-a="savebrand" class="' + BTN_P + ' justify-center">' + ic('check', 'w-4 h-4') + '<span>' + L('Save', 'সংরক্ষণ') + '</span></button></div></div>';
   } else if (S.atab === 'print') {
     var sc = sigCfg();
@@ -1267,6 +1268,183 @@ function adminGate(go) {
   gateWire(function (v) { return srv('verifyAdmin', v).then(function (ok) { if (ok) { S.role = 'admin'; ss('role', 'admin'); closeModal(); toast(L('Admin access granted.', 'অ্যাডমিন এক্সেস অনুমোদিত।')); go(); } return ok; }); }, L('Invalid Admin PIN!', 'ভুল অ্যাডমিন পিন!'));
 }
 
+/* ===== SCS v20: 💳 ধার / Loan (Borrowed) — কালেকশন বা ক্যাশ ও ব্যাংকের হিসাবের সাথে মেশে না ===== */
+var LN = null, LNbusy = false;
+function lnLoad(force) {
+  if (LNbusy || (LN && !force)) return;
+  LNbusy = true;
+  srv('scsLoanList').then(function (l) { LN = l || []; LNbusy = false; if (S.view === 'loans') render(); })
+    .catch(function (e) { LNbusy = false; LN = LN || []; toast(e.message, 'error'); if (S.view === 'loans') render(); });
+}
+function lnPaid(x) { return (x.pays || []).reduce(function (s, p) { return s + n(p.amount); }, 0); }
+function lnLeft(x) { return Math.round((n(x.amount) - lnPaid(x)) * 100) / 100; }
+function lnStatus(x) {
+  var left = lnLeft(x), today = todayStr();
+  if (left <= 0) return ['paid', L('Paid off', 'পরিশোধ শেষ'), 'bg-emerald-50 text-emerald-700 border-emerald-200'];
+  if (x.due && x.due < today) return ['late', L('Overdue', 'মেয়াদ পার'), 'bg-rose-50 text-rose-700 border-rose-200'];
+  if (lnPaid(x) > 0) return ['part', L('Part paid', 'আংশিক শোধ'), 'bg-amber-50 text-amber-700 border-amber-200'];
+  return ['open', L('Not paid', 'শোধ হয়নি'), 'bg-sky-50 text-sky-700 border-sky-200'];
+}
+function lnRows() {
+  var m = gMatch(), q = String(S.lnq || '').trim().toLowerCase(), f = S.lnf || 'all';
+  var list = (LN || []).filter(function (x) {
+    if (!m(x.date)) return false;
+    if (q && (x.lender + ' ' + (x.phone || '') + ' ' + (x.note || '')).toLowerCase().indexOf(q) < 0) return false;
+    var st = lnStatus(x)[0];
+    if (f === 'due' && st === 'paid') return false;
+    if (f === 'paid' && st !== 'paid') return false;
+    if (f === 'late' && st !== 'late') return false;
+    return true;
+  });
+  var srt = S.lns || 'new';
+  list.sort(function (a, b) {
+    if (srt === 'big') return n(b.amount) - n(a.amount);
+    if (srt === 'left') return lnLeft(b) - lnLeft(a);
+    if (srt === 'az') return String(a.lender).localeCompare(String(b.lender), 'en', { sensitivity: 'base' });
+    if (srt === 'due') return String(a.due || '9999').localeCompare(String(b.due || '9999'));
+    var c = a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
+    return srt === 'old' ? c : -c;
+  });
+  return list;
+}
+function loansView() {
+  if (!LN) { lnLoad(); return '<div class="' + CARD + ' text-xs text-slate-500 flex items-center gap-2">' + ic('sync', 'w-4 h-4 animate-spin') + L('Loading loans…', 'ধারের হিসাব আসছে…') + '</div>'; }
+  var R = lnRows(), tb = 0, tp = 0, tl = 0, who = {};
+  R.forEach(function (x) { tb += n(x.amount); tp += lnPaid(x); tl += lnLeft(x); who[x.lender] = 1; });
+  var sel = function (id, cur, opts) { return '<select id="' + id + '" class="no-print text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-1.5 py-1 cursor-pointer">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (cur === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'; };
+  var bar = '<div class="no-print flex flex-col lg:flex-row lg:items-center justify-between gap-1.5 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl px-3 py-1.5 shadow-xs"><div class="flex items-center flex-wrap gap-2"><span class="w-7 h-7 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0">' + ic('wallet', 'w-4 h-4') + '</span><b class="text-sm">' + L('Loan / Borrowed amount', 'ধার / লোন') + '</b>' + gPill() +
+    sel('lnf', S.lnf || 'all', [['all', L('All loans', 'সব ধার')], ['due', L('Still owed', 'বাকি আছে')], ['late', L('Overdue', 'মেয়াদ পার')], ['paid', L('Paid off', 'পরিশোধ শেষ')]]) +
+    sel('lns', S.lns || 'new', [['new', '↓ ' + L('Newest first', 'নতুন আগে')], ['old', '↑ ' + L('Oldest first', 'পুরনো আগে')], ['big', L('Highest amount', 'বেশি টাকা আগে')], ['left', L('Most remaining', 'বেশি বাকি আগে')], ['due', L('Due date', 'শোধের তারিখ')], ['az', L('Lender A → Z', 'নাম A → Z')]]) +
+    '<input id="lnq" value="' + esc(S.lnq || '') + '" placeholder="' + L('Search name / phone…', 'নাম / ফোন খুঁজুন…') + '" class="no-print text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 w-40">' +
+    '</div><div class="flex items-center flex-wrap gap-1.5">' +
+    '<button type="button" data-a="lnadd" class="' + BTN_P + '">' + ic('plus', 'w-3.5 h-3.5') + '<span>' + L('New loan', 'নতুন ধার') + '</span></button>' +
+    '<button type="button" data-a="lncsv" class="' + BTN_S + '">' + ic('down', 'w-3.5 h-3.5') + '<span>CSV</span></button>' +
+    '<button type="button" data-a="printp" class="' + BTN_S + '">' + ic('print', 'w-3.5 h-3.5') + '<span>' + L('Print all', 'সব প্রিন্ট') + '</span></button>' +
+    '<button type="button" data-a="lnref" title="' + L('Refresh', 'রিফ্রেশ') + '" class="' + BTN_S + '">' + ic('refresh', 'w-3.5 h-3.5') + '</button></div></div>';
+  var tiles = '<div class="grid grid-cols-2 lg:grid-cols-4 gap-2">' +
+    [[L('Total borrowed', 'মোট ধার'), money(tb), 'text-slate-900 dark:text-white'], [L('Repaid', 'শোধ হয়েছে'), money(tp), 'text-emerald-600'], [L('Remaining', 'বাকি আছে'), money(tl), 'text-rose-600'], [L('Lenders', 'যাদের কাছে ধার'), String(Object.keys(who).length), 'text-sky-600']]
+      .map(function (t) { return '<div class="rounded-2xl p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"><div class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">' + t[0] + '</div><div class="text-lg font-black ' + t[2] + '">' + t[1] + '</div></div>'; }).join('') + '</div>';
+  var rows = R.length ? R.map(function (x, i) {
+    var st = lnStatus(x), paid = lnPaid(x), left = lnLeft(x);
+    return '<tr><td class="' + TD + ' text-center">' + (i + 1) + '</td><td class="' + TD + ' text-center whitespace-nowrap">' + esc(x.date) + '</td>' +
+      '<td class="' + TD + ' text-left font-bold">' + esc(x.lender) + (x.phone ? '<div class="text-[10px] font-normal text-slate-500">' + esc(x.phone) + '</div>' : '') + (x.note ? '<div class="text-[10px] font-normal text-slate-500">' + esc(x.note) + '</div>' : '') + '</td>' +
+      '<td class="' + TD + ' text-left whitespace-nowrap">' + esc(x.account ? accName(x.account) : '—') + '</td>' +
+      '<td class="' + TDN + '">' + fmt(x.amount) + '</td><td class="' + TDN + ' text-emerald-700">' + fmt(paid) + '</td><td class="' + TDN + ' font-black ' + (left > 0 ? 'text-rose-600' : '') + '">' + fmt(left) + '</td>' +
+      '<td class="' + TD + ' text-center whitespace-nowrap">' + esc(x.due || '—') + '</td>' +
+      '<td class="' + TD + ' text-center"><span class="text-[10px] px-1.5 py-0.5 rounded-full font-bold border whitespace-nowrap ' + st[2] + '">' + st[1] + '</span></td>' +
+      '<td class="' + TD + ' text-center no-print whitespace-nowrap"><button type="button" data-a="lnview" data-id="' + esc(x.id) + '" title="' + L('Repayments', 'শোধের হিসাব') + '" class="p-1 rounded-md text-emerald-700 hover:bg-emerald-50 cursor-pointer">' + ic('wallet', 'w-3.5 h-3.5') + '</button>' +
+      '<button type="button" data-a="lned" data-id="' + esc(x.id) + '" title="' + L('Edit', 'এডিট') + '" class="p-1 rounded-md text-sky-700 hover:bg-sky-50 cursor-pointer">' + ic('edit', 'w-3.5 h-3.5') + '</button>' +
+      '<button type="button" data-a="lnrm" data-id="' + esc(x.id) + '" title="' + L('Delete', 'ডিলিট') + '" class="p-1 rounded-md text-rose-600 hover:bg-rose-50 cursor-pointer">' + ic('trash', 'w-3.5 h-3.5') + '</button></td></tr>';
+  }).join('') : emptyRow(10, L('No loans yet. Tap "New loan" to add one.', 'এখনো কোনো ধার নেই। "নতুন ধার" চাপুন।'));
+  var foot = '<td colspan="4" class="' + TD + ' text-center uppercase tracking-wider">Total =</td><td class="' + TDN + '">' + fmt(tb) + '</td><td class="' + TDN + '">' + fmt(tp) + '</td><td class="' + TDN + '">' + fmt(tl) + '</td><td colspan="3" class="' + TD + '"></td>';
+  var card1 = tableCard(L('Loan list', 'ধারের তালিকা'), th('SL', 'w-10') + th(L('Date', 'তারিখ')) + th(L('From whom', 'কার কাছ থেকে'), 'text-left') + th(L('Received in', 'কোথায় এসেছে'), 'text-left') + th(L('Borrowed', 'ধার')) + th(L('Repaid', 'শোধ'), 'text-emerald-300') + th(L('Remaining', 'বাকি'), 'text-rose-300') + th(L('Repay by', 'শোধের তারিখ')) + th(L('Status', 'অবস্থা')) + th('', 'no-print w-24'),
+    rows, foot, '', { key: 'ln1', words: tl, ptitle: L('Loan / Borrowed amount', 'ধার / লোন') + ' — ' + gLabel() });
+  // কার কাছে কত (নাম অনুযায়ী)
+  var by = {};
+  R.forEach(function (x) { var k = x.lender; by[k] = by[k] || { c: 0, b: 0, p: 0, l: 0 }; by[k].c++; by[k].b += n(x.amount); by[k].p += lnPaid(x); by[k].l += lnLeft(x); });
+  var names = Object.keys(by).sort(function (a, b) { return by[b].l - by[a].l; });
+  var rows2 = names.length ? names.map(function (k, i) { var o = by[k]; return '<tr><td class="' + TD + ' text-center">' + (i + 1) + '</td><td class="' + TD + ' text-left font-bold">' + esc(k) + '</td><td class="' + TD + ' text-center">' + o.c + '</td><td class="' + TDN + '">' + fmt(o.b) + '</td><td class="' + TDN + ' text-emerald-700">' + fmt(o.p) + '</td><td class="' + TDN + ' font-black ' + (o.l > 0 ? 'text-rose-600' : '') + '">' + fmt(o.l) + '</td></tr>'; }).join('') : emptyRow(6, '—');
+  var card2 = tableCard(L('By lender', 'কার কাছে কত'), th('SL', 'w-10') + th(L('Lender', 'নাম'), 'text-left') + th(L('Loans', 'কয়বার')) + th(L('Borrowed', 'ধার')) + th(L('Repaid', 'শোধ'), 'text-emerald-300') + th(L('Remaining', 'বাকি'), 'text-rose-300'),
+    rows2, '<td colspan="3" class="' + TD + ' text-center uppercase tracking-wider">Total =</td><td class="' + TDN + '">' + fmt(tb) + '</td><td class="' + TDN + '">' + fmt(tp) + '</td><td class="' + TDN + '">' + fmt(tl) + '</td>', '', { key: 'ln2', ptitle: L('Loans by lender', 'কার কাছে কত ধার') + ' — ' + gLabel() });
+  return '<div class="space-y-3">' + bar + '<p class="no-print text-[11px] text-slate-500 -mt-1 px-1">ℹ️ ' + L('Loans are kept separately — they are not added to collections or to Cash & Bank.', 'ধারের হিসাব আলাদা থাকে — কালেকশন বা ক্যাশ ও ব্যাংকের হিসাবে যোগ হয় না।') + '</p>' + tiles + card1 + card2 + '</div>';
+}
+function lnAccSel(name, val) {
+  return '<select name="' + name + '" class="' + INP + '"><option value="">—</option>' + accList().map(function (a) { return '<option value="' + esc(a.id) + '"' + (a.id === val ? ' selected' : '') + '>' + esc(a.name) + '</option>'; }).join('') + '</select>';
+}
+function lnForm(x) {
+  x = x || { date: todayStr(), pays: [] };
+  modal(mHead(x.id ? L('Edit loan', 'ধার এডিট') : L('New loan (borrowed money)', 'নতুন ধার (ধার করা টাকা)')) +
+    '<form id="lnf2" class="space-y-3"><div class="grid grid-cols-2 gap-3">' +
+    fld(L('Date borrowed', 'ধারের তারিখ') + ' *', inp('date', x.date, 'date')) + fld(L('Amount', 'টাকার পরিমাণ') + ' *', numi('amount', x.amount)) + '</div>' +
+    fld(L('From whom (name)', 'কার কাছ থেকে (নাম)') + ' *', inp('lender', x.lender, 'text', L('e.g. Rahim Uddin / ABC Bank', 'যেমন রহিম উদ্দিন / ABC ব্যাংক'), 'list="lnNames" autocomplete="off"')) +
+    '<datalist id="lnNames">' + Object.keys((LN || []).reduce(function (o, y) { o[y.lender] = 1; return o; }, {})).map(function (k) { return '<option value="' + esc(k) + '">'; }).join('') + '</datalist>' +
+    '<div class="grid grid-cols-2 gap-3">' + fld(L('Phone', 'ফোন'), inp('phone', x.phone, 'tel')) + fld(L('Repay by (optional)', 'কবে শোধ করতে হবে (ঐচ্ছিক)'), inp('due', x.due, 'date')) + '</div>' +
+    fld(L('Money received in (optional)', 'টাকা কোথায় এসেছে (ঐচ্ছিক)'), lnAccSel('account', x.account)) +
+    fld(L('Note', 'নোট'), inp('note', x.note)) +
+    '<div class="flex justify-end gap-2 pt-1"><button type="button" data-a="mclose" class="' + BTN_S + '">' + L('Cancel', 'বাতিল') + '</button><button type="button" data-a="lnsave" data-id="' + esc(x.id || '') + '" class="' + BTN_P + '">' + ic('check', 'w-3.5 h-3.5') + '<span>' + L('Save', 'সেভ করুন') + '</span></button></div></form>');
+}
+function lnSaveObj(o, msg) {
+  toast(L('Saving…', 'সেভ হচ্ছে…'), 'info');
+  return srv('scsLoanSave', JSON.stringify(o), S.role).then(function (l) { LN = l || []; toast(msg || L('Saved', 'সেভ হয়েছে')); render(); return true; })
+    .catch(function (e) { toast(e.message, 'error'); return false; });
+}
+function lnFind(id) { return (LN || []).filter(function (x) { return x.id === id; })[0]; }
+function lnPayModal(id) {
+  var x = lnFind(id); if (!x) return closeModal();
+  var paid = lnPaid(x), left = lnLeft(x);
+  var list = (x.pays || []).map(function (p, i) { return '<tr><td class="' + TD + ' text-center">' + (i + 1) + '</td><td class="' + TD + ' text-center whitespace-nowrap">' + esc(p.date) + '</td><td class="' + TDN + '">' + fmt(p.amount) + '</td><td class="' + TD + '">' + esc(p.account ? accName(p.account) : '—') + (p.note ? '<div class="text-[10px] text-slate-500">' + esc(p.note) + '</div>' : '') + '</td><td class="' + TD + ' text-center"><button type="button" data-a="lnprm" data-id="' + esc(x.id) + '" data-v="' + esc(p.id) + '" title="' + L('Delete', 'ডিলিট') + '" class="p-1 rounded-md text-rose-600 hover:bg-rose-50 cursor-pointer">' + ic('trash', 'w-3.5 h-3.5') + '</button></td></tr>'; }).join('');
+  modal(mHead('💳 ' + esc(x.lender)) +
+    '<div class="grid grid-cols-3 gap-2 mb-3 text-center"><div class="rounded-xl bg-slate-50 dark:bg-slate-800 p-2"><div class="text-[10px] text-slate-500 font-bold">' + L('Borrowed', 'ধার') + '</div><b>' + money(x.amount) + '</b><div class="text-[10px] text-slate-500">' + esc(x.date) + '</div></div>' +
+    '<div class="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 p-2"><div class="text-[10px] text-slate-500 font-bold">' + L('Repaid', 'শোধ') + '</div><b class="text-emerald-700">' + money(paid) + '</b></div>' +
+    '<div class="rounded-xl bg-rose-50 dark:bg-rose-950/30 p-2"><div class="text-[10px] text-slate-500 font-bold">' + L('Remaining', 'বাকি') + '</div><b class="text-rose-600">' + money(left) + '</b></div></div>' +
+    '<div class="text-xs font-bold mb-1">' + L('Repayments', 'শোধের তালিকা') + '</div>' +
+    (list ? '<div class="overflow-x-auto mb-3"><table class="w-full border-collapse text-xs"><thead><tr class="bg-slate-800 text-white">' + th('SL') + th(L('Date', 'তারিখ')) + th(L('Amount', 'টাকা')) + th(L('Paid from', 'কোথা থেকে')) + th('') + '</tr></thead><tbody>' + list + '</tbody></table></div>' : '<p class="text-xs text-slate-500 mb-3">' + L('No repayment yet.', 'এখনো কিছু শোধ হয়নি।') + '</p>') +
+    (left > 0 ? '<form id="lnpf" class="rounded-2xl border border-slate-200 dark:border-slate-700 p-3 space-y-2"><div class="text-xs font-bold">➕ ' + L('Add a repayment', 'শোধ যোগ করুন') + '</div><div class="grid grid-cols-2 gap-2">' +
+      fld(L('Date', 'তারিখ'), inp('date', todayStr(), 'date')) + fld(L('Amount', 'টাকা') + ' (' + L('max ', 'সর্বোচ্চ ') + fmt(left) + ')', numi('amount', '')) + '</div>' +
+      '<div class="grid grid-cols-2 gap-2">' + fld(L('Paid from', 'কোথা থেকে দিলেন'), lnAccSel('account', '')) + fld(L('Note', 'নোট'), inp('note', '')) + '</div>' +
+      '<div class="flex justify-end gap-2"><button type="button" data-a="lnpfull" data-v="' + left + '" class="' + BTN_S + '">' + L('Pay the rest', 'বাকি সব') + '</button><button type="button" data-a="lnpadd" data-id="' + esc(x.id) + '" class="' + BTN_G + '">' + ic('check', 'w-3.5 h-3.5') + '<span>' + L('Save repayment', 'শোধ সেভ করুন') + '</span></button></div></form>'
+      : '<div class="rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold p-2 text-center">✅ ' + L('This loan is fully repaid.', 'এই ধার পুরো শোধ হয়েছে।') + '</div>'), true);
+}
+function lnCsv() {
+  var cell = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  var out = [['SL', 'Date', 'Lender', 'Phone', 'Received in', 'Borrowed', 'Repaid', 'Remaining', 'Repay by', 'Status', 'Note']];
+  lnRows().forEach(function (x, i) { out.push([i + 1, x.date, x.lender, x.phone, x.account ? accName(x.account) : '', x.amount, lnPaid(x), lnLeft(x), x.due, lnStatus(x)[1], x.note]); });
+  dl('Loans_' + todayStr() + '.csv', '﻿' + out.map(function (r) { return r.map(cell).join(','); }).join('\r\n'));
+}
+function lnClick(a, v, id, t) {
+  if (a === 'lnref') { LN = null; lnLoad(true); return render(); }
+  if (a === 'lnadd') return lnForm();
+  if (a === 'lncsv') return lnCsv();
+  if (a === 'lned') { var x0 = lnFind(id); if (x0) lnForm(JSON.parse(JSON.stringify(x0))); return; }
+  if (a === 'lnview') return lnPayModal(id);
+  if (a === 'lnsave') {
+    var f = $('#lnf2'), g = function (k) { var el = f.querySelector('[name=' + k + ']'); return el ? el.value : ''; };
+    var old = id ? lnFind(id) : null;
+    var o = { id: id || '', date: g('date'), amount: g('amount'), lender: g('lender'), phone: g('phone'), due: g('due'), account: g('account'), note: g('note'), pays: old ? old.pays : [] };
+    if (!o.date || !(n(o.amount) > 0) || !String(o.lender).trim()) return toast(L('Enter the date, amount and name.', 'তারিখ, টাকা আর নাম দিন।'), 'error');
+    if (old && n(o.amount) < lnPaid(old)) return toast(L('The amount cannot be less than what is already repaid.', 'যত শোধ হয়েছে তার চেয়ে কম টাকা দেওয়া যাবে না।'), 'error');
+    t.disabled = true;
+    return lnSaveObj(o, id ? L('Loan updated', 'ধার আপডেট হয়েছে') : L('Loan added', 'ধার যোগ হয়েছে')).then(function (ok) { if (ok) closeModal(); else t.disabled = false; });
+  }
+  if (a === 'lnpfull') { var am = $('#lnpf [name=amount]'); if (am) am.value = v; return; }
+  if (a === 'lnpadd') {
+    var x = lnFind(id); if (!x) return;
+    var pf = $('#lnpf'), pg = function (k) { var el = pf.querySelector('[name=' + k + ']'); return el ? el.value : ''; };
+    var p = { date: pg('date'), amount: pg('amount'), account: pg('account'), note: pg('note') };
+    if (!p.date || !(n(p.amount) > 0)) return toast(L('Enter the date and amount.', 'তারিখ আর টাকা দিন।'), 'error');
+    if (n(p.amount) > lnLeft(x) + 0.001) return toast(L('More than the remaining amount.', 'বাকির চেয়ে বেশি।'), 'error');
+    var o2 = JSON.parse(JSON.stringify(x)); o2.pays = (o2.pays || []).concat([p]);
+    t.disabled = true;
+    return lnSaveObj(o2, L('Repayment saved', 'শোধ সেভ হয়েছে')).then(function () { lnPayModal(id); });
+  }
+  if (a === 'lnprm') {
+    var x2 = lnFind(id); if (!x2) return;
+    var pp = (x2.pays || []).filter(function (q) { return q.id === v; })[0]; if (!pp) return;
+    return ask(L('Delete this repayment? ', 'এই শোধের এন্ট্রি ডিলিট করবেন? ') + '<b>' + esc(pp.date) + ' · ' + money(pp.amount) + '</b>', L('Delete', 'ডিলিট'), function () {
+      var o3 = JSON.parse(JSON.stringify(x2)); o3.pays = o3.pays.filter(function (q) { return q.id !== v; });
+      lnSaveObj(o3, L('Deleted', 'ডিলিট হয়েছে')).then(function () { lnPayModal(id); });
+    }, true);
+  }
+  if (a === 'lnrm') {
+    var x3 = lnFind(id); if (!x3) return;
+    return ask(L('Delete this loan with all its repayments? ', 'এই ধার আর তার সব শোধের হিসাব ডিলিট করবেন? ') + '<b>' + esc(x3.date) + ' · ' + esc(x3.lender) + ' · ' + money(x3.amount) + '</b>' +
+      '<br><span class="text-[11px] text-slate-500">' + L('If it was a mistake, it can be restored from ⚙ → Activity Log.', 'ভুল হলে ⚙ → অ্যাক্টিভিটি লগ থেকে ফেরানো যাবে।') + '</span>', L('Delete', 'ডিলিট'), function () {
+      closeModal(); toast(L('Deleting…', 'ডিলিট হচ্ছে…'), 'info');
+      srv('scsLoanDelete', id, S.role).then(function (l) { LN = l || []; toast(L('Deleted', 'ডিলিট হয়েছে')); render(); }).catch(function (e) { toast(e.message, 'error'); });
+    }, true);
+  }
+}
+document.addEventListener('change', function (e) {
+  if (!e.target || S.view !== 'loans') return;
+  if (e.target.id === 'lnf') { S.lnf = e.target.value; render(); }
+  if (e.target.id === 'lns') { S.lns = e.target.value; render(); }
+});
+document.addEventListener('input', function (e) {
+  if (!e.target || e.target.id !== 'lnq' || S.view !== 'loans') return;
+  S.lnq = e.target.value; var pos = e.target.selectionStart;
+  clearTimeout(lnClick._t); lnClick._t = setTimeout(function () { render(); var q = $('#lnq'); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (er) {} } }, 250);
+});
+
 function render() {
   BAL = {};
   document.documentElement.classList.toggle('dark', S.theme === 'dark');
@@ -1282,7 +1460,7 @@ function render() {
     restoreFocus(qf); markScrollers(); return;
   }
   S.focus = false;
-  var v = mod ? moduleView(S.view) : S.view === 'settings' ? settingsView() : S.view === 'admin' ? adminView() : S.view === 'report' ? reportView() : S.view === 'accts' ? acctsView() : dashView();
+  var v = mod ? moduleView(S.view) : S.view === 'settings' ? settingsView() : S.view === 'admin' ? adminView() : S.view === 'report' ? reportView() : S.view === 'accts' ? acctsView() : S.view === 'loans' ? loansView() : dashView();
   if (S.loading && !D.bills.length && !D.chems.length) { var sk = function (c) { return '<div class="pj-skel rounded-2xl ' + c + '"></div>'; }; v = '<div class="space-y-3"><div class="flex items-center gap-2 text-xs font-semibold text-slate-400">' + ic('sync', 'w-4 h-4 animate-spin') + L('Loading data…', 'ডাটা লোড হচ্ছে…') + '</div>' + sk('h-28') + '<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">' + sk('h-24') + sk('h-24') + sk('h-24') + sk('h-24') + '</div>' + sk('h-64') + '</div>'; }
   else if (S._lv !== S.view) v = '<div class="pj-fade">' + v + '</div>';
   S._lv = S.view;
@@ -1636,6 +1814,7 @@ function onClick(ev) {
   var t = ev.target.closest('[data-a]'); if (!t) return;
   var a = t.getAttribute('data-a'), v = t.getAttribute('data-v'), id = t.getAttribute('data-id'), c = t.getAttribute('data-c');
   if (a === 'mbox') return;
+  if (/^ln[a-z]+$/.test(a)) return lnClick(a, v, id, t);
   if (a === 'mbg') { if (ev.target === t && !$('#mf') && !$('#gatepin')) closeModal(); return; }
   if (a === 'k') return pinKey(v);
   if (a === 'kc') { S.pin = ''; return render(); }
@@ -1851,5 +2030,5 @@ init();
 })();
     </script>
   <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202611300006"></script></body>
+<script src="adapter.js?v=202611300454"></script></body>
 </html>

@@ -173,6 +173,8 @@
   SCS.canInstallNow = function () { return !!INST.ev; };
   SCS.installApp = function () {
     var T2 = function (en, bn) { return SCS.lang === 'bn' ? bn : en; };
+    // হোমের ভেতরে (গান চলার সময়) খোলা অ্যাপ: ইনস্টলের পর্দা আসল পাতা থেকে খোলে
+    try { if (window.top !== window && window.top.SCS && window.top.SCS.installApp) return window.top.SCS.installApp(); } catch (e) {}
     if (SCS.installed()) { SCS.dialog('alert', T2('SCS Management is already installed on this device. Open it from the home screen / app list.', 'SCS Management এই ডিভাইসে আগেই ইনস্টল করা আছে। হোম স্ক্রিন / অ্যাপের তালিকা থেকে খুলুন।')); return Promise.resolve(false); }
     if (INST.ev) {
       var ev = INST.ev; INST.ev = null;
@@ -269,6 +271,96 @@
     var u = new URL(a.href, location.href), home = new URL(SCS.url('/'), location.href);
     if (u.origin === home.origin && (u.pathname === home.pathname || u.pathname === home.pathname + 'index.html')) { e.preventDefault(); sh.close(); }
   }, true);
+
+  /* ---------------- 🎵 জাতীয় সংগীত — হোম পেজ ও সব অ্যাপে একই গান ----------------
+   *  - হোম থেকে বাজালে অ্যাপ খুললেও থামে না (অ্যাপ হোমের ভেতরে খোলে)
+   *  - অন্য পাতায় নিচে বামে ছোট 🎵 বাটন: চাপলে থামে (যেখানে ছিল মনে থাকে), আবার চাপলে সেখান থেকেই চলে
+   *  - পাতা রিফ্রেশ করলেও যেখানে ছিল সেখান থেকে; ‹ চাপলে বাটনটা ভাঁজ হয়ে আরও ছোট হয় */
+  SCS.music = (function () {
+    var KEY = 'scs_music', FOLD = 'scs_music_fold', a = null, subs = [], mini = null;
+    function ss(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) { return null; } }
+    function get() { try { return JSON.parse(ss(KEY) || 'null'); } catch (e) { return null; } }
+    function src() { return SCS.url('/assets/Aamr%20sonar%20bangla%20ami%20tomay%20valobasi%20bangladesh%20er%20jatiyo%20sangit.mp3'); }
+    function playing() { return !!a && !a.paused && !a.ended; }
+    function live() { if (a) return playing() || (!a.ended && (a.currentTime || 0) > 0.5); var s = get(); return !!(s && s.live); }
+    function save() {
+      if (!a) return;
+      ss(KEY, JSON.stringify({ on: playing(), t: a.currentTime || 0, at: Date.now(), live: playing() || (!a.ended && (a.currentTime || 0) > 0.5) }));
+    }
+    function fire() { paintMini(); subs.forEach(function (f) { try { f(); } catch (e) {} }); }
+    function audio() {
+      if (a) return a;
+      a = new Audio(); a.preload = 'none'; a.src = src();
+      ['play', 'pause', 'ended'].forEach(function (ev) { a.addEventListener(ev, function () { if (ev === 'ended') { try { a.currentTime = 0; } catch (e) {} } save(); fire(); }); });
+      window.addEventListener('pagehide', save);
+      setInterval(function () { if (playing()) save(); }, 2000);
+      return a;
+    }
+    function play() {
+      var au = audio(), s = get();
+      var go = function () { return au.play(); };
+      if (!(au.currentTime > 0) && s && s.live) {
+        var pos = s.on ? s.t + (Date.now() - s.at) / 1000 : s.t;
+        var seek = function () { try { au.currentTime = Math.max(0, pos); } catch (e) {} };
+        au.preload = 'auto';
+        if (au.readyState >= 1) seek(); else au.addEventListener('loadedmetadata', seek, { once: true });
+      }
+      return go();
+    }
+    function pause() { if (a) a.pause(); save(); fire(); }
+    function toggle() { if (playing()) pause(); else play().catch(function (e) { SCS.toast ? SCS.toast(SCS.err(e)) : 0; }); }
+    // পাতা খুললে: আগে বাজছিল -> সেখান থেকে চালু (ব্রাউজার না দিলে প্রথম ছোঁয়ায়)
+    function resume() {
+      var s = get(); if (!s || !s.live) return;
+      if (s.on && Date.now() - s.at < 10 * 60000) {
+        play().catch(function () {
+          var once = function () { document.removeEventListener('pointerdown', once, true); if (!playing()) play().catch(function () {}); };
+          document.addEventListener('pointerdown', once, true);
+        });
+      }
+      fire();
+    }
+    function paintMini() {
+      if (!mini) return;
+      var show = mini._want() && live();
+      mini.classList.toggle('hidden', !show);
+      var p = playing(), fold = ss(FOLD) === '1';
+      mini.classList.toggle('fold', fold);
+      mini.querySelector('[data-mm]').innerHTML = fold ? '🎵' : '🎵 ' + (p ? '⏸' : '▶');
+      mini.querySelector('[data-mm]').title = p ? T('Pause the national anthem', 'জাতীয় সংগীত থামান') : T('Play the national anthem (continues from where it stopped)', 'জাতীয় সংগীত চালান (যেখানে থেমেছিল সেখান থেকে)');
+      mini.querySelector('[data-mf]').textContent = fold ? '›' : '‹';
+      mini.classList.toggle('on', p);
+    }
+    /** নিচে বামে ছোট বাটন; want() = কখন দেখাবে */
+    function addMini(want) {
+      if (mini) { mini._want = want || mini._want; paintMini(); return mini; }
+      var css = document.createElement('style');
+      css.textContent = '#scsMini{position:fixed;left:8px;bottom:10px;z-index:2147483001;display:flex;align-items:center;border-radius:99px;background:#e91e63;color:#fff;box-shadow:0 5px 14px rgba(233,30,99,.4);opacity:.92;font:800 10.5px/1.2 system-ui,sans-serif;overflow:hidden}' +
+        '#scsMini.hidden{display:none}#scsMini.on{animation:scsPulse 2s ease-in-out infinite}#scsMini button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:4px 7px}' +
+        '#scsMini [data-mf]{padding:4px 6px 4px 2px;opacity:.75;font-size:12px}#scsMini.fold [data-mm]{padding:4px 2px 4px 7px}' +
+        '@keyframes scsPulse{50%{box-shadow:0 5px 18px rgba(233,30,99,.75)}}';
+      document.head.appendChild(css);
+      mini = document.createElement('div'); mini.id = 'scsMini'; mini.className = 'hidden';
+      mini.innerHTML = '<button type="button" data-mm></button><button type="button" data-mf title="' + T('Fold / unfold', 'ছোট / বড় করুন') + '"></button>';
+      mini._want = want || function () { return true; };
+      mini.querySelector('[data-mm]').onclick = toggle;
+      mini.querySelector('[data-mf]').onclick = function () { ss(FOLD, ss(FOLD) === '1' ? null : '1'); paintMini(); };
+      (document.body || document.documentElement).appendChild(mini);
+      paintMini();
+      return mini;
+    }
+    return { playing: playing, live: live, play: play, pause: pause, toggle: toggle, resume: resume, addMini: addMini, paint: fire, onChange: function (f) { subs.push(f); } };
+  })();
+  // অ্যাপ বা অন্য পাতা সরাসরি খোলা (হোমের ভেতরে নয়), আর আগে গান বাজছিল/থামানো ছিল -> নিচে বামে ছোট 🎵 বাটন
+  (function () {
+    var start = function () {
+      if (SCS.shell() || window.SCS_HOME_MUSIC) return;   // হোমের ভেতরের অ্যাপে হোমের বাটনই কাজ করে; হোম পেজ নিজে সামলায়
+      try { if (window.top !== window) return; } catch (e) { return; }
+      if (!SCS.music.live()) return;
+      SCS.music.addMini(); SCS.music.resume();
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else setTimeout(start, 0);
+  })();
   /** শর্ত মিলে যাওয়া হেডারের বাটন সবসময় লুকানো (অ্যাপের CSS টপকেও) */
   SCS.hideMatch = function (test) {
     function run() { [].forEach.call(document.querySelectorAll('header button, header a'), function (b) { if (test(b) && b.style.getPropertyValue('display') !== 'none') b.style.setProperty('display', 'none', 'important'); }); }
@@ -453,6 +545,10 @@
       '.scs-acc{border-radius:50%!important;padding:0!important;overflow:hidden;background:linear-gradient(135deg,#f472b6,#e91e63)!important;border:2px solid rgba(255,255,255,.85)!important;color:#fff!important;font-weight:800;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.18)}' +
       '.scs-acc img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}.scs-acc span{line-height:1}' +
       '.scs-acc.dark{border-color:#e5e7eb!important}' +
+      // সব অ্যাপে (মোবাইলেও) অ্যাকাউন্ট বাটন পুরো গোল — চারপাশে চৌকো বাক্স নয়
+      'html body .scs-ui.scs-acc[data-scs-acc]:not(#_){border-radius:50%!important;padding:0!important;outline:0!important;box-shadow:0 1px 4px rgba(0,0,0,.16)!important;aspect-ratio:1/1;flex-shrink:0!important}' +
+      'html body .scs-ui.scs-acc[data-scs-acc]:not(#_) img{border-radius:50%!important;width:100%!important;height:100%!important;max-width:none!important}' +
+      '@media (max-width:640px){html body .scs-ui.scs-acc[data-scs-acc]:not(#_){width:29px!important;height:29px!important;min-width:29px!important;border-width:1.5px!important}}' +
       '.scs-gear .dot{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:#ef4444;color:#fff;font-size:10.5px;font-weight:800;line-height:18px;text-align:center;border:2px solid #fff;display:none}' +
       '.scs-gear .dot.on{display:block}' +
       '.scs-menu{position:fixed;z-index:2147483600;width:300px;max-width:calc(100vw - 16px);background:#fff;color:#111827;border:1px solid #e5e7eb;border-radius:18px;box-shadow:0 24px 60px rgba(15,23,42,.22);padding:8px;display:none;animation:scsPop .14s ease-out}' +
@@ -526,7 +622,7 @@
         '#root header .scs-hslot>:not([data-scs-home]):not([data-scs-gear]):not([data-scs-acc]),body header .scs-hslot>:not([data-scs-home]):not([data-scs-gear]):not([data-scs-acc]){display:none!important}' +
         '#root header .scs-hslot>[data-scs-acc],#root header .scs-hslot>[data-scs-home],#root header .scs-hslot>[data-scs-gear]{height:29px!important;width:29px!important;min-width:29px!important;padding:0!important}' +
         '.scs-hflat>.scs-hrow>:not(:first-child):not([data-scs-home]):not([data-scs-gear]):not([data-scs-acc]),.scs-hflat.scs-hrow>:not(:first-child):not([data-scs-home]):not([data-scs-gear]):not([data-scs-acc]){display:none!important}' +
-        '.scs-hflat.scs-hrow{gap:6px!important;align-items:center!important}.scs-hflat.scs-hrow>[data-scs-acc]{margin-left:auto!important}' +
+        '.scs-hflat.scs-hrow{gap:6px!important;align-items:center!important}.scs-hflat.scs-hrow>[data-scs-home]{margin-left:auto!important}' +
         '.scs-hflat.scs-hrow>[data-scs-acc],.scs-hflat.scs-hrow>[data-scs-home],.scs-hflat.scs-hrow>[data-scs-gear]{width:32px!important;height:32px!important;min-height:32px!important;flex:0 0 32px!important;padding:0!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;border-radius:10px!important}' +
         '.scs-hflat.scs-hrow>[data-scs-home] svg,.scs-hflat.scs-hrow>[data-scs-gear] svg{width:17px!important;height:17px!important}' +
         '.scs-hflat.scs-hrow>:first-child{flex:1 1 auto!important;min-width:0!important;overflow:hidden}' +
@@ -801,8 +897,12 @@
       var roleTxt = opts.appKey ? (opts.appName || opts.appKey) + ' · ' + (opts.role === 'admin' ? 'Admin' : 'User') : (me.isSuper ? 'Super Admin' : T('Member', 'সদস্য'));
       var h = '<div class="u">' + ph + '<div style="min-width:0"><b>' + SCS.esc(me.name) + '</b><small>' + SCS.esc(me.email) + (me.profile.employee_id ? ' · ' + SCS.esc(me.profile.employee_id) : '') + '</small><span class="r">' + SCS.esc(roleTxt) + '</span></div></div>';
       h += '<button type="button" class="it" data-m="notif"><span class="ic">🔔</span>' + T('Notifications', 'নোটিফিকেশন') + (N.unread ? '<span class="cnt">' + N.unread + '</span>' : '') + '</button>';
+      // 📲 অ্যাপ ইনস্টল সবসময় দেখায় (ইনস্টল করা থাকলে চাপলে সেটা জানায়)
+      h += '<button type="button" class="it" data-m="install"><span class="ic">📲</span>' + (SCS.installed() ? T('App installed on this device', 'এই ডিভাইসে অ্যাপ ইনস্টল করা আছে') : T('Install the app on this device', 'এই ডিভাইসে অ্যাপ ইনস্টল করুন')) + '</button>';
       if (me.active) h += '<button type="button" class="it" data-m="activity"><span class="ic">🕘</span>' + T('Activity Log', 'অ্যাক্টিভিটি লগ') + '</button>';
       if (opts.appKey && opts.role === 'admin' && opts.onAdmin) h += '<button type="button" class="it" data-m="admin"><span class="ic">🔐</span>' + T('Admin panel', 'অ্যাডমিন প্যানেল') + '</button>';
+      // 🧹 ফুল রিসেট (এই অ্যাপের সব ডাটা; চাইলে সেটিংসও) — শুধু অ্যাপের Admin
+      if (opts.appKey && opts.role === 'admin') h += '<button type="button" class="it" data-m="reset"><span class="ic">🧹</span>' + T('Backup · Full reset (this app)', 'ব্যাকআপ · ফুল রিসেট (এই অ্যাপ)') + '</button>';
       // ব্যাকআপ · রিস্টোর · রিসেট এখানে নেই: প্রতিটা অ্যাপের নিজের Admin এর ভেতরে, আর সব অ্যাপ একসাথে Admin Console > Backup এ
       // অ্যাপের নিজের সেটিং/লগ বাটন (উপরে আলাদা আইকন না রেখে এই মেনুতেই)
       (SCS.gearExtras || []).forEach(function (x, i) {
@@ -816,7 +916,6 @@
         menu._more.forEach(function (m, i) { h += '<button type="button" class="it" data-m="mo' + i + '"><span class="ic">' + m.icon + '</span>' + SCS.esc(m.label) + '</button>'; });
       }
       h += '<button type="button" class="it" data-m="push"><span class="ic">🔔</span>' + T('Push notifications', 'পুশ নোটিফিকেশন') + '<span class="sw" data-pushsw>…</span></button>';
-      if (!SCS.installed()) h += '<button type="button" class="it" data-m="install"><span class="ic">📲</span>' + T('Install the app on this device', 'এই ডিভাইসে অ্যাপ ইনস্টল করুন') + '</button>';
       h += '<div class="sep"></div>';
       h += '<a class="it" href="' + SCS.url('/profile.html') + '"><span class="ic">👤</span>' + T('My profile', 'আমার প্রোফাইল') + '</a>';
       if (opts.appKey) h += '<a class="it" href="' + SCS.url('/') + '"><span class="ic">🏠</span>SCS Management</a>';
@@ -859,6 +958,7 @@
         if (k === 'activity') SCS.openActivity(o.appKey || '');
         if (k === 'admin' && o.onAdmin) o.onAdmin();
         if (k === 'backup') SCS.openBackup(o.appKey || '');
+        if (k === 'reset') SCS.openBackup(o.appKey || '', 'reset');
         if (k === 'out') SCS.signOut();
         if (k === 'install') SCS.installApp();
         if (k === 'push') {
@@ -983,6 +1083,36 @@
 
   /* ---------------- app header integration ---------------- */
   function visible(el) { return !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length)); }
+  /* লোগো শুধু Admin Console থেকে: অ্যাপের ভেতরের সব লোগো = Admin Console এর লোগো, আর অ্যাপের নিজের "লোগো সেটআপ" লুকানো */
+  var LOGO_SETUP = '#logourl,#logofile,#logobg,#logobgc,#logodata,#logoinfo,#logoprev,#logoFile,#logoPrev,#adLogo,[onclick^="saveLogo"],[onclick^="pickLogo"],[data-a="lclr"],[data-a="lprev"],[data-act="logodel"]';
+  function isLogoBit(el) { return el.matches(LOGO_SETUP) || /logo/i.test((el.id || '') + ' ' + (el.name || '')); }
+  function brandApp() {
+    if (!document.body) return;
+    // ১) সব লোগো ছবি -> Admin Console এর লোগো
+    [].forEach.call(document.querySelectorAll('img:not([data-scs-logo])'), function (img) {
+      if (img.closest('.scs-ui')) return;
+      var k = (img.getAttribute('alt') || '') + ' ' + (img.className && img.className.baseVal == null ? img.className : '') + ' ' + (img.id || '');
+      if (img.hasAttribute('data-logo') || /logo|লোগো/i.test(k)) { img.setAttribute('data-scs-logo', '1'); img.style.objectFit = 'contain'; }
+    });
+    [].forEach.call(document.querySelectorAll('img[data-scs-logo]'), function (img) { if (SCS.logo && img.getAttribute('src') !== SCS.logo && !img.closest('.scs-ui')) img.setAttribute('src', SCS.logo); });
+    // ২) অ্যাপের নিজের লোগো সেটআপ লুকানো (যতটুকু শুধু লোগোর, ততটুকুই)
+    [].forEach.call(document.querySelectorAll(LOGO_SETUP), function (el) {
+      if (el.closest('[data-scs-nologo]')) return;
+      var cur = el;
+      while (cur.parentElement && cur.parentElement !== document.body && !/^(MAIN|FORM|SECTION)$/.test(cur.parentElement.tagName) && cur.parentElement.id !== 'root') {
+        var p = cur.parentElement;
+        var other = [].some.call(p.querySelectorAll('input,textarea,select,button'), function (i) { return !isLogoBit(i) && !i.closest(LOGO_SETUP) && i.type !== 'hidden'; });
+        if (other) break;
+        cur = p;
+      }
+      if (cur.style.getPropertyValue('display') !== 'none') cur.style.setProperty('display', 'none', 'important');
+      cur.setAttribute('data-scs-nologo', '1');
+      // ঠিক আগের শিরোনামটা শুধু লোগোর হলে সেটাও
+      var prev = cur.previousElementSibling;
+      if (prev && !prev.querySelector('input,textarea,select,button') && /logo|লোগো/i.test(prev.textContent) && prev.textContent.length < 80) prev.style.setProperty('display', 'none', 'important');
+    });
+  }
+  SCS.brandApp = brandApp;
   /** অ্যাপের টপ বারে সেটিংস আইকন + লোগো বসানো (React রি-রেন্ডার হলেও আবার বসে) */
   function mountInHeader(appKey, role, opts) {
     opts = opts || {};
@@ -1018,7 +1148,7 @@
         if (++tries > 40 && !fab) {   // হেডার না পেলে ভাসমান বাটন
           fab = document.createElement('div'); fab.className = 'scs-ui scs-fab';
           gear = SCS.makeGear({ appKey: appKey, appName: appInfo.name, role: role, onAdmin: opts.onAdmin });
-          fab.appendChild(SCS.makeAccount(false)); fab.appendChild(SCS.makeHome(false)); fab.appendChild(gear); document.body.appendChild(fab);
+          fab.appendChild(SCS.makeHome(false)); fab.appendChild(gear); fab.appendChild(SCS.makeAccount(false)); document.body.appendChild(fab);
         }
         return;
       }
@@ -1034,20 +1164,21 @@
         var row = slot.parentElement, kids = [].slice.call(row.children), at = -1;
         kids.forEach(function (c, i) { if (!c.querySelector('button,a,input') && !/^(BUTTON|A)$/.test(c.tagName) && parseFloat(getComputedStyle(c).flexGrow) > 0) at = i; });
         var before = at >= 0 ? kids[at + 1] : kids.filter(function (c, i) { return i > 0 && /^(BUTTON|A)$/.test(c.tagName); })[0] || slot;
-        row.insertBefore(gear, before); row.insertBefore(home, gear); row.insertBefore(SCS.makeAccount(!!opts.darkGear), home);
+        row.insertBefore(gear, before); row.insertBefore(home, gear); row.appendChild(SCS.makeAccount(!!opts.darkGear));   // অ্যাকাউন্ট সবসময় একদম ডানে
         h.classList.add('scs-hdr', 'scs-hflat'); row.classList.add('scs-hrow');
       } else {
         slot.insertBefore(gear, slot.firstChild);
         slot.insertBefore(home, gear);
-        slot.insertBefore(SCS.makeAccount(!!opts.darkGear), home);
+        slot.appendChild(SCS.makeAccount(!!opts.darkGear));   // অ্যাকাউন্ট সবসময় একদম ডানে
         // সব অ্যাপের টপ বার একই রকম সরু, মোবাইলে এক লাইনে (CSS: .scs-hdr / .scs-hrow / .scs-hslot)
         h.classList.add('scs-hdr'); slot.classList.add('scs-hslot');
         if (slot.parentElement && slot.parentElement !== h.parentElement) slot.parentElement.classList.add('scs-hrow');
       }
       document.documentElement.classList.add('scs-has-hdr');
     }
-    var mo = new MutationObserver(function () { clearTimeout(mo._t); mo._t = setTimeout(ensure, 60); });
+    var mo = new MutationObserver(function () { clearTimeout(mo._t); mo._t = setTimeout(function () { ensure(); brandApp(); }, 60); });
     mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'src'] });
+    brandApp();
     var iv = setInterval(function () { ensure(); if (tries > 60) clearInterval(iv); }, 250);
     ensure();
   }
@@ -1299,6 +1430,7 @@
   SCS.bootApp = function (appKey, scripts, opts) {
     SCS.app = appKey;
     opts = opts || {};
+    SCS._delGuard = opts.delGuard !== false;   // ডিলিটের আগে নিশ্চিতকরণ (সব অ্যাপে)
     if (!configured) {
       notice(T('Supabase setup pending', 'Supabase সেটআপ বাকি'), T('Add your Supabase URL and anon key in <code>assets/config.js</code>.', '<code>assets/config.js</code> ফাইলে আপনার Supabase URL ও anon key বসান।'), ' ');
       readyReject(new Error('Not configured'));
@@ -1345,7 +1477,6 @@
     var onHome = /\/(index\.html)?$/.test(location.pathname);
     // পুরনো "🏠 Home" লেখা বাটন বাদ — এখন উপরে হোমের আইকন
     [].forEach.call(slot.querySelectorAll('a.chip'), function (c) { if (/^(\.\/|\/|index\.html)?$/.test(c.getAttribute('href') || '') || /🏠/.test(c.textContent)) c.remove(); });
-    if (!slot.querySelector('[data-scs-acc]')) slot.appendChild(SCS.makeAccount(false));
     if (!onHome && !slot.querySelector('[data-scs-home]')) slot.appendChild(SCS.makeHome(false));
     // সাইটের ঠিকানা ডাটাবেসে (সার্ভার থেকে পুশ নোটিফিকেশন / রিমাইন্ডারের জন্য)
     var siteNow = SCS.siteUrl().replace(/\/$/, '');
@@ -1359,6 +1490,7 @@
     }
     var g = SCS.makeGear({ onLang: function () { location.reload(); } });
     slot.appendChild(g);
+    if (!slot.querySelector('[data-scs-acc]')) slot.appendChild(SCS.makeAccount(false));   // অ্যাকাউন্ট সবসময় একদম ডানে
     SCS.startNotifications();
   };
 
@@ -1413,8 +1545,54 @@
     };
     SCS.dialogCss = dlgCss;   // নিজের পপআপ বানাতে (.scs-dlg .bx .bt …)
     window.alert = function (msg) { SCS.dialog('alert', msg); };
+    /* 🗑 ডিলিটের আগে সবসময় নিশ্চিতকরণ (সব অ্যাপে — আগে পিন এই কাজ করত)
+     *  ডিলিট বাটন চাপলে আগে প্রশ্ন; "হ্যাঁ" দিলে তবেই বাটন কাজ করে। অ্যাপ নিজেও প্রশ্ন করলে সেটা আর দ্বিতীয়বার চাইতে হয় না */
+    var DEL = { ok: null, until: 0, auto: 0 };
+    var DEL_TXT = /(^|[^a-z])(delete|remove|trash)([^a-z]|$)|ডিলিট|মুছুন|মুছে ফেল|মুছবেন|🗑/i;
+    var DEL_ACT = /^(del|delete|rm|remove|trash)([-_:A-Z]|$)|(del|rm|remove|delete|trash)$/i;
+    var DLG_SEL = '.scs-ui,.scs-dlg,.scs-cfm,[role=dialog],[role=alertdialog],dialog,#modal,.modal,[class*="modal"],[class*="Modal"],[data-a=mbox],[aria-modal]';
+    function delBtn(t) {
+      if (!SCS._delGuard || !t || !t.closest) return null;
+      var b = t.closest('button,a[href],[role=button],[data-a],[data-act],[onclick]'); if (!b || b.disabled) return null;
+      if (b.closest(DLG_SEL)) return null;                  // প্রশ্নের পপআপের ভেতরের বাটন নিজেই নিশ্চিতকরণ
+      var ttl = ((b.getAttribute('title') || '') + ' ' + (b.getAttribute('aria-label') || '')).trim();
+      var txt = (b.textContent || '').replace(/\s+/g, ' ').trim();
+      var lbl = txt.length <= 40 ? ttl + ' ' + txt : ttl;
+      var act = (b.getAttribute('data-a') || b.getAttribute('data-act') || '').trim();
+      var onc = String(b.getAttribute('onclick') || '');
+      if (/select all|সব বাছাই|filter|ফিল্টার/i.test(lbl)) return null;
+      if (DEL_TXT.test(lbl) || (act && DEL_ACT.test(act)) || /\b(delete|remove|del)\w*\s*\(/i.test(onc) ||
+          b.querySelector('svg[class*="trash"],.lucide-trash,.lucide-trash-2,[data-lucide*="trash"],i[class*="trash"]')) return b;
+      return null;
+    }
+    document.addEventListener('click', function (e) {
+      var b = delBtn(e.target); if (!b) return;
+      if (DEL.ok === b && Date.now() < DEL.until) { DEL.ok = null; DEL.auto = Date.now() + 3000; autoAccept(); return; }
+      e.preventDefault(); e.stopImmediatePropagation();
+      SCS.confirmBox(T('Delete this?', 'ডিলিট করবেন?'),
+        T('Are you sure? If it was a mistake, it can be restored from ⚙ → Activity Log.', 'আপনি কি নিশ্চিত? ভুল হলে ⚙ → অ্যাক্টিভিটি লগ থেকে ফেরানো যাবে।'),
+        T('Yes, delete', 'হ্যাঁ, ডিলিট করুন'), true).then(function (ok) {
+          if (!ok || !document.contains(b)) return;
+          DEL.ok = b; DEL.until = Date.now() + 3000; b.click();
+        });
+    }, true);
+    // নিশ্চিত করার পর অ্যাপ নিজের প্রশ্নের পপআপ দেখালে সেটায় নিজে থেকেই "হ্যাঁ/ডিলিট" চাপা (একবারই জিজ্ঞেস)
+    function autoAccept() {
+      var seen = [].slice.call(document.querySelectorAll('button'));
+      var iv = setInterval(function () {
+        if (Date.now() > DEL.auto) { clearInterval(iv); return; }
+        var cand = [].filter.call(document.querySelectorAll('button'), function (x) {
+          if (seen.indexOf(x) >= 0 || !x.offsetParent || x.disabled || x.closest('.scs-ui,.scs-cfm')) return false;
+          var box = x.closest(DLG_SEL) || x.closest('[class*="fixed"]'); if (!box) return false;
+          var bt = (x.textContent || '').replace(/\s+/g, ' ').trim();
+          return bt.length < 30 && /^\W*(yes|হ্যাঁ|delete|ডিলিট|মুছুন|মুছে ফেলুন|remove|confirm|নিশ্চিত)/i.test(bt) && /\?|？|করবেন|নিশ্চিত|sure|confirm/i.test(box.textContent || '');
+        });
+        if (cand.length) { clearInterval(iv); DEL.auto = 0; cand[cand.length - 1].click(); }
+      }, 90);
+    }
     function ask(kind, msg, def) {
       var m = String(msg == null ? '' : msg);
+      if (kind === 'confirm' && DEL.auto > Date.now()) { DEL.auto = 0; return true; }   // ডিলিট আগেই নিশ্চিত করা হয়েছে
       if (OK && OK.msg === m && OK.kind === kind && Date.now() < OK.until) { var v = OK.value; OK = null; return v; }
       var ev = LAST && Date.now() - LAST.at < 30000 ? LAST : null;
       SCS.dialog(kind, m, def).then(function (v) {
@@ -1663,9 +1841,9 @@
   /* অ্যাপগুলোর নিজের ব্যাকআপ · রিস্টোর · রিসেট যেমন ছিল তেমনই থাকে (Apps Script এর JSON ফাইল সেখানেই রিস্টোর হয়) */
 
   /* ---------------- ব্যাকআপ · রিস্টোর · রিসেট (সব অ্যাপে একই) — assets/scs-backup.js ---------------- */
-  SCS.BACKUP_V = '18';
-  SCS.openBackup = function (appKey) {
-    var go = function () { return window.SCSBackup.open(appKey || ''); };
+  SCS.BACKUP_V = '20';
+  SCS.openBackup = function (appKey, tab) {
+    var go = function () { return window.SCSBackup.open(appKey || '', tab); };
     if (window.SCSBackup) return Promise.resolve(go());
     return SCS.loadScript(SCS.url('/assets/scs-backup.js?v=' + SCS.BACKUP_V)).then(go)
       .catch(function (e) { alert(T('Could not open Backup: ', 'ব্যাকআপ খোলা গেল না: ') + SCS.err(e)); });

@@ -12,6 +12,15 @@
 <style>
   body.embed .top, body.embed .bg-art { display: none; }
   body.embed .wrap { padding: 14px 12px 40px; }
+  /* একসাথে হওয়া কাজের ড্রপডাউন */
+  details.evg { border-bottom: 1px solid var(--line); }
+  details.evg > summary { list-style: none; cursor: pointer; border-bottom: 0 !important; }
+  details.evg > summary::-webkit-details-marker { display: none; }
+  details.evg > summary .chev { flex: none; font-size: 14px; color: var(--muted); transition: transform .15s; margin-left: 4px; }
+  details.evg[open] > summary .chev { transform: rotate(180deg); }
+  details.evg[open] > summary .tg { display: none; }
+  details.evg > summary .tg { color: var(--brand); font-weight: 700; }
+  details.evg .evg-in { margin: 0 0 8px 14px; border-left: 3px solid color-mix(in srgb, var(--brand) 35%, var(--line)); background: color-mix(in srgb, var(--soft) 50%, transparent); }
 </style>
 </head>
 <body>
@@ -128,7 +137,28 @@
     $('moreBox').classList.toggle('hidden', st.done);
     $('info').textContent = st.items.length ? (st.items.length + (st.done ? '' : '+') + T(' changes · red = before, green = after', ' টি পরিবর্তন · লাল = আগে ছিল, সবুজ = পরে হয়েছে')) : '';
     if (!st.items.length) { $('list').innerHTML = '<div class="empty">' + T('No activity found.', 'কোনো অ্যাক্টিভিটি পাওয়া যায়নি।') + '</div>'; return; }
-    $('list').innerHTML = st.items.map(function (h) {
+    // একসাথে (কয়েক সেকেন্ডের মধ্যে) একই মানুষের একই কাজ — একটা ড্রপডাউনে; চাপলে খোলে, আবার চাপলে বন্ধ
+    var groups = [];
+    st.items.forEach(function (h) {
+      var g = groups[groups.length - 1], tm = new Date(h.at).getTime();
+      if (g && g.actor === (h.actor_id || '') && g.app === h.app_key && g.action === h.action && g.table === (h.table_name || '') && Math.abs(g.last - tm) <= 20000) { g.items.push(h); g.last = tm; }
+      else groups.push({ actor: h.actor_id || '', app: h.app_key, action: h.action, table: h.table_name || '', last: tm, items: [h] });
+    });
+    $('list').innerHTML = groups.map(function (g) {
+      if (g.items.length < 2) return one(g.items[0]);
+      var h = g.items[0], who = h.actor_name || T('System', 'সিস্টেম'), what = ActivityDiff.nice(h.entity || String(h.table_name || '').replace(/^sheet:/, ''));
+      var n = g.items.length, verb = { Add: T('added', 'নতুন যোগ করেছেন'), Edit: T('edited', 'বদলেছেন'), Delete: T('deleted', 'মুছে ফেলেছেন'), Restore: T('restored', 'ফিরিয়ে এনেছেন') }[h.action] || h.action;
+      var say = SCS.lang === 'bn' ? '<b>' + esc(who) + '</b> একসাথে <b>' + n + 'টি</b> ' + esc(what) + ' <b class="v">' + esc(verb) + '</b>'
+                                  : '<b>' + esc(who) + '</b> <b class="v">' + esc(verb) + '</b> <b>' + n + '</b> ' + esc(what) + ' ' + T('items at once', 'টি');
+      var undoable = g.items.filter(function (x) { return !x.undone_at && canUndo(x); });
+      var all = undoable.length ? '<button type="button" class="btn g s" style="flex:none;white-space:nowrap" data-undoall="' + undoable.map(function (x) { return x.id; }).join(',') + '">' + (h.action === 'Delete' ? '♻️ ' + T('Restore all', 'সব ফেরত আনুন') : '↩ ' + T('Undo all', 'সব আগের মতো')) + ' (' + undoable.length + ')</button>' : '';
+      return '<details class="evg"><summary class="ev"><div class="hd"><span class="act ' + esc(h.action) + '">' + esc(ACT_TXT[h.action] || h.action) + ' ×' + n + '</span>' +
+        '<div class="grow"><div class="say">' + say + ($('fApp').value ? '' : '<span class="app">' + esc(APPNAME[h.app_key] || h.app_key) + '</span>') + '</div>' +
+        '<div class="mini">🕘 ' + esc(SCS.fmt(g.items[n - 1].at, 'd MMM yyyy, HH:mm')) + ' · <span class="tg">' + T('tap to see each one', 'প্রতিটা দেখতে চাপুন') + '</span></div></div>' + all + '<span class="chev">▾</span></div></summary>' +
+        '<div class="evg-in">' + g.items.map(one).join('') + '</div></details>';
+    }).join('');
+  }
+  function one(h) {
       var ref = h.record_ref || '';
       if (h.app_key === 'core' && st.users[ref]) ref = st.users[ref];
       // সহজ বাক্য: "সৌরভ অর্ডার 202611-01 বদলেছেন · Chemical Order"
@@ -143,7 +173,6 @@
         undoBtn(h) +
         (st.me && st.me.isSuper && (!EMBED || ADMINV) ? '<button type="button" class="del" data-del="' + h.id + '" title="' + T('Delete this log entry (Super Admin)', 'এই লগ মুছুন (Super Admin)') + '">🗑</button>' : '') + '</div>' +
         ActivityDiff.html(h.old_data, h.new_data, h.action, { users: st.users }) + '</div>';
-    }).join('');
   }
 
   ['fApp', 'fAct', 'fEnt', 'fFrom', 'fTo'].forEach(function (id) {
@@ -158,6 +187,22 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-diff-all]');
     if (b) { b.parentElement.querySelectorAll('tr.x').forEach(function (r) { r.classList.remove('hidden'); }); b.remove(); }
+    var ua = e.target.closest('[data-undoall]');
+    if (ua) {
+      e.preventDefault(); e.stopPropagation();
+      var ids = ua.getAttribute('data-undoall').split(',').map(Number).sort(function (a, b) { return a - b; });
+      SCS.confirmBox(T('Restore', 'ফেরানো'), T('Bring back all ', 'একসাথে হওয়া সব ') + ids.length + T(' entries that were changed together?', 'টি এন্ট্রি আগের মতো / ফেরত আনবেন?'), T('Yes', 'হ্যাঁ')).then(function (ok) {
+        if (!ok) return;
+        ua.disabled = true;
+        var fails = 0, chain = Promise.resolve();
+        ids.forEach(function (id1) { chain = chain.then(function () { return SCS.q(sb.rpc('scs_audit_undo', { p_id: id1 })).catch(function () { fails++; }); }); });
+        chain.then(function () {
+          if (SCS.toast) SCS.toast(fails ? '⚠️ ' + (ids.length - fails) + '/' + ids.length + T(' restored', ' টি ফেরানো হয়েছে') : '✅ ' + T('Done. Open apps update by themselves.', 'হয়ে গেছে। খোলা অ্যাপ নিজে থেকেই আপডেট হবে।'));
+          reload();
+        });
+      });
+      return;
+    }
     var u = e.target.closest('[data-undo]');
     if (u) {
       var id0 = Number(u.getAttribute('data-undo')), h0 = st.items.filter(function (x) { return x.id === id0; })[0]; if (!h0) return;
