@@ -237,5 +237,80 @@
         "in":  "html",
         "find":  "money(grand), BC.g]] : []).concat([[L(\u0027Project Bill\u0027, \u0027প্রজেক্ট বিল\u0027), money(P.bill), BC.b], [L(\u0027Chemical Sales\u0027, \u0027কেমিক্যাল সেলস\u0027), money(P.chem), BC.v], ",
         "replace":  "money(grand), BC.g]] : []).concat(["
+    },
+    {
+        "in":  "html",
+        "find":  "th(L(\u0027Cash\u0027, \u0027ক্যাশ\u0027), \u0027text-right\u0027) + th(L(\u0027Cheque\u0027",
+        "replace":  "th(L(\u0027Cheque\u0027"
+    },
+    {
+        "in":  "html",
+        "find":  "\u0027\u003c/td\u003e\u003ctd class=\"\u0027 + TDN + \u0027\"\u003e\u0027 + fmt(r.cash) + ",
+        "replace":  ""
+    },
+    {
+        "in":  "html",
+        "find":  " + (r.l ? \u0027\u003cdiv class=\"text-[10px] font-bold text-amber-700\"\u003e\u0027 + L(\u0027incl. loan \u0027, \u0027ধারসহ \u0027) + fmt(r.l) + \u0027\u003c/div\u003e\u0027 : \u0027\u0027)",
+        "replace":  ""
+    },
+    {
+        "in":  "html",
+        "find":  "}, 11) || emptyRow(11);\n  var foot2",
+        "replace":  "}, 10) || emptyRow(10);\n  var foot2"
+    },
+    {
+        "in":  "html",
+        "find":  "\u003ctd colspan=\"8\" class=\"\u0027 + TD + \u0027 text-left\"\u003e\u0027 + L(\u0027Opening Balance (Cash",
+        "replace":  "\u003ctd colspan=\"7\" class=\"\u0027 + TD + \u0027 text-left\"\u003e\u0027 + L(\u0027Opening Balance (Cash"
+    },
+    {
+        "in":  "html",
+        "find":  "\u003ctd colspan=\"8\" class=\"\u0027 + TD + \u0027 text-left\"\u003e\u0027 + L(\u0027Opening balance (Cash + all banks) on ",
+        "replace":  "\u003ctd colspan=\"7\" class=\"\u0027 + TD + \u0027 text-left\"\u003e\u0027 + L(\u0027Opening balance (Cash + all banks) on "
+    },
+    {
+        "in":  "html",
+        "find":  "  var foot2 = (lnB ? \u0027\u003c/tr\u003e\u003ctr class=\"bg-amber-50 dark:bg-amber-950/30 font-black text-xs\"\u003e\u003ctd colspan=\"9\" class=\"\u0027 + TD + \u0027 pj-r uppercase tracking-wider\"\u003e\u0027 + L(\u0027Loan taken (borrowed)\u0027, \u0027ধার নেওয়া টাকা (লোন)\u0027) + \u0027 =\u003c/td\u003e\u003ctd class=\"\u0027 + TDN + \u0027 text-amber-700\"\u003e\u0027 + fmt(lnB) + \u0027\u003c/td\u003e\u003ctd class=\"\u0027 + TD + \u0027\"\u003e\u003c/td\u003e\u0027 : \u0027\u0027) +\n    (hasOp || lnB ? \u0027\u003c/tr\u003e\u003ctr class=\"bg-slate-100 dark:bg-slate-800 font-black text-xs border-t-2 border-slate-800\"\u003e\u003ctd colspan=\"9\" class=\"\u0027 + TD + \u0027 pj-r uppercase tracking-wider\"\u003e\u0027 + L(\u0027Grand Total\u0027, \u0027গ্র্যান্ড টোটাল\u0027) + (lnB ? L(\u0027 (with loan)\u0027, \u0027 (ধারসহ)\u0027) : \u0027\u0027) + \u0027 =\u003c/td\u003e\u003ctd class=\"\u0027 + TDN + \u0027 text-emerald-700\"\u003e\u0027 + fmt(grand) + \u0027\u003c/td\u003e\u003ctd class=\"\u0027 + TD + \u0027\"\u003e\u003c/td\u003e\u0027 : \u0027\u0027);\n",
+        "replace":  "  var foot2 = (hasOp || lnB ? \u0027\u003c/tr\u003e\u003ctr class=\"bg-slate-100 dark:bg-slate-800 font-black text-xs border-t-2 border-slate-800\"\u003e\u003ctd colspan=\"8\" class=\"\u0027 + TD + \u0027 pj-r uppercase tracking-wider\"\u003e\u0027 + L(\u0027Grand Total\u0027, \u0027গ্র্যান্ড টোটাল\u0027) + \u0027 =\u003c/td\u003e\u003ctd class=\"\u0027 + TDN + \u0027 text-emerald-700\"\u003e\u0027 + fmt(grand) + \u0027\u003c/td\u003e\u003ctd class=\"\u0027 + TD + \u0027\"\u003e\u003c/td\u003e\u0027 : \u0027\u0027);\n"
+    },
+    {
+        "in":  "html",
+        "find":  "\u0027 + P.billCnt + \u0027\u003c/td\u003e\u003ctd class=\"\u0027 + TDN + \u0027\"\u003e\u0027 + fmt(P.cash) + \u0027\u003c/td\u003e",
+        "replace":  "\u0027 + P.billCnt + \u0027\u003c/td\u003e"
+    },
+    {
+        "in":  "html",
+        "find":  "[\u0027\u003cspan style=\"color:#b45309\"\u003e\u0027 + L(\u0027Loan taken (borrowed)\u0027, \u0027ধার নেওয়া টাকা (লোন)\u0027) + \u0027\u003c/span\u003e\u0027, money(lnB), \u0027#b45309\u0027], ",
+        "replace":  ""
+    },
+    {
+        "in":  "html",
+        "find":  "[L(\u0027Cash\u0027, \u0027ক্যাশ\u0027), money(P.cash), BC.o], [L(\u0027Cheque\u0027, \u0027চেক\u0027), money(P.cheque), BC.p], [L(\u0027Fund Transfer\u0027",
+        "replace":  "[L(\u0027Cheque\u0027, \u0027চেক\u0027), money(P.cheque), BC.p], [L(\u0027Fund Transfer\u0027"
+    },
+    {
+        "in":  "html",
+        "find":  "hasOp \u0026\u0026 lnB ? L(\u0027Total Amount (with opening + loan)\u0027, \u0027টোটাল অ্যামাউন্ট (ওপেনিং + ধারসহ)\u0027) : hasOp ? L(\u0027Total Amount (with opening)\u0027, \u0027টোটাল অ্যামাউন্ট (ওপেনিং সহ)\u0027) : L(\u0027Total Amount (with loan)\u0027, \u0027টোটাল অ্যামাউন্ট (ধারসহ)\u0027)",
+        "replace":  "L(\u0027Grand Total\u0027, \u0027গ্র্যান্ড টোটাল\u0027)"
+    },
+    {
+        "in":  "html",
+        "find":  "applyData(d); S.loading = false; S.err = \u0027\u0027; S.logCache = null;",
+        "replace":  "applyData(d); S.loading = false; S.err = \u0027\u0027; S.logCache = null; if (LN) lnLoad(true);   /* v32: loans may have changed on another device */"
+    },
+    {
+        "in":  "html",
+        "find":  "G.forEach(function (r) { if (hasOp \u0026\u0026 !opIn \u0026\u0026 r.k \u003e= opKey) { run = opAmt; opIn = true; L2.push(opRow); } run += r.b + r.c + (r.l || 0); r.run = run; if (hasOp \u0026\u0026 opIn) since += r.b + r.c + (r.l || 0); L2.push(r); });",
+        "replace":  "run = hasOp ? opAmt : 0;   /* v32: grand total = opening + project + chemical + loan */\n  G.forEach(function (r) { run += r.b + r.c + (r.l || 0); r.run = run; L2.push(r); });"
+    },
+    {
+        "in":  "html",
+        "find":  "grand = hasOp ? withOp : P.total + lnB;",
+        "replace":  "grand = (hasOp ? opAmt : 0) + P.total + lnB;"
+    },
+    {
+        "in":  "html",
+        "find":  "[L(\u0027Total collection\u0027, \u0027টোটাল কালেকশন\u0027), money(P.total), BC.g]].concat(hasOp || lnB ? [[L(\u0027Grand Total\u0027, \u0027গ্র্যান্ড টোটাল\u0027), money(grand), BC.g]] : []).concat([",
+        "replace":  "[\u0027\u003cspan style=\"color:#b45309\"\u003e\u0027 + L(\u0027Loan taken (borrowed)\u0027, \u0027ধার নেওয়া টাকা (লোন)\u0027) + \u0027\u003c/span\u003e\u0027, money(lnB), \u0027#b45309\u0027], [L(\u0027Total collection\u0027, \u0027টোটাল কালেকশন\u0027), money(P.total), BC.g]].concat(["
     }
 ]
