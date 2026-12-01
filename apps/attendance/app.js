@@ -254,7 +254,7 @@ React keys must be passed directly to JSX without using spread:
     @media print {
       * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
       body { padding: 0; }
-      table { page-break-after: always; }
+      table { page-break-after: always; } tr, td, th { page-break-inside: avoid; break-inside: avoid; } thead { display: table-header-group; }
     }
   </style></head><body>
     <h2>SCS ATTENDANCE SUMMARY REPORT</h2>

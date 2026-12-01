@@ -644,6 +644,11 @@
       '@keyframes scsFade{from{opacity:0}to{opacity:1}}' +
       '.scs-hd-logo{width:100%;height:100%;object-fit:contain;border-radius:inherit;background:#fff;padding:2px}' +
       '@media print{.scs-gear,.scs-menu,.scs-sheet,.scs-fab,.scs-toast{display:none!important}}';
+    /* v30: রিপোর্ট প্রিন্টে টেবিলের একটা সারি দুই পাতায় ভাগ হবে না, প্রতি পাতায় হেডার আসবে
+       (Quotation / Workspace / বিল ডকুমেন্টে নয় — সেখানে পাতা সাজাতে টেবিল ব্যবহার হয়) */
+    if (!/\/apps\/(quotation|workspace)\/|\/bill(-raw)?\.html/.test(location.pathname)) {
+      css.textContent += '@media print{html body table tr,html body table td,html body table th{break-inside:avoid!important;page-break-inside:avoid!important}html body table thead{display:table-header-group!important}}';
+    }
     document.head.appendChild(css);
   }
 

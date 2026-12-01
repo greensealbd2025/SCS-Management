@@ -88,13 +88,29 @@ function chainable(obj) {
 }
 
 /* ------------------------------------------------------------------ sync HTTP (worker এ অনুমোদিত) */
-function http(method, url, body, headers, binary) {
+/* v30: নেট বা সার্ভার একবার হোঁচট খেলে আবার চেষ্টা — শুধু যে ডাক দুইবার গেলেও ক্ষতি নেই:
+   পড়া (GET), শিটের টুকরো রাখা আর লক। সেভ (gas_commit) নিজে থেকে আবার পাঠানো হয় না (দুইবার এন্ট্রি যেন না হয়)। */
+function httpOnce(method, url, body, headers, binary) {
   var x = new XMLHttpRequest();
   x.open(method, url, false);
   if (binary) x.responseType = 'arraybuffer';
   Object.keys(headers || {}).forEach(function (k) { x.setRequestHeader(k, headers[k]); });
   x.send(body === undefined || body === null ? null : body);
   return { status: x.status, text: binary ? '' : x.responseText, buf: binary ? x.response : null };
+}
+function httpWait(ms) { var end = Date.now() + ms; while (Date.now() < end) { /* ওয়ার্কারে ছোট বিরতি */ } }
+function http(method, url, body, headers, binary) {
+  var safe = method === 'GET' || /\/rpc\/(gas_put_chunk|gas_lock)\b/.test(url), tries = safe ? 3 : 1, r, i;
+  for (i = 1; i <= tries; i++) {
+    try {
+      r = httpOnce(method, url, body, headers, binary);
+      if (i < tries && (r.status === 0 || r.status === 429 || r.status === 502 || r.status === 503 || r.status === 504 || (r.status >= 520 && r.status <= 524))) { httpWait(700 * i); continue; }
+      return r;
+    } catch (e) {
+      if (i >= tries) throw new Error('Internet or server connection failed. Please check the net and try again. / ইন্টারনেট বা সার্ভার সংযোগ হয়নি — আবার চেষ্টা করুন।');
+      httpWait(700 * i);
+    }
+  }
 }
 
 /* ------------------------------------------------------------------ STORE: Supabase */

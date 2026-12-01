@@ -352,7 +352,9 @@ function scsColPull_(force) {
     try { scsPullFromReport_(out); } catch (e) { out.err.push('Monthly Report: ' + e.message); }
   });
   // v29: সমস্যা হলে "হয়ে গেছে" ধরা হয় না — পরের বার আবার চেষ্টা করে
-  P.setProperty('SCS_COL_PULL_SIG', (out.err.length || out.skip) ? '' : scsPullSig_());
+  P.setProperty('SCS_COL_PULL_SIG', out.err.length ? '' : scsPullSig_());
+  // v30: সমস্যা থাকলে আবার চেষ্টা হবে, তবে ৫ মিনিট পর (বারবার পুরো হিসাব চালিয়ে সার্ভার যেন ধীর না হয়)
+  if (out.err.length) CacheService.getScriptCache().put('SCS_COL_PULL_WAIT', '1', 300);
   P.setProperty('SCS_COL_PULL_LAST', JSON.stringify(out).slice(0, 2000));
   return out;
 }
@@ -399,8 +401,9 @@ deleteRecords = function (listJson, pin, who) {
   var orig = self.getRev; if (typeof orig !== 'function') return;
   self.getRev = function () {
     try {
-      var P = PropertiesService.getScriptProperties(), last = Number(P.getProperty('SCS_COL_PULL_TS') || 0);
-      if (Date.now() - last > 40000) { P.setProperty('SCS_COL_PULL_TS', String(Date.now())); scsColPull_(false); }
+      // v30: সময়টা সার্ভারে না লিখে মেমরিতে রাখা (আগে প্রতি ৪০ সেকেন্ডে অকারণে সার্ভারে লেখা হত)
+      var C = CacheService.getScriptCache();
+      if (!C.get('SCS_COL_PULL_WAIT')) { C.put('SCS_COL_PULL_WAIT', '1', 40); scsColPull_(false); }
     } catch (e) { Logger.log('pull on rev: ' + e); }
     return orig.apply(this, arguments);
   };

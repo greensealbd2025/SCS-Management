@@ -167,5 +167,75 @@
         "in":  "html",
         "find":  "L(\u0027Add Chemical Sales Collection\u0027, \u0027অ্যাড কেমিক্যাল সেলস কালেকশন\u0027)",
         "replace":  "L(\u0027Add Entry — Chemical Sales Collection\u0027, \u0027অ্যাড এন্ট্রি — কেমিক্যাল সেলস কালেকশন\u0027)"
+    },
+    {
+        "in":  "html",
+        "find":  "  D.bills.forEach(function (x) { if (inr(x.date) \u0026\u0026 !isBalRow(x)) g(acctOf(\u0027bills\u0027, x)).coll += n(x.amount); });\n  D.chems.forEach(function (x) { if (inr(x.date)) g(acctOf(\u0027chems\u0027, x)).coll += n(x.amount); });\n",
+        "replace":  "  /* SCS v30: project bill and chemical collections are not part of Cash \u0026 Bank */\n"
+    },
+    {
+        "in":  "html",
+        "find":  "th(L(\u0027Project \u0026 Chemical total collection\u0027, \u0027প্রজেক্ট ও কেমিক্যাল টোটাল কালেকশন\u0027), \u0027text-emerald-300\u0027) + ",
+        "replace":  ""
+    },
+    {
+        "in":  "html",
+        "find":  "\u0027\u003c/td\u003e\u003ctd class=\"\u0027 + TDN + \u0027 text-emerald-700 dark:text-emerald-400\"\u003e\u0027 + fmt(r.coll) + ",
+        "replace":  ""
+    },
+    {
+        "in":  "html",
+        "find":  "fmt(t.open) + \u0027\u003c/td\u003e\u003ctd class=\"\u0027 + TDN + \u0027\"\u003e\u0027 + fmt(t.coll) + ",
+        "replace":  "fmt(t.open) + "
+    },
+    {
+        "in":  "html",
+        "find":  "[L(\u0027Total collection\u0027, \u0027টোটাল কালেকশন\u0027), money(t.coll), BC.g], ",
+        "replace":  ""
+    },
+    {
+        "in":  "html",
+        "find":  "  D.bills.forEach(function (x) { if (inr(x.date) \u0026\u0026 !isBalRow(x) \u0026\u0026 acctOf(\u0027bills\u0027, x) === sel) led.push({ d: x.date, k: 0, t: \u0027\u003cspan class=\"text-[10px] px-1.5 py-0.5 rounded-full font-bold border bg-blue-50 text-blue-700 border-blue-200\"\u003e\u0027 + L(\u0027Project Bill\u0027, \u0027প্রজেক্ট বিল\u0027) + \u0027\u003c/span\u003e\u0027, n: x.company + (x.billNo ? \u0027 · \u0027 + L(\u0027Bill \u0027, \u0027বিল \u0027) + x.billNo : \u0027\u0027), i: n(x.amount), o: 0 }); });\n",
+        "replace":  ""
+    },
+    {
+        "in":  "html",
+        "find":  "  D.chems.forEach(function (x) { if (inr(x.date) \u0026\u0026 acctOf(\u0027chems\u0027, x) === sel) led.push({ d: x.date, k: 1, t: \u0027\u003cspan class=\"text-[10px] px-1.5 py-0.5 rounded-full font-bold border bg-violet-50 text-violet-700 border-violet-200\"\u003e\u0027 + L(\u0027Chemical\u0027, \u0027কেমিক্যাল\u0027) + \u0027\u003c/span\u003e\u0027, n: x.client + (x.orderNo ? \u0027 · \u0027 + x.orderNo : \u0027\u0027), i: n(x.amount), o: 0 }); });\n",
+        "replace":  ""
+    },
+    {
+        "in":  "html",
+        "find":  "L(\u0027Opening \u0027, \u0027শুরুতে \u0027) + fmt(ar.t.open) + \u0027 · \u0027 + L(\u0027in \u0027, \u0027যোগ \u0027) + fmt(ar.t.coll)",
+        "replace":  "L(\u0027Opening \u0027, \u0027শুরুতে \u0027) + fmt(ar.t.open)"
+    },
+    {
+        "in":  "html",
+        "find":  "From then on every collection is added to the account it was deposited to, and every deposit / transfer you enter moves money between accounts.",
+        "replace":  "Only these typed amounts and your deposit / transfer entries are counted here; project and chemical collections are not added."
+    },
+    {
+        "in":  "html",
+        "find":  "এরপর প্রতিটি কালেকশন যে অ্যাকাউন্টে জমা হয়েছে সেখানে যোগ হবে, আর আপনার দেওয়া জমা / ট্রান্সফার এক অ্যাকাউন্ট থেকে আরেকটায় যাবে।",
+        "replace":  "এখানে শুধু আপনার লেখা টাকা আর জমা / ট্রান্সফার এন্ট্রি ধরা হয়; প্রজেক্ট ও কেমিক্যাল কালেকশন যোগ হয় না।"
+    },
+    {
+        "in":  "html",
+        "find":  "After that the app keeps the balance itself.",
+        "replace":  "Project and chemical collections are not added to it."
+    },
+    {
+        "in":  "html",
+        "find":  "এরপর অ্যাপ নিজেই ব্যালেন্সের হিসাব রাখবে।",
+        "replace":  "প্রজেক্ট ও কেমিক্যাল কালেকশন এতে যোগ হয় না।"
+    },
+    {
+        "in":  "html",
+        "find":  "[L(\u0027Total collection\u0027, \u0027মোট কালেকশন\u0027), money(P.total), BC.g]].concat(lnB ? [[\u0027\u003cspan style=\"color:#b45309\"\u003e\u0027 + L(\u0027Loan taken (borrowed)\u0027, \u0027ধার নেওয়া টাকা\u0027) + \u0027\u003c/span\u003e\u0027, money(lnB), \u0027#b45309\u0027]] : []).concat(",
+        "replace":  "[L(\u0027Project Bill collection\u0027, \u0027প্রজেক্ট বিল কালেকশন\u0027), money(P.bill), BC.b], [L(\u0027Chemical collection\u0027, \u0027কেমিক্যাল কালেকশন\u0027), money(P.chem), BC.v], [\u0027\u003cspan style=\"color:#b45309\"\u003e\u0027 + L(\u0027Loan taken (borrowed)\u0027, \u0027ধার নেওয়া টাকা (লোন)\u0027) + \u0027\u003c/span\u003e\u0027, money(lnB), \u0027#b45309\u0027], [L(\u0027Total collection\u0027, \u0027টোটাল কালেকশন\u0027), money(P.total), BC.g]].concat("
+    },
+    {
+        "in":  "html",
+        "find":  "money(grand), BC.g]] : []).concat([[L(\u0027Project Bill\u0027, \u0027প্রজেক্ট বিল\u0027), money(P.bill), BC.b], [L(\u0027Chemical Sales\u0027, \u0027কেমিক্যাল সেলস\u0027), money(P.chem), BC.v], ",
+        "replace":  "money(grand), BC.g]] : []).concat(["
     }
 ]
