@@ -20,6 +20,26 @@ logHistory_ = function (entity, ref, action, before, after, by) {
   return __scsLogHistory.call(this, entity, ref, action, before, after, (u && u.name ? u.name : '') + (by ? ' (' + by + ')' : ''));
 };
 
+/* v29: বিল ও চালানে "Order by" এর নিচে তার মোবাইল নম্বর — তার SCS অ্যাকাউন্টে যে নম্বর আছে */
+function scsOrderByPhone_(name) {
+  var norm = function (s) { return String(s || '').toLowerCase().replace(/[^a-z0-9ঀ-৿]+/g, ''); }, k = norm(name);
+  if (!k) return '';
+  var hit = (SCS_GAS.employees() || []).filter(function (e) { return norm(e.full_name || e.name) === k && String(e.phone || '').trim(); })[0];
+  return hit ? String(hit.phone).trim() : '';
+}
+var __scsCopyHtml = buildCopyHtml_;
+buildCopyHtml_ = function (o, copyTitle, opts) {
+  var html = __scsCopyHtml.apply(this, arguments);
+  try {
+    var ph = o && o.orderBy ? scsOrderByPhone_(o.orderBy) : '';
+    if (ph) {
+      var line = 'Order by : <span style="font-weight:400">' + esc_(o.orderBy) + '</span>';
+      html = html.replace(line, function () { return line + '<br>Mobile : <span style="font-weight:400">' + esc_(ph) + '</span>'; });
+    }
+  } catch (e) { Logger.log('order by phone: ' + e); }
+  return html;
+};
+
 var __scsSubmitOrder = submitOrder;
 submitOrder = function (payload) {
   // অর্ডার যার, শুধু সে দেবে: সাধারণ ইউজারের "Order by" সবসময় নিজের নাম; Admin অন্যের নামে দিলে নোটিফিকেশন/হিস্ট্রিতে লেখা থাকে

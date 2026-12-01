@@ -92,6 +92,8 @@ resetAll = function (pin) {
   var r = __scsColResetAll.apply(this, arguments);
   lock_(function () {
     putSetting_('openings', '{}');
+    // v29: রিসেটের পর প্রজেক্ট আর রিপোর্টের কালেকশন আবার নতুন করে আসবে
+    var P = PropertiesService.getScriptProperties(); ['SCS_PJ_SEEN', 'SCS_PJ_DEL', 'SCS_COL_PULL_SIG', 'SCS_COL_BY'].forEach(function (k) { P.deleteProperty(k); });
     var sh = home_().getSheetByName(SCS_LN_SHEET), n = sh ? sh.getLastRow() : 0;
     if (n >= 2) sh.deleteRows(2, n - 1);
   });
@@ -130,6 +132,8 @@ function scsLnClean_(o) {
   var paid = 0;
   c.pays = (o.pays || []).map(function (p) {
     var x = { id: String(p.id || '').slice(0, 40) || ('lp' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)), date: scsLnDay_(p.date), amount: scsLnMoney_(p.amount), account: String(p.account || '').slice(0, 60), note: String(p.note || '').slice(0, 300) };
+    var pby = String(p.by || (p.id ? '' : (Session.getActiveUser().getUsername() || Session.getActiveUser().getEmail() || ''))).slice(0, 120);
+    if (pby) x.by = pby;   // v28: নতুন শোধ কে দিল (পুরনোগুলোতে জানা নেই)
     if (!x.date || !(x.amount > 0)) throw new Error('শোধের তারিখ আর টাকা দিন / Enter the repayment date and amount');
     paid += x.amount; return x;
   }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
@@ -137,6 +141,19 @@ function scsLnClean_(o) {
   return c;
 }
 function scsLoanList() { return scsLnRead_(); }
+
+/* v28: এন্ট্রি হিস্টোরিতে "কে দিয়েছে" — প্রজেক্ট বিল, কেমিক্যাল, জমা/ট্রান্সফার (শিটে কলাম না বাড়িয়ে আলাদা রাখা) */
+function scsEntryBy() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('SCS_COL_BY') || '{}') || {}; } catch (e) { return {}; } }
+var __scsColWriteLog = writeLog_;
+writeLog_ = function (act, coll, id, details, who) {
+  try {
+    if (act === 'add' && id && (coll === 'bills' || coll === 'chems' || coll === 'moves')) {
+      var u = Session.getActiveUser(), nm = u.getUsername() || u.getEmail() || '';
+      if (nm) { var m = scsEntryBy(); m[id] = { n: nm, at: new Date().toISOString() }; PropertiesService.getScriptProperties().setProperty('SCS_COL_BY', JSON.stringify(m)); }
+    }
+  } catch (e) { Logger.log('entry by: ' + e); }
+  return __scsColWriteLog.apply(this, arguments);
+};
 function scsLoanSave(json, who) {
   var c = scsLnClean_(JSON.parse(json));
   return lock_(function () {
@@ -178,6 +195,17 @@ function scsTryClean_(coll, o, out, label) {
 }
 function scsPullDate_(v) { return v instanceof Date ? Utilities.formatDate(v, 'Asia/Dhaka', 'yyyy-MM-dd') : String(v == null ? '' : v).slice(0, 10); }
 function scsPullIso_(v) { return v instanceof Date ? v.toISOString() : String(v == null ? '' : v); }
+function scsPjGone_(P) { try { return JSON.parse(P.getProperty('SCS_PJ_DEL') || '{}') || {}; } catch (e) { return {}; } }
+function scsPjNorm_(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9\u0980-\u09ff]+/g, ''); }
+function scsPjManualHit_(o, rows, isrc) {
+  var nm = scsPjNorm_(o.company);
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i]; if (!String(r[0] || '') || String(r[isrc] || '')) continue;
+    if (scsPullDate_(r[3]) !== o.date || Math.abs((Number(r[6]) || 0) - o.amount) > 1) continue;
+    var c = scsPjNorm_(r[4]); if (nm && c && (c.indexOf(nm) >= 0 || nm.indexOf(c) >= 0)) return i;
+  }
+  return -1;
+}
 function scsPullFromProjects_(out, P) {
   /* v27: প্রজেক্টের আগের ও নতুন সব কালেকশন নিজে থেকে আসে (বাটন লাগে না)
    *  - প্রজেক্টে এডিট করলে এখানেও বদলায়
@@ -211,7 +239,7 @@ function scsPullFromProjects_(out, P) {
       createdAt: base ? base.createdAt : now, updatedAt: now, acct: String(b.acct || (base && base.acct) || ''), src: 'projects:' + b.id, ptype: 'major'
     };
   };
-  var add = [], del = [], fmts = rowFmts_('bills');
+  var add = [], del = [], fmts = rowFmts_('bills'), gone = scsPjGone_(P);
   order.forEach(function (bid) {
     var b = pays[bid];
     if (at[bid] !== undefined) {                                   // আছে — প্রজেক্টে বদলালে এখানেও
@@ -223,7 +251,10 @@ function scsPullFromProjects_(out, P) {
       }
       seen[bid] = b.pid || ''; return;
     }
-    if (seen[bid] !== undefined) return;                           // আগে এসেছিল, এখান থেকে মোছা হয়েছে — আর আনে না
+    if (gone[bid]) { out.pjGone = (out.pjGone || 0) + 1; return; } // v29: শুধু ইউজার নিজে এখান থেকে ডিলিট করলে আর আনে না
+    // v29: আগে হাতে দেওয়া একই তারিখ + টাকা + নামের এন্ট্রি থাকলে নতুন বসে না — সেটার সাথেই যুক্ত (টাকা দুইবার হয় না)
+    var hit = scsPjManualHit_(build(b, null), rows, isrc);
+    if (hit >= 0) { sh.getRange(hit + 2, isrc + 1).setNumberFormat('@').setValue('projects:' + bid); rows[hit][isrc] = 'projects:' + bid; at[bid] = hit; seen[bid] = b.pid || ''; out.pjLinked = (out.pjLinked || 0) + 1; return; }
     var c2 = scsTryClean_('bills', build(b, null), out, (projs[b.pid] || {}).name + ' ' + (b.date || ''));
     if (!c2) return;
     sl++; c2.sl = sl; add.push(c2); seen[bid] = b.pid || '';
@@ -309,7 +340,7 @@ function scsPullSig_() {
   try { var r = SpreadsheetApp.openById('scs-projects').getSheetByName('DB_Records'); sig.push(r ? r.getLastRow() + ':' + String(r.getRange(1, 1, Math.max(1, r.getLastRow()), 4).getValues().reduce(function (m, v) { var a = scsPullIso_(v[3]); return a > m ? a : m; }, '')) : 'x'); } catch (e) { sig.push('e'); }
   try { var m = SpreadsheetApp.openById('scs-monthly-report').getSheetByName('DB_ManualData'); sig.push(m ? m.getLastRow() + ':' + String(m.getRange(1, 1, Math.max(1, m.getLastRow()), 4).getValues().reduce(function (a, v) { return a + String(v[2] || '').length + '|' + String(v[3] || '').slice(-6); }, '').length) : 'x'); } catch (e) { sig.push('e'); }
   try { var q = SpreadsheetApp.openById('scs-projects').getSheetByName('SCS_Collection_Queue'); sig.push(q ? q.getLastRow() : 0); } catch (e) { sig.push('e'); }
-  sig.push(dataSheet_('bills').getLastRow(), dataSheet_('chems').getLastRow(), 'v26');
+  sig.push(dataSheet_('bills').getLastRow(), dataSheet_('chems').getLastRow(), 'v29');
   return sig.join('#');
 }
 function scsColPull_(force) {
@@ -320,12 +351,48 @@ function scsColPull_(force) {
     try { scsPullFromProjects_(out, P); } catch (e) { out.err.push('Projects: ' + e.message); }
     try { scsPullFromReport_(out); } catch (e) { out.err.push('Monthly Report: ' + e.message); }
   });
-  P.setProperty('SCS_COL_PULL_SIG', scsPullSig_());
+  // v29: সমস্যা হলে "হয়ে গেছে" ধরা হয় না — পরের বার আবার চেষ্টা করে
+  P.setProperty('SCS_COL_PULL_SIG', (out.err.length || out.skip) ? '' : scsPullSig_());
   P.setProperty('SCS_COL_PULL_LAST', JSON.stringify(out).slice(0, 2000));
   return out;
 }
 /** বোতাম থেকে: এখনই আনুন + ফলাফল (কয়টা এলো, কোথায় সমস্যা) */
-function scsColPullNow() { return scsColPull_(true); }
+function scsColPullNow() { var r = scsColPull_(true), s = scsColPullStatus(); r.pjHave = s.pjHave; r.pjGone = s.pjGone; return r; }
+/** v29: অবস্থা — প্রজেক্টে কয়টা কালেকশন, এখানে কয়টা আছে, কয়টা এখান থেকে মোছা, শেষ সমস্যা */
+function scsColPullStatus() {
+  var P = PropertiesService.getScriptProperties(), last = {};
+  try { last = JSON.parse(P.getProperty('SCS_COL_PULL_LAST') || '{}') || {}; } catch (e) {}
+  var out = { pjTotal: 0, pjHave: 0, pjGone: 0, err: last.err || [], skipList: last.skipList || [] }, gone = scsPjGone_(P);
+  try {
+    var keys = F.bills.map(function (f) { return f[0]; }), isrc = keys.indexOf('src'), sh = dataSheet_('bills'), have = {};
+    if (sh.getLastRow() >= 2) sh.getRange(2, 1, sh.getLastRow() - 1, keys.length).getValues().forEach(function (r) { var s = String(r[isrc] || ''); if (/^projects:/.test(s)) have[s.slice(9)] = 1; });
+    var rec = SpreadsheetApp.openById('scs-projects').getSheetByName('DB_Records');
+    if (!rec) { if (!out.err.length) out.err = ['Projects: DB_Records পাওয়া যায়নি / not readable']; return out; }
+    if (rec.getLastRow() >= 2) rec.getRange(2, 1, rec.getLastRow() - 1, 3).getValues().forEach(function (v) {
+      if (v[0] !== 'bills') return; var o; try { o = JSON.parse(String(v[2] || '')); } catch (e) { return; }
+      if (!o || !o.id || o.kind !== 'payment') return;
+      out.pjTotal++; if (have[o.id]) out.pjHave++; else if (gone[o.id]) out.pjGone++;
+    });
+  } catch (e) { out.err = out.err.concat(['Projects: ' + (e && e.message || e)]); }
+  return out;
+}
+/* v29: ইউজার এখান থেকে ডিলিট করলে সেটাই মনে রাখা হয় (প্রজেক্ট থেকে আর ফিরে আসে না) */
+var __scsColDelete = deleteRecords;
+deleteRecords = function (listJson, pin, who) {
+  var want = {}, mine = [];
+  try {
+    JSON.parse(listJson || '[]').forEach(function (x) { if (x && x.c === 'bills' && x.id) want[String(x.id)] = 1; });
+    if (Object.keys(want).length) {
+      var keys = F.bills.map(function (f) { return f[0]; }), isrc = keys.indexOf('src'), sh = dataSheet_('bills');
+      if (sh.getLastRow() >= 2) sh.getRange(2, 1, sh.getLastRow() - 1, keys.length).getValues().forEach(function (r) {
+        var s = String(r[isrc] || ''); if (want[String(r[0])] && /^projects:/.test(s)) mine.push(s.slice(9));
+      });
+    }
+  } catch (e) { Logger.log('tombstone: ' + e); }
+  var res = __scsColDelete.apply(this, arguments);
+  if (mine.length) { var P = PropertiesService.getScriptProperties(), g = scsPjGone_(P); mine.forEach(function (id) { g[id] = 1; }); P.setProperty('SCS_PJ_DEL', JSON.stringify(g)); }
+  return res;
+};
 /* অ্যাপ খোলা থাকলে (নতুন ডাটা আছে কি না দেখার সময়) — সর্বোচ্চ ৪০ সেকেন্ডে একবার প্রজেক্ট ও রিপোর্ট দেখে নেয়;
    বদল এলে খোলা পর্দা নিজে থেকেই নতুন ডাটা নেয় */
 (function () {

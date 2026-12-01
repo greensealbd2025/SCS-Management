@@ -133,5 +133,10 @@
         "in":  "html",
         "find":  "var list = S.app.productNameList.filter(function (n) { return !q || n.toLowerCase().indexOf(q) \u003e -1; }).slice(0, 10);",
         "replace":  "var list = S.app.productNameList.filter(function (n) { return !q || n.toLowerCase().indexOf(q) \u003e -1; }).slice(0, 1000);   /* v25: সব প্রোডাক্ট (আগে শুধু ১০টা) */"
+    },
+    {
+        "in":  "html",
+        "find":  "function renderPdf(html, wMm, hMm) {",
+        "replace":  "function renderPdf(html, wMm, hMm) {\n  /* SCS v29: html2canvas measures the text baseline with a tiny 1x1 image in this page; the app\u0027s img{display:block} rule made every line in the bill/challan PDF shift. Restore inline for that image only. */\n  if (!document.getElementById(\u0027scsPdfFix\u0027)) { var fx = document.createElement(\u0027style\u0027); fx.id = \u0027scsPdfFix\u0027; fx.textContent = \u0027body \u003e div \u003e img[width=\"1\"][height=\"1\"]{display:inline!important}\u0027; document.head.appendChild(fx); }"
     }
 ]

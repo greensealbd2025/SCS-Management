@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202611302352"></script>
-<script src="adapter-pre.js?v=202611302352"></script>
-<script src="../../assets/gas/host.js?v=202611302352" data-app="chemical-order" data-server="adapter.gs"></script>
+<script src="../../assets/scs-core.js?v=202612011215"></script>
+<script src="adapter-pre.js?v=202612011215"></script>
+<script src="../../assets/gas/host.js?v=202612011215" data-app="chemical-order" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
@@ -1285,6 +1285,8 @@ function loadPdfLibs() {
 }
 /* সার্ভারের HTML থেকে ঠিক কাগজের সাইজের (A4/Letter) পূর্ণ-পেজ PDF, ব্রাউজারেই */
 function renderPdf(html, wMm, hMm) {
+  /* SCS v29: html2canvas measures the text baseline with a tiny 1x1 image in this page; the app's img{display:block} rule made every line in the bill/challan PDF shift. Restore inline for that image only. */
+  if (!document.getElementById('scsPdfFix')) { var fx = document.createElement('style'); fx.id = 'scsPdfFix'; fx.textContent = 'body > div > img[width="1"][height="1"]{display:inline!important}'; document.head.appendChild(fx); }
   return loadPdfLibs().then(function () {
     return new Promise(function (resolve, reject) {
       var wpx = Math.round(wMm * 96 / 25.4), hpx = Math.round(hMm * 96 / 25.4);
@@ -1874,5 +1876,5 @@ if (ses) { S.role = ses.role || 'user'; bootstrap(); }
 })();
 </script>
 <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202611302352"></script></body>
+<script src="adapter.js?v=202612011215"></script></body>
 </html>
