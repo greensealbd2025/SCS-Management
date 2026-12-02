@@ -25,7 +25,7 @@ begin
   --      যে নাম কোনো অ্যাকাউন্টের পুরো নামের সাথে হুবহু মেলে সেটা বাদ (ওটা আগেই মিলে আছে)
   select out || coalesce(jsonb_agg(jsonb_build_object('app', 'chemical-order', 'id', '', 'name', z.nm)), '[]'::jsonb) into out
   from (
-    select distinct on (lower(btrim(n.nm))) btrim(n.nm) as nm from (
+    select distinct on (btrim(n.nm)) btrim(n.nm) as nm from (
       select r ->> 1 as nm
         from public.gas_sheets s, jsonb_array_elements(s.data) with ordinality as x(r, o)
        where s.app_key = 'chemical-order' and s.name = 'DB_Sellers' and x.o > 1 and jsonb_typeof(r) = 'array'
@@ -35,9 +35,9 @@ begin
        where s.app_key = 'chemical-order' and s.name not like 'DB\_%' and x.o > 1 and jsonb_typeof(r) = 'array' and coalesce(r ->> 1, '') ~ '^\d{6}-\d+'
     ) n
     where coalesce(btrim(n.nm), '') <> ''
-      and not exists (select 1 from public.profiles p where lower(btrim(coalesce(p.full_name, ''))) = lower(btrim(n.nm)))
+      and not exists (select 1 from public.profiles p where btrim(coalesce(p.full_name, '')) = btrim(n.nm))
       and not public.scs_rekeyed('chemical-order', '', btrim(n.nm))
-    order by lower(btrim(n.nm))
+    order by btrim(n.nm)
   ) z;
   return out;
 end $$;

@@ -3922,7 +3922,7 @@ begin
   --      যে নাম কোনো অ্যাকাউন্টের পুরো নামের সাথে হুবহু মেলে সেটা বাদ (ওটা আগেই মিলে আছে)
   select out || coalesce(jsonb_agg(jsonb_build_object('app', 'chemical-order', 'id', '', 'name', z.nm)), '[]'::jsonb) into out
   from (
-    select distinct on (lower(btrim(n.nm))) btrim(n.nm) as nm from (
+    select distinct on (btrim(n.nm)) btrim(n.nm) as nm from (
       select r ->> 1 as nm
         from public.gas_sheets s, jsonb_array_elements(s.data) with ordinality as x(r, o)
        where s.app_key = 'chemical-order' and s.name = 'DB_Sellers' and x.o > 1 and jsonb_typeof(r) = 'array'
@@ -3932,9 +3932,9 @@ begin
        where s.app_key = 'chemical-order' and s.name not like 'DB\_%' and x.o > 1 and jsonb_typeof(r) = 'array' and coalesce(r ->> 1, '') ~ '^\d{6}-\d+'
     ) n
     where coalesce(btrim(n.nm), '') <> ''
-      and not exists (select 1 from public.profiles p where lower(btrim(coalesce(p.full_name, ''))) = lower(btrim(n.nm)))
+      and not exists (select 1 from public.profiles p where btrim(coalesce(p.full_name, '')) = btrim(n.nm))
       and not public.scs_rekeyed('chemical-order', '', btrim(n.nm))
-    order by lower(btrim(n.nm))
+    order by btrim(n.nm)
   ) z;
   return out;
 end $$;
@@ -4243,3 +4243,20 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke execute on function public.scs_app_employees(text) from public, anon;
 grant execute on function public.scs_app_employees(text) to authenticated;
+
+
+-- =====================================================================
+--  v31b: সেলারের নাম মেলানো ঠিক করা — Run করুন (বারবার Run করলেও সমস্যা নেই)
+--   ১) মার্জ তালিকায় বড়-ছোট হাতের অক্ষরে আলাদা নামও আসবে (Sabuj ↔ SABUJ), শুধু হুবহু একই নাম বাদ
+--   ২) মান্থলি রিপোর্টও সেলারের নাম মেলানোর নিয়মগুলো (kind = 'name') পায়
+-- =====================================================================
+create or replace function public.scs_emp_rekeys(p_app text)
+returns table (id bigint, kind text, from_key text, to_key text, from_name text, to_name text, user_id uuid)
+language sql stable security definer set search_path = public as $$
+  select k.id, k.kind, k.from_key, k.to_key, k.from_name, k.to_name, k.user_id from public.emp_rekeys k
+  where public.has_app(p_app)
+    and (k.apps is null or p_app = any(k.apps) or (p_app = 'monthly-report' and k.kind = 'name' and 'chemical-order' = any(k.apps)))
+  order by k.id;
+$$;
+revoke execute on function public.scs_emp_rekeys(text) from public, anon;
+grant execute on function public.scs_emp_rekeys(text) to authenticated;
