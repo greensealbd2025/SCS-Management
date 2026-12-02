@@ -222,3 +222,61 @@ getLiveReportData = function () {
   try { var off = scsSalaryOff_(); if (r && Object.keys(off).length) r.attendance = scsDropOff_(r.attendance, off); } catch (e) { Logger.log('salary off live: ' + e); }
   return r;
 };
+/* =====================================================================
+ *  v31b: অর্ডারের "Order By" নাম = এখনকার অ্যাকাউন্টের নাম
+ *  - মার্জ করা পুরনো নাম (Admin Console → Employees → মার্জ) -> নতুন নাম; Chemical Order অ্যাপ না খুললেও এখানে ঠিক দেখায়
+ *  - শুধু বড়-ছোট হাতের অক্ষরে আলাদা (SABUJ ↔ Sabuj) নাম অ্যাকাউন্টের নামে মেলানো
+ * ===================================================================== */
+function scsNameMap_() {
+  var m = {};
+  try { (SCS_GAS.employees() || []).forEach(function (e) { var n = String(e.full_name || '').trim(); if (n) m[n.toLowerCase()] = n; }); } catch (e) {}
+  try {
+    (SCS_GAS.rekeysAll() || []).forEach(function (r) {
+      if (r.kind !== 'name') return;
+      var f = String(r.from_name || '').trim().toLowerCase(), t = String(r.to_name || '').trim();
+      if (f && t) m[f] = t;
+    });
+  } catch (e) {}
+  return m;
+}
+var __scsReadOrders = readOrders_;
+readOrders_ = function () {
+  var rows = __scsReadOrders.apply(this, arguments);
+  try {
+    var m = scsNameMap_();
+    (rows || []).forEach(function (r) {
+      var cur = String(r.orderBy || '').trim(), g = 0;
+      while (cur && m[cur.toLowerCase()] && m[cur.toLowerCase()] !== cur && g++ < 4) cur = m[cur.toLowerCase()];
+      if (cur && m[cur.toLowerCase()]) cur = m[cur.toLowerCase()];
+      if (cur) r.orderBy = cur;
+    });
+  } catch (e) { Logger.log('order-by names: ' + e); }
+  return rows;
+};
+/* v31c: মান্থলি রিপোর্টের সেভ করা মাসের ডাটাতেও "orderBy" (বিক্রেতা) এর পুরনো নাম -> এখনকার অ্যাকাউন্টের নাম */
+function scsRenameDeep_(x, m, depth) {
+  if (!x || typeof x !== 'object' || depth > 8) return x;
+  if (Array.isArray(x)) { x.forEach(function (y) { scsRenameDeep_(y, m, depth + 1); }); return x; }
+  Object.keys(x).forEach(function (k) {
+    var v = x[k];
+    if (k === 'orderBy' && typeof v === 'string') {
+      var cur = v.trim(), g = 0;
+      while (cur && m[cur.toLowerCase()] && m[cur.toLowerCase()] !== cur && g++ < 4) cur = m[cur.toLowerCase()];
+      if (cur && m[cur.toLowerCase()]) cur = m[cur.toLowerCase()];
+      if (cur) x[k] = cur;
+    } else if (v && typeof v === 'object') scsRenameDeep_(v, m, depth + 1);
+  });
+  return x;
+}
+var __scsGetMonthData = getManualMonthData;
+getManualMonthData = function () {
+  var r = __scsGetMonthData.apply(this, arguments);
+  try { if (r && r.data) scsRenameDeep_(r.data, scsNameMap_(), 0); } catch (e) { Logger.log('rename month: ' + e); }
+  return r;
+};
+var __scsGetAppState = getManualAppState;
+getManualAppState = function () {
+  var r = __scsGetAppState.apply(this, arguments);
+  try { scsRenameDeep_(r, scsNameMap_(), 0); } catch (e) { Logger.log('rename state: ' + e); }
+  return r;
+};

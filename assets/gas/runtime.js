@@ -1304,6 +1304,8 @@ var SCS_GAS = {
     if (n) rg.setValues(v);
     return n;
   },
+  /** সব rekey (শুধু পড়ার জন্য, চিহ্ন দেয় না) */
+  rekeysAll: function () { return (CFG.empRekeys || []).slice(); },
   /** এই অ্যাপে এখনো না-করা rekey গুলো একবার করে (পুরনো থেকে নতুন ক্রমে) fn(r) দিয়ে চালায়; ফেরত = কয়টা হলো */
   eachNewRekey: function (fn) {
     var rs = (CFG.empRekeys || []).slice().sort(function (a, b) { return Number(a.id) - Number(b.id); });
