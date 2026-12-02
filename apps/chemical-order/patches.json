@@ -138,5 +138,27 @@
         "in":  "html",
         "find":  "function renderPdf(html, wMm, hMm) {",
         "replace":  "function renderPdf(html, wMm, hMm) {\n  /* SCS v29: html2canvas measures the text baseline with a tiny 1x1 image in this page; the app\u0027s img{display:block} rule made every line in the bill/challan PDF shift. Restore inline for that image only. */\n  if (!document.getElementById(\u0027scsPdfFix\u0027)) { var fx = document.createElement(\u0027style\u0027); fx.id = \u0027scsPdfFix\u0027; fx.textContent = \u0027body \u003e div \u003e img[width=\"1\"][height=\"1\"]{display:inline!important}\u0027; document.head.appendChild(fx); }"
+    },
+
+    {
+        "in":  "html",
+        "find":  "orderBy: r[I.ob] || \u0027\u0027, holder: r[I.ch] || \u0027\u0027,",
+        "replace":  "orderBy: r[I.ob] || \u0027\u0027, byAdm: (data.byAdmin || {})[no] || \u0027\u0027, holder: r[I.ch] || \u0027\u0027,"
+    },
+    {
+        "in":  "html",
+        "find":  "row(t(\u0027Order By\u0027, \u0027অর্ডার নিয়েছেন\u0027), esc(o.orderBy))",
+        "replace":  "row(t(\u0027Order By\u0027, \u0027অর্ডার নিয়েছেন\u0027), esc(o.orderBy) + admTag(o))"
+    },
+    {
+        "in":  "html",
+        "find":  "\u0027\u003cdiv class=\"text-[10px] text-slate-500 mt-0.5\"\u003e\u0027 + esc(o.orderBy) + \u0027\u003c/div\u003e\u003c/div\u003e",
+        "replace":  "\u0027\u003cdiv class=\"text-[10px] text-slate-500 mt-0.5\"\u003e\u0027 + esc(o.orderBy) + admTag(o) + \u0027\u003c/div\u003e\u003c/div\u003e"
+    },
+    {
+        "in":  "html",
+        "find":  "function parseOrders(data) {",
+        "replace":  "function admTag(o) { return o \u0026\u0026 o.byAdm ? \u0027 \u003cspan title=\"\u0027 + esc(t(\u0027Entered by Admin \u0027, \u0027অ্যাডমিন দিয়েছেন: \u0027)) + esc(o.byAdm) + \u0027\" style=\"font-size:9px;font-weight:700;color:#b45309;background:#fffbeb;border:1px solid #fcd34d;border-radius:999px;padding:0 5px;white-space:nowrap\"\u003e🛡 \u0027 + esc(String(o.byAdm).split(\u0027 \u0027)[0]) + \u0027\u003c/span\u003e\u0027 : \u0027\u0027; }\nfunction parseOrders(data) {"
     }
+
 ]

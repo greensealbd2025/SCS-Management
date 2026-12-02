@@ -31,8 +31,12 @@ function scsAttRekeys_() {
 }
 function scsSyncEmployees_() {
   try { scsAttRekeys_(); } catch (e) { Logger.log('rekey: ' + e); }
-  var emps = SCS_GAS.employees();
-  if (!emps || !emps.length) return;
+  var allEmps = SCS_GAS.employees();
+  if (!allEmps || !allEmps.length) return;
+  /* v31: Admin Console থেকে যাদের হাজিরা বন্ধ (যেমন কোম্পানির মালিক) তারা কর্মী তালিকায় থাকে না */
+  var offIds = {}, offEid = {};
+  allEmps.forEach(function (e) { if (e.att_enabled === false) { offIds['u-' + String(e.user_id).replace(/-/g, '')] = 1; offEid[String(e.employee_id).trim().toLowerCase()] = 1; } });
+  var emps = allEmps.filter(function (e) { return e.att_enabled !== false; });
   var sh = scsEmpSheet_();
   var data = sh.getDataRange().getValues();
   if (!data.length || !data[0][0]) { data = [SCS_EMP_HEADER]; }
@@ -41,6 +45,8 @@ function scsSyncEmployees_() {
   var cleaned = rows.filter(function (r) { return !(/^emp-00[1-5]$/.test(String(r[0])) && /unsplash\.com/.test(String(r[6]))); });
   var changed = cleaned.length !== rows.length;
   rows = cleaned;
+  var kept = rows.filter(function (r) { return !offIds[String(r[0])] && !offEid[String(r[1]).trim().toLowerCase()]; });
+  if (kept.length !== rows.length) { rows = kept; changed = true; }
   var renames = {};
   var maxSort = rows.reduce(function (m, r) { return Math.max(m, Number(r[7]) || 0); }, 0);
   emps.forEach(function (e) {
@@ -122,6 +128,10 @@ getInitialData = function () {
 var __scsSaveAttendance = saveAttendanceRecord;
 saveAttendanceRecord = function (record) {
   var me = SCS_GAS.user();
+  try {
+    var meRow = (SCS_GAS.employees() || []).filter(function (e) { return me.employeeId && String(e.employee_id).toLowerCase() === String(me.employeeId).toLowerCase(); })[0];
+    if (meRow && meRow.att_enabled === false && record && String(record.empId).toLowerCase() === String(me.employeeId).toLowerCase()) return { status: 'error', message: 'Attendance is turned off for your account. / আপনার অ্যাকাউন্টে হাজিরা বন্ধ আছে।' };
+  } catch (e) {}
   // হাজিরা যার, শুধু সে দেবে। Admin "অন্যের হাজিরা দেওয়া" চালু করলে অন্যজনও দিতে পারে — তখন কে দিয়েছে লেখা থাকে
   if (record) {
     var mine = me.employeeId && String(record.empId).toLowerCase() === String(me.employeeId).toLowerCase();

@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612011459"></script>
-<script src="adapter-pre.js?v=202612011459"></script>
-<script src="../../assets/gas/host.js?v=202612011459" data-app="chemical-order" data-server="adapter.gs"></script>
+<script src="../../assets/scs-core.js?v=202612021305"></script>
+<script src="adapter-pre.js?v=202612021305"></script>
+<script src="../../assets/gas/host.js?v=202612021305" data-app="chemical-order" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
@@ -974,13 +974,14 @@ function sheetFor(y, m) {
   var cur = new Date(), curYm = String(cur.getFullYear()) + String(cur.getMonth() + 1).padStart(2, '0');
   return { sheetName: (ym !== curYm && (S.app.availableSheets || []).indexOf(arch) > -1) ? arch : 'SCS Order', yearMonth: ym };
 }
+function admTag(o) { return o && o.byAdm ? ' <span title="' + esc(t('Entered by Admin ', 'অ্যাডমিন দিয়েছেন: ')) + esc(o.byAdm) + '" style="font-size:9px;font-weight:700;color:#b45309;background:#fffbeb;border:1px solid #fcd34d;border-radius:999px;padding:0 5px;white-space:nowrap">🛡 ' + esc(String(o.byAdm).split(' ')[0]) + '</span>' : ''; }
 function parseOrders(data) {
   var H = data.headers || [], ix = function (n) { return H.indexOf(n); };
   var I = { no: ix('Order No'), cl: ix('Client or Project name'), mo: ix('Mobile number'), ad: ix('Address'), de: ix('Delivery Time & Date'), pr: ix('Product Name'), q: ix('Quantity'), un: ix('Unit'), pk: ix('Pack Size'), up: ix('Unit Price'), dp: ix('Discount Unit Price'), to: ix('Total Price'), sp: ix('Special Price'), tr: ix('Transport Fee'), st: ix('SCS Transport Cost'), sms: ix('SMS Status'), pdf: ix('PDF Status'), ch: ix('Commission Holder Name'), tc: ix('Total Commission'), ob: ix('Order By'), ts: ix('Timestamp') };
   var g = {};
   (data.rows || []).forEach(function (r) {
     var no = String(r[I.no] || '').trim(); if (!no) return;
-    if (!g[no]) g[no] = { orderNo: no, sheet: (data.sheets && data.sheets[no]) || data.sheetName, client: r[I.cl] || '', mobile: r[I.mo] || '', address: r[I.ad] || '', delivery: r[I.de] || '', transport: Number(r[I.tr] || 0), scsT: r[I.st] || 0, sms: r[I.sms] || 'Pending', pdf: r[I.pdf] || 'Not Uploaded', orderBy: r[I.ob] || '', holder: r[I.ch] || '', ts: String(r[I.ts] || ''), items: [] };
+    if (!g[no]) g[no] = { orderNo: no, sheet: (data.sheets && data.sheets[no]) || data.sheetName, client: r[I.cl] || '', mobile: r[I.mo] || '', address: r[I.ad] || '', delivery: r[I.de] || '', transport: Number(r[I.tr] || 0), scsT: r[I.st] || 0, sms: r[I.sms] || 'Pending', pdf: r[I.pdf] || 'Not Uploaded', orderBy: r[I.ob] || '', byAdm: (data.byAdmin || {})[no] || '', holder: r[I.ch] || '', ts: String(r[I.ts] || ''), items: [] };
     var q = Number(r[I.q] || 0), u = Number(r[I.up] || 0), d = Number(r[I.dp] || 0), ct = q * u, cs = q * d;
     g[no].items.push({ name: r[I.pr] || '', qty: q, unit: r[I.un] || '', pack: r[I.pk] || '', up: u, dp: d, total: ct > 0 ? ct : Number(r[I.to] || 0), special: cs > 0 ? cs : Number(r[I.sp] || 0), comm: Number(r[I.tc] || 0) });
   });
@@ -1190,7 +1191,7 @@ function detailHtml(o) {
   var th = 'border border-slate-800 dark:border-slate-400 py-1.5 px-2 text-left', td = 'border border-slate-800 dark:border-slate-400 py-1 px-2';
   return '<div class="pt-3 mt-3 border-t border-slate-200 dark:border-slate-800"><div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 mb-3">' +
     row(t('Created', 'তৈরি'), esc(o.ts)) + row(t('Delivery', 'ডেলিভারি'), esc(o.delivery)) + row(t('Mobile', 'মোবাইল'), esc(o.mobile)) + row(t('Address', 'ঠিকানা'), esc(o.address)) +
-    row(t('Order By', 'অর্ডার নিয়েছেন'), esc(o.orderBy)) + row(t('Commission Holder', 'কমিশন হোল্ডার'), esc(o.holder)) +
+    row(t('Order By', 'অর্ডার নিয়েছেন'), esc(o.orderBy) + admTag(o)) + row(t('Commission Holder', 'কমিশন হোল্ডার'), esc(o.holder)) +
     row(t('Transport Fee', 'ট্রান্সপোর্ট ফি'), '৳' + fmt(o.transport) + ' | <b>' + t('SCS Transport Cost', 'এসসিএস ট্রান্সপোর্ট খরচ') + ':</b> ' + (o.tcRecent ? '<b class="px-1 rounded bg-emerald-200 text-emerald-900">৳' + fmt(o.scsT) + '</b>' : '৳' + fmt(o.scsT)) + (o.tCount ? ' <span class="text-[10px] text-slate-500">(×' + o.tCount + ')</span>' : '')) + row('Status', statusBadge(o)) + '</div>' +
     '<div class="overflow-x-auto custom-scrollbar border border-slate-800 dark:border-slate-400"><table class="w-full border-collapse text-[11px] font-sans print-table"><thead><tr class="bg-slate-100 dark:bg-slate-800 font-bold whitespace-nowrap">' +
     ['SL', t('Product', 'প্রোডাক্ট'), t('Pack', 'প্যাক'), t('Qty', 'পরিমাণ'), t('Unit', 'ইউনিট'), t('Unit Price', 'ইউনিট প্রাইস'), t('Discount Price', 'ডিসকাউন্ট প্রাইস'), t('Total', 'মোট'), t('Special', 'স্পেশাল'), t('Commission', 'কমিশন')].map(function (h) { return '<th class="' + th + '">' + h + '</th>'; }).join('') + '</tr></thead><tbody class="font-medium">' +
@@ -1209,7 +1210,7 @@ function cardHtml(o) {
     '<div class="flex items-start justify-between gap-2"><div class="min-w-0"><div class="flex flex-wrap items-center gap-1 text-[11px] font-extrabold text-pink-600 dark:text-pink-400">' + esc(o.orderNo) + ' <span class="text-slate-500 font-medium">· ' + esc(o.ts.slice(0, 10)) + '</span> ' + editedBadge(o) + '</div><div class="text-sm font-extrabold truncate">' + esc(o.client) + '</div>' +
     '<a href="tel:' + esc(o.mobile) + '" class="text-[11px] text-blue-600 dark:text-blue-400 font-semibold">' + esc(o.mobile) + '</a></div>' + icons(o) + '</div>' +
     '<div class="text-[11px] text-slate-500 mt-1 line-clamp-2">' + esc(o.address) + '</div><div class="flex flex-wrap gap-1 mt-1.5">' + prodChips(o) + '</div>' +
-    '<div class="flex items-center justify-between mt-2 gap-2"><div>' + statusBadge(o) + '<div class="text-[10px] text-slate-500 mt-0.5">' + esc(o.orderBy) + '</div></div><div class="text-right"><div class="text-[10px] text-slate-500">' + t('Net Payable', 'নীট প্রদেয়') + '</div><div class="text-sm font-black text-emerald-600 dark:text-emerald-400">৳' + fmt(o.net) + '</div></div></div>' +
+    '<div class="flex items-center justify-between mt-2 gap-2"><div>' + statusBadge(o) + '<div class="text-[10px] text-slate-500 mt-0.5">' + esc(o.orderBy) + admTag(o) + '</div></div><div class="text-right"><div class="text-[10px] text-slate-500">' + t('Net Payable', 'নীট প্রদেয়') + '</div><div class="text-sm font-black text-emerald-600 dark:text-emerald-400">৳' + fmt(o.net) + '</div></div></div>' +
     '<button type="button" data-act="toggleOrder" data-no="' + esc(o.orderNo) + '" class="w-full mt-1.5 text-[11px] font-bold text-slate-500 flex items-center justify-center gap-1 cursor-pointer">' + ic('down', 'w-3.5 h-3.5') + t('Details', 'বিস্তারিত') + '</button>' + wrapOpen(o, '') + '</div>';
 }
 function listHtml(o) {
@@ -1876,5 +1877,5 @@ if (ses) { S.role = ses.role || 'user'; bootstrap(); }
 })();
 </script>
 <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202612011459"></script></body>
+<script src="adapter.js?v=202612021305"></script></body>
 </html>

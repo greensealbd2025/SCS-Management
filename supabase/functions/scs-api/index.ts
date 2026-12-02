@@ -449,8 +449,12 @@ async function handleAuth(req) {
     return issueCode(tg.key, purpose, await sender(tg, purpose), tg.masked);
   }
   if (action === 'signup') {
-    const email = String(body.email || '').trim().toLowerCase(), password = String(body.password || ''), fullName = String(body.full_name || '').trim();
+    let email = String(body.email || '').trim().toLowerCase();
+    const password = String(body.password || ''), fullName = String(body.full_name || '').trim();
     const phone = normalizeBdMobile(body.phone);
+    // ইমেইল ছাড়া শুধু মোবাইলে অ্যাকাউন্ট: লগইনের জন্য ভেতরের একটা ঠিকানা (…@phone.scs.invalid — কোনো মেইল যায় না)
+    // পরে প্রোফাইল > "ইমেইল যোগ করুন" -> Super Admin অনুমোদন দিলে আসল ইমেইল বসে
+    if (!email && phone && tg.channel !== 'email') email = '0' + phone.slice(3) + '@phone.scs.invalid';
     if (!emailOk(email)) return json(400, { error: 'Enter a valid email. / সঠিক ইমেইল দিন।' });
     if (password.length < 8) return json(400, { error: 'Password must be at least 8 characters.' });
     if (!fullName) return json(400, { error: 'Enter your full name.' });
@@ -717,107 +721,225 @@ async function bkReceiver(cfg, payload) {
   if (!j.ok) throw new Error(j.error || 'Receiver error');
   return j;
 }
-/** একটা অ্যাপের সব রেকর্ড লাইন করে emit এ দেয় */
-async function bkEmitApp(app, emit, counts) {
-  const sheets = await sb('/rest/v1/gas_sheets?app_key=eq.' + enc(app) + '&select=name,idx&order=idx.asc,name.asc') || [];
-  for (const s of sheets) {
-    const [row] = await sb('/rest/v1/gas_sheets?app_key=eq.' + enc(app) + '&name=eq.' + enc(s.name) + '&select=name,idx,meta,chunks,data');
-    if (!row) continue;
-    const hs = row.chunks && row.chunks.length ? row.chunks : null;
-    if (!hs) { await emit({ t: 'sheet', app, name: row.name, idx: row.idx, meta: row.meta || {}, part: 0, parts: 1, rows: row.data || [] }); }
-    else {
-      for (let i = 0; i < hs.length; i++) {
-        const [c] = await sb('/rest/v1/gas_chunks?app_key=eq.' + enc(app) + '&name=eq.' + enc(row.name) + '&h=eq.' + enc(hs[i]) + '&select=data');
-        await emit({ t: 'sheet', app, name: row.name, idx: row.idx, meta: row.meta || {}, part: i, parts: hs.length, rows: (c && c.data) || [] });
-      }
-    }
-    counts.sheets++;
+/* v27: বড় ব্যাকআপ কখনো যেন আটকে না যায় —
+ *  কাজটা ছোট ছোট ধাপে হয় (প্রতি ধাপে ~১৬ MB / ৪৫ সেকেন্ড), প্রতিটা ধাপ নিজের gzip অংশ বানিয়ে Drive এ পাঠায়,
+ *  কোথায় থামল সেটা sys_settings 'bkjob:<id>' এ লেখা থাকে, তারপর ফাংশন নিজেই পরের ধাপ ডাকে।
+ *  মাঝপথে সার্ভার থেমে গেলে ডাটাবেস (scs_backup_check, প্রতি মিনিটে) শেষ জায়গা থেকে আবার চালু করে।
+ *  প্রতিটা Drive/ডাটাবেস কল কয়েকবার চেষ্টা করে। ফাইলটা একাধিক gzip অংশ জোড়া — gunzip/7-Zip সরাসরি খোলে,
+ *  আর SCS রিস্টোর (assets/scs-backup.js) অংশগুলো আলাদা করে পড়ে। */
+const BK_ALIGN = 256 * 1024;          // Drive: শেষ টুকরো ছাড়া সব টুকরো ২৫৬ KB এর গুণিতক
+const BK_RAW = 12 * 1024 * 1024;      // এক ধাপে সর্বোচ্চ কাঁচা ডাটা
+const BK_TIME = 45000;                // এক ধাপে সর্বোচ্চ সময়
+const BK_FATAL = /wrong token|not connected|session expired|did not answer correctly/i;
+const bkSleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function bkTry(fn, n = 4) {
+  let err;
+  for (let i = 0; i < n; i++) {
+    try { return await fn(); } catch (e) { err = e; if (BK_FATAL.test(String((e && e.message) || e))) break; await bkSleep(1500 * (i + 1)); }
   }
-  const props = (await sb('/rest/v1/gas_props?app_key=eq.' + enc(app) + '&scope=eq.script&select=key,value') || []).filter((p) => !BK_SECRET.test(p.key));
-  await emit({ t: 'props', app, items: props }); counts.props += props.length;
-  const files = await sb('/rest/v1/gas_files?app_key=eq.' + enc(app) + '&select=*&order=created_at.asc') || [];
-  for (const f of files) {
-    await emit({ t: 'file', app, row: f }); counts.files++;
-    if (f.is_folder || !f.path) continue;
-    const r = await fetch(URL_() + '/storage/v1/object/scs-files/' + f.path.split('/').map(enc).join('/'), { headers: { apikey: SERVICE(), Authorization: 'Bearer ' + SERVICE() } });
-    if (!r.ok) { await emit({ t: 'blob', app, id: f.id, part: 0, parts: 1, missing: true }); continue; }
-    const bytes = new Uint8Array(await r.arrayBuffer()), P = 3 * 1024 * 1024, n = Math.max(1, Math.ceil(bytes.length / P));
-    for (let i = 0; i < n; i++) await emit({ t: 'blob', app, id: f.id, part: i, parts: n, b64: b64(bytes.subarray(i * P, (i + 1) * P)) });
-  }
+  throw err;
 }
-async function bkRun(scope, kind) {
-  const [drvRow] = await sb('/rest/v1/sys_settings?key=eq.backup&select=value');
+const sbR = (path, o) => bkTry(() => sb(path, o));
+function unb64(s) { const bin = atob(String(s || '')), o = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) o[i] = bin.charCodeAt(i); return o; }
+const bkKey = (id) => 'bkjob:' + id;
+async function bkSave(st) {
+  st.beat = new Date().toISOString();
+  await sbR('/rest/v1/sys_settings?on_conflict=key', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: { key: bkKey(st.id), value: st } });
+}
+async function bkLoad(id) { const [r] = await sbR('/rest/v1/sys_settings?key=eq.' + enc(bkKey(id)) + '&select=value') || []; return r ? r.value : null; }
+async function bkDrop(id) { await sb('/rest/v1/sys_settings?key=eq.' + enc(bkKey(id)), { method: 'DELETE', prefer: 'return=minimal' }).catch(() => {}); }
+/** পরের ধাপ: নিজের ফাংশনকে আবার ডাকা (ডাটাবেস যেভাবে ডাকে সেভাবেই) */
+async function bkKick(id) {
+  const [a] = await sbR('/rest/v1/sys_settings?key=eq.api&select=value') || [];
+  const [k] = await sbR('/rest/v1/sys_secrets?key=eq.cron_key&select=value') || [];
+  const api = (a && a.value) || {};
+  if (!api.url) throw new Error('Server address is missing (open SCS Management once as Super Admin).');
+  const h = { 'Content-Type': 'application/json', apikey: api.anon || ANON() };
+  if (isJwt(h.apikey)) h.Authorization = 'Bearer ' + h.apikey;
+  await bkTry(async () => {
+    const r = await fetch(api.url + '?fn=backup_drive', { method: 'POST', headers: h, body: JSON.stringify({ cronKey: (k && k.value) || '', job: id }) });
+    if (r.status !== 200 && r.status !== 202) throw new Error('Next step could not start (' + r.status + ')');
+  });
+}
+async function bkDrive() {
+  const [drvRow] = await sbR('/rest/v1/sys_settings?key=eq.backup&select=value') || [];
   const drv = (drvRow && drvRow.value) || {};
   if (!drv.scriptUrl || !drv.folderId) throw new Error('Google Drive is not connected (Admin Console > Backup).');
-  // "auto-all" = সব অ্যাপের অটো ব্যাকআপের একটা অংশ (একটা অ্যাপ, বা '#system' = ইউজার/লগ/সেটিং)
+  return drv;
+}
+/** নতুন ব্যাকআপ কাজ শুরু: Drive এ ফাইল খোলা + প্রথম অবস্থা লেখা */
+async function bkStart(scope, kind, runId) {
+  const drv = await bkDrive();
   const part = kind === 'auto-all', sys = scope === '#system';
   const key = part ? 'bk:*' : 'bk:' + scope;
-  const [cfgRow] = await sb('/rest/v1/sys_settings?key=eq.' + enc(key) + '&select=value');
+  const [cfgRow] = await sbR('/rest/v1/sys_settings?key=eq.' + enc(key) + '&select=value') || [];
   const cfg = (cfgRow && cfgRow.value) || {};
-  const sig = part ? cfg.last_sig : await sb('/rest/v1/rpc/scs_backup_sig', { method: 'POST', body: { p_scope: scope } });
-  const apps = sys ? [] : scope === '*' ? (await sb('/rest/v1/apps?select=key&order=sort_order.asc') || []).map((a) => a.key) : [scope];
+  const sig = part ? cfg.last_sig : await sbR('/rest/v1/rpc/scs_backup_sig', { method: 'POST', body: { p_scope: scope } });
+  const apps = sys ? [] : scope === '*' ? (await sbR('/rest/v1/apps?select=key&order=sort_order.asc') || []).map((a) => a.key) : [scope];
   let appName = scope === '*' ? 'All apps' : sys ? 'System' : scope;
-  if (scope !== '*' && !sys) { const [a] = await sb('/rest/v1/apps?key=eq.' + enc(scope) + '&select=name'); if (a && a.name) appName = a.name; }
+  if (scope !== '*' && !sys) { const [a] = await sbR('/rest/v1/apps?key=eq.' + enc(scope) + '&select=name') || []; if (a && a.name) appName = a.name; }
   const stamp = new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 19).replace(/[:T]/g, '-');
   const prefix = part ? 'SCS-ALL-' + (sys ? 'SYSTEM' : scope) + '-' : 'SCS-' + (scope === '*' ? 'ALL' : scope) + '-';
   const name = prefix + stamp + '.scsbackup.gz';
   const sub = part ? 'SCS Backup - All apps' : 'SCS Backup - ' + appName;
-  const begin = await bkReceiver(drv, { op: 'begin', folderId: drv.folderId, sub, name, mime: 'application/gzip' });
-  const sid = begin.sid;
-  // gzip স্ট্রিম: লাইন লেখা হয় এক দিকে, অন্য দিকে ৮ MB হলেই Drive এ যায়
-  const gz = new CompressionStream('gzip'), writer = gz.writable.getWriter(), reader = gz.readable.getReader();
-  let pieces = [], have = 0, offset = 0, done = null;
-  const take = (n) => {   // সামনের n বাইট (টুকরোগুলো একবারেই জোড়া)
-    const all = pieces.length === 1 ? pieces[0] : cat(...pieces), out = all.subarray(0, n), rest = all.subarray(n);
-    pieces = rest.length ? [rest] : []; have = rest.length; return out;
+  const begin = await bkTry(() => bkReceiver(drv, { op: 'begin', folderId: drv.folderId, sub, name, mime: 'application/gzip' }));
+  const st = {
+    id: runId || Date.now(), runId, scope, kind, key, sig: sig || '', name, sub, prefix, keepPrefix: part ? prefix : prefix + '2',
+    sid: begin.sid, offset: 0, buf: '', apps, tables: scope === '*' || sys, steps: 0, errs: 0, kicks: 0,
+    cur: { head: false, ai: 0, ph: 0, si: 0, ci: 0, fi: 0, bp: 0, fe: false, ti: 0, tp: 0, done: false },
+    counts: { sheets: 0, props: 0, files: 0, tables: 0, lines: 0 }, created_at: new Date().toISOString()
   };
-  const send = async (last) => {
-    while (have >= BK_PART) {
-      const part = take(BK_PART);
-      await bkReceiver(drv, { op: 'chunk', sid, offset, data: b64(part), last: false });
-      offset += part.length;
-    }
-    if (last) {
-      const part = take(have);
-      done = await bkReceiver(drv, { op: 'chunk', sid, offset, data: b64(part), last: true });
-      offset += part.length;
-    }
-  };
-  const pump = (async () => {
-    for (;;) {
-      const { value, done: end } = await reader.read();
-      if (end) break;
-      pieces.push(value); have += value.length;
-      if (have >= BK_PART) await send(false);
-    }
-    await send(true);
-  })();
-  let failed = null;
-  pump.catch((e) => { failed = e; try { reader.cancel(e); } catch { /* */ } try { writer.abort(e); } catch { /* */ } });
-  const counts = { sheets: 0, props: 0, files: 0, tables: 0, lines: 0 };
-  const emit = async (o) => { if (failed) throw failed; counts.lines++; await writer.write(te.encode(JSON.stringify(o) + '\n')); if (failed) throw failed; };
-  try {
-    await emit({ format: 'scs-backup', v: 3, scope, apps, created_at: new Date().toISOString(), by: kind === 'auto' ? 'auto' : 'manual', note: 'Restore: open the app > Settings ⚙ > Backup · Restore · Reset > Restore.' });
-    for (const a of apps) await bkEmitApp(a, emit, counts);
-    if (scope === '*' || sys) {
-      const tables = await sb('/rest/v1/rpc/scs_backup_tables', { method: 'POST', body: {} }) || [];
-      for (const t of tables) {
-        for (let off = 0, part = 0; off < Math.max(1, t.n); off += 2000, part++) {
-          const rows = await sb('/rest/v1/rpc/scs_backup_table_page', { method: 'POST', body: { p_table: t.t, p_offset: off, p_limit: 2000 } }) || [];
-          await emit({ t: 'table', name: t.t, part, rows });
-          if (rows.length < 2000) break;
-        }
-        counts.tables++;
+  await bkSave(st);
+  return st;
+}
+/** একটা ছোট কাজ (একটা শিট-অংশ / props / একটা ফাইল-অংশ / একটা টেবিল-পাতা) — কার্সর এগোয় */
+async function bkUnit(st, K, emit) {
+  const c = st.cur;
+  if (c.ai < st.apps.length) {
+    const app = st.apps[c.ai];
+    if (c.ph === 0) {
+      if (!K.sheets || K.sheetsApp !== app) { K.sheetsApp = app; K.sheets = await sbR('/rest/v1/gas_sheets?app_key=eq.' + enc(app) + '&select=name,idx&order=idx.asc,name.asc') || []; }
+      if (c.si >= K.sheets.length) { c.ph = 1; return; }
+      const s = K.sheets[c.si], rk = app + '|' + s.name;
+      if (!K.row || K.rowKey !== rk) { K.rowKey = rk; [K.row] = await sbR('/rest/v1/gas_sheets?app_key=eq.' + enc(app) + '&name=eq.' + enc(s.name) + '&select=name,idx,meta,chunks,data') || []; }
+      const row = K.row;
+      if (!row) { c.si++; c.ci = 0; return; }
+      const hs = row.chunks && row.chunks.length ? row.chunks : null;
+      if (!hs) { await emit({ t: 'sheet', app, name: row.name, idx: row.idx, meta: row.meta || {}, part: 0, parts: 1, rows: row.data || [] }); }
+      else if (c.ci < hs.length) {
+        const [ch] = await sbR('/rest/v1/gas_chunks?app_key=eq.' + enc(app) + '&name=eq.' + enc(row.name) + '&h=eq.' + enc(hs[c.ci]) + '&select=data') || [];
+        await emit({ t: 'sheet', app, name: row.name, idx: row.idx, meta: row.meta || {}, part: c.ci, parts: hs.length, rows: (ch && ch.data) || [] });
+        c.ci++;
+        if (c.ci < hs.length) return;
       }
+      c.si++; c.ci = 0; st.counts.sheets++; return;
     }
-    await emit({ t: 'end', counts });
-    await writer.close();
-    await pump;
-  } catch (e) { try { await writer.abort(e); } catch { /* */ } throw failed || e; }
+    if (c.ph === 1) {
+      const props = (await sbR('/rest/v1/gas_props?app_key=eq.' + enc(app) + '&scope=eq.script&select=key,value') || []).filter((p) => !BK_SECRET.test(p.key));
+      await emit({ t: 'props', app, items: props }); st.counts.props += props.length;
+      c.ph = 2; c.fi = 0; c.bp = 0; c.fe = false; return;
+    }
+    if (!K.files || K.filesApp !== app) { K.filesApp = app; K.files = await sbR('/rest/v1/gas_files?app_key=eq.' + enc(app) + '&select=*&order=created_at.asc,id.asc') || []; }
+    const next = () => { c.fi++; c.bp = 0; c.fe = false; };
+    if (c.fi >= K.files.length) { c.ai++; c.ph = 0; c.si = 0; c.ci = 0; c.fi = 0; c.bp = 0; c.fe = false; return; }
+    const f = K.files[c.fi];
+    if (!c.fe) { await emit({ t: 'file', app, row: f }); st.counts.files++; c.fe = true; }
+    if (f.is_folder || !f.path) { next(); return; }
+    // বড় ফাইল পুরোটা মেমোরিতে না এনে ৩ MB করে (Range) পড়া
+    const P = 3 * 1024 * 1024, from = c.bp * P;
+    const url = URL_() + '/storage/v1/object/scs-files/' + f.path.split('/').map(enc).join('/');
+    const r = await bkTry(() => fetch(url, { headers: { apikey: SERVICE(), Authorization: 'Bearer ' + SERVICE(), Range: 'bytes=' + from + '-' + (from + P - 1) } })
+      .then((x) => (x.status >= 500 ? Promise.reject(new Error('Storage ' + x.status)) : x)));
+    if (!r.ok) {
+      try { await r.body?.cancel(); } catch { /* */ }
+      if (c.bp === 0) { await emit(r.status === 416 ? { t: 'blob', app, id: f.id, part: 0, parts: 1, b64: '' } : { t: 'blob', app, id: f.id, part: 0, parts: 1, missing: true }); next(); return; }
+      throw new Error('File read failed (' + r.status + '): ' + f.path);
+    }
+    let bytes = new Uint8Array(await r.arrayBuffer()), total;
+    if (r.status === 206) { const m = /\/(\d+)\s*$/.exec(r.headers.get('content-range') || ''); total = m ? Number(m[1]) : from + bytes.length; }
+    else { total = bytes.length; bytes = bytes.subarray(from, from + P); }
+    const n = Math.max(1, Math.ceil(total / P));
+    await emit({ t: 'blob', app, id: f.id, part: c.bp, parts: n, b64: b64(bytes) });
+    c.bp++;
+    if (c.bp >= n) next();
+    return;
+  }
+  if (st.tables) {
+    if (!K.tables) K.tables = await sbR('/rest/v1/rpc/scs_backup_tables', { method: 'POST', body: {} }) || [];
+    if (c.ti < K.tables.length) {
+      const t = K.tables[c.ti];
+      const rows = await sbR('/rest/v1/rpc/scs_backup_table_page', { method: 'POST', body: { p_table: t.t, p_offset: c.tp * 2000, p_limit: 2000 } }) || [];
+      await emit({ t: 'table', name: t.t, part: c.tp, rows });
+      if (rows.length < 2000) { c.ti++; c.tp = 0; st.counts.tables++; } else c.tp++;
+      return;
+    }
+  }
+  await emit({ t: 'end', counts: st.counts });
+  c.done = true;
+}
+/** জমে থাকা gzip বাইট Drive এ: মাঝের ধাপে ২৫৬ KB এর গুণিতক, শেষ ধাপে সবটা (last) */
+async function bkFlush(st, drv, final) {
+  let buf = unb64(st.buf), done = null;
+  const put = async (bytes, last) => {
+    const r = await bkTry(() => bkReceiver(drv, { op: 'chunk', sid: st.sid, offset: st.offset, data: b64(bytes), last }));
+    st.offset += bytes.length; return r;
+  };
+  while (buf.length >= BK_ALIGN && (!final || buf.length > BK_PART)) {
+    const n = Math.min(BK_PART, Math.floor(buf.length / BK_ALIGN) * BK_ALIGN);
+    await put(buf.subarray(0, n), false);
+    buf = buf.subarray(n); st.buf = b64(buf); await bkSave(st);
+  }
+  if (final) { done = await put(buf, true); st.buf = ''; }
+  return done;
+}
+/** এক ধাপ: সীমা পর্যন্ত লাইন লেখা -> নিজের gzip অংশ -> Drive -> অবস্থা লেখা */
+async function bkStep(st, drv) {
+  if (st.buf) await bkFlush(st, drv, false);          // আগের বার থেমে গেলে বাকি বাইট আগে
+  const t0 = Date.now(); let raw = 0;
+  const gz = new CompressionStream('gzip'), w = gz.writable.getWriter(), rd = gz.readable.getReader(), out = [];
+  const col = (async () => { for (;;) { const { value, done } = await rd.read(); if (done) break; out.push(value); } })();
+  const emit = async (o) => { const b = te.encode(JSON.stringify(o) + '\n'); raw += b.length; st.counts.lines++; await w.write(b); };
+  const K = {};
+  try {
+    if (!st.cur.head) {
+      await emit({ format: 'scs-backup', v: 3, scope: st.scope, apps: st.apps, created_at: st.created_at, by: st.kind === 'manual' ? 'manual' : 'auto', note: 'Restore: open the app > Settings ⚙ > Backup · Restore · Reset > Restore.' });
+      st.cur.head = true;
+    }
+    while (!st.cur.done && raw < BK_RAW && Date.now() - t0 < BK_TIME) await bkUnit(st, K, emit);
+    await w.close(); await col;
+  } catch (e) { try { await w.abort(e); } catch { /* */ } throw e; }
+  st.buf = b64(cat(unb64(st.buf), ...out)); st.steps++;
+  await bkSave(st).catch(() => {});                   // বাইট পাঠানোর আগে অবস্থা লিখে রাখা (থেমে গেলে এখান থেকে)
+  const done = await bkFlush(st, drv, st.cur.done);
+  st.errs = 0;
+  return done;
+}
+/** শেষ: পুরনো ফাইল মোছা, History সবুজ, সেটিং আপডেট */
+async function bkFinish(st, drv, done) {
   let removed = 0;
+  const [cfgRow] = await sb('/rest/v1/sys_settings?key=eq.' + enc(st.key) + '&select=value').catch(() => []) || [];
+  const cfg = (cfgRow && cfgRow.value) || {};
   const keep = Number(cfg.keep) || 0;
-  if (keep > 0) { try { removed = (await bkReceiver(drv, { op: 'keep', folderId: drv.folderId, sub, prefix, keep })).removed || 0; } catch { /* পুরনো মোছা না গেলেও ব্যাকআপ ঠিক আছে */ } }
-  return { ok: true, file: name, size: offset, drive: done && done.id, counts, key, cfg, sig, removed };
+  if (keep > 0) { try { removed = (await bkTry(() => bkReceiver(drv, { op: 'keep', folderId: drv.folderId, sub: st.sub, prefix: st.keepPrefix, keep }))).removed || 0; } catch { /* পুরনো মোছা না গেলেও ব্যাকআপ ঠিক আছে */ } }
+  const auto = st.kind === 'auto-all', rowScope = auto ? '*' : st.scope;
+  await bkRunRow(st.runId, rowScope, st.kind, { ok: true, file: (auto ? '(' + st.scope + ') ' : '') + st.name, size: st.offset, error: null });
+  const patch = { ...cfg, last_ok: new Date().toISOString(), last_file: st.name, last_size: st.offset, last_err: '', removed };
+  if (!auto) patch.last_sig = st.sig;
+  await sb('/rest/v1/sys_settings?key=eq.' + enc(st.key), { method: 'PATCH', prefer: 'return=minimal', body: { value: patch } }).catch(() => {});
+  await bkDrop(st.id);
+  return done;
+}
+async function bkFail(st, scope, kind, runId, e) {
+  const msg = String((e && e.message) || e).slice(0, 500);
+  const auto = kind === 'auto-all';
+  await bkRunRow(runId, auto ? '*' : scope, kind, { ok: false, error: (auto ? '(' + scope + ') ' : '') + msg });
+  const ck = auto ? 'bk:*' : 'bk:' + scope;
+  const [c] = await sb('/rest/v1/sys_settings?key=eq.' + enc(ck) + '&select=value').catch(() => []) || [];
+  if (c) await sb('/rest/v1/sys_settings?key=eq.' + enc(ck), { method: 'PATCH', prefer: 'return=minimal', body: { value: { ...c.value, last_err: msg, last_err_at: new Date().toISOString() } } }).catch(() => {});
+  if (st) await bkDrop(st.id);
+}
+/** একটা আহ্বানে একটা ধাপ; বাকি থাকলে নিজেই পরের ধাপ ডাকে */
+async function bkJob(body) {
+  const scope = String(body.scope || '*'), kind = String(body.kind || 'auto'), runId = Number(body.runId) || 0;
+  let st = null;
+  try {
+    if (body.job) { st = await bkLoad(body.job); if (!st) return; }
+    else st = await bkStart(scope, kind, runId);
+  } catch (e) { await bkFail(st, st ? st.scope : scope, st ? st.kind : kind, st ? st.runId : runId, e); return; }
+  let drv;
+  try {
+    drv = await bkDrive();
+    const done = await bkStep(st, drv);
+    if (st.cur.done) { await bkFinish(st, drv, done); return; }
+  } catch (e) {
+    // অবস্থা আগের সংরক্ষিত জায়গায়ই থাকে — কয়েকবার আবার চেষ্টা, তারপর লাল
+    const saved = await bkLoad(st.id).catch(() => null);
+    if (!saved || BK_FATAL.test(String((e && e.message) || e)) || (saved.errs || 0) >= 6) { await bkFail(st, st.scope, st.kind, st.runId, e); return; }
+    saved.errs = (saved.errs || 0) + 1; saved.last_err = String((e && e.message) || e).slice(0, 300);
+    await bkSave(saved).catch(() => {});
+    await bkSleep(5000 * saved.errs);
+  }
+  try { await bkKick(st.id); } catch { /* না গেলে ডাটাবেস (scs_backup_check) ৪ মিনিট পরে আবার চালু করবে */ }
 }
 /** History এর সারি: ডাটাবেস আগে "…" সারি বানিয়ে runId দেয় — সেটাই সবুজ/লাল হয় (না থাকলে নতুন সারি) */
 async function bkRunRow(runId, scope, kind, patch) {
@@ -828,20 +950,7 @@ async function handleBackupDrive(req) {
   let body = {}; try { body = await req.json(); } catch { /* */ }
   const [k] = await sb('/rest/v1/sys_secrets?key=eq.cron_key&select=value');
   if (!body.cronKey || !k || !k.value || !sameStr(k.value, String(body.cronKey))) return json(401, { error: 'Bad key' });
-  const scope = String(body.scope || '*'), kind = String(body.kind || 'auto'), runId = Number(body.runId) || 0;
-  const rowScope = kind === 'auto-all' ? '*' : scope;
-  const job = bkRun(scope, kind).then(async (r) => {
-    await bkRunRow(runId, rowScope, kind, { ok: true, file: (kind === 'auto-all' ? '(' + scope + ') ' : '') + r.file, size: r.size, error: null });
-    const patch = { ...r.cfg, last_ok: new Date().toISOString(), last_file: r.file, last_size: r.size, last_err: '', removed: r.removed };
-    if (kind !== 'auto-all') patch.last_sig = r.sig;
-    await sb('/rest/v1/sys_settings?key=eq.' + enc(r.key), { method: 'PATCH', prefer: 'return=minimal', body: { value: patch } }).catch(() => {});
-  }).catch(async (e) => {
-    const msg = String((e && e.message) || e).slice(0, 500);
-    await bkRunRow(runId, rowScope, kind, { ok: false, error: (kind === 'auto-all' ? '(' + scope + ') ' : '') + msg });
-    const ck = kind === 'auto-all' ? 'bk:*' : 'bk:' + scope;
-    const [c] = await sb('/rest/v1/sys_settings?key=eq.' + enc(ck) + '&select=value').catch(() => []);
-    if (c) await sb('/rest/v1/sys_settings?key=eq.' + enc(ck), { method: 'PATCH', prefer: 'return=minimal', body: { value: { ...c.value, last_err: msg, last_err_at: new Date().toISOString() } } }).catch(() => {});
-  });
+  const job = bkJob(body).catch(() => {});
   // ডাটাবেস ১ সেকেন্ড অপেক্ষা করে — কাজ পেছনে চলতে থাকে
   const ER = globalThis['EdgeRuntime'];
   if (IS_DENO && ER && ER.waitUntil) { ER.waitUntil(job); return json(202, { ok: true, started: true }); }

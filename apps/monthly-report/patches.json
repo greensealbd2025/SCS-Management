@@ -130,5 +130,17 @@
     {
         "find":  "colSpan:7,style:{textAlign:`center`,padding:`18px`}},bn?`এই মাসে কোনো এন্ট্রি নেই`",
         "replace":  "colSpan:8,style:{textAlign:`center`,padding:`18px`}},bn?`এই মাসে কোনো এন্ট্রি নেই`"
+    },
+
+    {
+        "in":  "app",
+        "find":  "children:O(e3.commissionPerLiter)}",
+        "replace":  "children:O(e3.commissionPerLiter||((Number(e3.quantity)\u003e0\u0026\u0026Number(e3.totalCommission)\u003e0)?Math.round(Number(e3.totalCommission)/Number(e3.quantity)*100)/100:0))}"
+    },
+    {
+        "in":  "app",
+        "find":  "e4.totalPrice,e4.commissionPerLiter,e4.totalCommission,e4.collectionAmount",
+        "replace":  "e4.totalPrice,(e4.commissionPerLiter||((Number(e4.quantity)\u003e0\u0026\u0026Number(e4.totalCommission)\u003e0)?Math.round(Number(e4.totalCommission)/Number(e4.quantity)*100)/100:0)),e4.totalCommission,e4.collectionAmount"
     }
+
 ]

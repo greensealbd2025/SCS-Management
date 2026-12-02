@@ -719,6 +719,8 @@
       if (!d.super) st.apps.forEach(function (a) { if ((d.acc[a.key] || '') !== (oldAcc[a.key] || '')) n++; });
       ['full_name', 'phone', 'employee_id', 'designation', 'department'].forEach(function (k) { var el = $('m_' + k); if (el && el.value.trim() !== String(p[k] || '')) n++; });
       if ($('m_emp') && $('m_emp').checked !== !!p.is_employee) n++;
+      if ($('m_att') && $('m_att').checked !== (p.att_enabled !== false)) n++;
+      if ($('m_sal') && $('m_sal').checked !== (p.salary_enabled !== false)) n++;
       if ($('m_joined_on') && ($('m_joined_on').value || '') !== String(p.joined_on || '')) n++;
       return n;
     }
@@ -748,7 +750,10 @@
       '<div class="row2">' + fld('department', T('Department', 'বিভাগ')) +
         '<div class="field"><label class="l">' + T('Joined the company on', 'কোম্পানিতে যোগদানের তারিখ') + '</label><input class="in-f" type="date" id="m_joined_on" value="' + esc(p.joined_on || '') + '" /></div></div>' +
       '<div class="small" style="margin:-4px 0 8px">🔒 ' + T('Staff code ', 'স্টাফ কোড ') + '<b>' + esc(p.staff_code || '—') + '</b> — ' + T('set automatically when the account is made and never changes, so this person\'s data always stays theirs even if the name or Employee ID changes. The Employee ID can be given to someone new after this person leaves.', 'অ্যাকাউন্ট খুললেই নিজে থেকে তৈরি হয় আর কখনো বদলায় না — তাই নাম বা Employee ID বদলালেও এই মানুষের ডাটা তারই থাকে। এই মানুষ চলে যাওয়ার পর তার Employee ID নতুন কাউকে দেওয়া যায়।') + '</div>' +
-      '<label class="switch"><input type="checkbox" id="m_emp"' + (p.is_employee ? ' checked' : '') + ' /> ' + T('Show in Employee Attendance (is an employee)', 'Employee Attendance এ দেখাবে (কর্মচারী)') + '</label></div>' +
+      '<label class="switch"><input type="checkbox" id="m_emp"' + (p.is_employee ? ' checked' : '') + ' /> ' + T('Show in Employee Attendance (is an employee)', 'Employee Attendance এ দেখাবে (কর্মচারী)') + '</label>' +
+        '<label class="switch" style="display:block;margin-top:6px"><input type="checkbox" id="m_att"' + (p.att_enabled === false ? '' : ' checked') + ' /> ' + T('Can give attendance (clock in/out)', 'হাজিরা দিতে পারবে') + '</label>' +
+        '<label class="switch" style="display:block;margin-top:6px"><input type="checkbox" id="m_sal"' + (p.salary_enabled === false ? '' : ' checked') + ' /> ' + T('Name goes in the Monthly Salary sheet', 'মান্থলি স্যালারি শিটে নাম যাবে') + '</label>' +
+        '<div class="small" style="margin-top:4px">' + T('Turn both off for company owners / admins who do not clock in and are not paid a salary.', 'যে মালিক/অ্যাডমিন হাজিরা দেন না, বেতনও নেন না — তাদের জন্য দুটোই বন্ধ রাখুন।') + '</div></div>' +
       '<div class="mg-sec"><div class="t">' + T('Documents', 'ডকুমেন্ট') + '</div><div id="eDocs" class="docs"><div class="small">…</div></div></div>' +
       '<div id="mgReq"></div>' +
       '<div class="mg-sec"><div class="t">🔔 ' + T('Notifications this person gets', 'এই ব্যক্তি কোন নোটিফিকেশন পাবে') + '</div><div id="mgNf" class="small">…</div></div>' +
@@ -782,6 +787,8 @@
         var v = $('m_' + k).value.trim(); if (v !== String(p[k] || '')) upd[k] = (k === 'employee_id' && !v) ? null : v;
       });
       if ($('m_emp').checked !== !!p.is_employee) upd.is_employee = $('m_emp').checked;
+      if ($('m_att') && $('m_att').checked !== (p.att_enabled !== false)) upd.att_enabled = $('m_att').checked;
+      if ($('m_sal') && $('m_sal').checked !== (p.salary_enabled !== false)) upd.salary_enabled = $('m_sal').checked;
       if (($('m_joined_on').value || '') !== String(p.joined_on || '')) upd.joined_on = $('m_joined_on').value || null;
       // একই Employee ID অন্য সক্রিয় কারো থাকলে আগেই বলে দেওয়া (চলে যাওয়া মানুষের ID ছেড়ে দেওয়া থাকলে নতুনকে দেওয়া যায়)
       if (upd.employee_id) {

@@ -191,3 +191,34 @@ function scsMrChemSyncAll_() {
   cnt.unlinkedInCollection = rows.filter(function (r) { return String(r[0] || '').trim() && !String(r[10] || ''); }).length;
   return cnt;
 }
+
+/* =====================================================================
+ *  v31: স্যালারি শিটে কারা যাবে — Admin Console → Employees → ম্যানেজ → "মান্থলি স্যালারি শিটে নাম যাবে"
+ *  যাদের জন্য বন্ধ (যেমন কোম্পানির মালিক) তাদের হাজিরার সামারি থেকে বাদ, তাই স্যালারি শিটেও আসে না
+ * ===================================================================== */
+function scsSalaryOff_() {
+  var off = {};
+  try { (SCS_GAS.employees() || []).forEach(function (e) { if (e.salary_enabled === false) { off[String(e.employee_id || '').trim().toLowerCase()] = 1; if (e.full_name) off['n:' + String(e.full_name).trim().toLowerCase()] = 1; } }); } catch (e) {}
+  return off;
+}
+function scsDropOff_(x, off) {
+  if (Array.isArray(x)) {
+    if (x.length && x.every(function (r) { return r && typeof r === 'object' && ('empId' in r); }))
+      return x.filter(function (r) { return !off[String(r.empId || '').trim().toLowerCase()]; });
+    return x.map(function (y) { return scsDropOff_(y, off); });
+  }
+  if (x && typeof x === 'object') { Object.keys(x).forEach(function (k) { x[k] = scsDropOff_(x[k], off); }); }
+  return x;
+}
+var __scsGetEmpAtt = getEmployeeAttendanceData;
+getEmployeeAttendanceData = function () {
+  var r = __scsGetEmpAtt.apply(this, arguments);
+  try { var off = scsSalaryOff_(); if (Object.keys(off).length) r = scsDropOff_(r, off); } catch (e) { Logger.log('salary off: ' + e); }
+  return r;
+};
+var __scsGetLive = getLiveReportData;
+getLiveReportData = function () {
+  var r = __scsGetLive.apply(this, arguments);
+  try { var off = scsSalaryOff_(); if (r && Object.keys(off).length) r.attendance = scsDropOff_(r.attendance, off); } catch (e) { Logger.log('salary off live: ' + e); }
+  return r;
+};

@@ -247,3 +247,37 @@ function scsChemNameRekeys_() {
   var orig = self[fn]; if (typeof orig !== 'function') return;
   self[fn] = function () { try { scsChemNameRekeys_(); } catch (e) { Logger.log('name rekey: ' + e); } return orig.apply(this, arguments); };
 });
+/* =====================================================================
+ *  v31: Order By = SCS অ্যাকাউন্ট
+ *  - Order By তালিকা এখন অ্যাডমিনের হাতে যোগ করা সেলার নয়, অ্যাকাউন্টের নাম (Admin Console → Employees)
+ *  - নিজের অ্যাকাউন্ট অটো বাছা (পেজ অ্যাডাপ্টারে); Super Admin যে কারো নামে অর্ডার দিতে পারে
+ *  - অ্যাডমিন অন্যের নামে দিলে অর্ডারে ছোট চিহ্ন (🛡 অ্যাডমিনের নাম) — SCS_CHEM_BYADM এ জমা থাকে
+ * ===================================================================== */
+var __scsLoadLists = loadLists_;
+loadLists_ = function () {
+  var l = __scsLoadLists.apply(this, arguments), seen = {}, out = [];
+  try {
+    (SCS_GAS.employees() || []).forEach(function (e, i) {
+      var nm = String(e.full_name || e.name || '').trim(), k = nm.toLowerCase();
+      if (!nm || seen[k]) return; seen[k] = 1; out.push({ id: String(e.employee_id || e.user_id || ('a' + i)), name: nm });
+    });
+  } catch (e) { Logger.log('order-by accounts: ' + e); }
+  if (out.length) { out.sort(function (a, b) { return a.name < b.name ? -1 : 1; }); l.sellers = out; }
+  return l;
+};
+function scsByAdm_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('SCS_CHEM_BYADM') || '{}') || {}; } catch (e) { return {}; } }
+var __scsSubmitOrder2 = submitOrder;
+submitOrder = function (payload) {
+  var r = __scsSubmitOrder2.apply(this, arguments);
+  try {
+    if (r && r.ok && r.orderNo && payload && payload.__scsByAdmin) {
+      var m = scsByAdm_(); m[r.orderNo] = String(payload.__scsByAdmin).slice(0, 60);
+      PropertiesService.getScriptProperties().setProperty('SCS_CHEM_BYADM', JSON.stringify(m));
+    }
+  } catch (e) { Logger.log('by admin: ' + e); }
+  return r;
+};
+['scsOrdersRange', 'searchOrdersAll', 'getOrders', 'getAllOrders'].forEach(function (fn) {
+  var orig = self[fn]; if (typeof orig !== 'function') return;
+  self[fn] = function () { var r = orig.apply(this, arguments); try { if (r && r.rows) r.byAdmin = scsByAdm_(); } catch (e) {} return r; };
+});
