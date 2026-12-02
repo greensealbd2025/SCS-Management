@@ -1198,7 +1198,10 @@ function voucherPages(v, mode){
     if(v.userSign) o += '<img src="'+v.userSign+'" style="'+sg+'left:30pt;top:508pt;width:100pt;height:30pt">';
     o += vfBox(25,135,538,549, h(v.empName),'center','font-weight:700;font-size:7.5pt');
     var AP=sett().approvers||[];
-    [[v.appr1At,AP[0],527],[v.appr2At,AP[1],722]].forEach(function(x){ if(x[0] && x[1] && x[1].sign) o += '<img src="'+h(signUrl(x[1].sign))+'" style="'+sg+'left:'+(x[2]-55)+'pt;top:521pt;width:110pt;height:30pt">'; });
+    var __ap=function(s){ var m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/); if(!m) return String(s||''); var H=+m[4], ap=H>=12?'PM':'AM', h12=H%12||12; return parseInt(m[3],10)+' '+MONTHS[parseInt(m[2],10)-1]+' '+m[1]+', '+h12+':'+m[5]+' '+ap; };
+    [[v.appr1At,AP[0],527],[v.appr2At,AP[1],722]].forEach(function(x){ if(!x[0]) return;
+      if(x[1] && x[1].sign) o += '<img src="'+h(signUrl(x[1].sign))+'" style="'+sg+'filter:grayscale(1) contrast(2.6) brightness(.7);left:'+(x[2]-78)+'pt;top:519pt;width:156pt;height:32pt">';
+      o += '<div style="position:absolute;left:'+(x[2]-78)+'pt;top:551pt;width:156pt;text-align:center;font-size:6.5pt;font-weight:700;color:#000;line-height:1">'+h(__ap(x[0]))+'</div>'; });
     pages.push(o);
   }
   return pages.map(function(o){
