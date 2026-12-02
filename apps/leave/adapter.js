@@ -78,3 +78,48 @@
   if (/[?&]scs_test=1/.test(location.search)) go();
   else if (window.SCS && SCS.ready) SCS.ready.then(go);
 })();
+
+/* =====================================================================
+ *  v31: ছুটির অ্যাপ্রুভার = Super Admin অ্যাকাউন্টগুলো (অটো); প্রত্যেকে শুধু নিজেরটা অ্যাপ্রুভ করতে পারে
+ *  একজন করলে একটা সবুজ ✓, দুজন করলে দুটো ✓ আর তখনই "Approved"
+ * ===================================================================== */
+(function () {
+  var APPR = [], ME = '';
+  function load() {
+    if (!(window.google && google.script && google.script.run)) return false;
+    google.script.run.withSuccessHandler(function (r) { APPR = (r && r.names) || []; ME = (r && r.me) || ''; try { if (typeof renderAll === 'function') renderAll(); } catch (e) {} })
+      .withFailureHandler(function () {}).scsLeaveApproversGet();
+    return true;
+  }
+  var tries = 0, iv = setInterval(function () { if (load() || ++tries > 40) clearInterval(iv); }, 800);
+
+  function ensure() {
+    if (typeof window.allowedApprovers !== 'function' || window.__scsLvPatched) return;
+    window.__scsLvPatched = true;
+    var oldAllowed = window.allowedApprovers;
+    window.allowedApprovers = function (a) { return APPR.length ? APPR.slice() : oldAllowed(a); };
+
+    window.toggleApprover = function (b) {
+      var id = b.dataset.id, name = b.dataset.name, on = b.dataset.on === '1', a = state.applications.find(function (x) { return x.applicationId === id; });
+      if (!a) return;
+      if (APPR.length && String(name).toLowerCase() !== String(ME).toLowerCase()) { showToast('Only ' + name + ' can approve for ' + name + '. / ' + name + ' নিজেই অ্যাপ্রুভ করবেন।'); return; }
+      var cur = apNames(a);
+      if (on) cur = cur.filter(function (x) { return x !== name; }); else if (cur.indexOf(name) < 0) cur.push(name);
+      a.approvedBy = cur.join(', ');
+      a.status = (APPR.length ? APPR.every(function (n) { return cur.indexOf(n) > -1; }) : cur.length) ? 'Approved' : 'Pending';
+      renderAll();
+      callServer(on ? 'unapproveApplication' : 'approveApplication', [id, name]).then(function (r) { if (r && r.ok) updateStateFromServer(r); else { showToast((r && r.error) || 'Failed'); loadData(); } }).catch(function () { showToast('Failed'); loadData(); });
+    };
+
+    var oldCard = window.applicationCard;
+    window.applicationCard = function (app, mode) {
+      var html = oldCard(app, mode);
+      if (!APPR.length) return html;
+      var have = apNames(app).map(function (x) { return x.toLowerCase(); }), n = APPR.filter(function (x) { return have.indexOf(x.toLowerCase()) >= 0; }).length;
+      var ticks = APPR.map(function (x, i) { return '<span title="' + h(x) + (i < n ? '' : ' — waiting') + '" style="font-weight:900;font-size:15px;color:' + (have.indexOf(x.toLowerCase()) >= 0 ? '#16a34a' : '#cbd5e1') + '">✓</span>'; }).join('');
+      html = html.replace(/>(Pending|Approved)<\/span>/, function (m, s) { return '>' + s + (s === 'Pending' && n ? ' ' + n + '/' + APPR.length : '') + '</span> ' + ticks; });
+      return html;
+    };
+  }
+  var t2 = setInterval(function () { ensure(); if (window.__scsLvPatched) clearInterval(t2); }, 300);
+})();

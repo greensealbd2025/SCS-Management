@@ -46,7 +46,7 @@ function scsLeaveSyncEmployees_() {
   }
   emps.forEach(function (e) {
     var id = String(e.employee_id || '').trim();
-    if (!id) return;
+    if (!id || e.is_employee === false) return;   // v31: কোম্পানির মালিক (কর্মচারী নয়) ছুটির তালিকায় যোগ হয় না — শুধু অ্যাপ্রুভার
     var i = have[id.toLowerCase()];
     if (i === undefined) {
       sh.appendRow([++maxSl, e.full_name || '', e.designation || '', e.phone || '', id, e.photo_url || '', 12, defaultLeaveTypes_(), defaultApprovers_()]);
@@ -116,13 +116,20 @@ submitLeaveApplication = function (payload) {
   if (typeof orig !== 'function') return;
   self[fn] = function (applicationId) {
     // "Approved by" = যে Admin অ্যাকাউন্ট অনুমোদন দিচ্ছেন তাঁর নাম (অন্য কারও নাম বেছে দেওয়া যায় না)
-    if (fn === 'approveApplication') { var me0 = SCS_GAS.user(); if (me0 && me0.name) arguments[1] = me0.name; }
+    // v31: অ্যাপ্রুভার = Super Admin অ্যাকাউন্টগুলো (অটো); প্রত্যেককে নিজে অ্যাপ্রুভ করতে হয় — সবাই না করলে আবেদন Pending থাকে
+    var apprs = scsLeaveApprovers_(), me0 = SCS_GAS.user(), myN = (me0 && me0.name) ? String(me0.name).trim() : '';
+    if (apprs.length) {
+      var mineHit = apprs.filter(function (n) { return n.toLowerCase() === myN.toLowerCase(); })[0];
+      if (!mineHit) return { ok: false, error: 'Only the approvers (' + apprs.join(', ') + ') can approve. / শুধু অ্যাপ্রুভাররা (' + apprs.join(', ') + ') অ্যাপ্রুভ করতে পারেন।' };
+      arguments[1] = mineHit;                    // নিজের নামেই অ্যাপ্রুভ / নিজেরটাই সরানো
+    } else if (fn === 'approveApplication' && myN) arguments[1] = myN;
     var res = orig.apply(this, arguments);
+    if (res && res.ok !== false && apprs.length) { try { if (scsLeaveFixStatus_(applicationId, apprs)) res = getBootstrapData(); } catch (e3) { Logger.log('leave status: ' + e3); } }
     if (res && res.ok !== false) {
       var a = scsLeaveApp_(applicationId);
       if (a) {
         var uid = scsLeaveUserId_(a.employeeId);
-        if (uid) SCS_GAS.notify('decision', 'Leave ' + a.status + ' · ' + a.fromDate + ' → ' + a.toDate,
+        if (uid) SCS_GAS.notify('decision', 'Leave ' + (a.status === 'Pending' && a.approvedBy ? 'partly approved (waiting for the other approver)' : a.status) + ' · ' + a.fromDate + ' → ' + a.toDate,
           a.totalDays + ' day(s)' + (a.approvedBy ? ' · ' + a.approvedBy : ''), '', uid);
       }
     }
@@ -140,3 +147,24 @@ function scsLeaveProxySet(ids) {
   PropertiesService.getScriptProperties().setProperty('SCS_LEAVE_PROXY', list.join(','));
   return scsLeaveProxyGet();
 }
+/* v31: ছুটির অ্যাপ্রুভার = Super Admin অ্যাকাউন্টগুলো; সবাই অ্যাপ্রুভ করলেই Approved, না হলে Pending (✓ চিহ্নে দেখায়) */
+function scsLeaveApprovers_() {
+  var out = [];
+  try { (SCS_GAS.employees() || []).forEach(function (e) { if (e.is_super === true) { var n = String(e.full_name || '').trim(); if (n && out.indexOf(n) < 0) out.push(n); } }); } catch (e) {}
+  return out;
+}
+function scsLeaveFixStatus_(id, apprs) {
+  var sh = getSheet_(APP_CONFIG.APPLICATION_SHEET), data = sh.getDataRange().getValues();
+  for (var i = 1; i < data.length; i++) {
+    if (String(data[i][1]) !== String(id)) continue;
+    var have = splitNames_(data[i][13]).map(function (x) { return String(x).trim().toLowerCase(); });
+    var all = apprs.every(function (n) { return have.indexOf(n.toLowerCase()) >= 0; });
+    var want = all ? 'Approved' : 'Pending';
+    if (String(data[i][12]) === want) return false;
+    sh.getRange(i + 1, 13).setValue(want);
+    try { formatApplicationSheet_(); updateLeaveRecordSheet_(); } catch (e) {}
+    return true;
+  }
+  return false;
+}
+function scsLeaveApproversGet() { return { names: scsLeaveApprovers_(), me: String((SCS_GAS.user() || {}).name || '').trim() }; }
