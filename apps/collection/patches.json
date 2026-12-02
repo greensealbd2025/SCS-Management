@@ -348,6 +348,52 @@
         "in":  "html",
         "find":  "[x.orderNo ? L(\u0027Order \u0027, \u0027অর্ডার \u0027) + x.orderNo : \u0027\u0027, x.mobile ? bdPhone(x.mobile) : \u0027\u0027], accName(acctOf(\u0027chems\u0027, x))",
         "replace":  "[x.orderNo ? L(\u0027Order \u0027, \u0027অর্ডার \u0027) + x.orderNo : \u0027\u0027, x.mobile ? bdPhone(x.mobile) : \u0027\u0027, /^report:/.test(String(x.src || \u0027\u0027)) ? L(\u0027📊 Report\u0027, \u0027📊 রিপোর্ট\u0027) : L(\u0027✍ Direct\u0027, \u0027✍ সরাসরি\u0027)], accName(acctOf(\u0027chems\u0027, x))"
+    },
+
+    {
+        "in":  "html",
+        "find":  "[byMonth ? L(\u0027Months\u0027, \u0027মাস\u0027) : L(\u0027Days\u0027, \u0027দিন\u0027), G.length]])) });",
+        "replace":  "[byMonth ? L(\u0027Months\u0027, \u0027মাস\u0027) : L(\u0027Days\u0027, \u0027দিন\u0027), G.length]]), \u0027pj-blks5\u0027) });"
+    },
+    {
+        "in":  "html",
+        "find":  "[L(\u0027Total collection\u0027, \u0027টোটাল কালেকশন\u0027), money(P.total), BC.g]].concat([[L(\u0027Cheque\u0027",
+        "replace":  "[L(\u0027Total collection\u0027, \u0027টোটাল কালেকশন\u0027), money(hasOp || lnB ? grand : P.total), BC.g]].concat([[L(\u0027Cheque\u0027"
+    },
+    {
+        "in":  "html",
+        "find":  "function blocks(list) { return \u0027\u003cdiv class=\"pj-blks\"\u003e\u0027",
+        "replace":  "function blocks(list, cls) { return \u0027\u003cdiv class=\"pj-blks\u0027 + (cls ? \u0027 \u0027 + cls : \u0027\u0027) + \u0027\"\u003e\u0027"
+    },
+    {
+        "in":  "html",
+        "find":  "\u0027\u003c/table\u003e\u003c/div\u003e\u003cp class=\"text-[10px] text-slate-400 mt-3\"\u003e🔒 \u0027 + L(\u0027To edit or delete",
+        "replace":  "\u0027\u003c/table\u003e\u003c/div\u003e\u003cdiv class=\"no-print mt-3 flex justify-end\"\u003e\u003cbutton type=\"button\" data-a=\"viewedit\" data-c=\"\u0027 + c + \u0027\" data-id=\"\u0027 + esc(id) + \u0027\" class=\"\u0027 + BTN_P + \u0027\"\u003e\u0027 + ic(\u0027edit\u0027, \u0027w-3.5 h-3.5\u0027) + \u0027\u003cspan\u003e\u0027 + L(\u0027Edit\u0027, \u0027এডিট\u0027) + \u0027\u003c/span\u003e\u003c/button\u003e\u003c/div\u003e\u003cp class=\"text-[10px] text-slate-400 mt-3\"\u003e🔒 \u0027 + L(\u0027To edit or delete"
+    },
+    {
+        "in":  "html",
+        "find":  "  if (a === \u0027view\u0027) return viewModal(c, id);",
+        "replace":  "  if (a === \u0027view\u0027) return viewModal(c, id);\n  if (a === \u0027viewedit\u0027) { closeModal(); histModal(true, c); return ehEdit({ ref: { c: c, id: id } }); }"
+    },
+    {
+        "in":  "html",
+        "find":  "\u0027\u003cspan title=\"\u0027 + L(\u0027Came from the Projects app\u0027",
+        "replace":  "\u0027\u003cspan class=\"no-print\" title=\"\u0027 + L(\u0027Came from the Projects app\u0027"
+    },
+    {
+        "in":  "html",
+        "find":  "\u0027\u003cspan title=\"\u0027 + L(\u0027Came from Monthly Report\u0027",
+        "replace":  "\u0027\u003cspan class=\"no-print\" title=\"\u0027 + L(\u0027Came from Monthly Report\u0027"
+    },
+    {
+        "in":  "html",
+        "find":  "\u0027\u003cspan title=\"\u0027 + L(\u0027Entered directly in this Collection app\u0027",
+        "replace":  "\u0027\u003cspan class=\"no-print\" title=\"\u0027 + L(\u0027Entered directly in this Collection app\u0027"
+    },
+    {
+        "in":  "html",
+        "find":  "/* missing utilities */",
+        "replace":  "/* v32: কার্ড ডান পর্যন্ত সমান (৫ কলাম, শেষ কার্ড বাকি জায়গা নেয়); প্রিন্টে হেডার প্রতি পাতায়, ফুটার শুধু শেষ পাতায়, সারি মাঝখানে ভাঙে না */\n@media (min-width:900px){.pj-blks5{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:8px!important}.pj-blks5 .pj-blk{padding:6px 12px 7px!important;border-radius:12px}.pj-blks5 .pj-bl{font-size:10.5px!important}.pj-blks5 .pj-bv{font-size:16px!important}.pj-blks5 .pj-blk:last-child{grid-column:span 2}}\n@media print{.pj-blks5{grid-template-columns:repeat(5,minmax(0,1fr))!important}.pj-blks5 .pj-blk:last-child{grid-column:span 2}\n  thead{display:table-header-group!important}tfoot{display:table-row-group!important}\n  tr,td,th{break-inside:avoid!important;page-break-inside:avoid!important}\n  .print-table,.pj-tscroll\u003etable{page-break-inside:auto}}\n/* missing utilities */"
     }
 
 ]

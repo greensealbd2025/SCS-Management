@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612021224"></script>
-<script src="adapter-pre.js?v=202612021224"></script>
-<script src="../../assets/gas/host.js?v=202612021224" data-app="collection" data-server="adapter.gs"></script>
+<script src="../../assets/scs-core.js?v=202612021636"></script>
+<script src="adapter-pre.js?v=202612021636"></script>
+<script src="../../assets/gas/host.js?v=202612021636" data-app="collection" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
@@ -54,6 +54,12 @@ input:focus,select:focus,textarea:focus{border-color:#db2777!important;box-shado
   thead{display:table-header-group}
 }
 
+/* v32: কার্ড ডান পর্যন্ত সমান (৫ কলাম, শেষ কার্ড বাকি জায়গা নেয়); প্রিন্টে হেডার প্রতি পাতায়, ফুটার শুধু শেষ পাতায়, সারি মাঝখানে ভাঙে না */
+@media (min-width:900px){.pj-blks5{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:8px!important}.pj-blks5 .pj-blk{padding:6px 12px 7px!important;border-radius:12px}.pj-blks5 .pj-bl{font-size:10.5px!important}.pj-blks5 .pj-bv{font-size:16px!important}.pj-blks5 .pj-blk:last-child{grid-column:span 2}}
+@media print{.pj-blks5{grid-template-columns:repeat(5,minmax(0,1fr))!important}.pj-blks5 .pj-blk:last-child{grid-column:span 2}
+  thead{display:table-header-group!important}tfoot{display:table-row-group!important}
+  tr,td,th{break-inside:avoid!important;page-break-inside:avoid!important}
+  .print-table,.pj-tscroll>table{page-break-inside:auto}}
 /* missing utilities */
 .from-sky-600{--tw-gradient-from:oklch(58.8% .158 241.966);--tw-gradient-stops:var(--tw-gradient-via-stops,var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position))}
 .from-violet-600{--tw-gradient-from:oklch(54.1% .281 293.009);--tw-gradient-stops:var(--tw-gradient-via-stops,var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position))}
@@ -840,7 +846,7 @@ function inWords(v) {
 }
 var wordsLine = function (v) { return '<div class="pj-words mt-1.5 text-left text-[11px] sm:text-xs font-bold text-slate-800 dark:text-slate-200"><span class="text-slate-500 dark:text-slate-400">In words:</span> ' + inWords(v) + '</div>'; };
 /* টেবিল কার্ড: উপরে ছোট সামারি ব্লক, কোণে আলাদা প্রিন্ট বাটন, প্রিন্টে লোগো + কোম্পানি + শিরোনাম, স্ক্রলে হেডার আটকে থাকে */
-function blocks(list) { return '<div class="pj-blks">' + list.map(function (b) { return '<div class="pj-blk"><div class="pj-bl">' + b[0] + '</div><div class="pj-bv" style="color:' + (b[2] || 'inherit') + '">' + b[1] + '</div></div>'; }).join('') + '</div>'; }
+function blocks(list, cls) { return '<div class="pj-blks' + (cls ? ' ' + cls : '') + '">' + list.map(function (b) { return '<div class="pj-blk"><div class="pj-bl">' + b[0] + '</div><div class="pj-bv" style="color:' + (b[2] || 'inherit') + '">' + b[1] + '</div></div>'; }).join('') + '</div>'; }
 var BC = { g: '#047857', b: '#1d4ed8', v: '#6d28d9', o: '#c2410c', p: '#be185d', s: '#0369a1', k: '' };
 function sortSeg() { return '<div class="no-print flex items-center gap-0.5 p-0.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">' + [['new', 'Newest first', 'নতুন আগে', '↓ '], ['old', 'Oldest first', 'পুরনো আগে', '↑ '], ['az', 'A → Z', 'A → Z', ''], ['za', 'Z → A', 'Z → A', '']].map(function (x) { return '<button type="button" data-a="sort" data-v="' + x[0] + '" class="' + SEG(S.sort === x[0]) + '" title="' + (x[0] === 'az' || x[0] === 'za' ? L('Sort by name', 'নাম অনুযায়ী সাজান') : L('Sort by date', 'তারিখ অনুযায়ী সাজান')) + '">' + x[3] + L(x[1], x[2]) + '</button>'; }).join('') + '</div>'; }
 var ord = function (arr) {
@@ -963,7 +969,7 @@ function reportView() {
   var sumTitle = (byMonth ? L('Month-wise', 'মাস অনুযায়ী') : L('Day-wise', 'দিন অনুযায়ী')) + L(' collection — Project Bill + Chemical Sales', ' কালেকশন — প্রজেক্ট বিল + কেমিক্যাল সেলস');
   var sumT = tableCard(sumTitle,
     th('SL', 'w-10') + th(byMonth ? L('Month', 'মাস') : L('Date', 'তারিখ'), 'text-left') + th(L('Bills', 'বিল')) + th(L('Cheque', 'চেক'), 'text-right') + th(L('Transfer', 'ট্রান্সফার'), 'text-right') + th(L('Project Bill', 'প্রজেক্ট বিল'), 'text-right text-blue-300') + th(L('Sales', 'সেলস')) + th(L('Chemical Sales', 'কেমিক্যাল সেলস'), 'text-right text-violet-300') + th(L('Total Amount', 'টোটাল অ্যামাউন্ট'), 'text-emerald-300') + th(hasOp ? L('Running total (with opening)', 'ওপেনিং সহ চলমান মোট') : L('Running total', 'ক্রমযোজিত মোট'), 'pj-nar'),
-    rows, foot, gPill() + grpSeg + sortSeg(), { key: 'rsum', words: hasOp || lnB ? grand : P.total, wlbl: hasOp || lnB ? L('Grand Total in words', 'গ্র্যান্ড টোটাল কথায়') : '', ptitle: RPT() + ' — ' + sumTitle + ' — ' + gLabel(), blocks: blocks([['<span style="color:#b45309">' + L('Opening balance', 'ওপেনিং ব্যালেন্স') + '</span>', hasOp ? money(opAmt) : '—', '#b45309'], [L('Project Bill collection', 'প্রজেক্ট বিল কালেকশন'), money(P.bill), BC.b], [L('Chemical collection', 'কেমিক্যাল কালেকশন'), money(P.chem), BC.v], ['<span style="color:#b45309">' + L('Loan taken (borrowed)', 'ধার নেওয়া টাকা (লোন)') + '</span>', money(lnB), '#b45309'], [L('Total collection', 'টোটাল কালেকশন'), money(P.total), BC.g]].concat([[L('Cheque', 'চেক'), money(P.cheque), BC.p], [L('Fund Transfer', 'ফান্ড ট্রান্সফার'), money(P.transfer), BC.s], [L('Bills · Sales', 'বিল · সেলস'), P.billCnt + ' · ' + P.chemCnt], [byMonth ? L('Months', 'মাস') : L('Days', 'দিন'), G.length]])) });
+    rows, foot, gPill() + grpSeg + sortSeg(), { key: 'rsum', words: hasOp || lnB ? grand : P.total, wlbl: hasOp || lnB ? L('Grand Total in words', 'গ্র্যান্ড টোটাল কথায়') : '', ptitle: RPT() + ' — ' + sumTitle + ' — ' + gLabel(), blocks: blocks([['<span style="color:#b45309">' + L('Opening balance', 'ওপেনিং ব্যালেন্স') + '</span>', hasOp ? money(opAmt) : '—', '#b45309'], [L('Project Bill collection', 'প্রজেক্ট বিল কালেকশন'), money(P.bill), BC.b], [L('Chemical collection', 'কেমিক্যাল কালেকশন'), money(P.chem), BC.v], ['<span style="color:#b45309">' + L('Loan taken (borrowed)', 'ধার নেওয়া টাকা (লোন)') + '</span>', money(lnB), '#b45309'], [L('Total collection', 'টোটাল কালেকশন'), money(hasOp || lnB ? grand : P.total), BC.g]].concat([[L('Cheque', 'চেক'), money(P.cheque), BC.p], [L('Fund Transfer', 'ফান্ড ট্রান্সফার'), money(P.transfer), BC.s], [L('Bills · Sales', 'বিল · সেলস'), P.billCnt + ' · ' + P.chemCnt], [byMonth ? L('Months', 'মাস') : L('Days', 'দিন'), G.length]]), 'pj-blks5') });
   var det = '';
   if (S.rdet) {
     var dr = capRows(ord(all), function (e, i) { var x = e.x, b = e.c === 'bills'; return '<tr><td class="' + TD + ' text-center">' + (i + 1) + '</td><td class="' + TD + ' whitespace-nowrap">' + esc(x.date) + '</td><td class="' + TD + ' text-center"><span class="text-[10px] px-1.5 py-0.5 rounded-full font-bold border whitespace-nowrap ' + (b ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-violet-50 text-violet-700 border-violet-200') + '">' + (b ? L('Project Bill', 'প্রজেক্ট বিল') : L('Chemical', 'কেমিক্যাল')) + '</span></td><td class="' + TD + ' whitespace-nowrap">' + esc(b ? x.billNo : x.orderNo) + '</td><td class="' + TD + ' font-bold text-left">' + esc(b ? x.company : x.client) + '</td><td class="' + TD + ' whitespace-nowrap font-mono">' + esc(bdPhone(b ? x.contact : x.mobile)) + '</td><td class="' + TD + ' text-center">' + (b ? pmPill(x.method) : '—') + '</td><td class="' + TD + ' text-left">' + esc(b ? x.receiver : '') + '</td><td class="' + TDN + ' font-bold">' + fmt(x.amount) + '</td></tr>'; }, 9) || emptyRow(9);
@@ -1156,7 +1162,7 @@ function viewModal(c, id) {
   var body = c === 'bills'
     ? row(L('Bill No', 'বিল নং'), esc(x.billNo)) + row(L('Date', 'তারিখ'), esc(x.date)) + row(L('Company Name', 'প্রতিষ্ঠানের নাম'), esc(x.company)) + row(L('Contact No', 'কন্টাক্ট নং'), esc(bdPhone(x.contact))) + row(L('Amount', 'টাকা'), '<span class="font-mono text-emerald-700 dark:text-emerald-400">' + money(x.amount) + '</span>') + row(L('Payment Method', 'পেমেন্ট মাধ্যম'), pmPill(x.method)) + (x.method !== 'cash' ? row(L('Bank Name', 'ব্যাংকের নাম'), esc(x.bank)) : '') + (x.method === 'cheque' ? row(L('Cheque No', 'চেক নং'), esc(x.chequeNo)) + row(L('Cheque Date', 'চেকের তারিখ'), esc(x.chequeDate)) : '') + row(L('Received By', 'গ্রহণকারী'), esc(x.receiver)) + row(L('Deposited To', 'জমা হয়েছে'), esc(accName(acctOf('bills', x)))) + row(L('Signature', 'সিগনেচার'), x.hasSig ? '<div id="vsig" class="h-16 flex items-center text-[11px] text-slate-400">' + L('Loading…', 'লোড হচ্ছে…') + '</div>' : '—') + row(L('Remark', 'মন্তব্য'), esc(x.remark))
     : row(L('Order No', 'অর্ডার নং'), esc(x.orderNo)) + row(L('Collection Date', 'কালেকশনের তারিখ'), esc(x.date)) + row(L('Client / Project Name', 'ক্লায়েন্ট / প্রজেক্টের নাম'), esc(x.client)) + row(L('Mobile No', 'মোবাইল নং'), esc(bdPhone(x.mobile))) + row(L('Deposited To', 'জমা হয়েছে'), esc(accName(acctOf('chems', x)))) + row(L('Collection Amount', 'কালেকশনের টাকা'), '<span class="font-mono text-violet-700 dark:text-violet-400">' + money(x.amount) + '</span>');
-  modal(mHead('<span class="inline-flex items-center gap-2"><span class="w-7 h-7 rounded-lg ' + MOD[c].bg + ' text-white flex items-center justify-center">' + ic(MOD[c].icon, 'w-4 h-4') + '</span>' + modName(c) + '</span>') + '<div class="overflow-x-auto"><table class="w-full border-collapse text-xs">' + body + '</table></div><p class="text-[10px] text-slate-400 mt-3">🔒 ' + L('To edit or delete, use Edit Mode or Entry History — PIN required.', 'এডিট বা ডিলিট করতে এডিট মোড বা এন্ট্রি হিস্ট্রি ব্যবহার করুন — পিন লাগবে।') + '</p>');
+  modal(mHead('<span class="inline-flex items-center gap-2"><span class="w-7 h-7 rounded-lg ' + MOD[c].bg + ' text-white flex items-center justify-center">' + ic(MOD[c].icon, 'w-4 h-4') + '</span>' + modName(c) + '</span>') + '<div class="overflow-x-auto"><table class="w-full border-collapse text-xs">' + body + '</table></div><div class="no-print mt-3 flex justify-end"><button type="button" data-a="viewedit" data-c="' + c + '" data-id="' + esc(id) + '" class="' + BTN_P + '">' + ic('edit', 'w-3.5 h-3.5') + '<span>' + L('Edit', 'এডিট') + '</span></button></div><p class="text-[10px] text-slate-400 mt-3">🔒 ' + L('To edit or delete, use Edit Mode or Entry History — PIN required.', 'এডিট বা ডিলিট করতে এডিট মোড বা এন্ট্রি হিস্ট্রি ব্যবহার করুন — পিন লাগবে।') + '</p>');
   if (x.hasSig) srv('getSig', c, id).then(function (u) { var b = $('#vsig'); if (b) b.innerHTML = u ? '<img src="' + esc(u) + '" alt="signature" class="h-16 w-auto bg-white rounded-lg border border-slate-200 p-1">' : '—'; }).catch(function () { var b = $('#vsig'); if (b) b.textContent = '—'; });
 }
 
@@ -1468,9 +1474,9 @@ function qChip(c, R) {
 function srcTag(x) {
   var s = String((x && x.src) || '');
   var st = 'display:inline-block;margin-left:4px;padding:0 5px;border-radius:999px;font-size:9px;font-weight:700;white-space:nowrap;vertical-align:middle;border:1px solid ';
-  if (/^projects:/.test(s)) return '<span title="' + L('Came from the Projects app', 'প্রজেক্ট অ্যাপ থেকে এসেছে') + '" style="' + st + '#93c5fd;background:#eff6ff;color:#1d4ed8">🏗 ' + L('Project', 'প্রজেক্ট') + '</span>';
-  if (/^report:/.test(s)) return '<span title="' + L('Came from Monthly Report', 'মান্থলি রিপোর্ট থেকে এসেছে') + '" style="' + st + '#c4b5fd;background:#f5f3ff;color:#6d28d9">📊 ' + L('Report', 'রিপোর্ট') + '</span>';
-  return '<span title="' + L('Entered directly in this Collection app', 'এই কালেকশন অ্যাপেই সরাসরি দেওয়া') + '" style="' + st + '#cbd5e1;background:#f8fafc;color:#475569">✍ ' + L('Direct', 'সরাসরি') + '</span>';
+  if (/^projects:/.test(s)) return '<span class="no-print" title="' + L('Came from the Projects app', 'প্রজেক্ট অ্যাপ থেকে এসেছে') + '" style="' + st + '#93c5fd;background:#eff6ff;color:#1d4ed8">🏗 ' + L('Project', 'প্রজেক্ট') + '</span>';
+  if (/^report:/.test(s)) return '<span class="no-print" title="' + L('Came from Monthly Report', 'মান্থলি রিপোর্ট থেকে এসেছে') + '" style="' + st + '#c4b5fd;background:#f5f3ff;color:#6d28d9">📊 ' + L('Report', 'রিপোর্ট') + '</span>';
+  return '<span class="no-print" title="' + L('Entered directly in this Collection app', 'এই কালেকশন অ্যাপেই সরাসরি দেওয়া') + '" style="' + st + '#cbd5e1;background:#f8fafc;color:#475569">✍ ' + L('Direct', 'সরাসরি') + '</span>';
 }
 function tickBox(c, x) {
   if (!S.tickOn) return '';
@@ -2136,6 +2142,7 @@ function onClick(ev) {
   if (a === 'addE') { S.histOpen = false; return (v || S.view) === 'chems' ? chemForm() : billForm(); }
   if (a === 'sigclr') return sigClear();
   if (a === 'view') return viewModal(c, id);
+  if (a === 'viewedit') { closeModal(); histModal(true, c); return ehEdit({ ref: { c: c, id: id } }); }
   if (a === 'hist') return histModal(true, v || S.view);
   if (a === 'hper') { S.hp.per = v; S.marks = {}; return histModal(); }
   if (a === 'hstep') return hStep(+v);
@@ -2303,5 +2310,5 @@ init();
 })();
     </script>
   <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202612021224"></script></body>
+<script src="adapter.js?v=202612021636"></script></body>
 </html>
