@@ -45,3 +45,34 @@
   }
   if (window.SCS_APP_LOADED) enter(); else window.addEventListener('scs-app-loaded', enter, { once: true });
 })();
+
+/* =====================================================================
+ *  v32: ক্লিকে অ্যাপ "লাফায়" না
+ *  কারণ: ক্লিকের পর পুরো পাতা নতুন করে আঁকা হয়; ডাটা আসার আগে মুহূর্তের জন্য পাতা ছোট (লোডিং) হয়ে যায়,
+ *  ব্রাউজার তখন স্ক্রল উপরের দিকে টেনে নেয় → লাফ। এখানে আঁকার সময় পাতার উচ্চতা ধরে রাখা হয়, আর
+ *  মোডাল খুললে স্ক্রলবারের জায়গা থাকে (পাতা পাশে সরে না)।
+ * ===================================================================== */
+(function () {
+  var st = document.createElement('style');
+  st.textContent = 'html{scrollbar-gutter:stable}#root{overflow-anchor:none}';
+  document.head.appendChild(st);
+  var tm = null;
+  function wrap() {
+    if (typeof window.render !== 'function' || window.render.__scsHold) return;
+    var orig = window.render;
+    window.render = function () {
+      var root = document.getElementById('root'), y = window.scrollY, hh = document.documentElement.scrollHeight;
+      if (root && y > 0) root.style.minHeight = hh + 'px';
+      var r;
+      try { r = orig.apply(this, arguments); }
+      finally {
+        if (y > 0 && Math.abs(window.scrollY - y) > 1 && !window.__scsGoTop) { try { window.scrollTo(0, y); } catch (e) {} }
+        clearTimeout(tm); tm = setTimeout(function () { var rt = document.getElementById('root'); if (rt) rt.style.minHeight = ''; }, 900);
+      }
+      return r;
+    };
+    window.render.__scsHold = true;
+  }
+  wrap();
+  var n = 0, iv = setInterval(function () { wrap(); if (window.render && window.render.__scsHold || ++n > 40) clearInterval(iv); }, 300);
+})();
