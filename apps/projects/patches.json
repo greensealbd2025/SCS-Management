@@ -39,5 +39,17 @@
     {
         "find":  "  } else if (S.atab === \u0027billset\u0027) {",
         "replace":  "  } else if (S.atab === \u0027col\u0027) {\n    body = window.scsPjColTab ? window.scsPjColTab() : \u0027\u0027;\n  } else if (S.atab === \u0027billset\u0027) {"
+    },
+
+    {
+        "in":  "app",
+        "find":  "function projectsView() {",
+        "replace":  "/* v31: সার্চে টাকার অংক লিখলে — যে প্রজেক্টের কোনো এন্ট্রি/বিল/কালেকশন/খরচ/সাব/কেমিক্যালে এই টাকা আছে সেটাও আসে */\nfunction pjAmtNum(q) { var s = String(q || \u0027\u0027).replace(/[,\\s৳]/g, \u0027\u0027).replace(/[০-৯]/g, function (d) { return \u0027০১২৩৪৫৬৭৮৯\u0027.indexOf(d); }); return /^\\d+(\\.\\d+)?$/.test(s) ? parseFloat(s) : NaN; }\nfunction pjAmtHit(p, q) {\n  var v = pjAmtNum(q); if (isNaN(v)) return false;\n  var eq = function (x) { return x !== \u0027\u0027 \u0026\u0026 x != null \u0026\u0026 !isNaN(Number(x)) \u0026\u0026 Math.abs(Number(x) - v) \u003c 0.005; };\n  var skip = { id: 1, pid: 1, sl: 1, date: 1, phone: 1, mobile: 1, contact: 1, billNo: 1, chequeNo: 1, createdAt: 1, updatedAt: 1 };\n  var found = false;\n  [\u0027entries\u0027, \u0027bills\u0027, \u0027labor\u0027, \u0027subs\u0027, \u0027subpays\u0027, \u0027chems\u0027].forEach(function (k) {\n    if (found) return;\n    (D[k] || []).forEach(function (x) {\n      if (found || x.pid !== p.id) return;\n      Object.keys(x).forEach(function (f) { if (!found \u0026\u0026 !skip[f] \u0026\u0026 typeof x[f] !== \u0027object\u0027 \u0026\u0026 eq(x[f])) found = true; });\n    });\n  });\n  if (!found) { var s = pStats(p.id); [\u0027exp\u0027, \u0027bill\u0027, \u0027recv\u0027, \u0027due\u0027, \u0027profit\u0027, \u0027net\u0027, \u0027gcoll\u0027].forEach(function (f) { if (!found \u0026\u0026 eq(Math.round((s[f] || 0) * 100) / 100)) found = true; }); }\n  return found;\n}\nfunction projectsView() {"
+    },
+    {
+        "in":  "app",
+        "find":  "(!q || (p.name + \u0027 \u0027 + (p.client || \u0027\u0027) + \u0027 \u0027 + (p.location || \u0027\u0027)).toLowerCase().indexOf(q) \u003e= 0); }); list = sortP(list);",
+        "replace":  "(!q || (p.name + \u0027 \u0027 + (p.client || \u0027\u0027) + \u0027 \u0027 + (p.location || \u0027\u0027)).toLowerCase().indexOf(q) \u003e= 0 || pjAmtHit(p, q)); }); list = sortP(list);"
     }
+
 ]

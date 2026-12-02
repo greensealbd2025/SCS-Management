@@ -154,8 +154,33 @@ getVoucher = function () {
   if (scsExpHide_(v)) throw new Error('This draft can be seen only by the person who made it. / এই ড্রাফট শুধু যিনি বানিয়েছেন তিনি দেখতে পারেন।');
   return v;
 };
+/* v31: সেন্ড-ব্যাক (Returned) ভাউচারও শুধু যার ভাউচার তার নিজের ড্রাফট তালিকায় — অন্যের তালিকায় নয় (অ্যাডমিন রিপোর্টে সবই দেখে) */
+function scsExpHideOpen_(v) { return v && ((v.status || v.Status) === 'Draft' || (v.status || v.Status) === 'Returned') && !scsExpMine_(v.empId || v.EmpID); }
 var __scsOpenDrafts = listOpenDrafts;
-listOpenDrafts = function () { return (__scsOpenDrafts.apply(this, arguments) || []).filter(function (v) { return !scsExpHide_(v); }); };
+listOpenDrafts = function () { return (__scsOpenDrafts.apply(this, arguments) || []).filter(function (v) { return !scsExpHideOpen_(v); }); };
+var __scsDay2 = getDayVouchers;
+getDayVouchers = function () {
+  var r = __scsDay2.apply(this, arguments);
+  if (r) {
+    if (r.editable && scsExpHideOpen_(r.editable)) r.editable = null;
+    r.openDrafts = (r.openDrafts || []).filter(function (v) { return !scsExpHideOpen_(v); });
+  }
+  return r;
+};
+
+/* v31: অ্যাপ্রুভারের নাম ঘরে ভুলে ছবির লিংক বসে গেলে (📚 পিকার) — লিংকটা সিগনেচার হিসেবে ধরা, নাম আগের ডিফল্ট */
+var __scsPubSettings = publicSettings_;
+publicSettings_ = function () {
+  var s = __scsPubSettings.apply(this, arguments);
+  try {
+    var dflt = ['Ujjal Majumder', 'Shamiron Halder'], isUrl = function (x) { return /^\s*(https?:|data:image|blob:)/i.test(String(x || '')); };
+    (s.approvers || []).forEach(function (a, i) {
+      if (!a) return;
+      if (isUrl(a.name)) { if (!str_(a.sign)) a.sign = str_(a.name); a.name = dflt[i] || ('Approver ' + (i + 1)); }
+    });
+  } catch (e) { Logger.log('settings fix: ' + e); }
+  return s;
+};
 var __scsListV = listVouchers;
 listVouchers = function () {
   var r = __scsListV.apply(this, arguments);

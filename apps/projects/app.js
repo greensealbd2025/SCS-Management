@@ -412,9 +412,26 @@ function renameCompany(old, nw) {
   if (S.co === old) S.co = nw; S.logCache = null; render();
   track(srv('saveRecords', 'projects', JSON.stringify(list), S.role)).then(function () { keys.forEach(function (k) { delete outbox[k]; }); toast(L('Company renamed in ', 'কোম্পানির নাম বদলানো হয়েছে: ') + list.length + L(' project(s)', 'টি প্রজেক্টে')); }).catch(function (e) { keys.forEach(function (k) { delete outbox[k]; }); toast(e.message, 'error'); load(true); });
 }
+/* v31: সার্চে টাকার অংক লিখলে — যে প্রজেক্টের কোনো এন্ট্রি/বিল/কালেকশন/খরচ/সাব/কেমিক্যালে এই টাকা আছে সেটাও আসে */
+function pjAmtNum(q) { var s = String(q || '').replace(/[,\s৳]/g, '').replace(/[০-৯]/g, function (d) { return '০১২৩৪৫৬৭৮৯'.indexOf(d); }); return /^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN; }
+function pjAmtHit(p, q) {
+  var v = pjAmtNum(q); if (isNaN(v)) return false;
+  var eq = function (x) { return x !== '' && x != null && !isNaN(Number(x)) && Math.abs(Number(x) - v) < 0.005; };
+  var skip = { id: 1, pid: 1, sl: 1, date: 1, phone: 1, mobile: 1, contact: 1, billNo: 1, chequeNo: 1, createdAt: 1, updatedAt: 1 };
+  var found = false;
+  ['entries', 'bills', 'labor', 'subs', 'subpays', 'chems'].forEach(function (k) {
+    if (found) return;
+    (D[k] || []).forEach(function (x) {
+      if (found || x.pid !== p.id) return;
+      Object.keys(x).forEach(function (f) { if (!found && !skip[f] && typeof x[f] !== 'object' && eq(x[f])) found = true; });
+    });
+  });
+  if (!found) { var s = pStats(p.id); ['exp', 'bill', 'recv', 'due', 'profit', 'net', 'gcoll'].forEach(function (f) { if (!found && eq(Math.round((s[f] || 0) * 100) / 100)) found = true; }); }
+  return found;
+}
 function projectsView() {
   var q = S.q.toLowerCase(), ord = { running: 0, hold: 1, completed: 2 };
-  var list = D.projects.filter(function (p) { return (S.st === 'all' || p.status === S.st) && (!q || (p.name + ' ' + (p.client || '') + ' ' + (p.location || '')).toLowerCase().indexOf(q) >= 0); }); list = sortP(list);
+  var list = D.projects.filter(function (p) { return (S.st === 'all' || p.status === S.st) && (!q || (p.name + ' ' + (p.client || '') + ' ' + (p.location || '')).toLowerCase().indexOf(q) >= 0 || pjAmtHit(p, q)); }); list = sortP(list);
   var gm = gMatch(), A = sumAll(list, gm), body, none = '<div class="text-center text-slate-400 text-xs py-8">' + L('No projects here.', 'এখানে কোনো প্রজেক্ট নেই।') + '</div>';
   if (S.vm === 'folder') {
     body = folderBody(list, gm, q);

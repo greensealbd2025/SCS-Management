@@ -312,5 +312,42 @@
         "in":  "html",
         "find":  "[L(\u0027Total collection\u0027, \u0027টোটাল কালেকশন\u0027), money(P.total), BC.g]].concat(hasOp || lnB ? [[L(\u0027Grand Total\u0027, \u0027গ্র্যান্ড টোটাল\u0027), money(grand), BC.g]] : []).concat([",
         "replace":  "[\u0027\u003cspan style=\"color:#b45309\"\u003e\u0027 + L(\u0027Loan taken (borrowed)\u0027, \u0027ধার নেওয়া টাকা (লোন)\u0027) + \u0027\u003c/span\u003e\u0027, money(lnB), \u0027#b45309\u0027], [L(\u0027Total collection\u0027, \u0027টোটাল কালেকশন\u0027), money(P.total), BC.g]].concat(["
+    },
+
+    {
+        "in":  "html",
+        "find":  "var v = x[col[0]], t = col[2];",
+        "replace":  "var v = x[col[0]], t = col[2];\n  if (t === \u0027b\u0027 \u0026\u0026 !(c === \u0027bills\u0027 \u0026\u0026 typeof isBalRow === \u0027function\u0027 \u0026\u0026 isBalRow(x))) return \u0027\u003ctd class=\"\u0027 + TD + \u0027 font-bold text-left\"\u003e\u0027 + esc(v) + \u0027 \u0027 + srcTag(x) + \u0027\u003c/td\u003e\u0027;"
+    },
+    {
+        "in":  "html",
+        "find":  "function tickBox(c, x) {",
+        "replace":  "/* v31: এন্ট্রি কোথা থেকে এসেছে — 🏗 প্রজেক্ট অ্যাপ / 📊 মান্থলি রিপোর্ট / ✍ এখানেই সরাসরি দেওয়া */\nfunction srcTag(x) {\n  var s = String((x \u0026\u0026 x.src) || \u0027\u0027);\n  var st = \u0027display:inline-block;margin-left:4px;padding:0 5px;border-radius:999px;font-size:9px;font-weight:700;white-space:nowrap;vertical-align:middle;border:1px solid \u0027;\n  if (/^projects:/.test(s)) return \u0027\u003cspan title=\"\u0027 + L(\u0027Came from the Projects app\u0027, \u0027প্রজেক্ট অ্যাপ থেকে এসেছে\u0027) + \u0027\" style=\"\u0027 + st + \u0027#93c5fd;background:#eff6ff;color:#1d4ed8\"\u003e🏗 \u0027 + L(\u0027Project\u0027, \u0027প্রজেক্ট\u0027) + \u0027\u003c/span\u003e\u0027;\n  if (/^report:/.test(s)) return \u0027\u003cspan title=\"\u0027 + L(\u0027Came from Monthly Report\u0027, \u0027মান্থলি রিপোর্ট থেকে এসেছে\u0027) + \u0027\" style=\"\u0027 + st + \u0027#c4b5fd;background:#f5f3ff;color:#6d28d9\"\u003e📊 \u0027 + L(\u0027Report\u0027, \u0027রিপোর্ট\u0027) + \u0027\u003c/span\u003e\u0027;\n  return \u0027\u003cspan title=\"\u0027 + L(\u0027Entered directly in this Collection app\u0027, \u0027এই কালেকশন অ্যাপেই সরাসরি দেওয়া\u0027) + \u0027\" style=\"\u0027 + st + \u0027#cbd5e1;background:#f8fafc;color:#475569\"\u003e✍ \u0027 + L(\u0027Direct\u0027, \u0027সরাসরি\u0027) + \u0027\u003c/span\u003e\u0027;\n}\nfunction tickBox(c, x) {"
+    },
+    {
+        "in":  "html",
+        "find":  "+ \u0027\"\u003eΣ\u003c/button\u003e\u0027 + chip;",
+        "replace":  "+ \u0027\"\u003eΣ\u003c/button\u003e\u003cbutton type=\"button\" data-a=\"tickall\" data-v=\"\u0027 + c + \u0027\" title=\"\u0027 + L(\u0027Mark all rows in this list (search result)\u0027, \u0027এই তালিকার (সার্চ রেজাল্টের) সবগুলো মার্ক করুন\u0027) + \u0027\" class=\"no-print h-6 px-1.5 rounded-md text-[10px] font-bold cursor-pointer border bg-white dark:bg-slate-800 text-slate-600 border-slate-200 dark:border-slate-700\"\u003e☑ \u0027 + L(\u0027All\u0027, \u0027সব\u0027) + \u0027\u003c/button\u003e\u0027 + chip;"
+    },
+    {
+        "in":  "html",
+        "find":  "  if (a === \u0027tickclr\u0027) { S.ticks[t.getAttribute(\u0027data-v\u0027)] = {}; return render(); }",
+        "replace":  "  if (a === \u0027tickclr\u0027) { S.ticks[t.getAttribute(\u0027data-v\u0027)] = {}; return render(); }\n  if (a === \u0027tickall\u0027) {\n    var c0 = t.getAttribute(\u0027data-v\u0027), rr = listRows(c0), tk0 = S.ticks[c0] = S.ticks[c0] || {};\n    var all0 = rr.length \u003e 0 \u0026\u0026 rr.every(function (x) { return tk0[x.id]; });\n    rr.forEach(function (x) { if (all0) delete tk0[x.id]; else tk0[x.id] = 1; });\n    S.tickOn = true; var sc0 = window.scrollY; render(); window.scrollTo(0, sc0); return;\n  }"
+    },
+    {
+        "in":  "html",
+        "find":  "if (a === \u0027tick\u0027 || a === \u0027tickon\u0027 || a === \u0027tickclr\u0027) return tickAct(a, t);",
+        "replace":  "if (a === \u0027tick\u0027 || a === \u0027tickon\u0027 || a === \u0027tickclr\u0027 || a === \u0027tickall\u0027) return tickAct(a, t);"
+    },
+    {
+        "in":  "html",
+        "find":  "x.contact ? bdPhone(x.contact) : \u0027\u0027, x.remark], accName(acctOf(\u0027bills\u0027, x))",
+        "replace":  "x.contact ? bdPhone(x.contact) : \u0027\u0027, x.remark, /^projects:/.test(String(x.src || \u0027\u0027)) ? L(\u0027🏗 Project\u0027, \u0027🏗 প্রজেক্ট\u0027) : L(\u0027✍ Direct\u0027, \u0027✍ সরাসরি\u0027)], accName(acctOf(\u0027bills\u0027, x))"
+    },
+    {
+        "in":  "html",
+        "find":  "[x.orderNo ? L(\u0027Order \u0027, \u0027অর্ডার \u0027) + x.orderNo : \u0027\u0027, x.mobile ? bdPhone(x.mobile) : \u0027\u0027], accName(acctOf(\u0027chems\u0027, x))",
+        "replace":  "[x.orderNo ? L(\u0027Order \u0027, \u0027অর্ডার \u0027) + x.orderNo : \u0027\u0027, x.mobile ? bdPhone(x.mobile) : \u0027\u0027, /^report:/.test(String(x.src || \u0027\u0027)) ? L(\u0027📊 Report\u0027, \u0027📊 রিপোর্ট\u0027) : L(\u0027✍ Direct\u0027, \u0027✍ সরাসরি\u0027)], accName(acctOf(\u0027chems\u0027, x))"
     }
+
 ]

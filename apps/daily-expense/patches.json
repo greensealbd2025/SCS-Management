@@ -22,5 +22,17 @@
     {
         "rx":  "a\\.view\\)\\+\\s*\u0027\u003c/div\u003e\u0027\\+\\s*\u0027\u003cdiv class=\"flex items-center gap-1\\.5 min-w-0\"\u003e.*?\u0027\u003c/div\u003e\u003c/div\u003e\u003c/div\u003e\u0027\\+",
         "replace":  "a.view)+sep+\n      /* SCS: এমপ্লয়ি বাছাই — ছোট ড্রপডাউন (আগে সারি ধরে নামের বোতাম ছিল) */\n      \u0027\u003clabel class=\"flex items-center gap-1\" title=\"\u0027+h(bn?\u0027এমপ্লয়ি অনুযায়ী\u0027:\u0027By employee\u0027)+\u0027\"\u003e\u003cspan class=\"text-slate-400\"\u003e\u0027+ic(\u0027users\u0027,\u0027w-3.5 h-3.5\u0027)+\u0027\u003c/span\u003e\u003cselect onchange=\"setAll(\\\u0027empId\\\u0027,this.value)\" class=\"\u0027+inputCls(\u0027!py-1 !px-2 !w-auto max-w-[11rem] text-[11px] font-bold\u0027)+\u0027\"\u003e\u0027+\n        [[\u0027\u0027,bn?\u0027সব এমপ্লয়ি\u0027:\u0027All employees\u0027]].concat(emps().map(function(e){ return [e.id, e.name]; })).map(function(o){ return \u0027\u003coption value=\"\u0027+h(o[0])+\u0027\"\u0027+(String(a.empId||\u0027\u0027)===o[0]?\u0027 selected\u0027:\u0027\u0027)+\u0027\u003e\u0027+h(o[1])+\u0027\u003c/option\u003e\u0027; }).join(\u0027\u0027)+\n      \u0027\u003c/select\u003e\u003c/label\u003e\u0027+\n    \u0027\u003c/div\u003e\u0027+"
+    },
+
+    {
+        "in":  "app",
+        "find":  "oninput=\"S.admin.ap[\u0027+i+\u0027].name=this.value\" class=\"\u0027+inputCls(\u0027font-bold\u0027)+\u0027\"\u003e\u0027",
+        "replace":  "oninput=\"S.admin.ap[\u0027+i+\u0027].name=this.value\" placeholder=\"Approver name / অ্যাপ্রুভারের নাম\" class=\"\u0027+inputCls(\u0027font-bold\u0027)+\u0027\"\u003e\u0027"
+    },
+    {
+        "in":  "app",
+        "find":  "\u0027\u003cspan\u003e\u0027+h(AP[i].name)+\u0027\u003c/span\u003e\u0027",
+        "replace":  "\u0027\u003cspan\u003e\u0027+h((AP[i].name\u0026\u0026!/^\\s*(https?:|data:)/i.test(AP[i].name))?AP[i].name:(\u0027Approver \u0027+(i+1)))+\u0027\u003c/span\u003e\u0027+(AP[i].sign?\u0027\u003cimg src=\"\u0027+h(signUrl(AP[i].sign))+\u0027\" alt=\"\" style=\"height:20px;max-width:64px;object-fit:contain;background:#fff;border-radius:3px\"\u003e\u0027:\u0027\u0027)"
     }
+
 ]
