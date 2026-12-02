@@ -239,9 +239,9 @@ function scsNameMap_() {
   } catch (e) {}
   return m;
 }
-var __scsReadOrders = readOrders_;
+var __scsReadOrdersNm = readOrders_;
 readOrders_ = function () {
-  var rows = __scsReadOrders.apply(this, arguments);
+  var rows = __scsReadOrdersNm.apply(this, arguments);
   try {
     var m = scsNameMap_();
     (rows || []).forEach(function (r) {
