@@ -357,13 +357,14 @@ function subChips(){
   if(S.page==='new'){
     var dc=S.ne.drafts?S.ne.drafts.length:'';
     L=[ {on:S.ne.tab==='edit', fn:"neTab('edit')", icon:'file-plus', label:bn?'খরচ যোগ':'Add Expense'},
-        {on:S.ne.tab==='drafts', fn:"neTab('drafts')", icon:'folder-open', label:bn?'সেভড ড্রাফট':'Saved Drafts', count:'<span id="ne-dcount" class="min-w-5 h-5 px-1 rounded-full bg-amber-500 text-white text-[10px] flex items-center justify-center">'+dc+'</span>'} ];
+        {on:S.ne.tab==='drafts', fn:"neTab('drafts')", icon:'folder-open', label:bn?'সেভড ড্রাফট':'Saved Drafts', count:'<span id="ne-dcount" class="min-w-5 h-5 px-1 rounded-full bg-amber-500 text-white text-[10px] flex items-center justify-center">'+dc+'</span>'},
+        {on:S.ne.tab==='back', fn:"neTab('back')", icon:'undo-2', label:bn?'ফেরত আসা':'Sent Back', count:'<span id="ne-bcount" class="min-w-5 h-5 px-1 rounded-full bg-rose-500 text-white text-[10px] flex items-center justify-center">'+(S.ne.backList?S.ne.backList.length:(S.ne.back||0))+'</span>'} ];
   } else {
     var bc=S.all.back?S.all.back.length:(S.ne.back||'');
     L=[ {on:S.all.tab==='all', fn:"expenseTab('all')", icon:'layers', label:bn?'সকল খরচ':'All Expenses'},
         {on:S.all.tab==='back', fn:"expenseTab('back')", icon:'undo-2', label:bn?'ফেরত আসা (Send Back)':'Send Back', count:bc!==''?'<span id="back-count" class="min-w-5 h-5 px-1 rounded-full bg-rose-500 text-white text-[10px] flex items-center justify-center">'+bc+'</span>':''} ];
   }
-  return L.map(function(c){ return '<button type="button" onclick="'+c.fn+'" class="'+(c.on?CHIP_ON:CHIP_OFF)+'">'+ic(c.icon,'w-4 h-4 '+(c.on?'text-white':'text-pink-600'))+'<span>'+h(c.label)+'</span>'+(c.count||'')+'</button>'; }).join('');
+  return L.filter(function(c){ return !(S.page!=='new' && /expenseTab\('back'\)/.test(c.fn)); }).map(function(c){ return '<button type="button" onclick="'+c.fn+'" class="'+(c.on?CHIP_ON:CHIP_OFF)+'">'+ic(c.icon,'w-4 h-4 '+(c.on?'text-white':'text-pink-600'))+'<span>'+h(c.label)+'</span>'+(c.count||'')+'</button>'; }).join('');
 }
 function expenseTab(k){ S.all.tab=k; if(!S.all.date) S.all.date=todayStr(); go('all'); }
 function scrollChips(d){ var el=document.getElementById('scs-chips'); if(el) el.scrollBy({left:d*300,behavior:'smooth'}); }
@@ -415,6 +416,7 @@ function go(p){
 function openReport(k, mode){
   S.ddOpen=false;
   if(k==='r6'){ S.ne.tab='drafts'; go('new'); return; }
+  if(k==='r3'){ S.ne.tab='back'; go('new'); return; }
   S.all.tab = k==='r3' ? 'back' : 'all';
   if(k==='r1') S.all.status='All';
   if(k==='r2') S.all.status='Submitted';
@@ -561,13 +563,13 @@ function openEmpReport(empId){ S.all.view='list'; S.all.status='All'; S.all.mode
 /* ============================== NEW DRAFT ============================== */
 function blankNe(){ return { tab:'edit', vid:'', empId:'', date:todayStr(), title:'', v:null, drafts:(S.ne&&S.ne.drafts)||null }; }
 function newDraft(){ S.ne=blankNe(); RE.ne=null; go('new'); }
-function neTab(k){ S.ne.tab=k; render(); window.scrollTo(0,0); if(k==='drafts') loadDraftCount(); }
+function neTab(k){ S.ne.tab=k; render(); window.scrollTo(0,0); if(k==='drafts' || k==='back') loadDraftCount(); }
 function loadDraftCount(){
   api('listOpenDrafts', S.token).then(function(r){
     S.ne.drafts=r.filter(function(v){ return v.status==='Draft'; });
-    S.ne.back=r.filter(function(v){ return v.status==='Returned'; }).length;
+    S.ne.backList=r.filter(function(v){ return v.status==='Returned'; }); S.ne.back=S.ne.backList.length; var bb=document.getElementById('ne-bcount'); if(bb) bb.textContent=S.ne.back;
     var b=document.getElementById('ne-dcount'); if(b) b.textContent=S.ne.drafts.length;
-    if(S.page==='new' && S.ne.tab==='drafts') render();
+    if(S.page==='new' && (S.ne.tab==='drafts' || S.ne.tab==='back')) render();
   }).catch(function(){});
 }
 function ensureNeEditor(){ if(!RE.ne) RE.ne=newEditor(S.ne.vid, S.ne.empId, S.ne.date, S.ne.v?S.ne.v.items:[]); RE.ne.empId=S.ne.empId; RE.ne.date=S.ne.date; RE.ne.title=S.ne.title; }
@@ -747,7 +749,7 @@ function reDel(ctx, key){
     document.getElementById('rows-'+ctx).innerHTML=rowsHtml(ctx); refreshEditorBits(ctx);
     if(r.id){ E.pending++; refreshEditorBits(ctx); E.q=E.q.then(function(){ return api('deleteItem', S.token, E.vid, r.id).then(function(v){ E.pending--; afterSaved(ctx,v); refreshEditorBits(ctx); }, function(e){ E.pending--; refreshEditorBits(ctx); toast(e.message,'error'); }); }); }
   };
-  if(r.id) confirmBox(S.lang==='bn'?'এই খরচটি ডিলিট করবেন?':'Delete this expense?', r.description+' — '+tk(r.amount), doIt); else doIt();
+  if(r.id && (String(r.description||'').trim() || num(r.amount) || num(r.qty) || num(r.rate))) confirmBox(S.lang==='bn'?'এই খরচটি ডিলিট করবেন?':'Delete this expense?', r.description+' — '+tk(r.amount), doIt); else doIt();   /* v31: ডাটা থাকলে একবার জিজ্ঞেস, পিন নয়; খালি সারি সরাসরি */
 }
 
 /* ---------- page ---------- */
@@ -760,6 +762,7 @@ function neActions(){
 }
 function renderNew(){
   if(S.ne.tab==='drafts') return renderDraftList();
+  if(S.ne.tab==='back') return renderDraftList(true);
   var list = emps().filter(function(e){ return e.active || e.id===S.ne.empId; }).filter(function(e){ return !window.scsExpOnlyMe || window.scsExpOnlyMe(e.id); });
   if(window.scsExpMeId && !S.ne.empId){ var __me=window.scsExpMeId(); if(__me && list.some(function(e){ return e.id===__me; })) S.ne.empId=__me; }
   var ne = S.ne, emp = empById(ne.empId), bn=S.lang==='bn', v=ne.v;
@@ -827,7 +830,7 @@ function signNext(skip){
   S.modal = { type:'pin', purpose:'submit', id:M.id, sign:sign, pin:'', title:t('finalSubmit'), sub:t('submitPinSub'), extra:M.extra, prevSign:M, fromList:M.fromList };
   renderModal();
 }
-function doSubmit(pin){
+function doSubmit(pin){ setTimeout(loadDraftCount,1500);
   var id=S.modal.id, fromList=S.modal.fromList; S.modal.busy=true; renderModal();
   api('submitVoucher', S.token, id, pin, S.modal.sign).then(function(v){
     S.modal=null; renderModal(); QC={};
@@ -837,20 +840,20 @@ function doSubmit(pin){
   }, function(e){ S.modal.busy=false; S.modal.pin=''; renderModal(); toast(e.message,'error'); });
 }
 function setDraftSort(k){ S.ne.dsort=k; render(); }
-function renderDraftList(){
-  var bn=S.lang==='bn', L=S.ne.drafts;
-  var head='<div class="flex items-center justify-between gap-2 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl px-3 py-2 shadow-xs"><div class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-amber-500"></div><h2 class="text-sm font-bold">'+h(bn?'সেভড ড্রাফট':'SAVED DRAFTS')+(L?' ('+L.length+')':'')+'</h2></div>'+btnPink('newDraft()','circle-plus',bn?'খরচ যোগ':'Add Expense')+'</div>';
+function renderDraftList(isBack){
+  var bn=S.lang==='bn', L=isBack?S.ne.backList:S.ne.drafts;
+  var head='<div class="flex items-center justify-between gap-2 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl px-3 py-2 shadow-xs"><div class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-amber-500"></div><h2 class="text-sm font-bold">'+h(isBack?(bn?'ফেরত আসা ভাউচার':'SENT BACK'):(bn?'সেভড ড্রাফট':'SAVED DRAFTS'))+(L?' ('+L.length+')':'')+'</h2></div>'+btnPink('newDraft()','circle-plus',bn?'খরচ যোগ':'Add Expense')+'</div>';
   var body = !L ? '<div class="py-12 flex justify-center">'+ic('loader-circle','w-8 h-8 animate-spin text-pink-600')+'</div>'
-    : !L.length ? '<div class="bg-white dark:bg-slate-900 rounded-2xl p-8 border border-dashed border-slate-300 dark:border-slate-700 text-center text-sm text-slate-400">'+h(bn?'কোনো ড্রাফট নেই।':'No drafts yet.')+'</div>'
+    : !L.length ? '<div class="bg-white dark:bg-slate-900 rounded-2xl p-8 border border-dashed border-slate-300 dark:border-slate-700 text-center text-sm text-slate-400">'+h(isBack?(bn?'ফেরত আসা কোনো ভাউচার নেই।':'No sent-back vouchers.'):(bn?'কোনো ড্রাফট নেই।':'No drafts yet.'))+'</div>'
     : seg("setDraftSort('%V')",[['new',bn?'নতুন আগে':'Newest first','arrow-down-wide-narrow'],['old',bn?'পুরনো আগে':'Oldest first','arrow-up-narrow-wide']],S.ne.dsort||'new')+'<div class="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2">'+sortList(L, S.ne.dsort||'new').map(function(o){
       return '<div class="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 shadow-xs"><button type="button" onclick="openDraftById(\''+h(o.id)+'\')" class="w-full text-left cursor-pointer">'+
         '<div class="flex items-start justify-between gap-2"><div class="min-w-0"><div class="font-bold text-sm truncate">'+(o.title?h(o.title):'<span class="text-slate-400 italic font-semibold">'+h(bn?'নামহীন ড্রাফট':'Untitled draft')+'</span>')+'</div>'+
         '<div class="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate mt-0.5">'+ic('user','w-3 h-3 inline -mt-0.5 text-pink-600')+' '+h(o.empName)+' <span class="font-mono text-[10px] text-slate-400">'+h(o.empId)+'</span></div></div><span class="font-black font-mono text-sm whitespace-nowrap">'+tk(o.total)+'</span></div>'+
-        '<div class="flex items-center gap-2 text-[11px] text-slate-500 mt-1">'+ic('calendar','w-3 h-3')+'<span>'+h(dmy(o.date))+'</span><span>•</span><span>'+o.itemCount+' '+h(t('items'))+'</span></div></button>'+
-        '<div class="flex items-center justify-end gap-1.5 mt-2 pt-2 border-t border-slate-100 dark:border-slate-800"><span class="mr-auto text-[10px] text-slate-400 flex items-center gap-1">'+ic('lock','w-3 h-3')+h(bn?'পিন দিয়ে খুলুন':'PIN protected')+'</span><button type="button" onclick="delDraftFromList(\''+h(o.id)+'\')" class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer">'+ic('trash-2','w-4 h-4')+'</button><button type="button" onclick="openDraftById(\''+h(o.id)+'\')" class="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-slate-700 text-white text-xs font-bold cursor-pointer active:scale-95">'+ic('pen-line','w-3.5 h-3.5')+h(bn?'খুলুন':'Open')+'</button>'+(o.itemCount?'<button type="button" onclick="submitFromList(\''+h(o.id)+'\')" class="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold cursor-pointer active:scale-95">'+ic('send','w-3.5 h-3.5')+h(bn?'সাবমিট':'Submit')+'</button>':'')+'</div></div>'; }).join('')+'</div>';
+        (isBack&&o.adminNote?'<div class="text-[11px] text-rose-600 mt-1">'+ic('undo-2','w-3 h-3 inline -mt-0.5')+' '+h(o.adminNote)+'</div>':'')+'<div class="flex items-center gap-2 text-[11px] text-slate-500 mt-1">'+ic('calendar','w-3 h-3')+'<span>'+h(dmy(o.date))+'</span><span>•</span><span>'+o.itemCount+' '+h(t('items'))+'</span></div></button>'+
+        '<div class="flex items-center justify-end gap-1.5 mt-2 pt-2 border-t border-slate-100 dark:border-slate-800"><span class="mr-auto text-[10px] text-slate-400 flex items-center gap-1">'+ic('lock','w-3 h-3')+h(bn?'পিন দিয়ে খুলুন':'PIN protected')+'</span>'+(isBack?'':'<button type="button" onclick="delDraftFromList(\''+h(o.id)+'\')" class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer">'+ic('trash-2','w-4 h-4')+'</button>')+'<button type="button" onclick="openDraftById(\''+h(o.id)+'\')" class="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-slate-700 text-white text-xs font-bold cursor-pointer active:scale-95">'+ic('pen-line','w-3.5 h-3.5')+h(bn?'খুলুন':'Open')+'</button>'+(o.itemCount?'<button type="button" onclick="submitFromList(\''+h(o.id)+'\')" class="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold cursor-pointer active:scale-95">'+ic('send','w-3.5 h-3.5')+h(bn?'সাবমিট':'Submit')+'</button>':'')+'</div></div>'; }).join('')+'</div>';
   return '<div class="space-y-2.5 w-full">'+head+body+'</div>';
 }
-function draftInfo(id){ var o=(S.ne.drafts||[]).filter(function(x){ return x.id===id; })[0]; return o ? (o.title?o.title+' • ':'')+o.empName+' • '+dmy(o.date)+' • '+tk(o.total) : id; }
+function draftInfo(id){ var o=((S.ne.drafts||[]).concat(S.ne.backList||[])).filter(function(x){ return x.id===id; })[0]; return o ? (o.title?o.title+' • ':'')+o.empName+' • '+dmy(o.date)+' • '+tk(o.total) : id; }
 function draftPin(id, title, then){
   var bn=S.lang==='bn';
   askPin(title, draftInfo(id), function(pin, M){
@@ -864,7 +867,7 @@ function openDraftById(id){
   draftPin(id, S.lang==='bn'?'ড্রাফট খুলতে পিন দিন':'Enter PIN to open the draft', function(){ openDraftNow(id); });
 }
 function submitFromList(id){
-  var o=(S.ne.drafts||[]).filter(function(x){ return x.id===id; })[0];
+  var o=((S.ne.drafts||[]).concat(S.ne.backList||[])).filter(function(x){ return x.id===id; })[0];
   S.modal = { type:'sign', id:id, fromList:true, strokes:[], redo:[], extra: draftInfo(id) };
   renderModal(); setTimeout(initSignPad, 30);
 }
@@ -1045,7 +1048,7 @@ function renderAll(){
       '<div class="flex items-center gap-1.5 mr-auto"><div class="w-1.5 h-1.5 rounded-full bg-pink-600"></div><h2 class="text-xs sm:text-sm font-bold whitespace-nowrap">'+h(t('allTitle'))+'</h2>'+
         '<span class="text-[10px] px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 font-bold">'+d.length+'</span><span class="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-700 font-bold">'+pe+' '+h(t('Submitted'))+'</span><span class="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 font-bold">'+ac+' '+h(t('Approved'))+'</span><span class="text-[10px] px-1.5 py-0.5 rounded-md bg-slate-900 text-white font-mono font-bold">'+tk(tot)+'</span></div>'+
       '<button type="button" onclick="printReport()" class="flex items-center gap-1 px-2 py-1 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-[11px] font-bold cursor-pointer">'+ic('printer','w-3.5 h-3.5')+h(bn?'সব ভাউচার':'All Vouchers')+'</button>'+
-      '<button type="button" onclick="printReportTable()" class="hidden sm:flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-bold cursor-pointer">'+ic('sheet','w-3.5 h-3.5')+h(bn?'টেবিল প্রিন্ট':'Print Table')+'</button>'+
+      '<button type="button" onclick="printTotalReport()" class="flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold cursor-pointer">'+ic('file-text','w-3.5 h-3.5')+h(bn?'মাসিক টোটাল রিপোর্ট':'Total Report')+'</button>'+'<button type="button" onclick="printReportTable()" class="hidden sm:flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-bold cursor-pointer">'+ic('sheet','w-3.5 h-3.5')+h(bn?'টেবিল প্রিন্ট':'Print Table')+'</button>'+
     '</div>'+
     '<div class="flex flex-wrap items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-900 text-white"><span class="text-[11px] font-bold uppercase">'+h(bn?'মোট খরচ':'Total expense')+'</span><span class="text-[11px] px-1.5 py-0.5 rounded-md bg-white/10 font-bold">'+h(periodLabel())+'</span><span class="ml-auto font-mono font-black text-lg">'+tk(tot)+'</span><span class="text-[11px] font-bold">'+d.length+' '+h(t('vouchers'))+'</span></div>'+
     '<div class="flex flex-wrap items-center gap-1.5">'+
@@ -1240,6 +1243,35 @@ function printReport(){
       doPrint('<div class="print-voucher">'+list.map(function(v){ return voucherPages(v); }).join('')+'</div>', 'voucher');
     });
   }).catch(function(){});
+}
+/* v31: মাসিক টোটাল রিপোর্ট — চলতি ফিল্টারের (মাস/বছর/লাইফটাইম/তারিখ) সব সাবমিট করা ভাউচার আলাদা আলাদা বিবরণসহ, শেষে সব মিলিয়ে টোটাল আর ডান পাশে ২ জন অ্যাপ্রুভারের সিগনেচার */
+function printTotalReport(){
+  var bn=S.lang==='bn', f=allFilter(); f.withItems=true; f.status='All';
+  call('listVouchers', S.token, f).then(function(r){
+    var list=(r.vouchers||[]).filter(function(v){ return (v.status==='Submitted'||v.status==='Approved') && (v.items||[]).length; });
+    if(!list.length){ toast(bn?'রিপোর্ট করার মতো কোনো সাবমিট করা ভাউচার নেই।':'No submitted voucher to report.','error'); return; }
+    list.sort(function(a,b){ return a.date===b.date ? (String(a.voucherNo)<String(b.voucherNo)?-1:1) : (a.date<b.date?-1:1); });
+    var need=list.filter(function(v){ return !v.voucherNo; }).map(function(v){ return v.id; });
+    (need.length?call('assignVoucherNos', S.token, need):Promise.resolve({})).then(function(m){
+      list.forEach(function(v){ if(m&&m[v.id]){ v.voucherNo=m[v.id]; patchNo(v.id, v.voucherNo); } });
+      var C='border:1px solid #000;padding:2px 4px;', grand=0, cnt=0, sl=0;
+      var body=list.map(function(v){
+        var its=(v.items||[]).slice().sort(function(a,b){ return a.createdAt<b.createdAt?-1:1; }), tot=0;
+        var rows=its.map(function(it,i){ tot+=num(it.amount); sl++; return '<tr><td style="'+C+'text-align:center">'+(i+1)+'</td><td style="'+C+'">'+h(it.description||'')+(it.remarks?' <span style="font-size:8px">('+h(it.remarks)+')</span>':'')+'</td><td style="'+C+'text-align:center">'+(num(it.qty)?fmt(it.qty):'')+'</td><td style="'+C+'text-align:right">'+(num(it.rate)?fmt(it.rate):'')+'</td><td style="'+C+'text-align:right">'+fmt(it.amount)+'</td></tr>'; }).join('');
+        grand+=num(v.total||tot); cnt++;
+        return '<tbody style="break-inside:avoid;page-break-inside:avoid">'+
+          '<tr style="background:#e2e8f0;font-weight:700"><td colspan="5" style="'+C+'">'+h(v.voucherNo||'')+' &nbsp;•&nbsp; '+h(dmy(v.date))+' &nbsp;•&nbsp; '+h(v.empName)+(v.designation?' ('+h(v.designation)+')':'')+' &nbsp;•&nbsp; '+h(v.status==='Approved'?(bn?'অ্যাপ্রুভড':'Approved'):(bn?'সাবমিটেড':'Submitted'))+'</td></tr>'+
+          rows+
+          '<tr style="font-weight:700"><td colspan="4" style="'+C+'text-align:right">'+h(bn?'ভাউচার মোট':'Voucher total')+'</td><td style="'+C+'text-align:right">'+fmt(v.total||tot)+'</td></tr></tbody>';
+      }).join('');
+      var AP=sett().approvers||[];
+      var sigs='<div style="display:flex;justify-content:flex-end;gap:48px;margin-top:46px;break-inside:avoid;page-break-inside:avoid">'+[0,1].map(function(i){ var a=AP[i]||{}, nm=(a.name&&!/^\s*(https?:|data:)/i.test(a.name))?a.name:('Approver '+(i+1));
+        return '<div style="width:190px;text-align:center"><div style="height:46px;display:flex;align-items:flex-end;justify-content:center">'+(a.sign?'<img src="'+h(signUrl(a.sign))+'" style="max-height:44px;max-width:170px;object-fit:contain">':'')+'</div><div style="border-top:1px solid #000;margin-top:3px;padding-top:3px;font-size:11px;font-weight:700">'+h(nm)+'</div><div style="font-size:10px">'+h(bn?'অ্যাপ্রুভার':'Approver')+'</div></div>'; }).join('')+'</div>';
+      var table='<table style="width:100%;border-collapse:collapse;font-size:10px"><thead style="display:table-header-group"><tr style="background:#1e293b;color:#fff"><th style="'+C+'width:32px">SL</th><th style="'+C+'text-align:left">'+h(bn?'বিবরণ':'Description')+'</th><th style="'+C+'width:60px">'+h(bn?'পরিমাণ':'Qty')+'</th><th style="'+C+'width:70px">'+h(bn?'রেট':'Rate')+'</th><th style="'+C+'width:90px">'+h(bn?'টাকা':'Amount')+'</th></tr></thead>'+body+
+        '<tfoot style="display:table-row-group"><tr style="font-weight:800;background:#f1f5f9"><td colspan="4" style="'+C+'text-align:right">'+h(bn?'সর্বমোট ('+cnt+' টি ভাউচার)':'GRAND TOTAL ('+cnt+' vouchers)')+'</td><td style="'+C+'text-align:right">'+fmt(grand)+'</td></tr></tfoot></table>';
+      doPrint('<div class="print-report">'+reportHead(bn?'মাসিক টোটাল খরচ রিপোর্ট':'TOTAL EXPENSE REPORT', reportSub())+table+sigs+'</div>', 'report');
+    });
+  }).catch(function(e){ toast((e&&e.message)||'Failed','error'); });
 }
 function printReportTable(){
   doPrint('<div class="print-report">'+reportHead(reportTitle(), reportSub())+reportTable(sortedData(), S.all.view==='emp'?'emp':'table')+sigBlock()+'</div>', 'report');

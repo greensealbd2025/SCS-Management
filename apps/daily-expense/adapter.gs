@@ -188,3 +188,17 @@ listVouchers = function () {
   if (r && Array.isArray(r.vouchers)) r.vouchers = r.vouchers.filter(function (v) { return !scsExpHide_(v); });
   return r;
 };
+
+/* v31: "সকল খরচ" এ ফেরত (Returned) ভাউচার আসে না — সেগুলো যার ভাউচার তার "খরচ যোগ → ফেরত আসা" ট্যাবে।
+   (শুধু স্ট্যাটাস সরাসরি "Returned" চাইলে — অ্যাডমিনের হিসাবের জন্য — তালিকা আসে) */
+var __scsListV3 = listVouchers;
+listVouchers = function (token, f) {
+  var r = __scsListV3.apply(this, arguments);
+  try {
+    if (!(f && f.status === 'Returned')) {
+      if (Array.isArray(r)) r = r.filter(function (v) { return v.status !== 'Returned'; });
+      else if (r && Array.isArray(r.vouchers)) r.vouchers = r.vouchers.filter(function (v) { return v.status !== 'Returned'; });
+    }
+  } catch (e) {}
+  return r;
+};
