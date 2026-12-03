@@ -1,156 +1,185 @@
 [
     {
-        "rx":  "function renderLogin\\(\\)\\{.*?\u0027\u003c/footer\u003e\u003c/div\u003e\u0027;\\s*\\}",
-        "replace":  "/* SCS: পিন-লগইন স্ক্রিন বাদ (SCS অ্যাকাউন্টই লগইন) */\nfunction renderLogin(){ return SCS.startHTML(); }"
+        "rx": "function renderLogin\\(\\)\\{.*?'</footer></div>';\\s*\\}",
+        "replace": "/* SCS: \u09aa\u09bf\u09a8-\u09b2\u0997\u0987\u09a8 \u09b8\u09cd\u0995\u09cd\u09b0\u09bf\u09a8 \u09ac\u09be\u09a6 (SCS \u0985\u09cd\u09af\u09be\u0995\u09be\u0989\u09a8\u09cd\u099f\u0987 \u09b2\u0997\u0987\u09a8) */\nfunction renderLogin(){ return SCS.startHTML(); }"
     },
     {
-        "find":  "}, function(){ if(!S.boot) doLogout(true); });",
-        "replace":  "}, function(e){ if(!S.boot){ var r=document.getElementById(\u0027root\u0027); if(r\u0026\u0026window.SCS) r.innerHTML=SCS.startHTML((e\u0026\u0026e.message)||String(e)); } });"
+        "find": "}, function(){ if(!S.boot) doLogout(true); });",
+        "replace": "}, function(e){ if(!S.boot){ var r=document.getElementById('root'); if(r&&window.SCS) r.innerHTML=SCS.startHTML((e&&e.message)||String(e)); } });"
     },
     {
-        "find":  "var list = emps().filter(function(e){ return e.active || e.id===S.ne.empId; });",
-        "replace":  "var list = emps().filter(function(e){ return e.active || e.id===S.ne.empId; }).filter(function(e){ return !window.scsExpOnlyMe || window.scsExpOnlyMe(e.id); });\n  if(window.scsExpMeId \u0026\u0026 !S.ne.empId){ var __me=window.scsExpMeId(); if(__me \u0026\u0026 list.some(function(e){ return e.id===__me; })) S.ne.empId=__me; }"
+        "find": "var list = emps().filter(function(e){ return e.active || e.id===S.ne.empId; });",
+        "replace": "var list = emps().filter(function(e){ return e.active || e.id===S.ne.empId; }).filter(function(e){ return !window.scsExpOnlyMe || window.scsExpOnlyMe(e.id); });\n  if(window.scsExpMeId && !S.ne.empId){ var __me=window.scsExpMeId(); if(__me && list.some(function(e){ return e.id===__me; })) S.ne.empId=__me; }"
     },
     {
-        "replace":  "function pinModal(M){\n  /* SCS: ইউজার/কর্মীর পিন নেই — অ্যাকাউন্টই যথেষ্ট; অ্যাডমিন পিন আগের মতো\n     সাবমিট: সিগনেচার (বা স্কিপ) → \"সাবমিট করবেন?\" → সরাসরি সাবমিট (কোনো কিপ্যাড নয়); ডিলিট: শুধু \"নিশ্চিত?\" প্রশ্ন */\n  var __noPin = (M.purpose===\u0027submit\u0027 || (M.purpose===\u0027cb\u0027 \u0026\u0026 !/admin|অ্যাডমিন/i.test(String(M.title||\u0027\u0027)+\u0027 \u0027+String(M.sub||\u0027\u0027))));\n  if (__noPin \u0026\u0026 M.__scs \u0026\u0026 M.__go \u0026\u0026 !M.busy) { setTimeout(function(){ if(S.modal!==M) return; S.modal=(M.purpose===\u0027submit\u0027\u0026\u0026M.prevSign)?M.prevSign:null; renderModal(); if(S.modal\u0026\u0026S.modal.type===\u0027sign\u0027) setTimeout(function(){ try{ initSignPad(); }catch(e){} },30); },0); }   /* ভুল হলে (বার্তা দেখায়) আগের ধাপে ফেরা */\n  if (__noPin \u0026\u0026 M.__scs) return \u0027\u003cdiv class=\"p-6 text-center text-sm text-slate-500\"\u003e\u003cdiv class=\"inline-block w-6 h-6 border-2 border-pink-600 border-t-transparent rounded-full animate-spin mb-2\"\u003e\u003c/div\u003e\u003cdiv\u003e\u0027+(S.lang===\u0027bn\u0027?\u0027হচ্ছে…\u0027:\u0027Working…\u0027)+\u0027\u003c/div\u003e\u003c/div\u003e\u0027;\n  if (__noPin) {\n    M.__scs=1;\n    var __del = M.purpose===\u0027cb\u0027 \u0026\u0026 /delete|ডিলিট|মুছ/i.test(String(M.title||\u0027\u0027));\n    var __q = M.purpose===\u0027submit\u0027 ? (S.lang===\u0027bn\u0027?\u0027এই ভাউচারটি সাবমিট করবেন?\u0027:\u0027Are you sure you want to submit this voucher?\u0027)+(M.extra?\u0027\\n\\n\u0027+M.extra:\u0027\u0027) : __del ? String(M.title||\u0027\u0027).replace(/পিন দিন|Enter PIN to /g,\u0027\u0027).trim()+\u0027?\u0027 : \u0027\u0027;\n    setTimeout(function(){\n      if(S.modal!==M) return;\n      var go=function(){ if(S.modal===M){ M.pin=\u0027scs-account\u0027; M.__go=1; mPinGo(); } };\n      if(!__q) { go(); return; }\n      SCS.dialog(\u0027confirm\u0027, __q).then(function(ok){\n        if(ok) { go(); return; }\n        if(M.purpose===\u0027submit\u0027 \u0026\u0026 M.prevSign){ S.modal=M.prevSign; renderModal(); setTimeout(function(){ try{ initSignPad(); }catch(e){} },30); }\n        else { S.modal=null; renderModal(); }\n      });\n    },0);\n    return \u0027\u003cdiv class=\"p-6 text-center text-sm text-slate-500\"\u003e…\u003c/div\u003e\u0027;\n  }",
-        "find":  "function pinModal(M){"
+        "replace": "function pinModal(M){\n  /* SCS: \u0987\u0989\u099c\u09be\u09b0/\u0995\u09b0\u09cd\u09ae\u09c0\u09b0 \u09aa\u09bf\u09a8 \u09a8\u09c7\u0987 \u2014 \u0985\u09cd\u09af\u09be\u0995\u09be\u0989\u09a8\u09cd\u099f\u0987 \u09af\u09a5\u09c7\u09b7\u09cd\u099f; \u0985\u09cd\u09af\u09be\u09a1\u09ae\u09bf\u09a8 \u09aa\u09bf\u09a8 \u0986\u0997\u09c7\u09b0 \u09ae\u09a4\u09cb\n     \u09b8\u09be\u09ac\u09ae\u09bf\u099f: \u09b8\u09bf\u0997\u09a8\u09c7\u099a\u09be\u09b0 (\u09ac\u09be \u09b8\u09cd\u0995\u09bf\u09aa) \u2192 \"\u09b8\u09be\u09ac\u09ae\u09bf\u099f \u0995\u09b0\u09ac\u09c7\u09a8?\" \u2192 \u09b8\u09b0\u09be\u09b8\u09b0\u09bf \u09b8\u09be\u09ac\u09ae\u09bf\u099f (\u0995\u09cb\u09a8\u09cb \u0995\u09bf\u09aa\u09cd\u09af\u09be\u09a1 \u09a8\u09af\u09bc); \u09a1\u09bf\u09b2\u09bf\u099f: \u09b6\u09c1\u09a7\u09c1 \"\u09a8\u09bf\u09b6\u09cd\u099a\u09bf\u09a4?\" \u09aa\u09cd\u09b0\u09b6\u09cd\u09a8 */\n  var __noPin = (M.purpose==='submit' || (M.purpose==='cb' && !/admin|\u0985\u09cd\u09af\u09be\u09a1\u09ae\u09bf\u09a8/i.test(String(M.title||'')+' '+String(M.sub||''))));\n  if (__noPin && M.__scs && M.__go && !M.busy) { setTimeout(function(){ if(S.modal!==M) return; S.modal=(M.purpose==='submit'&&M.prevSign)?M.prevSign:null; renderModal(); if(S.modal&&S.modal.type==='sign') setTimeout(function(){ try{ initSignPad(); }catch(e){} },30); },0); }   /* \u09ad\u09c1\u09b2 \u09b9\u09b2\u09c7 (\u09ac\u09be\u09b0\u09cd\u09a4\u09be \u09a6\u09c7\u0996\u09be\u09af\u09bc) \u0986\u0997\u09c7\u09b0 \u09a7\u09be\u09aa\u09c7 \u09ab\u09c7\u09b0\u09be */\n  if (__noPin && M.__scs) return '<div class=\"p-6 text-center text-sm text-slate-500\"><div class=\"inline-block w-6 h-6 border-2 border-pink-600 border-t-transparent rounded-full animate-spin mb-2\"></div><div>'+(S.lang==='bn'?'\u09b9\u099a\u09cd\u099b\u09c7\u2026':'Working\u2026')+'</div></div>';\n  if (__noPin) {\n    M.__scs=1;\n    var __del = M.purpose==='cb' && /delete|\u09a1\u09bf\u09b2\u09bf\u099f|\u09ae\u09c1\u099b/i.test(String(M.title||''));\n    var __q = M.purpose==='submit' ? (S.lang==='bn'?'\u098f\u0987 \u09ad\u09be\u0989\u099a\u09be\u09b0\u099f\u09bf \u09b8\u09be\u09ac\u09ae\u09bf\u099f \u0995\u09b0\u09ac\u09c7\u09a8?':'Are you sure you want to submit this voucher?')+(M.extra?'\\n\\n'+M.extra:'') : __del ? String(M.title||'').replace(/\u09aa\u09bf\u09a8 \u09a6\u09bf\u09a8|Enter PIN to /g,'').trim()+'?' : '';\n    setTimeout(function(){\n      if(S.modal!==M) return;\n      var go=function(){ if(S.modal===M){ M.pin='scs-account'; M.__go=1; mPinGo(); } };\n      if(!__q) { go(); return; }\n      SCS.dialog('confirm', __q).then(function(ok){\n        if(ok) { go(); return; }\n        if(M.purpose==='submit' && M.prevSign){ S.modal=M.prevSign; renderModal(); setTimeout(function(){ try{ initSignPad(); }catch(e){} },30); }\n        else { S.modal=null; renderModal(); }\n      });\n    },0);\n    return '<div class=\"p-6 text-center text-sm text-slate-500\">\u2026</div>';\n  }",
+        "find": "function pinModal(M){"
     },
     {
-        "find":  "h(bn?\u0027পরবর্তী: পিন\u0027:\u0027Next: PIN\u0027)",
-        "replace":  "h(bn?\u0027সাবমিট\u0027:\u0027Submit\u0027)"
+        "find": "h(bn?'\u09aa\u09b0\u09ac\u09b0\u09cd\u09a4\u09c0: \u09aa\u09bf\u09a8':'Next: PIN')",
+        "replace": "h(bn?'\u09b8\u09be\u09ac\u09ae\u09bf\u099f':'Submit')"
     },
     {
-        "rx":  "a\\.view\\)\\+\\s*\u0027\u003c/div\u003e\u0027\\+\\s*\u0027\u003cdiv class=\"flex items-center gap-1\\.5 min-w-0\"\u003e.*?\u0027\u003c/div\u003e\u003c/div\u003e\u003c/div\u003e\u0027\\+",
-        "replace":  "a.view)+sep+\n      /* SCS: এমপ্লয়ি বাছাই — ছোট ড্রপডাউন (আগে সারি ধরে নামের বোতাম ছিল) */\n      \u0027\u003clabel class=\"flex items-center gap-1\" title=\"\u0027+h(bn?\u0027এমপ্লয়ি অনুযায়ী\u0027:\u0027By employee\u0027)+\u0027\"\u003e\u003cspan class=\"text-slate-400\"\u003e\u0027+ic(\u0027users\u0027,\u0027w-3.5 h-3.5\u0027)+\u0027\u003c/span\u003e\u003cselect onchange=\"setAll(\\\u0027empId\\\u0027,this.value)\" class=\"\u0027+inputCls(\u0027!py-1 !px-2 !w-auto max-w-[11rem] text-[11px] font-bold\u0027)+\u0027\"\u003e\u0027+\n        [[\u0027\u0027,bn?\u0027সব এমপ্লয়ি\u0027:\u0027All employees\u0027]].concat(emps().map(function(e){ return [e.id, e.name]; })).map(function(o){ return \u0027\u003coption value=\"\u0027+h(o[0])+\u0027\"\u0027+(String(a.empId||\u0027\u0027)===o[0]?\u0027 selected\u0027:\u0027\u0027)+\u0027\u003e\u0027+h(o[1])+\u0027\u003c/option\u003e\u0027; }).join(\u0027\u0027)+\n      \u0027\u003c/select\u003e\u003c/label\u003e\u0027+\n    \u0027\u003c/div\u003e\u0027+"
+        "rx": "a\\.view\\)\\+\\s*'</div>'\\+\\s*'<div class=\"flex items-center gap-1\\.5 min-w-0\">.*?'</div></div></div>'\\+",
+        "replace": "a.view)+sep+\n      /* SCS: \u098f\u09ae\u09aa\u09cd\u09b2\u09af\u09bc\u09bf \u09ac\u09be\u099b\u09be\u0987 \u2014 \u099b\u09cb\u099f \u09a1\u09cd\u09b0\u09aa\u09a1\u09be\u0989\u09a8 (\u0986\u0997\u09c7 \u09b8\u09be\u09b0\u09bf \u09a7\u09b0\u09c7 \u09a8\u09be\u09ae\u09c7\u09b0 \u09ac\u09cb\u09a4\u09be\u09ae \u099b\u09bf\u09b2) */\n      '<label class=\"flex items-center gap-1\" title=\"'+h(bn?'\u098f\u09ae\u09aa\u09cd\u09b2\u09af\u09bc\u09bf \u0985\u09a8\u09c1\u09af\u09be\u09af\u09bc\u09c0':'By employee')+'\"><span class=\"text-slate-400\">'+ic('users','w-3.5 h-3.5')+'</span><select onchange=\"setAll(\\'empId\\',this.value)\" class=\"'+inputCls('!py-1 !px-2 !w-auto max-w-[11rem] text-[11px] font-bold')+'\">'+\n        [['',bn?'\u09b8\u09ac \u098f\u09ae\u09aa\u09cd\u09b2\u09af\u09bc\u09bf':'All employees']].concat(emps().map(function(e){ return [e.id, e.name]; })).map(function(o){ return '<option value=\"'+h(o[0])+'\"'+(String(a.empId||'')===o[0]?' selected':'')+'>'+h(o[1])+'</option>'; }).join('')+\n      '</select></label>'+\n    '</div>'+"
     },
     {
-        "in":  "app",
-        "find":  "oninput=\"S.admin.ap[\u0027+i+\u0027].name=this.value\" class=\"\u0027+inputCls(\u0027font-bold\u0027)+\u0027\"\u003e\u0027",
-        "replace":  "oninput=\"S.admin.ap[\u0027+i+\u0027].name=this.value\" placeholder=\"Approver name / অ্যাপ্রুভারের নাম\" class=\"\u0027+inputCls(\u0027font-bold\u0027)+\u0027\"\u003e\u0027"
+        "in": "app",
+        "find": "oninput=\"S.admin.ap['+i+'].name=this.value\" class=\"'+inputCls('font-bold')+'\">'",
+        "replace": "oninput=\"S.admin.ap['+i+'].name=this.value\" placeholder=\"Approver name / \u0985\u09cd\u09af\u09be\u09aa\u09cd\u09b0\u09c1\u09ad\u09be\u09b0\u09c7\u09b0 \u09a8\u09be\u09ae\" class=\"'+inputCls('font-bold')+'\">'"
     },
     {
-        "in":  "app",
-        "find":  "\u0027\u003cspan\u003e\u0027+h(AP[i].name)+\u0027\u003c/span\u003e\u0027",
-        "replace":  "\u0027\u003cspan\u003e\u0027+h((AP[i].name\u0026\u0026!/^\\s*(https?:|data:)/i.test(AP[i].name))?AP[i].name:(\u0027Approver \u0027+(i+1)))+\u0027\u003c/span\u003e\u0027+(AP[i].sign?\u0027\u003cimg src=\"\u0027+h(signUrl(AP[i].sign))+\u0027\" alt=\"\" style=\"height:20px;max-width:64px;object-fit:contain;background:#fff;border-radius:3px\"\u003e\u0027:\u0027\u0027)"
+        "in": "app",
+        "find": "'<span>'+h(AP[i].name)+'</span>'",
+        "replace": "'<span>'+h((AP[i].name&&!/^\\s*(https?:|data:)/i.test(AP[i].name))?AP[i].name:('Approver '+(i+1)))+'</span>'+(AP[i].sign?'<img src=\"'+h(signUrl(AP[i].sign))+'\" alt=\"\" style=\"height:20px;max-width:64px;object-fit:contain;background:#fff;border-radius:3px\">':'')"
     },
     {
-        "in":  "app",
-        "find":  "+dc+\u0027\u003c/span\u003e\u0027} ];",
-        "replace":  "+dc+\u0027\u003c/span\u003e\u0027},\n        {on:S.ne.tab===\u0027back\u0027, fn:\"neTab(\u0027back\u0027)\", icon:\u0027undo-2\u0027, label:bn?\u0027ফেরত আসা\u0027:\u0027Sent Back\u0027, count:\u0027\u003cspan id=\"ne-bcount\" class=\"min-w-5 h-5 px-1 rounded-full bg-rose-500 text-white text-[10px] flex items-center justify-center\"\u003e\u0027+(S.ne.backList?S.ne.backList.length:(S.ne.back||0))+\u0027\u003c/span\u003e\u0027} ];",
-        "all":  false
+        "in": "app",
+        "find": "+dc+'</span>'} ];",
+        "replace": "+dc+'</span>'},\n        {on:S.ne.tab==='back', fn:\"neTab('back')\", icon:'undo-2', label:bn?'\u09ab\u09c7\u09b0\u09a4 \u0986\u09b8\u09be':'Sent Back', count:'<span id=\"ne-bcount\" class=\"min-w-5 h-5 px-1 rounded-full bg-rose-500 text-white text-[10px] flex items-center justify-center\">'+(S.ne.backList?S.ne.backList.length:(S.ne.back||0))+'</span>'} ];",
+        "all": false
     },
     {
-        "in":  "app",
-        "find":  "return L.map(function(c){ return \u0027\u003cbutton type=\"button\" onclick=\"\u0027+c.fn",
-        "replace":  "return L.filter(function(c){ return !(S.page!==\u0027new\u0027 \u0026\u0026 /expenseTab\\(\u0027back\u0027\\)/.test(c.fn)); }).map(function(c){ return \u0027\u003cbutton type=\"button\" onclick=\"\u0027+c.fn",
-        "all":  false
+        "in": "app",
+        "find": "return L.map(function(c){ return '<button type=\"button\" onclick=\"'+c.fn",
+        "replace": "return L.filter(function(c){ return !(S.page!=='new' && /expenseTab\\('back'\\)/.test(c.fn)); }).map(function(c){ return '<button type=\"button\" onclick=\"'+c.fn",
+        "all": false
     },
     {
-        "in":  "app",
-        "find":  "S.ne.back=r.filter(function(v){ return v.status===\u0027Returned\u0027; }).length;",
-        "replace":  "S.ne.backList=r.filter(function(v){ return v.status===\u0027Returned\u0027; }); S.ne.back=S.ne.backList.length; var bb=document.getElementById(\u0027ne-bcount\u0027); if(bb) bb.textContent=S.ne.back;",
-        "all":  false
+        "in": "app",
+        "find": "S.ne.back=r.filter(function(v){ return v.status==='Returned'; }).length;",
+        "replace": "S.ne.backList=r.filter(function(v){ return v.status==='Returned'; }); S.ne.back=S.ne.backList.length; var bb=document.getElementById('ne-bcount'); if(bb) bb.textContent=S.ne.back;",
+        "all": false
     },
     {
-        "in":  "app",
-        "find":  "if(S.page===\u0027new\u0027 \u0026\u0026 S.ne.tab===\u0027drafts\u0027) render();",
-        "replace":  "if(S.page===\u0027new\u0027 \u0026\u0026 (S.ne.tab===\u0027drafts\u0027 || S.ne.tab===\u0027back\u0027)) render();",
-        "all":  false
+        "in": "app",
+        "find": "if(S.page==='new' && S.ne.tab==='drafts') render();",
+        "replace": "if(S.page==='new' && (S.ne.tab==='drafts' || S.ne.tab==='back')) render();",
+        "all": false
     },
     {
-        "in":  "app",
-        "find":  "if(k===\u0027drafts\u0027) loadDraftCount(); }",
-        "replace":  "if(k===\u0027drafts\u0027 || k===\u0027back\u0027) loadDraftCount(); }",
-        "all":  false
+        "in": "app",
+        "find": "if(k==='drafts') loadDraftCount(); }",
+        "replace": "if(k==='drafts' || k==='back') loadDraftCount(); }",
+        "all": false
     },
     {
-        "in":  "app",
-        "find":  "if(S.ne.tab===\u0027drafts\u0027) return renderDraftList();",
-        "replace":  "if(S.ne.tab===\u0027drafts\u0027) return renderDraftList();\n  if(S.ne.tab===\u0027back\u0027) return renderDraftList(true);",
-        "all":  false
+        "in": "app",
+        "find": "if(S.ne.tab==='drafts') return renderDraftList();",
+        "replace": "if(S.ne.tab==='drafts') return renderDraftList();\n  if(S.ne.tab==='back') return renderDraftList(true);",
+        "all": false
     },
     {
-        "in":  "app",
-        "find":  "function renderDraftList(){",
-        "replace":  "function renderDraftList(isBack){",
-        "all":  false
+        "in": "app",
+        "find": "function renderDraftList(){",
+        "replace": "function renderDraftList(isBack){",
+        "all": false
     },
     {
-        "in":  "app",
-        "find":  "var bn=S.lang===\u0027bn\u0027, L=S.ne.drafts;",
-        "replace":  "var bn=S.lang===\u0027bn\u0027, L=isBack?S.ne.backList:S.ne.drafts;",
-        "all":  false
+        "in": "app",
+        "find": "var bn=S.lang==='bn', L=S.ne.drafts;",
+        "replace": "var bn=S.lang==='bn', L=isBack?S.ne.backList:S.ne.drafts;",
+        "all": false
     },
     {
-        "in":  "app",
-        "find":  "h(bn?\u0027সেভড ড্রাফট\u0027:\u0027SAVED DRAFTS\u0027)",
-        "replace":  "h(isBack?(bn?\u0027ফেরত আসা ভাউচার\u0027:\u0027SENT BACK\u0027):(bn?\u0027সেভড ড্রাফট\u0027:\u0027SAVED DRAFTS\u0027))",
-        "all":  false
+        "in": "app",
+        "find": "h(bn?'\u09b8\u09c7\u09ad\u09a1 \u09a1\u09cd\u09b0\u09be\u09ab\u099f':'SAVED DRAFTS')",
+        "replace": "h(isBack?(bn?'\u09ab\u09c7\u09b0\u09a4 \u0986\u09b8\u09be \u09ad\u09be\u0989\u099a\u09be\u09b0':'SENT BACK'):(bn?'\u09b8\u09c7\u09ad\u09a1 \u09a1\u09cd\u09b0\u09be\u09ab\u099f':'SAVED DRAFTS'))",
+        "all": false
     },
     {
-        "in":  "app",
-        "find":  "h(bn?\u0027কোনো ড্রাফট নেই।\u0027:\u0027No drafts yet.\u0027)",
-        "replace":  "h(isBack?(bn?\u0027ফেরত আসা কোনো ভাউচার নেই।\u0027:\u0027No sent-back vouchers.\u0027):(bn?\u0027কোনো ড্রাফট নেই।\u0027:\u0027No drafts yet.\u0027))",
-        "all":  false
+        "in": "app",
+        "find": "h(bn?'\u0995\u09cb\u09a8\u09cb \u09a1\u09cd\u09b0\u09be\u09ab\u099f \u09a8\u09c7\u0987\u0964':'No drafts yet.')",
+        "replace": "h(isBack?(bn?'\u09ab\u09c7\u09b0\u09a4 \u0986\u09b8\u09be \u0995\u09cb\u09a8\u09cb \u09ad\u09be\u0989\u099a\u09be\u09b0 \u09a8\u09c7\u0987\u0964':'No sent-back vouchers.'):(bn?'\u0995\u09cb\u09a8\u09cb \u09a1\u09cd\u09b0\u09be\u09ab\u099f \u09a8\u09c7\u0987\u0964':'No drafts yet.'))",
+        "all": false
     },
     {
-        "in":  "app",
-        "find":  "\u0027\u003c/span\u003e\u003cbutton type=\"button\" onclick=\"delDraftFromList(",
-        "replace":  "\u0027\u003c/span\u003e\u0027+(isBack?\u0027\u0027:\u0027\u003cbutton type=\"button\" onclick=\"delDraftFromList(",
-        "all":  false
+        "in": "app",
+        "find": "'</span><button type=\"button\" onclick=\"delDraftFromList(",
+        "replace": "'</span>'+(isBack?'':'<button type=\"button\" onclick=\"delDraftFromList(",
+        "all": false
     },
     {
-        "in":  "app",
-        "find":  "ic(\u0027trash-2\u0027,\u0027w-4 h-4\u0027)+\u0027\u003c/button\u003e\u003cbutton type=\"button\" onclick=\"openDraftById(",
-        "replace":  "ic(\u0027trash-2\u0027,\u0027w-4 h-4\u0027)+\u0027\u003c/button\u003e\u0027)+\u0027\u003cbutton type=\"button\" onclick=\"openDraftById(",
-        "all":  false
+        "in": "app",
+        "find": "ic('trash-2','w-4 h-4')+'</button><button type=\"button\" onclick=\"openDraftById(",
+        "replace": "ic('trash-2','w-4 h-4')+'</button>')+'<button type=\"button\" onclick=\"openDraftById(",
+        "all": false
     },
     {
-        "in":  "app",
-        "find":  "\u0027\u003cdiv class=\"flex items-center gap-2 text-[11px] text-slate-500 mt-1\"\u003e\u0027+ic(\u0027calendar\u0027,\u0027w-3 h-3\u0027)",
-        "replace":  "(isBack\u0026\u0026o.adminNote?\u0027\u003cdiv class=\"text-[11px] text-rose-600 mt-1\"\u003e\u0027+ic(\u0027undo-2\u0027,\u0027w-3 h-3 inline -mt-0.5\u0027)+\u0027 \u0027+h(o.adminNote)+\u0027\u003c/div\u003e\u0027:\u0027\u0027)+\u0027\u003cdiv class=\"flex items-center gap-2 text-[11px] text-slate-500 mt-1\"\u003e\u0027+ic(\u0027calendar\u0027,\u0027w-3 h-3\u0027)",
-        "all":  false
+        "in": "app",
+        "find": "'<div class=\"flex items-center gap-2 text-[11px] text-slate-500 mt-1\">'+ic('calendar','w-3 h-3')",
+        "replace": "(isBack&&o.adminNote?'<div class=\"text-[11px] text-rose-600 mt-1\">'+ic('undo-2','w-3 h-3 inline -mt-0.5')+' '+h(o.adminNote)+'</div>':'')+'<div class=\"flex items-center gap-2 text-[11px] text-slate-500 mt-1\">'+ic('calendar','w-3 h-3')",
+        "all": false
     },
     {
-        "in":  "app",
-        "find":  "var o=(S.ne.drafts||[]).filter(function(x){ return x.id===id; })[0];",
-        "replace":  "var o=((S.ne.drafts||[]).concat(S.ne.backList||[])).filter(function(x){ return x.id===id; })[0];",
-        "all":  true
+        "in": "app",
+        "find": "var o=(S.ne.drafts||[]).filter(function(x){ return x.id===id; })[0];",
+        "replace": "var o=((S.ne.drafts||[]).concat(S.ne.backList||[])).filter(function(x){ return x.id===id; })[0];",
+        "all": true
     },
     {
-        "in":  "app",
-        "find":  "function doSubmit(pin){",
-        "replace":  "function doSubmit(pin){ setTimeout(loadDraftCount,1500);",
-        "all":  false
+        "in": "app",
+        "find": "function doSubmit(pin){",
+        "replace": "function doSubmit(pin){ setTimeout(loadDraftCount,1500);",
+        "all": false
     },
     {
-        "in":  "app",
-        "find":  "if(k===\u0027r6\u0027){ S.ne.tab=\u0027drafts\u0027; go(\u0027new\u0027); return; }",
-        "replace":  "if(k===\u0027r6\u0027){ S.ne.tab=\u0027drafts\u0027; go(\u0027new\u0027); return; }\n  if(k===\u0027r3\u0027){ S.ne.tab=\u0027back\u0027; go(\u0027new\u0027); return; }",
-        "all":  false
+        "in": "app",
+        "find": "if(k==='r6'){ S.ne.tab='drafts'; go('new'); return; }",
+        "replace": "if(k==='r6'){ S.ne.tab='drafts'; go('new'); return; }\n  if(k==='r3'){ S.ne.tab='back'; go('new'); return; }",
+        "all": false
     },
     {
-        "in":  "app",
-        "find":  "if(r.id) confirmBox(S.lang===\u0027bn\u0027?\u0027এই খরচটি ডিলিট করবেন?\u0027:\u0027Delete this expense?\u0027, r.description+\u0027 — \u0027+tk(r.amount), doIt); else doIt();",
-        "replace":  "if(r.id \u0026\u0026 (String(r.description||\u0027\u0027).trim() || num(r.amount) || num(r.qty) || num(r.rate))) confirmBox(S.lang===\u0027bn\u0027?\u0027এই খরচটি ডিলিট করবেন?\u0027:\u0027Delete this expense?\u0027, r.description+\u0027 — \u0027+tk(r.amount), doIt); else doIt();   /* v31: ডাটা থাকলে একবার জিজ্ঞেস, পিন নয়; খালি সারি সরাসরি */",
-        "all":  false
+        "in": "app",
+        "find": "if(r.id) confirmBox(S.lang==='bn'?'\u098f\u0987 \u0996\u09b0\u099a\u099f\u09bf \u09a1\u09bf\u09b2\u09bf\u099f \u0995\u09b0\u09ac\u09c7\u09a8?':'Delete this expense?', r.description+' \u2014 '+tk(r.amount), doIt); else doIt();",
+        "replace": "if(r.id && (String(r.description||'').trim() || num(r.amount) || num(r.qty) || num(r.rate))) confirmBox(S.lang==='bn'?'\u098f\u0987 \u0996\u09b0\u099a\u099f\u09bf \u09a1\u09bf\u09b2\u09bf\u099f \u0995\u09b0\u09ac\u09c7\u09a8?':'Delete this expense?', r.description+' \u2014 '+tk(r.amount), doIt); else doIt();   /* v31: \u09a1\u09be\u099f\u09be \u09a5\u09be\u0995\u09b2\u09c7 \u098f\u0995\u09ac\u09be\u09b0 \u099c\u09bf\u099c\u09cd\u099e\u09c7\u09b8, \u09aa\u09bf\u09a8 \u09a8\u09af\u09bc; \u0996\u09be\u09b2\u09bf \u09b8\u09be\u09b0\u09bf \u09b8\u09b0\u09be\u09b8\u09b0\u09bf */",
+        "all": false
     },
     {
-        "in":  "app",
-        "find":  "function printReportTable(){",
-        "replace":  "/* v31: মাসিক টোটাল রিপোর্ট — চলতি ফিল্টারের (মাস/বছর/লাইফটাইম/তারিখ) সব সাবমিট করা ভাউচার আলাদা আলাদা বিবরণসহ, শেষে সব মিলিয়ে টোটাল আর ডান পাশে ২ জন অ্যাপ্রুভারের সিগনেচার */\nfunction printTotalReport(){\n  var bn=S.lang===\u0027bn\u0027, f=allFilter(); f.withItems=true; f.status=\u0027All\u0027;\n  call(\u0027listVouchers\u0027, S.token, f).then(function(r){\n    var list=(r.vouchers||[]).filter(function(v){ return (v.status===\u0027Submitted\u0027||v.status===\u0027Approved\u0027) \u0026\u0026 (v.items||[]).length; });\n    if(!list.length){ toast(bn?\u0027রিপোর্ট করার মতো কোনো সাবমিট করা ভাউচার নেই।\u0027:\u0027No submitted voucher to report.\u0027,\u0027error\u0027); return; }\n    list.sort(function(a,b){ return a.date===b.date ? (String(a.voucherNo)\u003cString(b.voucherNo)?-1:1) : (a.date\u003cb.date?-1:1); });\n    var need=list.filter(function(v){ return !v.voucherNo; }).map(function(v){ return v.id; });\n    (need.length?call(\u0027assignVoucherNos\u0027, S.token, need):Promise.resolve({})).then(function(m){\n      list.forEach(function(v){ if(m\u0026\u0026m[v.id]){ v.voucherNo=m[v.id]; patchNo(v.id, v.voucherNo); } });\n      var C=\u0027border:1px solid #000;padding:2px 4px;\u0027, grand=0, cnt=0, sl=0;\n      var body=list.map(function(v){\n        var its=(v.items||[]).slice().sort(function(a,b){ return a.createdAt\u003cb.createdAt?-1:1; }), tot=0;\n        var rows=its.map(function(it,i){ tot+=num(it.amount); sl++; return \u0027\u003ctr\u003e\u003ctd style=\"\u0027+C+\u0027text-align:center\"\u003e\u0027+(i+1)+\u0027\u003c/td\u003e\u003ctd style=\"\u0027+C+\u0027\"\u003e\u0027+h(it.description||\u0027\u0027)+(it.remarks?\u0027 \u003cspan style=\"font-size:8px\"\u003e(\u0027+h(it.remarks)+\u0027)\u003c/span\u003e\u0027:\u0027\u0027)+\u0027\u003c/td\u003e\u003ctd style=\"\u0027+C+\u0027text-align:center\"\u003e\u0027+(num(it.qty)?fmt(it.qty):\u0027\u0027)+\u0027\u003c/td\u003e\u003ctd style=\"\u0027+C+\u0027text-align:right\"\u003e\u0027+(num(it.rate)?fmt(it.rate):\u0027\u0027)+\u0027\u003c/td\u003e\u003ctd style=\"\u0027+C+\u0027text-align:right\"\u003e\u0027+fmt(it.amount)+\u0027\u003c/td\u003e\u003c/tr\u003e\u0027; }).join(\u0027\u0027);\n        grand+=num(v.total||tot); cnt++;\n        return \u0027\u003ctbody style=\"break-inside:avoid;page-break-inside:avoid\"\u003e\u0027+\n          \u0027\u003ctr style=\"background:#e2e8f0;font-weight:700\"\u003e\u003ctd colspan=\"5\" style=\"\u0027+C+\u0027\"\u003e\u0027+h(v.voucherNo||\u0027\u0027)+\u0027 \u0026nbsp;•\u0026nbsp; \u0027+h(dmy(v.date))+\u0027 \u0026nbsp;•\u0026nbsp; \u0027+h(v.empName)+(v.designation?\u0027 (\u0027+h(v.designation)+\u0027)\u0027:\u0027\u0027)+\u0027 \u0026nbsp;•\u0026nbsp; \u0027+h(v.status===\u0027Approved\u0027?(bn?\u0027অ্যাপ্রুভড\u0027:\u0027Approved\u0027):(bn?\u0027সাবমিটেড\u0027:\u0027Submitted\u0027))+\u0027\u003c/td\u003e\u003c/tr\u003e\u0027+\n          rows+\n          \u0027\u003ctr style=\"font-weight:700\"\u003e\u003ctd colspan=\"4\" style=\"\u0027+C+\u0027text-align:right\"\u003e\u0027+h(bn?\u0027ভাউচার মোট\u0027:\u0027Voucher total\u0027)+\u0027\u003c/td\u003e\u003ctd style=\"\u0027+C+\u0027text-align:right\"\u003e\u0027+fmt(v.total||tot)+\u0027\u003c/td\u003e\u003c/tr\u003e\u003c/tbody\u003e\u0027;\n      }).join(\u0027\u0027);\n      var AP=sett().approvers||[];\n      var sigs=\u0027\u003cdiv style=\"display:flex;justify-content:flex-end;gap:48px;margin-top:46px;break-inside:avoid;page-break-inside:avoid\"\u003e\u0027+[0,1].map(function(i){ var a=AP[i]||{}, nm=(a.name\u0026\u0026!/^\\s*(https?:|data:)/i.test(a.name))?a.name:(\u0027Approver \u0027+(i+1));\n        return \u0027\u003cdiv style=\"width:190px;text-align:center\"\u003e\u003cdiv style=\"height:46px;display:flex;align-items:flex-end;justify-content:center\"\u003e\u0027+(a.sign?\u0027\u003cimg src=\"\u0027+h(signUrl(a.sign))+\u0027\" style=\"max-height:44px;max-width:170px;object-fit:contain\"\u003e\u0027:\u0027\u0027)+\u0027\u003c/div\u003e\u003cdiv style=\"border-top:1px solid #000;margin-top:3px;padding-top:3px;font-size:11px;font-weight:700\"\u003e\u0027+h(nm)+\u0027\u003c/div\u003e\u003cdiv style=\"font-size:10px\"\u003e\u0027+h(bn?\u0027অ্যাপ্রুভার\u0027:\u0027Approver\u0027)+\u0027\u003c/div\u003e\u003c/div\u003e\u0027; }).join(\u0027\u0027)+\u0027\u003c/div\u003e\u0027;\n      var table=\u0027\u003ctable style=\"width:100%;border-collapse:collapse;font-size:10px\"\u003e\u003cthead style=\"display:table-header-group\"\u003e\u003ctr style=\"background:#1e293b;color:#fff\"\u003e\u003cth style=\"\u0027+C+\u0027width:32px\"\u003eSL\u003c/th\u003e\u003cth style=\"\u0027+C+\u0027text-align:left\"\u003e\u0027+h(bn?\u0027বিবরণ\u0027:\u0027Description\u0027)+\u0027\u003c/th\u003e\u003cth style=\"\u0027+C+\u0027width:60px\"\u003e\u0027+h(bn?\u0027পরিমাণ\u0027:\u0027Qty\u0027)+\u0027\u003c/th\u003e\u003cth style=\"\u0027+C+\u0027width:70px\"\u003e\u0027+h(bn?\u0027রেট\u0027:\u0027Rate\u0027)+\u0027\u003c/th\u003e\u003cth style=\"\u0027+C+\u0027width:90px\"\u003e\u0027+h(bn?\u0027টাকা\u0027:\u0027Amount\u0027)+\u0027\u003c/th\u003e\u003c/tr\u003e\u003c/thead\u003e\u0027+body+\n        \u0027\u003ctfoot style=\"display:table-row-group\"\u003e\u003ctr style=\"font-weight:800;background:#f1f5f9\"\u003e\u003ctd colspan=\"4\" style=\"\u0027+C+\u0027text-align:right\"\u003e\u0027+h(bn?\u0027সর্বমোট (\u0027+cnt+\u0027 টি ভাউচার)\u0027:\u0027GRAND TOTAL (\u0027+cnt+\u0027 vouchers)\u0027)+\u0027\u003c/td\u003e\u003ctd style=\"\u0027+C+\u0027text-align:right\"\u003e\u0027+fmt(grand)+\u0027\u003c/td\u003e\u003c/tr\u003e\u003c/tfoot\u003e\u003c/table\u003e\u0027;\n      doPrint(\u0027\u003cdiv class=\"print-report\"\u003e\u0027+reportHead(bn?\u0027মাসিক টোটাল খরচ রিপোর্ট\u0027:\u0027TOTAL EXPENSE REPORT\u0027, reportSub())+table+sigs+\u0027\u003c/div\u003e\u0027, \u0027report\u0027);\n    });\n  }).catch(function(e){ toast((e\u0026\u0026e.message)||\u0027Failed\u0027,\u0027error\u0027); });\n}\nfunction printReportTable(){",
-        "all":  false
+        "in": "app",
+        "find": "function printReportTable(){",
+        "replace": "/* v31: \u09ae\u09be\u09b8\u09bf\u0995 \u099f\u09cb\u099f\u09be\u09b2 \u09b0\u09bf\u09aa\u09cb\u09b0\u09cd\u099f \u2014 \u099a\u09b2\u09a4\u09bf \u09ab\u09bf\u09b2\u09cd\u099f\u09be\u09b0\u09c7\u09b0 (\u09ae\u09be\u09b8/\u09ac\u099b\u09b0/\u09b2\u09be\u0987\u09ab\u099f\u09be\u0987\u09ae/\u09a4\u09be\u09b0\u09bf\u0996) \u09b8\u09ac \u09b8\u09be\u09ac\u09ae\u09bf\u099f \u0995\u09b0\u09be \u09ad\u09be\u0989\u099a\u09be\u09b0 \u0986\u09b2\u09be\u09a6\u09be \u0986\u09b2\u09be\u09a6\u09be \u09ac\u09bf\u09ac\u09b0\u09a3\u09b8\u09b9, \u09b6\u09c7\u09b7\u09c7 \u09b8\u09ac \u09ae\u09bf\u09b2\u09bf\u09af\u09bc\u09c7 \u099f\u09cb\u099f\u09be\u09b2 \u0986\u09b0 \u09a1\u09be\u09a8 \u09aa\u09be\u09b6\u09c7 \u09e8 \u099c\u09a8 \u0985\u09cd\u09af\u09be\u09aa\u09cd\u09b0\u09c1\u09ad\u09be\u09b0\u09c7\u09b0 \u09b8\u09bf\u0997\u09a8\u09c7\u099a\u09be\u09b0 */\nfunction printTotalReport(){\n  var bn=S.lang==='bn', f=allFilter(); f.withItems=true; f.status='All';\n  call('listVouchers', S.token, f).then(function(r){\n    var list=(r.vouchers||[]).filter(function(v){ return (v.status==='Submitted'||v.status==='Approved') && (v.items||[]).length; });\n    if(!list.length){ toast(bn?'\u09b0\u09bf\u09aa\u09cb\u09b0\u09cd\u099f \u0995\u09b0\u09be\u09b0 \u09ae\u09a4\u09cb \u0995\u09cb\u09a8\u09cb \u09b8\u09be\u09ac\u09ae\u09bf\u099f \u0995\u09b0\u09be \u09ad\u09be\u0989\u099a\u09be\u09b0 \u09a8\u09c7\u0987\u0964':'No submitted voucher to report.','error'); return; }\n    list.sort(function(a,b){ return a.date===b.date ? (String(a.voucherNo)<String(b.voucherNo)?-1:1) : (a.date<b.date?-1:1); });\n    var need=list.filter(function(v){ return !v.voucherNo; }).map(function(v){ return v.id; });\n    (need.length?call('assignVoucherNos', S.token, need):Promise.resolve({})).then(function(m){\n      list.forEach(function(v){ if(m&&m[v.id]){ v.voucherNo=m[v.id]; patchNo(v.id, v.voucherNo); } });\n      var C='border:1px solid #000;padding:2px 4px;', grand=0, cnt=0, sl=0;\n      var body=list.map(function(v){\n        var its=(v.items||[]).slice().sort(function(a,b){ return a.createdAt<b.createdAt?-1:1; }), tot=0;\n        var rows=its.map(function(it,i){ tot+=num(it.amount); sl++; return '<tr><td style=\"'+C+'text-align:center\">'+(i+1)+'</td><td style=\"'+C+'\">'+h(it.description||'')+(it.remarks?' <span style=\"font-size:8px\">('+h(it.remarks)+')</span>':'')+'</td><td style=\"'+C+'text-align:center\">'+(num(it.qty)?fmt(it.qty):'')+'</td><td style=\"'+C+'text-align:right\">'+(num(it.rate)?fmt(it.rate):'')+'</td><td style=\"'+C+'text-align:right\">'+fmt(it.amount)+'</td></tr>'; }).join('');\n        grand+=num(v.total||tot); cnt++;\n        return '<tbody style=\"break-inside:avoid;page-break-inside:avoid\">'+\n          '<tr style=\"background:#e2e8f0;font-weight:700\"><td colspan=\"5\" style=\"'+C+'\">'+h(v.voucherNo||'')+' &nbsp;\u2022&nbsp; '+h(dmy(v.date))+' &nbsp;\u2022&nbsp; '+h(v.empName)+(v.designation?' ('+h(v.designation)+')':'')+' &nbsp;\u2022&nbsp; '+h(v.status==='Approved'?(bn?'\u0985\u09cd\u09af\u09be\u09aa\u09cd\u09b0\u09c1\u09ad\u09a1':'Approved'):(bn?'\u09b8\u09be\u09ac\u09ae\u09bf\u099f\u09c7\u09a1':'Submitted'))+'</td></tr>'+\n          rows+\n          '<tr style=\"font-weight:700\"><td colspan=\"4\" style=\"'+C+'text-align:right\">'+h(bn?'\u09ad\u09be\u0989\u099a\u09be\u09b0 \u09ae\u09cb\u099f':'Voucher total')+'</td><td style=\"'+C+'text-align:right\">'+fmt(v.total||tot)+'</td></tr></tbody>';\n      }).join('');\n      var AP=sett().approvers||[];\n      var sigs='<div style=\"display:flex;justify-content:flex-end;gap:48px;margin-top:46px;break-inside:avoid;page-break-inside:avoid\">'+[0,1].map(function(i){ var a=AP[i]||{}, nm=(a.name&&!/^\\s*(https?:|data:)/i.test(a.name))?a.name:('Approver '+(i+1));\n        return '<div style=\"width:190px;text-align:center\"><div style=\"height:46px;display:flex;align-items:flex-end;justify-content:center\">'+(a.sign?'<img src=\"'+h(signUrl(a.sign))+'\" style=\"max-height:44px;max-width:170px;object-fit:contain\">':'')+'</div><div style=\"border-top:1px solid #000;margin-top:3px;padding-top:3px;font-size:11px;font-weight:700\">'+h(nm)+'</div><div style=\"font-size:10px\">'+h(bn?'\u0985\u09cd\u09af\u09be\u09aa\u09cd\u09b0\u09c1\u09ad\u09be\u09b0':'Approver')+'</div></div>'; }).join('')+'</div>';\n      var table='<table style=\"width:100%;border-collapse:collapse;font-size:10px\"><thead style=\"display:table-header-group\"><tr style=\"background:#1e293b;color:#fff\"><th style=\"'+C+'width:32px\">SL</th><th style=\"'+C+'text-align:left\">'+h(bn?'\u09ac\u09bf\u09ac\u09b0\u09a3':'Description')+'</th><th style=\"'+C+'width:60px\">'+h(bn?'\u09aa\u09b0\u09bf\u09ae\u09be\u09a3':'Qty')+'</th><th style=\"'+C+'width:70px\">'+h(bn?'\u09b0\u09c7\u099f':'Rate')+'</th><th style=\"'+C+'width:90px\">'+h(bn?'\u099f\u09be\u0995\u09be':'Amount')+'</th></tr></thead>'+body+\n        '<tfoot style=\"display:table-row-group\"><tr style=\"font-weight:800;background:#f1f5f9\"><td colspan=\"4\" style=\"'+C+'text-align:right\">'+h(bn?'\u09b8\u09b0\u09cd\u09ac\u09ae\u09cb\u099f ('+cnt+' \u099f\u09bf \u09ad\u09be\u0989\u099a\u09be\u09b0)':'GRAND TOTAL ('+cnt+' vouchers)')+'</td><td style=\"'+C+'text-align:right\">'+fmt(grand)+'</td></tr></tfoot></table>';\n      doPrint('<div class=\"print-report\">'+reportHead(bn?'\u09ae\u09be\u09b8\u09bf\u0995 \u099f\u09cb\u099f\u09be\u09b2 \u0996\u09b0\u099a \u09b0\u09bf\u09aa\u09cb\u09b0\u09cd\u099f':'TOTAL EXPENSE REPORT', reportSub())+table+sigs+'</div>', 'report');\n    });\n  }).catch(function(e){ toast((e&&e.message)||'Failed','error'); });\n}\nfunction printReportTable(){",
+        "all": false
     },
     {
-        "in":  "app",
-        "find":  "\u0027\u003cbutton type=\"button\" onclick=\"printReportTable()\"",
-        "replace":  "\u0027\u003cbutton type=\"button\" onclick=\"printTotalReport()\" class=\"flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold cursor-pointer\"\u003e\u0027+ic(\u0027file-text\u0027,\u0027w-3.5 h-3.5\u0027)+h(bn?\u0027মাসিক টোটাল রিপোর্ট\u0027:\u0027Total Report\u0027)+\u0027\u003c/button\u003e\u0027+\u0027\u003cbutton type=\"button\" onclick=\"printReportTable()\"",
-        "all":  false
+        "in": "app",
+        "find": "'<button type=\"button\" onclick=\"printReportTable()\"",
+        "replace": "'<button type=\"button\" onclick=\"printTotalReport()\" class=\"flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold cursor-pointer\">'+ic('file-text','w-3.5 h-3.5')+h(bn?'\u09ae\u09be\u09b8\u09bf\u0995 \u099f\u09cb\u099f\u09be\u09b2 \u09b0\u09bf\u09aa\u09cb\u09b0\u09cd\u099f':'Total Report')+'</button>'+'<button type=\"button\" onclick=\"printReportTable()\"",
+        "all": false
     },
     {
-        "in":  "app",
-        "find":  "[[v.appr1At,AP[0],527],[v.appr2At,AP[1],722]].forEach(function(x){ if(x[0] \u0026\u0026 x[1] \u0026\u0026 x[1].sign) o += \u0027\u003cimg src=\"\u0027+h(signUrl(x[1].sign))+\u0027\" style=\"\u0027+sg+\u0027left:\u0027+(x[2]-55)+\u0027pt;top:521pt;width:110pt;height:30pt\"\u003e\u0027; });",
-        "replace":  "var __ap=function(s){ var m=String(s||\u0027\u0027).match(/^(\\d{4})-(\\d{2})-(\\d{2})[ T](\\d{2}):(\\d{2})/); if(!m) return String(s||\u0027\u0027); var H=+m[4], ap=H\u003e=12?\u0027PM\u0027:\u0027AM\u0027, h12=H%12||12; return parseInt(m[3],10)+\u0027 \u0027+MONTHS[parseInt(m[2],10)-1]+\u0027 \u0027+m[1]+\u0027, \u0027+h12+\u0027:\u0027+m[5]+\u0027 \u0027+ap; };\n    [[v.appr1At,AP[0],527],[v.appr2At,AP[1],722]].forEach(function(x){ if(!x[0]) return;\n      if(x[1] \u0026\u0026 x[1].sign) o += \u0027\u003cimg src=\"\u0027+h(signUrl(x[1].sign))+\u0027\" style=\"\u0027+sg+\u0027filter:grayscale(1) contrast(2.6) brightness(.7);mix-blend-mode:multiply;left:\u0027+(x[2]-85)+\u0027pt;top:513pt;width:170pt;height:40pt\"\u003e\u0027;\n      o += \u0027\u003cdiv style=\"position:absolute;left:\u0027+(x[2]-78)+\u0027pt;top:581pt;width:156pt;text-align:center;font-size:6.5pt;font-weight:700;color:#000;line-height:1\"\u003e\u0027+h(__ap(x[0]))+\u0027\u003c/div\u003e\u0027; });",
-        "all":  false
+        "in": "app",
+        "find": "[[v.appr1At,AP[0],527],[v.appr2At,AP[1],722]].forEach(function(x){ if(x[0] && x[1] && x[1].sign) o += '<img src=\"'+h(signUrl(x[1].sign))+'\" style=\"'+sg+'left:'+(x[2]-55)+'pt;top:521pt;width:110pt;height:30pt\">'; });",
+        "replace": "var __ap=function(s){ var m=String(s||'').match(/^(\\d{4})-(\\d{2})-(\\d{2})[ T](\\d{2}):(\\d{2})/); if(!m) return String(s||''); var H=+m[4], ap=H>=12?'PM':'AM', h12=H%12||12; return parseInt(m[3],10)+' '+MONTHS[parseInt(m[2],10)-1]+' '+m[1]+', '+h12+':'+m[5]+' '+ap; };\n    [[v.appr1At,AP[0],527],[v.appr2At,AP[1],722]].forEach(function(x){ if(!x[0]) return;\n      if(x[1] && x[1].sign) o += '<img src=\"'+h(signUrl(x[1].sign))+'\" style=\"'+sg+'filter:grayscale(1) contrast(2.6) brightness(.7);mix-blend-mode:multiply;left:'+(x[2]-85)+'pt;top:513pt;width:170pt;height:40pt\">';\n      o += '<div style=\"position:absolute;left:'+(x[2]-78)+'pt;top:581pt;width:156pt;text-align:center;font-size:6.5pt;font-weight:700;color:#000;line-height:1\">'+h(__ap(x[0]))+'</div>'; });",
+        "all": false
+    },
+    {
+        "in": "app",
+        "find": "doneBtn(ctx,r)+delBtn(ctx,r)",
+        "replace": "doneBtn(ctx,r)+rowDelBtn(ctx,r)",
+        "all": true
+    },
+    {
+        "in": "app",
+        "find": "function delBtn(ctx,r){",
+        "replace": "function rowDelBtn(ctx,r){",
+        "all": false
+    },
+    {
+        "in": "app",
+        "rx": "function reDel\\(ctx, key\\)\\{.*?\\n\\}\\n",
+        "replace": "function reDel(ctx, key){\n  var E=RE[ctx]; var r=findRow(E,key); if(!r) return;\n  var doIt=function(){\n    clearTimeout(E.timers[key]);\n    E.rows=E.rows.filter(function(x){ return x.key!==key; });\n    if(!E.rows.length) E.rows.push(blankRow());\n    document.getElementById('rows-'+ctx).innerHTML=rowsHtml(ctx); refreshEditorBits(ctx);\n    /* \u09b8\u09c7\u09ad \u099a\u09b2\u09be\u0995\u09be\u09b2\u09c0\u09a8 \u09b8\u09be\u09b0\u09bf \u09ae\u09c1\u099b\u09b2\u09c7\u0993 \u09af\u09c7\u09a8 \u09b8\u09be\u09b0\u09cd\u09ad\u09be\u09b0\u09c7 \u09aa\u09a1\u09bc\u09c7 \u09a8\u09be \u09a5\u09be\u0995\u09c7: \u0995\u09bf\u0989\u09af\u09bc\u09c7\u09b0 \u09aa\u09b0\u09c7 r.id \u09a6\u09c7\u0996\u09c7 \u09ae\u09cb\u099b\u09be */\n    if(r.id || r.st==='saving'){ E.pending++; refreshEditorBits(ctx); E.q=E.q.then(function(){ if(!r.id){ E.pending--; refreshEditorBits(ctx); return; } return api('deleteItem', S.token, E.vid, r.id).then(function(v){ E.pending--; afterSaved(ctx,v); refreshEditorBits(ctx); }, function(e){ E.pending--; refreshEditorBits(ctx); toast(e.message,'error'); }); }); }\n  };\n  /* v32: \u09b8\u09be\u09b0\u09bf\u09a4\u09c7 \u09a1\u09be\u099f\u09be \u09a5\u09be\u0995\u09b2\u09c7 (\u09b8\u09c7\u09ad \u09b9\u09cb\u0995 \u09ac\u09be \u09a8\u09be \u09b9\u09cb\u0995) \u098f\u0995\u09ac\u09be\u09b0 \u099c\u09bf\u099c\u09cd\u099e\u09c7\u09b8, \u09aa\u09bf\u09a8 \u09a8\u09af\u09bc; \u0996\u09be\u09b2\u09bf \u09b8\u09be\u09b0\u09bf \u09b8\u09b0\u09be\u09b8\u09b0\u09bf */\n  if(rowFilled(r)) confirmBox(S.lang==='bn'?'\u098f\u0987 \u09b8\u09be\u09b0\u09bf\u09a4\u09c7 \u09a1\u09be\u099f\u09be \u0986\u099b\u09c7, \u09a1\u09bf\u09b2\u09bf\u099f \u0995\u09b0\u09ac\u09c7\u09a8?':'This row has data. Delete it?', (String(r.description||'').trim()||'\u2014')+(num(r.amount)?' \u2014 '+tk(r.amount):''), doIt); else doIt();\n}\n"
+    },
+    {
+        "in": "app",
+        "find": "'<div class=\"col-span-1 sm:hidden flex justify-center\">'+ed+'</div>'+",
+        "replace": "'<div class=\"col-span-1 sm:hidden flex flex-col items-center gap-0.5\">'+ed+rowDelBtn(ctx,r)+'</div>'+",
+        "all": false
+    },
+    {
+        "in": "app",
+        "find": "'<div class=\"hidden sm:flex sm:col-span-1 justify-center\">'+ed+'</div></div>';",
+        "replace": "'<div class=\"hidden sm:flex sm:col-span-1 justify-center gap-0.5\">'+ed+rowDelBtn(ctx,r)+'</div></div>';",
+        "all": false
     }
 ]

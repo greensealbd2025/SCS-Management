@@ -615,11 +615,11 @@ function lockedRow(ctx, r, i){
   return '<div class="re-row re-locked grid grid-cols-12 gap-1 sm:gap-2 items-center py-1 border-b border-slate-100 dark:border-slate-800" data-key="'+r.key+'">'+
     '<div class="col-span-1 flex flex-col items-center gap-0.5"><span class="w-6 h-6 rounded-full bg-pink-50 dark:bg-pink-950/50 text-pink-700 dark:text-pink-300 text-[11px] font-black flex items-center justify-center">'+(i+1)+'</span><span id="st-'+r.key+'" class="h-3 flex items-center"></span></div>'+
     '<div class="col-span-10 sm:col-span-4 '+RT+' font-medium break-words">'+h(r.description)+(r.remarks?' <span class="text-slate-400 italic text-xs ml-1">('+h(r.remarks)+')</span>':'')+'</div>'+
-    '<div class="col-span-1 sm:hidden flex justify-center">'+ed+'</div>'+
+    '<div class="col-span-1 sm:hidden flex flex-col items-center gap-0.5">'+ed+rowDelBtn(ctx,r)+'</div>'+
     '<div class="col-start-2 col-span-3 sm:col-start-auto sm:col-span-2 '+RT+' justify-center font-mono text-slate-600 dark:text-slate-300">'+(num(r.qty)?h(r.qty):'<span class="text-slate-300">-</span>')+'</div>'+
     '<div class="col-span-3 sm:col-span-2 '+RT+' justify-center font-mono text-slate-600 dark:text-slate-300">'+(num(r.rate)?h(r.rate):'<span class="text-slate-300">-</span>')+'</div>'+
     '<div class="col-span-5 sm:col-span-2 '+RT+' justify-center font-mono font-bold">'+fmt(num(r.amount))+'</div>'+
-    '<div class="hidden sm:flex sm:col-span-1 justify-center">'+ed+'</div></div>';
+    '<div class="hidden sm:flex sm:col-span-1 justify-center gap-0.5">'+ed+rowDelBtn(ctx,r)+'</div></div>';
 }
 function rowsHtml(ctx){
   var E=RE[ctx]; if(!E) return '';
@@ -630,11 +630,11 @@ function rowsHtml(ctx){
     return '<div class="re-row grid grid-cols-12 gap-1 sm:gap-2 items-center py-1.5 border-b border-slate-100 dark:border-slate-800" data-key="'+r.key+'">'+
       '<div class="col-span-1 flex flex-col items-center gap-0.5"><span class="w-6 h-6 rounded-full bg-pink-50 dark:bg-pink-950/50 text-pink-700 dark:text-pink-300 text-[11px] font-black flex items-center justify-center">'+(i+1)+'</span><span id="st-'+r.key+'" class="h-3 flex items-center">'+dot+'</span></div>'+
       '<div class="col-span-10 sm:col-span-4"><input type="text" value="'+h(r.description)+'" placeholder="'+h(bn?'খরচের বিবরণ':'Expense description')+'" oninput="reInput(\''+ctx+'\',\''+r.key+'\',\'description\',this.value)" onkeydown="reKey(event,\''+ctx+'\',\''+r.key+'\')" class="re-desc '+RI+'"></div>'+
-      '<div class="col-span-1 sm:hidden flex flex-col items-center gap-0.5">'+doneBtn(ctx,r)+delBtn(ctx,r)+'</div>'+
+      '<div class="col-span-1 sm:hidden flex flex-col items-center gap-0.5">'+doneBtn(ctx,r)+rowDelBtn(ctx,r)+'</div>'+
       '<div class="col-start-2 col-span-3 sm:col-start-auto sm:col-span-2"><input type="number" inputmode="decimal" min="0" step="any" value="'+h(r.qty)+'" placeholder="'+h(bn?'পরিমাণ':'Qty')+'" oninput="reInput(\''+ctx+'\',\''+r.key+'\',\'qty\',this.value)" class="'+RI+' text-center font-mono"></div>'+
       '<div class="col-span-3 sm:col-span-2"><input type="number" inputmode="decimal" min="0" step="any" value="'+h(r.rate)+'" placeholder="'+h(bn?'দর':'Rate')+'" oninput="reInput(\''+ctx+'\',\''+r.key+'\',\'rate\',this.value)" class="'+RI+' text-right font-mono"></div>'+
       '<div class="col-span-5 sm:col-span-2"><input id="am-'+r.key+'" type="number" inputmode="decimal" min="0" step="any" value="'+h(r.amount)+'" placeholder="'+h(bn?'টাকা':'Amount')+'" oninput="reInput(\''+ctx+'\',\''+r.key+'\',\'amount\',this.value)" onkeydown="reKey(event,\''+ctx+'\',\''+r.key+'\')" class="'+RI+' text-right font-mono font-bold"></div>'+
-      '<div class="hidden sm:flex sm:col-span-1 justify-center gap-0.5">'+doneBtn(ctx,r)+delBtn(ctx,r)+'</div>'+
+      '<div class="hidden sm:flex sm:col-span-1 justify-center gap-0.5">'+doneBtn(ctx,r)+rowDelBtn(ctx,r)+'</div>'+
     '</div>';
   }).join('');
 }
@@ -653,7 +653,7 @@ function reDone(ctx, key){
   var last=E.rows[E.rows.length-1]; if(last===r || rowFilled(last)) E.rows.push(blankRow());
   reRows(ctx);
 }
-function delBtn(ctx,r){ return '<button type="button" title="'+h(t('del'))+'" onclick="reDel(\''+ctx+'\',\''+r.key+'\')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 cursor-pointer">'+ic('trash-2','w-4 h-4')+'</button>'; }
+function rowDelBtn(ctx,r){ return '<button type="button" title="'+h(t('del'))+'" onclick="reDel(\''+ctx+'\',\''+r.key+'\')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 cursor-pointer">'+ic('trash-2','w-4 h-4')+'</button>'; }
 
 function editorBox(ctx){
   var E=RE[ctx]; var bn=S.lang==='bn';
@@ -747,9 +747,11 @@ function reDel(ctx, key){
     E.rows=E.rows.filter(function(x){ return x.key!==key; });
     if(!E.rows.length) E.rows.push(blankRow());
     document.getElementById('rows-'+ctx).innerHTML=rowsHtml(ctx); refreshEditorBits(ctx);
-    if(r.id){ E.pending++; refreshEditorBits(ctx); E.q=E.q.then(function(){ return api('deleteItem', S.token, E.vid, r.id).then(function(v){ E.pending--; afterSaved(ctx,v); refreshEditorBits(ctx); }, function(e){ E.pending--; refreshEditorBits(ctx); toast(e.message,'error'); }); }); }
+    /* সেভ চলাকালীন সারি মুছলেও যেন সার্ভারে পড়ে না থাকে: কিউয়ের পরে r.id দেখে মোছা */
+    if(r.id || r.st==='saving'){ E.pending++; refreshEditorBits(ctx); E.q=E.q.then(function(){ if(!r.id){ E.pending--; refreshEditorBits(ctx); return; } return api('deleteItem', S.token, E.vid, r.id).then(function(v){ E.pending--; afterSaved(ctx,v); refreshEditorBits(ctx); }, function(e){ E.pending--; refreshEditorBits(ctx); toast(e.message,'error'); }); }); }
   };
-  if(r.id && (String(r.description||'').trim() || num(r.amount) || num(r.qty) || num(r.rate))) confirmBox(S.lang==='bn'?'এই খরচটি ডিলিট করবেন?':'Delete this expense?', r.description+' — '+tk(r.amount), doIt); else doIt();   /* v31: ডাটা থাকলে একবার জিজ্ঞেস, পিন নয়; খালি সারি সরাসরি */
+  /* v32: সারিতে ডাটা থাকলে (সেভ হোক বা না হোক) একবার জিজ্ঞেস, পিন নয়; খালি সারি সরাসরি */
+  if(rowFilled(r)) confirmBox(S.lang==='bn'?'এই সারিতে ডাটা আছে, ডিলিট করবেন?':'This row has data. Delete it?', (String(r.description||'').trim()||'—')+(num(r.amount)?' — '+tk(r.amount):''), doIt); else doIt();
 }
 
 /* ---------- page ---------- */
