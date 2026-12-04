@@ -333,11 +333,12 @@ function renderNav(){
   }
   var chips = subChips();
   return '<div class="no-print"><nav class="no-print w-full bg-slate-50 dark:bg-slate-900 border-b border-slate-300 dark:border-slate-700 transition-colors shadow-xs"><div class="w-full px-3 sm:px-4 lg:px-6"><div class="flex flex-col sm:flex-row items-center justify-between gap-1.5 sm:gap-2 py-1.5 sm:py-2">'+
-   '<div class="grid grid-cols-4 sm:flex items-center sm:flex-wrap gap-1.5 sm:gap-2 w-full sm:w-auto">'+
+   '<div class="grid grid-cols-5 sm:flex items-center sm:flex-wrap gap-1.5 sm:gap-2 w-full sm:w-auto">'+
     '<button type="button" onclick="go(\'dashboard\')" class="'+NAV_BASE+(S.page==='dashboard'?NAV_ON:NAV_OFF)+'">'+ic('layout-dashboard','w-4 h-4')+'<span>'+h(t('dashboard'))+'</span></button>'+
     '<button type="button" onclick="newDraft()" class="'+NAV_BASE+(S.page==='new'?NAV_ON:NAV_OFF)+'">'+ic('file-plus','w-4 h-4 '+(S.page==='new'?'':'text-pink-600 dark:text-pink-400'))+'<span>'+h(t('newExpense'))+'</span></button>'+
     '<button type="button" onclick="expenseTab(\'all\')" class="'+NAV_BASE+(S.page==='all'?NAV_ON:NAV_OFF)+'">'+ic('receipt','w-4 h-4 '+(S.page==='all'?'':'text-pink-600 dark:text-pink-400'))+'<span>'+h(t('allExpenses'))+'</span></button>'+
-    '<button type="button" onclick="go(\'admin\')" class="'+NAV_BASE+(S.page==='admin'?'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm':'text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700')+'">'+ic('shield-check','w-4 h-4 '+(S.page==='admin'?'':'text-emerald-600'))+'<span>'+h(t('admin'))+'</span></button>'+
+    '<button type="button" onclick="go(\'total\')" class="'+NAV_BASE+(S.page==='total'?NAV_ON:NAV_OFF)+'">'+ic('file-text','w-4 h-4 '+(S.page==='total'?'':'text-pink-600 dark:text-pink-400'))+'<span>'+h(S.lang==='bn'?'টোটাল রিপোর্ট':'Total Report')+'</span></button>'+
+     '<button type="button" onclick="go(\'admin\')" class="'+NAV_BASE+(S.page==='admin'?'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm':'text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700')+'">'+ic('shield-check','w-4 h-4 '+(S.page==='admin'?'':'text-emerald-600'))+'<span>'+h(t('admin'))+'</span></button>'+
    '</div>'+
    '<div class="'+(S.page!=='dashboard'?'hidden':'flex')+' items-center gap-1 sm:gap-2 self-end sm:self-auto"><div class="flex items-center gap-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-1 rounded-xl shadow-xs">'+
     '<button type="button" onclick="shiftMonth(-1)" title="Previous Month" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg text-slate-600 dark:text-slate-300 transition-colors cursor-pointer">'+ic('chevron-left','w-4 h-4')+'</button>'+
@@ -475,6 +476,7 @@ function render(){
   else if(S.page==='dashboard') body = renderDash();
   else if(S.page==='new') body = renderNew();
   else if(S.page==='all') body = renderAll();
+  else if(S.page==='total') body = scsRenderTotal();
   else if(S.page==='admin') body = renderAdmin();
   else if(S.page==='settings') body = renderSettingsPage();
   root.innerHTML = '<div class="min-h-screen flex flex-col transition-colors duration-200 bg-slate-100/70 text-slate-900 dark:bg-slate-950 dark:text-slate-100">'+renderHeader()+renderNav()+
@@ -1050,7 +1052,7 @@ function renderAll(){
       '<div class="flex items-center gap-1.5 mr-auto"><div class="w-1.5 h-1.5 rounded-full bg-pink-600"></div><h2 class="text-xs sm:text-sm font-bold whitespace-nowrap">'+h(t('allTitle'))+'</h2>'+
         '<span class="text-[10px] px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 font-bold">'+d.length+'</span><span class="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-700 font-bold">'+pe+' '+h(t('Submitted'))+'</span><span class="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 font-bold">'+ac+' '+h(t('Approved'))+'</span><span class="text-[10px] px-1.5 py-0.5 rounded-md bg-slate-900 text-white font-mono font-bold">'+tk(tot)+'</span></div>'+
       '<button type="button" onclick="printReport()" class="flex items-center gap-1 px-2 py-1 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-[11px] font-bold cursor-pointer">'+ic('printer','w-3.5 h-3.5')+h(bn?'সব ভাউচার':'All Vouchers')+'</button>'+
-      '<button type="button" onclick="printTotalReport()" class="flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold cursor-pointer">'+ic('file-text','w-3.5 h-3.5')+h(bn?'মাসিক টোটাল রিপোর্ট':'Total Report')+'</button>'+'<button type="button" onclick="printReportTable()" class="hidden sm:flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-bold cursor-pointer">'+ic('sheet','w-3.5 h-3.5')+h(bn?'টেবিল প্রিন্ট':'Print Table')+'</button>'+
+      '<button type="button" onclick="printReportTable()" class="hidden sm:flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-bold cursor-pointer">'+ic('sheet','w-3.5 h-3.5')+h(bn?'টেবিল প্রিন্ট':'Print Table')+'</button>'+
     '</div>'+
     '<div class="flex flex-wrap items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-900 text-white"><span class="text-[11px] font-bold uppercase">'+h(bn?'মোট খরচ':'Total expense')+'</span><span class="text-[11px] px-1.5 py-0.5 rounded-md bg-white/10 font-bold">'+h(periodLabel())+'</span><span class="ml-auto font-mono font-black text-lg">'+tk(tot)+'</span><span class="text-[11px] font-bold">'+d.length+' '+h(t('vouchers'))+'</span></div>'+
     '<div class="flex flex-wrap items-center gap-1.5">'+
@@ -1076,7 +1078,7 @@ function voucherViews(list, view, admin){
   return tableView(list, admin);
 }
 function vNo(v){ return v.voucherNo || v.id; }
-function delBtn(v){ return '<button type="button" title="'+h(S.lang==='bn'?'ডিলিট (অ্যাডমিন পিন)':'Delete (admin PIN)')+'" onclick="pinDeleteVoucher(\''+h(v.id)+'\')" class="inline-flex items-center ml-1 p-1 rounded-lg border border-rose-200 dark:border-rose-900 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer">'+ic('trash-2','w-3.5 h-3.5')+'</button>'; }
+function delBtn(v){ return '<button type="button" title="'+h(S.lang==='bn'?'ডিলিট':'Delete')+'" onclick="pinDeleteVoucher(\''+h(v.id)+'\')" class="inline-flex items-center ml-1 p-1 rounded-lg border border-rose-200 dark:border-rose-900 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer">'+ic('trash-2','w-3.5 h-3.5')+'</button>'; }
 function askPin(title, sub, cb){ S.modal={ type:'pin', purpose:'cb', pin:'', title:title, sub:sub, cb:cb }; renderModal(); }
 function pinFail(M, e){ M.busy=false; M.pin=''; renderModal(); toast(e && e.message ? e.message : String(e),'error'); }
 function findV(id){ return (S.all.data||[]).concat(S.admin.queue||[], S.vview&&S.vview.v?[S.vview.v]:[]).filter(function(x){ return x && x.id===id; })[0]; }

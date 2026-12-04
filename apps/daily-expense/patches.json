@@ -181,5 +181,25 @@
         "find": "'<div class=\"hidden sm:flex sm:col-span-1 justify-center\">'+ed+'</div></div>';",
         "replace": "'<div class=\"hidden sm:flex sm:col-span-1 justify-center gap-0.5\">'+ed+rowDelBtn(ctx,r)+'</div></div>';",
         "all": false
+    },
+    {
+        "find":  "\u0027\u003cbutton type=\"button\" onclick=\"go(\\\u0027admin\\\u0027)\" class=\"\u0027+NAV_BASE",
+        "replace":  "\u0027\u003cbutton type=\"button\" onclick=\"go(\\\u0027total\\\u0027)\" class=\"\u0027+NAV_BASE+(S.page===\u0027total\u0027?NAV_ON:NAV_OFF)+\u0027\"\u003e\u0027+ic(\u0027file-text\u0027,\u0027w-4 h-4 \u0027+(S.page===\u0027total\u0027?\u0027\u0027:\u0027text-pink-600 dark:text-pink-400\u0027))+\u0027\u003cspan\u003e\u0027+h(S.lang===\u0027bn\u0027?\u0027টোটাল রিপোর্ট\u0027:\u0027Total Report\u0027)+\u0027\u003c/span\u003e\u003c/button\u003e\u0027+\n     \u0027\u003cbutton type=\"button\" onclick=\"go(\\\u0027admin\\\u0027)\" class=\"\u0027+NAV_BASE"
+    },
+    {
+        "find":  "\u0027\u003cdiv class=\"grid grid-cols-4 sm:flex items-center sm:flex-wrap",
+        "replace":  "\u0027\u003cdiv class=\"grid grid-cols-5 sm:flex items-center sm:flex-wrap"
+    },
+    {
+        "find":  "else if(S.page===\u0027admin\u0027) body = renderAdmin();",
+        "replace":  "else if(S.page===\u0027total\u0027) body = scsRenderTotal();\n  else if(S.page===\u0027admin\u0027) body = renderAdmin();"
+    },
+    {
+        "find":  "\u0027\u003cbutton type=\"button\" onclick=\"printTotalReport()\" class=\"flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold cursor-pointer\"\u003e\u0027+ic(\u0027file-text\u0027,\u0027w-3.5 h-3.5\u0027)+h(bn?\u0027মাসিক টোটাল রিপোর্ট\u0027:\u0027Total Report\u0027)+\u0027\u003c/button\u003e\u0027+",
+        "replace":  ""
+    },
+    {
+        "find":  "\u0027ডিলিট (অ্যাডমিন পিন)\u0027:\u0027Delete (admin PIN)\u0027",
+        "replace":  "\u0027ডিলিট\u0027:\u0027Delete\u0027"
     }
 ]

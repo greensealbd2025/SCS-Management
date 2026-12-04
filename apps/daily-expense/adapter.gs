@@ -202,3 +202,92 @@ listVouchers = function (token, f) {
   } catch (e) {}
   return r;
 };
+
+/* =====================================================================
+ *  v34: পুরো ভাউচার ডিলিটে পিন লাগে না — অ্যাপের Admin যেকোনোটা, সাধারণ ইউজার নিজের (অ্যাপ্রুভ হওয়ার আগে)
+ * ===================================================================== */
+var __scsDelVoucher = deleteVoucher;
+var __scsRoleOfDel = roleOf_;
+var __scsDelOk = false;
+roleOf_ = function (token) {
+  if (token === 'scs-admin-del') return __scsDelOk ? 'admin' : '';
+  return __scsRoleOfDel.apply(this, arguments);
+};
+deleteVoucher = function (token, voucherId, adminPin) {
+  if (token === 'scs-admin-del') throw new Error('Login required');   // বাইরে থেকে এই টোকেন চলে না
+  if (!adminPin) {
+    var v = findVoucher_(voucherId);
+    if (v && (SCS_GAS.isAdmin() || (scsExpMine_(v.EmpID) && str_(v.Status) !== 'Approved'))) {
+      __scsDelOk = true;
+      try { return __scsDelVoucher.call(this, 'scs-admin-del', voucherId); } finally { __scsDelOk = false; }
+    }
+    if (v && str_(v.Status) !== 'Draft') throw new Error('এই ভাউচার ডিলিট করতে পারবেন না — নিজের ভাউচার (অ্যাপ্রুভ হওয়ার আগে) অথবা অ্যাপের Admin। / You can delete only your own voucher before approval, or be an app Admin.');
+  }
+  return __scsDelVoucher.apply(this, arguments);
+};
+
+/* =====================================================================
+ *  v34: প্রত্যেকের আগে থেকে সেট করা সিগনেচার — সাবমিট করলে সেটাই নিজে থেকে বসে
+ *  শিট "SCS_Signs": EmpID | Sign (ছবি) | UpdatedAt
+ * ===================================================================== */
+function scsSignSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName('SCS_Signs');
+  if (!sh) { sh = ss.insertSheet('SCS_Signs'); sh.getRange(1, 1, 1, 3).setValues([['EmpID', 'Sign', 'UpdatedAt']]); }
+  return sh;
+}
+function scsSignRows_() { var sh = scsSignSheet_(), n = sh.getLastRow(); return n < 2 ? [] : sh.getRange(2, 1, n - 1, 3).getValues(); }
+function scsSignOf_(empId) {
+  var k = str_(empId).toLowerCase();
+  var r = scsSignRows_().filter(function (x) { return str_(x[0]).toLowerCase() === k; })[0];
+  return r ? String(r[1] || '') : '';
+}
+function scsCanSign_(empId) { return SCS_GAS.isAdmin() || scsExpMine_(empId); }
+function scsSignGet(token, empId) { need_(token); return scsCanSign_(empId) ? scsSignOf_(empId) : (scsSignOf_(empId) ? 'set' : ''); }
+function scsSignList(token) {
+  need_(token);
+  var mine = scsSignRows_(), map = {};
+  mine.forEach(function (r) { map[str_(r[0]).toLowerCase()] = String(r[1] || ''); });
+  return readTable_(APP.SH_EMP).filter(function (e) { return str_(e.EmpID) && scsCanSign_(e.EmpID); })
+    .map(function (e) { return { id: str_(e.EmpID), name: str_(e.Name || e.EmpName), sign: map[str_(e.EmpID).toLowerCase()] || '' }; });
+}
+function scsSignSave(token, empId, data) {
+  need_(token);
+  if (!scsCanSign_(empId)) throw new Error('নিজের সিগনেচারই বদলাতে পারবেন। / You can change only your own signature.');
+  data = str_(data);
+  if (data && !/^data:image\/(png|jpeg);base64,/.test(data)) throw new Error('Bad image');
+  if (data.length > 47000) throw new Error('সিগনেচার ছবি অনেক বড়। / Signature image is too large.');
+  return withLock_(function () {
+    var sh = scsSignSheet_(), rows = scsSignRows_(), k = str_(empId).toLowerCase(), at = -1;
+    rows.forEach(function (r, i) { if (str_(r[0]).toLowerCase() === k) at = i + 2; });
+    if (!data) { if (at > 0) sh.deleteRow(at); return true; }
+    sh.getRange(at > 0 ? at : sh.getLastRow() + 1, 1, 1, 3).setNumberFormat('@').setValues([[str_(empId), data, new Date().toISOString()]]);
+    return true;
+  });
+}
+var __scsSubmitSign = submitVoucher;
+submitVoucher = function (token, voucherId, pin, sign) {
+  var v = findVoucher_(voucherId), saved = v ? scsSignOf_(v.EmpID) : '';
+  if (saved) sign = saved;                       // সেট করা সিগনেচারই বসে
+  return __scsSubmitSign.call(this, token, voucherId, pin, sign);
+};
+
+/* v34: মাসিক টোটাল রিপোর্টের নিচের সই — ২ থেকে ৪ জন (নাম, পদবি, ইচ্ছা হলে সিগনেচার ছবি) */
+function scsTotalSigners(token) {
+  need_(token);
+  var l = [];
+  try { l = JSON.parse(getSetting_('total_signers', '[]')) || []; } catch (e) { l = []; }
+  if (l.length < 2) l = [{ name: '', title: 'Prepared By', sign: '' }, { name: '', title: 'Approved By', sign: '' }];
+  return l.slice(0, 4);
+}
+function scsTotalSignersSave(token, json) {
+  need_(token);
+  if (!SCS_GAS.isAdmin()) throw new Error('Admin only / শুধু অ্যাপের Admin');
+  var l = (JSON.parse(String(json || '[]')) || []).slice(0, 4).map(function (x) {
+    var sg = str_(x.sign); if (sg && !/^data:image\/(png|jpeg);base64,/.test(sg)) sg = '';
+    if (sg.length > 40000) throw new Error('সিগনেচার ছবি অনেক বড়। / Signature image is too large.');
+    return { name: str_(x.name).slice(0, 80), title: str_(x.title).slice(0, 80), sign: sg };
+  });
+  if (l.length < 2) throw new Error('কমপক্ষে ২ জন / At least 2 signers');
+  if (JSON.stringify(l).length > 49000) throw new Error('সিগনেচার ছবিগুলো মিলে অনেক বড় — ছোট ছবি দিন। / Images are too large together.');
+  return withLock_(function () { writeSetting_('total_signers', JSON.stringify(l)); return l; });
+}

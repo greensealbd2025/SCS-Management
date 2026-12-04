@@ -10,6 +10,64 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="assets/portal.css" />
+<style>
+/* v34: প্রফেশনাল অ্যাডমিন কনসোল ডিজাইন (শুধু এই পেজ) */
+:root{--adm-bg:#f4f6f9;--adm-card:#ffffff;--adm-line:#e5e9f0;--adm-ink:#111827;--adm-muted:#6b7280;--adm-side:#111a2e;--adm-accent:#e11d63}
+:root[data-theme="dark"]{--adm-bg:#0b1020;--adm-card:#121a2e;--adm-line:#243049;--adm-ink:#e5e7eb;--adm-muted:#94a3b8;--adm-side:#0a0f1e}
+body{background:var(--adm-bg)}
+.bg-art{display:none}
+.top{background:var(--adm-card);color:var(--adm-ink);box-shadow:none;border-bottom:1px solid var(--adm-line)}
+.top .in{max-width:1440px;height:60px}
+.top .logo,.top .logo small{color:var(--adm-ink)}
+.top .logo small{color:var(--adm-muted)}
+.top .logo .mk{border:1px solid var(--adm-line);box-shadow:none;border-radius:10px}
+.top .chip{background:var(--adm-card);border-color:var(--adm-line);color:var(--adm-ink)}
+.top .chip:hover{background:var(--adm-bg)}
+.top .seg{background:var(--adm-bg);border-color:var(--adm-line)}
+.top .seg button{color:var(--adm-muted)}
+.top .seg button.on{background:var(--adm-card);color:var(--adm-ink)}
+main.wrap{max-width:1440px;padding:20px 16px 60px}
+.adm-shell{display:flex;gap:22px;align-items:flex-start}
+.adm-side{width:248px;flex:none;position:sticky;top:78px;background:var(--adm-side);border-radius:14px;padding:10px}
+.adm-main{flex:1;min-width:0}
+.adm-side .sidenav{display:flex;flex-direction:column;gap:2px;margin:0}
+.adm-side .ng{font-size:10.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#7c8aa8;padding:12px 10px 4px}
+.adm-side .sidenav button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:0;border-radius:9px;padding:10px 11px;color:#c7d0e4;font-weight:600;font-size:13.5px;position:relative}
+.adm-side .sidenav button:hover{background:rgba(255,255,255,.07);color:#fff}
+.adm-side .sidenav button.on{background:rgba(255,255,255,.12);color:#fff}
+.adm-side .sidenav button.on::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:3px;background:var(--adm-accent)}
+.ni{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.adm-head{margin:2px 0 16px}
+.adm-head h1{margin:0;font-size:22px;font-weight:800;letter-spacing:-.3px;color:var(--adm-ink)}
+.adm-head p{margin:3px 0 0;font-size:13.5px;color:var(--adm-muted)}
+main .card{background:var(--adm-card);border:1px solid var(--adm-line);border-radius:12px;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+main .ustat{background:var(--adm-card);border:1px solid var(--adm-line);border-radius:12px;box-shadow:none;border-left:3px solid var(--c,var(--adm-accent))}
+main .ustat:hover{transform:none;box-shadow:0 4px 14px rgba(16,24,40,.08)}
+main .btn{border-radius:9px}
+main .btn.p{box-shadow:none}
+main .in-f{border-radius:9px;border-color:var(--adm-line)}
+.rs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.rs-card{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;background:var(--adm-card);border:1px solid var(--adm-line);border-radius:12px;padding:18px;cursor:pointer;color:var(--adm-ink);font:inherit}
+.rs-card:hover{border-color:var(--adm-accent);box-shadow:0 8px 24px rgba(16,24,40,.1)}
+.rs-card .ni{width:22px;height:22px;color:var(--adm-accent);margin-bottom:4px}
+.rs-card b{font-size:15px}
+.rs-card span{font-size:12.5px;color:var(--adm-muted);line-height:1.5}
+.rs-over{position:fixed;inset:0;z-index:1000;background:var(--adm-bg);display:flex;flex-direction:column}
+.rs-bar{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--adm-side);color:#fff}
+.rs-bar b{font-size:14px}.rs-bar span{font-size:12px;color:#a9b4ce;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rs-bar button{border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700}
+.rs-over iframe{flex:1;border:0;width:100%;background:#fff}
+@media (max-width:900px){
+  .adm-shell{flex-direction:column;gap:12px}
+  .adm-side{width:100%;position:static;padding:7px}
+  .adm-side .sidenav{flex-direction:row;overflow-x:auto;flex-wrap:nowrap;gap:5px}
+  .adm-side .ng{display:none}
+  .adm-side .sidenav button{width:auto;flex:none;white-space:nowrap;font-size:12.5px;padding:8px 10px}
+  .adm-side .sidenav button.on::before{left:8px;right:8px;top:auto;bottom:2px;width:auto;height:2px}
+  .adm-main{width:100%}
+  .adm-head h1{font-size:19px}
+}
+</style>
 </head>
 <body>
 <div class="bg-art" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span><span class="dots"></span><span class="glow"></span><span class="ring r1"></span><span class="ring r2"></span><img data-scs-logo alt="" /></div>
@@ -21,17 +79,36 @@
 </header>
 
 <main class="wrap">
+  <div class="adm-shell">
+  <aside class="adm-side">
   <div class="sidenav" id="tabs">
-    <button type="button" data-tab="users" class="on">👥 <span data-i="Users & access|ইউজার ও অ্যাক্সেস"></span> <span id="cPending"></span></button>
-    <button type="button" data-tab="emp">👔 <span data-i="Employee Management|এমপ্লয়ি ম্যানেজমেন্ট"></span></button>
-    <button type="button" data-tab="apps">🧩 <span data-i="Apps & admin PINs|অ্যাপ ও অ্যাডমিন পিন"></span></button>
-    <button type="button" data-tab="brand" title="Letterheads / pads, seals, signatures, company logo">📁 <span data-i="Documents|ডকুমেন্টস"></span></button>
-    <button type="button" data-tab="sms">✉️ <span data-i="SMS & Email|SMS ও ইমেইল"></span></button>
-    <button type="button" data-tab="notif">🔔 <span data-i="Notifications & Log|নোটিফিকেশন ও লগ"></span></button>
-    <button type="button" data-tab="backup">☁️ <span data-i="Master Backup|মাস্টার ব্যাকআপ"></span></button>
-    <button type="button" data-tab="tools">🕘 <span data-i="Activity Log|অ্যাক্টিভিটি লগ"></span></button>
+    <div class="ng" data-i="People|মানুষ"></div>
+    <button type="button" data-tab="users" class="on"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg><span data-i="Users & access|ইউজার ও অ্যাক্সেস"></span> <span id="cPending"></span></button>
+    <button type="button" data-tab="emp"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg><span data-i="Employee Management|এমপ্লয়ি ম্যানেজমেন্ট"></span></button>
+    <div class="ng" data-i="Applications|অ্যাপ"></div>
+    <button type="button" data-tab="apps"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span data-i="Apps & admin PINs|অ্যাপ ও অ্যাডমিন পিন"></span></button>
+    <button type="button" data-tab="report"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15v-4M12 15V7M17 15v-6"/></svg><span data-i="Report setup|রিপোর্ট সেটআপ"></span></button>
+    <button type="button" data-tab="brand" title="Letterheads / pads, seals, signatures, company logo"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg><span data-i="Documents|ডকুমেন্টস"></span></button>
+    <div class="ng" data-i="System|সিস্টেম"></div>
+    <button type="button" data-tab="sms"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg><span data-i="SMS & Email|SMS ও ইমেইল"></span></button>
+    <button type="button" data-tab="notif"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span data-i="Notifications & Log|নোটিফিকেশন ও লগ"></span></button>
+    <button type="button" data-tab="backup"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9Z"/></svg><span data-i="Master Backup|মাস্টার ব্যাকআপ"></span></button>
+    <button type="button" data-tab="tools"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/></svg><span data-i="Activity Log|অ্যাক্টিভিটি লগ"></span></button>
   </div>
+  </aside>
+  <div class="adm-main">
+  <div class="adm-head"><h1 id="admTitle"></h1><p id="admSub"></p></div>
 
+  <!-- REPORT SETUP (Monthly Report এর সেটআপ এখন এখানে) -->
+  <section id="tReport" class="hidden">
+    <div class="rs-grid">
+      <button type="button" class="rs-card" data-rs="loan"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg><b data-i="Employee loan setup|কর্মচারী লোন সেটআপ"></b><span data-i="Who has how much loan, start month and monthly instalment.|কার কত টাকা লোন, শুরুর মাস ও মাসিক কিস্তি।"></span></button>
+      <button type="button" class="rs-card" data-rs="store"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><b data-i="Store setup|স্টোর সেটআপ"></b><span data-i="Product order and pack sizes in the Store Report.|স্টোর রিপোর্টের প্রোডাক্টের ক্রম ও প্যাক।"></span></button>
+      <button type="button" class="rs-card" data-rs="prevdue"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg><b data-i="Previous due setup|প্রিভিয়াস ডিউ সেটআপ"></b><span data-i="Opening dues shown in the Due Summary.|ডিউ সামারির আগের বকেয়া।"></span></button>
+      <button type="button" class="rs-card" data-rs="sign"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/></svg><b data-i="Report signature setup|রিপোর্টের সিগনেচার সেটআপ"></b><span data-i="Names and signatures at the bottom of the reports.|রিপোর্টের নিচের নাম ও সই।"></span></button>
+    </div>
+    <p class="small" style="margin-top:12px" data-i="These open the Monthly Report setup here. Check the month at the top before saving.|এখানেই Monthly Report এর সেটআপ খোলে। সেভ করার আগে উপরের মাস দেখে নিন।"></p>
+  </section>
   <!-- USERS -->
   <section id="tUsers">
     <div class="ustats" id="uStats"></div>
@@ -219,6 +296,7 @@
       <iframe id="actFrame" title="Activity Log" style="width:100%;height:calc(100vh - 170px);min-height:520px;border:0;display:block"></iframe>
     </div>
   </section>
+  </div></div>
 </main>
 <div id="modal" class="modal hidden"><div class="card" id="modalBody"></div></div>
 <div id="toast" class="toast hidden"></div>
@@ -240,11 +318,12 @@
   SCS.loadBranding();
 
   /* ---------- tabs ---------- */
-  var TABS = { users: 'tUsers', emp: 'tEmp', apps: 'tApps', brand: 'tBrand', sms: 'tSms', notif: 'tNotif', backup: 'tBackup', tools: 'tTools' };
+  var TABS = { report: 'tReport', users: 'tUsers', emp: 'tEmp', apps: 'tApps', brand: 'tBrand', sms: 'tSms', notif: 'tNotif', backup: 'tBackup', tools: 'tTools' };
   function tab(k) {
     Object.keys(TABS).forEach(function (x) { $(TABS[x]).classList.toggle('hidden', x !== k); });
     document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === k); });
     history.replaceState(null, '', '#' + k);
+    admHead(k);
     if (k === 'apps') loadApps();
     if (k === 'sms') { loadSms(); loadMail(); }
     if (k === 'notif') loadNotif();
@@ -253,6 +332,33 @@
     if (k === 'tools' && !$('actFrame').getAttribute('src')) $('actFrame').setAttribute('src', SCS.url('/activity.html') + '?embed=1&admin=1');
   }
   document.querySelectorAll('#tabs button').forEach(function (b) { b.onclick = function () { tab(b.dataset.tab); }; });
+  /* v34: পেজের শিরোনাম + রিপোর্ট সেটআপ (Monthly Report এর সেটআপ এই কনসোলেই খোলে) */
+  function admHead(k) {
+    var S2 = {
+      users: T('Approve people and decide which apps they can use.', 'ইউজার অনুমোদন আর কে কোন অ্যাপ ব্যবহার করবে।'),
+      emp: T('Running and former employees, and merging old records.', 'চলমান ও সাবেক এমপ্লয়ি, পুরনো রেকর্ড মার্জ।'),
+      apps: T('App names, order, icons and admin PINs.', 'অ্যাপের নাম, ক্রম, আইকন ও অ্যাডমিন পিন।'),
+      report: T('Setup for the Monthly Report: loans, store, previous dues and signatures.', 'মান্থলি রিপোর্টের সেটআপ: লোন, স্টোর, আগের বকেয়া ও সিগনেচার।'),
+      brand: T('Letterheads, seals, signatures and the company logo.', 'লেটারহেড, সিল, সিগনেচার ও কোম্পানির লোগো।'),
+      sms: T('Message and email connections.', 'SMS ও ইমেইল সংযোগ।'),
+      notif: T('Who gets which notification.', 'কে কোন নোটিফিকেশন পাবে।'),
+      backup: T('Back up, restore and reset data.', 'ডাটার ব্যাকআপ, রিস্টোর ও রিসেট।'),
+      tools: T('Who changed what, and restoring deleted items.', 'কে কী বদলেছে, ডিলিট হওয়া জিনিস ফেরানো।')
+    };
+    var b = document.querySelector('#tabs button[data-tab="' + k + '"] span[data-i]');
+    if (document.getElementById('admTitle')) { $('admTitle').textContent = b ? b.textContent : ''; $('admSub').textContent = S2[k] || ''; }
+  }
+  admHead((document.querySelector('#tabs button.on') || {}).dataset ? document.querySelector('#tabs button.on').dataset.tab : 'users');
+  document.querySelectorAll('[data-rs]').forEach(function (c) {
+    c.onclick = function () {
+      var k = c.getAttribute('data-rs'), o = document.createElement('div'); o.className = 'rs-over';
+      o.innerHTML = '<div class="rs-bar"><b></b><span>' + T('Opening… the setup appears in a few seconds.', 'খুলছে… কয়েক সেকেন্ডে সেটআপ আসবে।') + '</span><button type="button">✕ ' + T('Close', 'বন্ধ') + '</button></div><iframe></iframe>';
+      o.querySelector('b').textContent = c.querySelector('b').textContent;
+      o.querySelector('button').onclick = function () { o.remove(); };
+      o.querySelector('iframe').src = SCS.url('/apps/monthly-report/') + '?scs_setup=' + k;
+      document.body.appendChild(o);
+    };
+  });
 
   function modal(html, cls) { var b = $('modalBody'); b.className = 'card' + (cls ? ' ' + cls : ''); b.onclick = null; b.oninput = null; b.innerHTML = html; $('modal').classList.remove('hidden'); }
   function closeModal() { $('modal').classList.add('hidden'); $('modalBody').innerHTML = ''; }

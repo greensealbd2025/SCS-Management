@@ -89,7 +89,7 @@
     },
     {
         "find":  "`Additional Working Pay`,`Festival Bonus`,`Total Amount`",
-        "replace":  "`Additional Working Pay`,`Festival Bonus`,`Engineer \u0026 Contractor Expense`,`Total Amount`"
+        "replace":  "`Additional Working Pay`,`Festival Bonus`,`Engineer \u0026 Contractor Tea-bill`,`Total Amount`"
     },
     {
         "find":  "e4.festivalBonus||0,e4.totalAmount",
@@ -97,7 +97,7 @@
     },
     {
         "find":  "children:`Festival Bonus`}),",
-        "replace":  "children:`Festival Bonus`}),(0,b.jsxDEV)(`th`,{className:`py-2 px-1.5 border border-slate-600 w-16 text-right text-sky-300`,title:`ইঞ্জিনিয়ার ও কন্ট্রাক্টরের পেছনে খরচ — বেতনের সাথে পাবেন`,children:`Engineer \u0026 Contractor`}),"
+        "replace":  "children:`Festival Bonus`}),(0,b.jsxDEV)(`th`,{className:`py-2 px-1.5 border border-slate-600 w-16 text-right text-sky-300`,title:`ইঞ্জিনিয়ার ও কন্ট্রাক্টরের পেছনে খরচ — বেতনের সাথে পাবেন`,children:`Engr. \u0026 Cont. Tea Bill`}),"
     },
     {
         "find":  "e3.festivalBonus\u003e0?O(e3.festivalBonus):`-`}),",
@@ -109,7 +109,7 @@
     },
     {
         "find":  "db:`ঈদ / পূজা বা অন্য উৎসবের বোনাস। নিট বেতন বাড়বে।`},",
-        "replace":  "db:`ঈদ / পূজা বা অন্য উৎসবের বোনাস। নিট বেতন বাড়বে।`},{k:`engConExpense`,en:`Engineer \u0026 Contractor Expense`,bn:`ইঞ্জিনিয়ার ও কন্ট্রাক্টর খরচ`,mode:`add`,t:`num`,d:`Money this employee spent for engineers / contractors (purpose in the note). It is paid back with the salary, so Net Pay goes up.`,db:`এই কর্মী ইঞ্জিনিয়ার / কন্ট্রাক্টরের জন্য যে টাকা খরচ করেছেন (কী কাজে — নোটে লিখুন)। বেতনের সাথে ফেরত পাবেন, তাই নিট বেতন বাড়বে।`},"
+        "replace":  "db:`ঈদ / পূজা বা অন্য উৎসবের বোনাস। নিট বেতন বাড়বে।`},{k:`engConExpense`,en:`Engineer \u0026 Contractor Tea-bill`,bn:`ইঞ্জিনিয়ার ও কন্ট্রাক্টর টি-বিল`,mode:`add`,t:`num`,d:`Tea-bill this employee paid for engineers / contractors (purpose in the note). It is paid back with the salary, so Net Pay goes up.`,db:`এই কর্মী ইঞ্জিনিয়ার / কন্ট্রাক্টরকে চা খাওয়াতে যে টাকা খরচ করেছেন (কী কাজে — নোটে লিখুন)। বেতনের সাথে ফেরত পাবেন, তাই নিট বেতন বাড়বে।`},"
     },
     {
         "find":  "note,by:window.__scsRole||``,at:new Date().toISOString()})",
@@ -141,6 +141,50 @@
         "in":  "app",
         "find":  "e4.totalPrice,e4.commissionPerLiter,e4.totalCommission,e4.collectionAmount",
         "replace":  "e4.totalPrice,(e4.commissionPerLiter||((Number(e4.quantity)\u003e0\u0026\u0026Number(e4.totalCommission)\u003e0)?Math.round(Number(e4.totalCommission)/Number(e4.quantity)*100)/100:0)),e4.totalCommission,e4.collectionAmount"
+    },
+    {
+        "find":  "totalMonthlyTransportCost:g3,totalMonthlyOfficeExpenses:_2,",
+        "replace":  "totalMonthlyTransportCost:g3,totalMonthlyMaintenanceCost:a3.reduce((e4,t4)=\u003ee4+(Number(t4.maintenanceCost)||0),0),totalMonthlyOfficeExpenses:_2,"
+    },
+    {
+        "find":  "summaryAdvanceAmount:scsH,summaryNetPayableAmount:v3,",
+        "replace":  "summaryAdvanceAmount:scsH+a3.reduce((e4,t4)=\u003ee4+(Number(t4.maintenanceCost)||0),0),summaryNetPayableAmount:v3-a3.reduce((e4,t4)=\u003ee4+(Number(t4.maintenanceCost)||0),0),"
+    },
+    {
+        "find":  "children:O(e2.totalMonthlyTransportCost)},void 0,false,{fileName:j,lineNumber:182,columnNumber:15},void 0)]},void 0,true,{fileName:j,lineNumber:176,columnNumber:13},void 0),",
+        "replace":  "children:O(e2.totalMonthlyTransportCost)},void 0,false,{fileName:j,lineNumber:182,columnNumber:15},void 0)]},void 0,true,{fileName:j,lineNumber:176,columnNumber:13},void 0),(0,b.jsxDEV)(`tr`,{className:`hover:bg-slate-50/60 dark:hover:bg-slate-800/40`,children:[(0,b.jsxDEV)(`td`,{className:`border border-slate-800 dark:border-slate-400 py-1.5 text-center`,children:`11`},`mn1`),(0,b.jsxDEV)(`td`,{className:`border border-slate-800 dark:border-slate-400 py-1.5 px-3`,children:[(0,b.jsxDEV)(`span`,{className:`font-semibold`,children:`Total Monthly Maintenance Cost`},`mn2a`),(0,b.jsxDEV)(`span`,{className:`text-[10px] text-orange-600 block font-normal`,children:`(From Transport Cost Report · employee advance, added to Advance Amount)`},`mn2b`)]},`mn2`),(0,b.jsxDEV)(`td`,{className:`border border-slate-800 dark:border-slate-400 py-1.5 px-3 text-right font-bold`,children:O(e2.totalMonthlyMaintenanceCost)},`mn3`)]},`scsMaintRow`),"
+    },
+    {
+        "find":  "children:`11`},void 0,false,{fileName:j,lineNumber:189,",
+        "replace":  "children:`12`},void 0,false,{fileName:j,lineNumber:189,"
+    },
+    {
+        "find":  "children:`12`},void 0,false,{fileName:j,lineNumber:208,",
+        "replace":  "children:`13`},void 0,false,{fileName:j,lineNumber:208,"
+    },
+    {
+        "find":  "rowSpan:12,",
+        "replace":  "rowSpan:13,",
+        "all":  true
+    },
+    {
+        "find":  "[`11`,`Total Monthly Office Expenses`",
+        "replace":  "[`11`,`Total Monthly Maintenance Cost (employee advance)`,e2.totalMonthlyMaintenanceCost,``,``,``,``],[`12`,`Total Monthly Office Expenses`"
+    },
+    {
+        "find":  "[`12`,`Total Monthly Salary`",
+        "replace":  "[`13`,`Total Monthly Salary`"
+    },
+    {
+        "find":  "var setup=function(kind){if(kind!==`sign`)setOpen(false);if(ctx.isEditUnlocked)runSetup(kind);else setPinFor(kind)};",
+        "replace":  "var setup=function(kind){if(kind!==`sign`)setOpen(false);if(ctx.isEditUnlocked)runSetup(kind);else setPinFor(kind)};_.useEffect(function(){var k9=window.__scsSetupWanted;if(!k9)return;var t9=setTimeout(function(){window.__scsSetupWanted=``;if(k9===`loan`)ctx.setActiveTab(`admin`);else runSetup(k9)},3500);return function(){clearTimeout(t9)}},[]);"
+    },
+    {
+        "find":  "bn?`রিপোর্ট সেটআপ`:`Report Setup`",
+        "replace":  "bn?`রিপোর্ট সেটআপ → Admin Console`:`Report Setup → Admin Console`"
+    },
+    {
+        "find":  "h2===`loans`\u0026\u0026(0,b.jsxDEV)(`div`",
+        "replace":  "h2===`loans`\u0026\u0026!window.__scsLoanSetup\u0026\u0026_.createElement(`div`,{key:`scsLoanMoved`,className:`rounded-2xl p-4 text-sm font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700`},`Employee loan setup moved to SCS Admin Console → Report setup → Loan. / কর্মচারী লোন সেটআপ এখন SCS Admin Console → রিপোর্ট সেটআপ → লোন এ।`),h2===`loans`\u0026\u0026window.__scsLoanSetup\u0026\u0026(0,b.jsxDEV)(`div`"
     }
-
 ]
