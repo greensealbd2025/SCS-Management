@@ -723,7 +723,7 @@
       var d = document.querySelector('.scs-sheet .bd'); if (!d) return;
       var tip = '';
       if (SCS.push.supported() && SCS.push.permission() !== 'granted') tip = '<div class="scs-tip">🔔 ' + T('Turn on push notifications to get alerts on this phone/computer even when the app is closed.', 'অ্যাপ বন্ধ থাকলেও এই ফোন/কম্পিউটারে নোটিফিকেশন পেতে পুশ নোটিফিকেশন চালু করুন।') + ' <a href="#" data-push-on style="font-weight:800;color:#e91e63">' + T('Turn on', 'চালু করুন') + '</a></div>';
-      d.innerHTML = tip + (N.list.length ? N.list.map(function (n) {
+      d.innerHTML = (SCS.push.supported() ? '<div class="scs-tip" style="display:flex;align-items:center;justify-content:space-between;gap:10px"><span>🔔 ' + T('Push notifications on this device', 'এই ডিভাইসে পুশ নোটিফিকেশন') + '</span><button type="button" data-push-toggle style="border:0;border-radius:99px;padding:6px 14px;font-weight:800;cursor:pointer;background:#e5e7eb;color:#111827">…</button></div>' : tip) + (N.list.length ? N.list.map(function (n) {
         var href = SCS.esc(SCS.url(n.url || '/'));
         if (n.task) {   // কাজের নোটিফিকেশন: এখনই খুলুন / পরে মনে করিয়ে দিন
           var opts = N.snzOpen === n.id ? '<div class="scs-nact">' + [[15, T('15 min', '১৫ মিনিট')], [60, T('1 hour', '১ ঘণ্টা')], [180, T('3 hours', '৩ ঘণ্টা')], [-1, T('Tomorrow 9 AM', 'কাল সকাল ৯টা')]].map(function (o) {
@@ -734,10 +734,14 @@
         }
         return '<a class="scs-nt' + (n.read_at ? '' : ' new') + '" href="' + href + '"><span class="b"></span><div><h4>' + SCS.esc(n.title) + '</h4>' + (n.body ? '<p>' + SCS.esc(n.body) + '</p>' : '') + '<small>' + SCS.esc(SCS.ago(n.created_at)) + '</small></div></a>';
       }).join('') : '<div class="scs-empty">' + T('No notifications yet.', 'এখনো কোনো নোটিফিকেশন নেই।') + '</div>');
+      var sw = d.querySelector('[data-push-toggle]');
+      if (sw) SCS.push.isOn().then(function (on) { sw.setAttribute('data-on', on ? '1' : ''); sw.textContent = on ? T('ON', 'চালু') : T('OFF', 'বন্ধ'); sw.style.background = on ? '#059669' : '#e5e7eb'; sw.style.color = on ? '#fff' : '#111827'; });
     }
     var s = sheet('🔔 ' + T('Notifications', 'নোটিফিকেশন'), '', true, '<button type="button" data-clear>' + T('Clear all', 'সব মুছুন') + '</button>');
     s.addEventListener('click', function (e) {
       if (e.target.closest('[data-clear]')) { N.clearAll().then(render); }
+      var pt = e.target.closest('[data-push-toggle]');
+      if (pt) { pt.disabled = true; (pt.getAttribute('data-on') ? SCS.push.disable().then(function () { toast(T('Push notifications turned off', 'পুশ নোটিফিকেশন বন্ধ হয়েছে')); }) : SCS.push.enable().then(function () { toast(T('Push notifications are on for this device.', 'এই ডিভাইসে পুশ নোটিফিকেশন চালু হয়েছে।')); })).catch(function (er) { alert(SCS.err(er)); }).then(render); }
       var sz = e.target.closest('[data-snz]');
       if (sz) { var id = Number(sz.getAttribute('data-snz')); N.snzOpen = N.snzOpen === id ? null : id; render(); }
       var sv = e.target.closest('[data-snzv]');
@@ -901,7 +905,7 @@
       var ph = me.photo ? '<img src="' + SCS.esc(me.photo) + '" alt="" />' : '<span class="ph">' + SCS.esc(me.name.charAt(0).toUpperCase()) + '</span>';
       var roleTxt = opts.appKey ? (opts.appName || opts.appKey) + ' · ' + (opts.role === 'admin' ? 'Admin' : 'User') : (me.isSuper ? 'Super Admin' : T('Member', 'সদস্য'));
       var h = '<div class="u">' + ph + '<div style="min-width:0"><b>' + SCS.esc(me.name) + '</b><small>' + SCS.esc(me.email) + (me.profile.employee_id ? ' · ' + SCS.esc(me.profile.employee_id) : '') + '</small><span class="r">' + SCS.esc(roleTxt) + '</span></div></div>';
-      h += '<button type="button" class="it" data-m="notif"><span class="ic">🔔</span>' + T('Notifications', 'নোটিফিকেশন') + (N.unread ? '<span class="cnt">' + N.unread + '</span>' : '') + '</button>';
+      if (window.innerWidth <= 640) h += '<button type="button" class="it" data-m="notif"><span class="ic">🔔</span>' + T('Notifications', 'নোটিফিকেশন') + (N.unread ? '<span class="cnt">' + N.unread + '</span>' : '') + '</button>';
       // 📲 অ্যাপ ইনস্টল সবসময় দেখায় (ইনস্টল করা থাকলে চাপলে সেটা জানায়)
       h += '<button type="button" class="it" data-m="install"><span class="ic">📲</span>' + (SCS.installed() ? T('App installed on this device', 'এই ডিভাইসে অ্যাপ ইনস্টল করা আছে') : T('Install the app on this device', 'এই ডিভাইসে অ্যাপ ইনস্টল করুন')) + '</button>';
       if (me.active) h += '<button type="button" class="it" data-m="activity"><span class="ic">🕘</span>' + T('Activity Log', 'অ্যাক্টিভিটি লগ') + '</button>';
@@ -919,7 +923,6 @@
         h += '<div class="sep"></div><div style="font-size:10.5px;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;padding:2px 10px">' + T('More', 'আরও') + '</div>';
         menu._more.forEach(function (m, i) { h += '<button type="button" class="it" data-m="mo' + i + '"><span class="ic">' + m.icon + '</span>' + SCS.esc(m.label) + '</button>'; });
       }
-      h += '<button type="button" class="it" data-m="push"><span class="ic">🔔</span>' + T('Push notifications', 'পুশ নোটিফিকেশন') + '<span class="sw" data-pushsw>…</span></button>';
       h += '<div class="sep"></div>';
       h += '<a class="it" href="' + SCS.url('/profile.html') + '"><span class="ic">👤</span>' + T('My profile', 'আমার প্রোফাইল') + '</a>';
       if (opts.appKey) h += '<a class="it" href="' + SCS.url('/') + '"><span class="ic">🏠</span>SCS Management</a>';
@@ -980,6 +983,20 @@
       });
     }
     return btn;
+  };
+
+  /** v35: কম্পিউটারে টপ বারে সবসময় নোটিফিকেশন (মোবাইলে ⚙ এর ভেতরে) */
+  SCS.makeBell = function (dark) {
+    injectCss();
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'scs-ui scs-gear' + (dark ? ' dark' : ''); b.setAttribute('data-scs-bell', '1');
+    b.title = T('Notifications', 'নোটিফিকেশন');
+    b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span class="dot"></span>';
+    b.addEventListener('click', function (e) { e.stopPropagation(); N.open(); });
+    var paint = function () { var d = b.querySelector('.dot'); d.textContent = N.unread > 99 ? '99+' : String(N.unread); d.classList.toggle('on', N.unread > 0); };
+    N.onChange(paint); paint();
+    if (!document.getElementById('scs-bell-css')) { var s = document.createElement('style'); s.id = 'scs-bell-css'; s.textContent = '@media (max-width:640px){[data-scs-bell]{display:none!important}}'; document.head.appendChild(s); }
+    return b;
   };
 
   /** টপ বারের হোম বাটন — SCS Management হোম পেজ (অন্য অ্যাপে যাওয়ার জন্য) */
@@ -1167,11 +1184,12 @@
         var row = slot.parentElement, kids = [].slice.call(row.children), at = -1;
         kids.forEach(function (c, i) { if (!c.querySelector('button,a,input') && !/^(BUTTON|A)$/.test(c.tagName) && parseFloat(getComputedStyle(c).flexGrow) > 0) at = i; });
         var before = at >= 0 ? kids[at + 1] : kids.filter(function (c, i) { return i > 0 && /^(BUTTON|A)$/.test(c.tagName); })[0] || slot;
-        row.insertBefore(gear, before); row.insertBefore(home, gear); row.appendChild(SCS.makeAccount(!!opts.darkGear));   // অ্যাকাউন্ট সবসময় একদম ডানে
+        row.insertBefore(gear, before); row.insertBefore(home, gear); row.insertBefore(SCS.makeBell(!!opts.darkGear), gear); row.appendChild(SCS.makeAccount(!!opts.darkGear));   // অ্যাকাউন্ট সবসময় একদম ডানে
         h.classList.add('scs-hdr', 'scs-hflat'); row.classList.add('scs-hrow');
       } else {
         slot.insertBefore(gear, slot.firstChild);
         slot.insertBefore(home, gear);
+        slot.insertBefore(SCS.makeBell(!!opts.darkGear), gear);
         slot.appendChild(SCS.makeAccount(!!opts.darkGear));   // অ্যাকাউন্ট সবসময় একদম ডানে
         // সব অ্যাপের টপ বার একই রকম সরু, মোবাইলে এক লাইনে (CSS: .scs-hdr / .scs-hrow / .scs-hslot)
         h.classList.add('scs-hdr'); slot.classList.add('scs-hslot');
@@ -1492,6 +1510,7 @@
       ]).then(function (r) { if (r && !r.error) ls('scs_site_saved', savedKey); });
     }
     var g = SCS.makeGear({ onLang: function () { location.reload(); } });
+    if (!slot.querySelector('[data-scs-bell]')) slot.appendChild(SCS.makeBell(false));
     slot.appendChild(g);
     if (!slot.querySelector('[data-scs-acc]')) slot.appendChild(SCS.makeAccount(false));   // অ্যাকাউন্ট সবসময় একদম ডানে
     SCS.startNotifications();
@@ -1854,4 +1873,25 @@
   };
 
   window.SCS = SCS;
+})();
+
+/* v35: Admin Console এর ভেতরে অ্যাপের অ্যাডমিন (?scs_embed=admin) বা রিপোর্ট সেটআপ (?scs_setup=…) — অ্যাপের উপরের বার/মেনু ছাড়া */
+(function () {
+  var q = location.search, admin = /[?&]scs_embed=admin\b/.test(q), setup = /[?&]scs_setup=/.test(q);
+  if ((!admin && !setup) || window.top === window) return;
+  var st = document.createElement('style');
+  st.textContent = '[data-scs-console-hide]{display:none!important}footer{display:none!important}';
+  (document.head || document.documentElement).appendChild(st);
+  var clicked = false, n = 0;
+  function isAdminBtn(b) { return /^(admin|অ্যাডমিন|এডমিন|admin panel|অ্যাডমিন প্যানেল)$/i.test((b.textContent || '').replace(/\s+/g, ' ').trim()); }
+  var iv = setInterval(function () {
+    if (!document.body) return;
+    var btn = [].filter.call(document.querySelectorAll('nav button, nav a, header button, header a'), isAdminBtn)[0];
+    [].forEach.call(document.querySelectorAll('header'), function (h) { if (!h.closest('main')) h.setAttribute('data-scs-console-hide', '1'); });
+    if (btn) {
+      if (admin && !clicked && n > 6) { clicked = true; btn.click(); }
+      var nav = btn.closest('nav'); if (nav && (clicked || setup)) nav.setAttribute('data-scs-console-hide', '1');
+    }
+    if (++n > 120) clearInterval(iv);
+  }, 500);
 })();

@@ -21,6 +21,9 @@ body{background:var(--adm-bg)}
 .top .logo,.top .logo small{color:var(--adm-ink)}
 .top .logo small{color:var(--adm-muted)}
 .top .logo .mk{border:1px solid var(--adm-line);box-shadow:none;border-radius:10px}
+.top .scs-gear{background:var(--adm-bg)!important;color:var(--adm-ink)!important;border:1px solid var(--adm-line)!important;box-shadow:none!important}
+.top .scs-gear svg{color:var(--adm-ink)}
+.top .scs-gear.scs-acc{padding:0!important;overflow:visible}
 .top .chip{background:var(--adm-card);border-color:var(--adm-line);color:var(--adm-ink)}
 .top .chip:hover{background:var(--adm-bg)}
 .top .seg{background:var(--adm-bg);border-color:var(--adm-line)}
@@ -52,6 +55,10 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
 .rs-card .ni{width:22px;height:22px;color:var(--adm-accent);margin-bottom:4px}
 .rs-card b{font-size:15px}
 .rs-card span{font-size:12.5px;color:var(--adm-muted);line-height:1.5}
+.aa-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px}.aa-bar b{font-size:15px;margin-right:auto}#aaSubs{display:flex;flex-wrap:wrap;gap:6px}
+.aa-frame{padding:0;overflow:hidden}.aa-frame iframe{display:block;width:100%;height:calc(100vh - 210px);min-height:520px;border:0;background:#fff}
+.ap-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--adm-line)}.ap-bt{display:flex;flex-wrap:wrap;gap:6px}
+.ap-det{background:var(--adm-bg);border-radius:9px;padding:8px 12px;margin:6px 0;font-size:13px}.ap-det div{display:flex;justify-content:space-between;gap:12px;padding:2px 0}
 .rs-over{position:fixed;inset:0;z-index:1000;background:var(--adm-bg);display:flex;flex-direction:column}
 .rs-bar{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--adm-side);color:#fff}
 .rs-bar b{font-size:14px}.rs-bar span{font-size:12px;color:#a9b4ce;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -82,12 +89,14 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
   <div class="adm-shell">
   <aside class="adm-side">
   <div class="sidenav" id="tabs">
+    <div class="ng" data-i="Tasks|কাজ"></div>
+    <button type="button" data-tab="approve"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg><span data-i="Approvals|অনুমোদন"></span> <span id="cAppr"></span></button>
     <div class="ng" data-i="People|মানুষ"></div>
     <button type="button" data-tab="users" class="on"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg><span data-i="Users & access|ইউজার ও অ্যাক্সেস"></span> <span id="cPending"></span></button>
     <button type="button" data-tab="emp"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg><span data-i="Employee Management|এমপ্লয়ি ম্যানেজমেন্ট"></span></button>
     <div class="ng" data-i="Applications|অ্যাপ"></div>
     <button type="button" data-tab="apps"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span data-i="Apps & admin PINs|অ্যাপ ও অ্যাডমিন পিন"></span></button>
-    <button type="button" data-tab="report"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15v-4M12 15V7M17 15v-6"/></svg><span data-i="Report setup|রিপোর্ট সেটআপ"></span></button>
+    <button type="button" data-tab="report"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15v-4M12 15V7M17 15v-6"/></svg><span data-i="App admin|অ্যাপ অ্যাডমিন"></span></button>
     <button type="button" data-tab="brand" title="Letterheads / pads, seals, signatures, company logo"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg><span data-i="Documents|ডকুমেন্টস"></span></button>
     <div class="ng" data-i="System|সিস্টেম"></div>
     <button type="button" data-tab="sms"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg><span data-i="SMS & Email|SMS ও ইমেইল"></span></button>
@@ -99,15 +108,19 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
   <div class="adm-main">
   <div class="adm-head"><h1 id="admTitle"></h1><p id="admSub"></p></div>
 
-  <!-- REPORT SETUP (Monthly Report এর সেটআপ এখন এখানে) -->
+  <!-- APPROVALS: সব অ্যাপের অনুমোদন এখান থেকেই -->
+  <section id="tApprove" class="hidden">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:10px"><button type="button" class="btn g s" id="apReload">↻ <span data-i="Refresh|রিফ্রেশ"></span></button></div>
+    <div id="apBody"></div>
+  </section>
+
+  <!-- APP ADMIN: প্রতিটা অ্যাপের অ্যাডমিন / সেটআপ এই কনসোলের ভেতরেই -->
   <section id="tReport" class="hidden">
-    <div class="rs-grid">
-      <button type="button" class="rs-card" data-rs="loan"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg><b data-i="Employee loan setup|কর্মচারী লোন সেটআপ"></b><span data-i="Who has how much loan, start month and monthly instalment.|কার কত টাকা লোন, শুরুর মাস ও মাসিক কিস্তি।"></span></button>
-      <button type="button" class="rs-card" data-rs="store"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><b data-i="Store setup|স্টোর সেটআপ"></b><span data-i="Product order and pack sizes in the Store Report.|স্টোর রিপোর্টের প্রোডাক্টের ক্রম ও প্যাক।"></span></button>
-      <button type="button" class="rs-card" data-rs="prevdue"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg><b data-i="Previous due setup|প্রিভিয়াস ডিউ সেটআপ"></b><span data-i="Opening dues shown in the Due Summary.|ডিউ সামারির আগের বকেয়া।"></span></button>
-      <button type="button" class="rs-card" data-rs="sign"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/></svg><b data-i="Report signature setup|রিপোর্টের সিগনেচার সেটআপ"></b><span data-i="Names and signatures at the bottom of the reports.|রিপোর্টের নিচের নাম ও সই।"></span></button>
+    <div class="rs-grid" id="aaList"></div>
+    <div id="aaPanel" class="hidden">
+      <div class="aa-bar"><button type="button" class="btn g s" id="aaBack">← <span data-i="All apps|সব অ্যাপ"></span></button><b id="aaName"></b><div id="aaSubs"></div></div>
+      <div class="card aa-frame"><iframe id="aaFrame" title="App admin"></iframe></div>
     </div>
-    <p class="small" style="margin-top:12px" data-i="These open the Monthly Report setup here. Check the month at the top before saving.|এখানেই Monthly Report এর সেটআপ খোলে। সেভ করার আগে উপরের মাস দেখে নিন।"></p>
   </section>
   <!-- USERS -->
   <section id="tUsers">
@@ -318,12 +331,14 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
   SCS.loadBranding();
 
   /* ---------- tabs ---------- */
-  var TABS = { report: 'tReport', users: 'tUsers', emp: 'tEmp', apps: 'tApps', brand: 'tBrand', sms: 'tSms', notif: 'tNotif', backup: 'tBackup', tools: 'tTools' };
+  var TABS = { approve: 'tApprove', report: 'tReport', users: 'tUsers', emp: 'tEmp', apps: 'tApps', brand: 'tBrand', sms: 'tSms', notif: 'tNotif', backup: 'tBackup', tools: 'tTools' };
   function tab(k) {
     Object.keys(TABS).forEach(function (x) { $(TABS[x]).classList.toggle('hidden', x !== k); });
     document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === k); });
     history.replaceState(null, '', '#' + k);
     admHead(k);
+    if (k === 'report') aaOpen();
+    if (k === 'approve') apLoad();
     if (k === 'apps') loadApps();
     if (k === 'sms') { loadSms(); loadMail(); }
     if (k === 'notif') loadNotif();
@@ -338,7 +353,8 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
       users: T('Approve people and decide which apps they can use.', 'ইউজার অনুমোদন আর কে কোন অ্যাপ ব্যবহার করবে।'),
       emp: T('Running and former employees, and merging old records.', 'চলমান ও সাবেক এমপ্লয়ি, পুরনো রেকর্ড মার্জ।'),
       apps: T('App names, order, icons and admin PINs.', 'অ্যাপের নাম, ক্রম, আইকন ও অ্যাডমিন পিন।'),
-      report: T('Setup for the Monthly Report: loans, store, previous dues and signatures.', 'মান্থলি রিপোর্টের সেটআপ: লোন, স্টোর, আগের বকেয়া ও সিগনেচার।'),
+      report: T('Open any app\'s admin and setup right here.', 'যেকোনো অ্যাপের অ্যাডমিন ও সেটআপ এখানেই।'),
+      approve: T('Everything waiting for approval, in one place.', 'অনুমোদনের অপেক্ষায় থাকা সব কিছু এক জায়গায়।'),
       brand: T('Letterheads, seals, signatures and the company logo.', 'লেটারহেড, সিল, সিগনেচার ও কোম্পানির লোগো।'),
       sms: T('Message and email connections.', 'SMS ও ইমেইল সংযোগ।'),
       notif: T('Who gets which notification.', 'কে কোন নোটিফিকেশন পাবে।'),
@@ -349,17 +365,103 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
     if (document.getElementById('admTitle')) { $('admTitle').textContent = b ? b.textContent : ''; $('admSub').textContent = S2[k] || ''; }
   }
   admHead((document.querySelector('#tabs button.on') || {}).dataset ? document.querySelector('#tabs button.on').dataset.tab : 'users');
-  document.querySelectorAll('[data-rs]').forEach(function (c) {
-    c.onclick = function () {
-      var k = c.getAttribute('data-rs'), o = document.createElement('div'); o.className = 'rs-over';
-      o.innerHTML = '<div class="rs-bar"><b></b><span>' + T('Opening… the setup appears in a few seconds.', 'খুলছে… কয়েক সেকেন্ডে সেটআপ আসবে।') + '</span><button type="button">✕ ' + T('Close', 'বন্ধ') + '</button></div><iframe></iframe>';
-      o.querySelector('b').textContent = c.querySelector('b').textContent;
-      o.querySelector('button').onclick = function () { o.remove(); };
-      o.querySelector('iframe').src = SCS.url('/apps/monthly-report/') + '?scs_setup=' + k;
-      document.body.appendChild(o);
+  /* ---------- v35: অ্যাপ অ্যাডমিন — কনসোলের ভেতরেই ---------- */
+  var AA_MR = [['loan', 'Loan setup', 'লোন সেটআপ'], ['store', 'Store setup', 'স্টোর সেটআপ'], ['prevdue', 'Previous due', 'প্রিভিয়াস ডিউ'], ['sign', 'Report signatures', 'রিপোর্ট সিগনেচার'], ['admin', 'App admin', 'অ্যাপ অ্যাডমিন']];
+  var AA_APPS = null;
+  function aaOpen() {
+    if (!$('aaPanel').classList.contains('hidden')) return;
+    var draw = function () {
+      $('aaList').innerHTML = AA_APPS.map(function (a) { return '<button type="button" class="rs-card" data-aa="' + esc(a.key) + '"><b>' + esc(a.name) + '</b><span>' + (a.key === 'monthly-report' ? T('Loan, store, previous due, signatures and admin', 'লোন, স্টোর, প্রিভিয়াস ডিউ, সিগনেচার ও অ্যাডমিন') : T('Admin panel and setup', 'অ্যাডমিন প্যানেল ও সেটআপ')) + '</span></button>'; }).join('');
     };
-  });
+    if (AA_APPS) return draw();
+    $('aaList').innerHTML = '<div class="spin"></div>';
+    SCS.q(sb.from('apps').select('key,name,sort_order').order('sort_order')).then(function (r) { AA_APPS = r || []; draw(); }).catch(function (e) { $('aaList').textContent = SCS.err(e); });
+  }
+  function aaShow(key, sub) {
+    var a = (AA_APPS || []).filter(function (x) { return x.key === key; })[0]; if (!a) return;
+    $('aaList').classList.add('hidden'); $('aaPanel').classList.remove('hidden');
+    $('aaName').textContent = a.name;
+    var subs = key === 'monthly-report' ? AA_MR : [];
+    sub = sub || (subs.length ? 'loan' : 'admin');
+    $('aaSubs').innerHTML = subs.map(function (s) { return '<button type="button" class="btn s ' + (s[0] === sub ? 'p' : 'g') + '" data-aasub="' + s[0] + '" data-aakey="' + key + '">' + T(s[1], s[2]) + '</button>'; }).join('');
+    $('aaFrame').setAttribute('src', SCS.url('/apps/' + key + '/') + (sub === 'admin' ? '?scs_embed=admin' : '?scs_setup=' + sub));
+  }
+  $('aaList').addEventListener('click', function (e) { var c = e.target.closest('[data-aa]'); if (c) aaShow(c.getAttribute('data-aa')); });
+  $('aaSubs').addEventListener('click', function (e) { var c = e.target.closest('[data-aasub]'); if (c) aaShow(c.getAttribute('data-aakey'), c.getAttribute('data-aasub')); });
+  $('aaBack').onclick = function () { $('aaFrame').removeAttribute('src'); $('aaPanel').classList.add('hidden'); $('aaList').classList.remove('hidden'); aaOpen(); };
 
+  /* ---------- v35: অনুমোদন — অ্যাপের নিজের সার্ভার ফাংশনই চলে (পেছনে অদৃশ্য ফ্রেমে), তাই অ্যাপেও সাথে সাথে অ্যাপ্রুভ হয় ---------- */
+  var ENG = {};
+  function engine(key) {
+    if (ENG[key]) return ENG[key];
+    ENG[key] = new Promise(function (ok, no) {
+      var f = document.createElement('iframe'); f.setAttribute('aria-hidden', 'true'); f.style.cssText = 'position:fixed;left:-4000px;top:0;width:900px;height:600px;border:0';
+      f.src = SCS.url('/apps/' + key + '/'); document.body.appendChild(f);
+      var n = 0, iv = setInterval(function () {
+        var w = f.contentWindow;
+        if (w && w.SCS_APP_LOADED && w.google && w.google.script) { clearInterval(iv); ok(w); }
+        else if (++n > 120) { clearInterval(iv); f.remove(); delete ENG[key]; no(new Error(T('The app did not open: ', 'অ্যাপ খোলা গেল না: ') + key)); }
+      }, 500);
+    });
+    return ENG[key];
+  }
+  function run(key, fn) {
+    var args = [].slice.call(arguments, 2);
+    return engine(key).then(function (w) {
+      return new Promise(function (ok, no) {
+        var t = setTimeout(function () { no(new Error(T('No answer from the app. Try Refresh.', 'অ্যাপ থেকে সাড়া নেই। রিফ্রেশ দিন।'))); }, 60000);
+        var r = w.google.script.run.withSuccessHandler(function (v) { clearTimeout(t); ok(v); }).withFailureHandler(function (e) { clearTimeout(t); no(e); });
+        r[fn].apply(r, args);
+      });
+    });
+  }
+  var AP = {};
+  function apCard(id, title) { return '<div class="card" style="margin-bottom:14px"><div class="card-hd"><b>' + title + '</b><span class="small" id="apc-' + id + '"></span></div><div id="ap-' + id + '" style="padding:6px 14px 12px"><div class="spin"></div></div></div>'; }
+  function apRow(main, sub, btns) { return '<div class="ap-row"><div style="flex:1;min-width:180px"><b>' + main + '</b><div class="small">' + sub + '</div></div><div class="ap-bt">' + btns + '</div></div>'; }
+  function apNone() { return '<p class="small" style="margin:10px 0">' + T('Nothing is waiting.', 'কিছু অপেক্ষায় নেই।') + '</p>'; }
+  function apSet(id, n, html) { var c = $('apc-' + id), b = $('ap-' + id); if (c) c.textContent = n ? n + T(' waiting', ' টি অপেক্ষায়') : ''; if (b) b.innerHTML = html || apNone(); AP['n_' + id] = n; var tot = (AP.n_users || 0) + (AP.n_exp || 0) + (AP.n_leave || 0); $('cAppr').textContent = tot ? '(' + tot + ')' : ''; }
+  function apFail(id, e) { apSet(id, 0, '<p class="small" style="color:var(--bad);margin:10px 0">' + esc(SCS.err(e)) + '</p>'); }
+  function apUsers() {
+    Promise.all([SCS.q(sb.from('profiles').select('id,full_name,email,phone,status').eq('status', 'pending')), SCS.q(sb.from('profile_change_requests').select('user_id').eq('status', 'pending')).catch(function () { return []; })]).then(function (r) {
+      var u = r[0] || [], ch = r[1] || [];
+      apSet('users', u.length + ch.length, u.map(function (p) { return apRow(esc(p.full_name || p.email), T('New account', 'নতুন অ্যাকাউন্ট') + ' · ' + esc(p.phone || p.email || ''), '<button type="button" class="btn p s" data-apgo="users">' + T('Review & approve', 'দেখে অনুমোদন দিন') + '</button>'); }).join('') + (ch.length ? apRow(T('Profile change requests', 'প্রোফাইল বদলের অনুরোধ') + ': ' + ch.length, T('Phone / email changes', 'ফোন / ইমেইল বদল'), '<button type="button" class="btn p s" data-apgo="users">' + T('Open', 'খুলুন') + '</button>') : ''));
+    }).catch(function (e) { apFail('users', e); });
+  }
+  function apExpense() {
+    run('daily-expense', 'listVouchers', 'scs-admin', { mode: 'lifetime', status: 'Submitted' }).then(function (r) {
+      var l = ((r && r.vouchers) || []).filter(function (v) { return v.status === 'Submitted'; });
+      apSet('exp', l.length, l.map(function (v) { return apRow(esc(v.empName || v.empId) + ' · ৳ ' + Number(v.total || 0).toLocaleString('en-IN'), esc(v.voucherNo || '') + ' · ' + esc(v.date || '') + (v.title ? ' · ' + esc(v.title) : ''), '<button type="button" class="btn g s" data-apx="view" data-id="' + esc(v.id) + '">' + T('Details', 'বিবরণ') + '</button><button type="button" class="btn p s" data-apx="ok" data-id="' + esc(v.id) + '">✔ ' + T('Approve', 'অনুমোদন') + '</button><button type="button" class="btn g s" data-apx="back" data-id="' + esc(v.id) + '">↩ ' + T('Send back', 'ফেরত') + '</button>') + '<div id="apd-' + esc(v.id) + '"></div>'; }).join(''));
+    }).catch(function (e) { apFail('exp', e); });
+  }
+  function apLeave() {
+    run('leave', 'getBootstrapData').then(function (r) {
+      var l = ((r && r.applications) || []).filter(function (a) { return !/^approved/i.test(a.status || ''); });
+      apSet('leave', l.length, l.map(function (a) { return apRow(esc(a.employeeName || a.employeeId) + ' · ' + (a.totalDays || 0) + T(' day(s)', ' দিন'), esc(a.leaveType || '') + ' · ' + esc(a.fromDate) + ' → ' + esc(a.toDate) + (a.description ? ' · ' + esc(a.description) : ''), '<button type="button" class="btn p s" data-apl="' + esc(a.applicationId) + '">✔ ' + T('Approve', 'অনুমোদন') + '</button>'); }).join(''));
+    }).catch(function (e) { apFail('leave', e); });
+  }
+  function apLoad() {
+    $('apBody').innerHTML = apCard('users', T('Accounts', 'অ্যাকাউন্ট')) + apCard('exp', 'SCS Daily Expense — ' + T('vouchers', 'ভাউচার')) + apCard('leave', 'SCS Leave Application — ' + T('leave requests', 'ছুটির আবেদন'));
+    apUsers(); apExpense(); apLeave();
+  }
+  $('apReload').onclick = apLoad;
+  $('apBody').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.getAttribute('data-apgo')) return tab(b.getAttribute('data-apgo'));
+    var x = b.getAttribute('data-apx'), id = b.getAttribute('data-id'), lv = b.getAttribute('data-apl');
+    var fail = function (er) { b.disabled = false; alert(SCS.err(er)); };
+    if (x === 'view') {
+      var box = $('apd-' + id); if (box.innerHTML) { box.innerHTML = ''; return; }
+      box.innerHTML = '<div class="spin"></div>';
+      return run('daily-expense', 'getVoucher', 'scs-admin', id).then(function (v) { box.innerHTML = '<div class="ap-det">' + ((v && v.items) || []).map(function (i) { return '<div><span>' + esc(i.description || '') + '</span><b>৳ ' + Number(i.amount || 0).toLocaleString('en-IN') + '</b></div>'; }).join('') + '</div>'; }).catch(function (er) { box.textContent = SCS.err(er); });
+    }
+    if (x === 'ok') return SCS.confirmBox(T('Approve this voucher?', 'এই ভাউচার অনুমোদন করবেন?'), '', T('Approve', 'অনুমোদন')).then(function (y) { if (!y) return; b.disabled = true; run('daily-expense', 'approveVoucher', 'scs-admin', id, 1, '').then(function () { toast('✅ ' + T('Approved', 'অনুমোদন হয়েছে')); apExpense(); }).catch(fail); });
+    if (x === 'back') return SCS.dialog('prompt', T('Why is it sent back?', 'কেন ফেরত পাঠাচ্ছেন?')).then(function (note) { if (note === null || note === false || note === undefined) return; b.disabled = true; run('daily-expense', 'returnVoucher', 'scs-admin', id, String(note)).then(function () { toast(T('Sent back', 'ফেরত পাঠানো হয়েছে')); apExpense(); }).catch(fail); });
+    if (lv) return SCS.confirmBox(T('Approve this leave?', 'এই ছুটি অনুমোদন করবেন?'), '', T('Approve', 'অনুমোদন')).then(function (y) {
+      if (!y) return; b.disabled = true;
+      SCS.q(sb.from('app_pins').select('pin').eq('app_key', 'leave').maybeSingle()).then(function (p) { return run('leave', 'approveApplication', lv, (SCS.me && SCS.me.name) || 'Admin', (p && p.pin) || ''); }).then(function (r) { if (r && r.ok === false) throw new Error(r.error || 'Failed'); toast('✅ ' + T('Approved', 'অনুমোদন হয়েছে')); apLeave(); }).catch(fail);
+    });
+  });
+  apUsers();
   function modal(html, cls) { var b = $('modalBody'); b.className = 'card' + (cls ? ' ' + cls : ''); b.onclick = null; b.oninput = null; b.innerHTML = html; $('modal').classList.remove('hidden'); }
   function closeModal() { $('modal').classList.add('hidden'); $('modalBody').innerHTML = ''; }
   $('modal').addEventListener('click', function (e) { if (e.target === $('modal') || e.target.closest('[data-close]')) closeModal(); });
