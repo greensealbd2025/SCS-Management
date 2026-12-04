@@ -185,7 +185,16 @@
     };
     rd.readAsDataURL(file);
   }
-  function pickImage(done) { var i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = function () { if (i.files[0]) shrink(i.files[0], done); }; i.click(); }
+  function fromDevice(done) { var i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = function () { if (i.files[0]) shrink(i.files[0], done); }; i.click(); }
+  function pickImage(done) {
+    if (!window.SCS || !SCS.pickAsset || !SCS.assetData) return fromDevice(done);
+    var p = popup(T('Choose the signature', 'সিগনেচার বাছুন'), '<div style="display:flex;flex-wrap:wrap;gap:9px;justify-content:center;padding:8px 0"><button type="button" data-lib style="' + BTP + '">📚 ' + T('Pick from Documents', 'ডকুমেন্টস থেকে নিন') + '</button><button type="button" data-dev style="' + BT + '">🖼️ ' + T('From this device', 'এই ডিভাইস থেকে') + '</button></div>');
+    p.querySelector('[data-dev]').onclick = function () { p.remove(); fromDevice(done); };
+    p.querySelector('[data-lib]').onclick = function () {
+      p.remove();
+      SCS.pickAsset('signature').then(function (a) { if (a) return SCS.assetData(a.url, 39000).then(done); }).catch(function (e) { toast((e && e.message) || 'Failed', 'error'); });
+    };
+  }
 
   /* ---------- টোটাল রিপোর্টের সই সেটআপ (২–৪ জন) ---------- */
   window.scsTrSigners = function () {
@@ -251,19 +260,24 @@
         }, function (e) { S.modal = null; renderModal(); toast((e && e.message) || String(e), 'error'); });
       });
     };
-    /* সেট করা সিগনেচার থাকলে সই আঁকার ঘর আসে না — সরাসরি "সাবমিট করবেন?" */
-    function auto(id, empId, extra, fromList, manual) {
-      call('scsSignGet', S.token, empId || '').then(function (s) {
-        TR.data = null;
-        if (!s) return manual();
-        S.modal = { type: 'pin', purpose: 'submit', id: id, sign: '', pin: '', title: t('finalSubmit'), sub: '', extra: extra + T(' • signature is added automatically', ' • সিগনেচার নিজে থেকে বসবে'), prevSign: null, fromList: fromList };
-        renderModal();
-      }).catch(function () { manual(); });
+    /* v36: হাতে সিগনেচার দেওয়ার কোনো ধাপ নেই। দুইবার নিশ্চিত করলেই সাবমিট; সেভ করা সিগনেচার ও সাবমিটের সময় ভাউচারে নিজে থেকে বসে */
+    function direct(id, empId, extra, fromList) {
+      (empId ? Promise.resolve(empId) : call('getVoucher', S.token, id).then(function (v) { return v.empId; })).then(function (eid) { return call('scsSignGet', S.token, eid || ''); }).catch(function () { return null; }).then(function (s) {
+        var note = s === null ? '' : s ? T('\n\nThe saved signature and the time are added automatically.', '\n\nসেভ করা সিগনেচার আর সময় নিজে থেকে বসবে।')
+          : T('\n\n⚠ No saved signature for this person yet (⚙ → Signature setup). The signature box will stay empty.', '\n\n⚠ এই জনের সিগনেচার এখনো সেভ করা নেই (⚙ → সিগনেচার সেটআপ)। সিগনেচারের ঘর ফাঁকা থাকবে।');
+        SCS.dialog('confirm', T('Submit this voucher?', 'এই ভাউচারটি সাবমিট করবেন?') + (extra ? '\n\n' + extra : '') + note).then(function (ok) {
+          if (!ok) return;
+          SCS.dialog('confirm', T('Please confirm again: after submitting you cannot edit it. Submit now?', 'আবার নিশ্চিত করুন: সাবমিটের পর আর এডিট করা যাবে না। এখনই সাবমিট করবেন?')).then(function (ok2) {
+            if (!ok2) return;
+            TR.data = null;
+            S.modal = { type: 'pin', purpose: 'submit', id: id, sign: '', pin: 'scs-account', fromList: fromList, title: t('finalSubmit'), sub: '', __scs: 1, __go: true };
+            window.doSubmit('scs-account');
+          });
+        });
+      });
     }
-    var oSub = window.openSubmit;
-    window.openSubmit = function (id) { var v = S.ne.v; auto(id, v && v.empId, v ? (v.empName + ' • ' + dmy(v.date) + ' • ' + tk(v.total)) : '', false, function () { oSub(id); }); };
-    var oList = window.submitFromList;
-    window.submitFromList = function (id) { var o = ((S.ne.drafts || []).concat(S.ne.backList || [])).filter(function (x) { return x.id === id; })[0]; auto(id, o && o.empId, draftInfo(id), true, function () { oList(id); }); };
+    window.openSubmit = function (id) { var v = S.ne.v; direct(id, v && v.empId, v ? (v.empName + ' • ' + dmy(v.date) + ' • ' + tk(v.total)) : '', false); };
+    window.submitFromList = function (id) { var o = ((S.ne.drafts || []).concat(S.ne.backList || [])).filter(function (x) { return x.id === id; })[0]; direct(id, o && o.empId, draftInfo(id), true); };
     if (window.SCS) {
       SCS.gearExtras = SCS.gearExtras || [];
       SCS.gearExtras.push({ icon: '✍️', label: function () { return SCS.lang === 'bn' ? 'সিগনেচার সেটআপ' : 'Signature setup'; }, run: function () { window.scsMySigns(); } });

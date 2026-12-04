@@ -16,19 +16,18 @@
 :root[data-theme="dark"]{--adm-bg:#0b1020;--adm-card:#121a2e;--adm-line:#243049;--adm-ink:#e5e7eb;--adm-muted:#94a3b8;--adm-side:#0a0f1e}
 body{background:var(--adm-bg)}
 .bg-art{display:none}
-.top{background:var(--adm-card);color:var(--adm-ink);box-shadow:none;border-bottom:1px solid var(--adm-line)}
+.top{background:var(--adm-side);color:#fff;box-shadow:none;border-bottom:1px solid rgba(255,255,255,.08)}
 .top .in{max-width:1440px;height:60px}
-.top .logo,.top .logo small{color:var(--adm-ink)}
-.top .logo small{color:var(--adm-muted)}
-.top .logo .mk{border:1px solid var(--adm-line);box-shadow:none;border-radius:10px}
-.top .scs-gear{background:var(--adm-bg)!important;color:var(--adm-ink)!important;border:1px solid var(--adm-line)!important;box-shadow:none!important}
-.top .scs-gear svg{color:var(--adm-ink)}
+.top .logo{color:#fff}.top .logo small{color:#a9b4ce}
+.top .logo .mk{border:1px solid rgba(255,255,255,.18);box-shadow:none;border-radius:10px}
+.top .scs-gear{background:rgba(255,255,255,.1)!important;color:#fff!important;border:1px solid rgba(255,255,255,.2)!important;box-shadow:none!important}
+.top .scs-gear svg{color:#fff}
 .top .scs-gear.scs-acc{padding:0!important;overflow:visible}
-.top .chip{background:var(--adm-card);border-color:var(--adm-line);color:var(--adm-ink)}
-.top .chip:hover{background:var(--adm-bg)}
-.top .seg{background:var(--adm-bg);border-color:var(--adm-line)}
-.top .seg button{color:var(--adm-muted)}
-.top .seg button.on{background:var(--adm-card);color:var(--adm-ink)}
+.top .chip{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2);color:#fff}
+.top .chip:hover{background:rgba(255,255,255,.18)}
+.top .seg{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2)}
+.top .seg button{color:#c7d0e4}
+.top .seg button.on{background:#fff;color:#111827}
 main.wrap{max-width:1440px;padding:20px 16px 60px}
 .adm-shell{display:flex;gap:22px;align-items:flex-start}
 .adm-side{width:248px;flex:none;position:sticky;top:78px;background:var(--adm-side);border-radius:14px;padding:10px}
@@ -118,7 +117,7 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
   <section id="tReport" class="hidden">
     <div class="rs-grid" id="aaList"></div>
     <div id="aaPanel" class="hidden">
-      <div class="aa-bar"><button type="button" class="btn g s" id="aaBack">← <span data-i="All apps|সব অ্যাপ"></span></button><b id="aaName"></b><div id="aaSubs"></div></div>
+      <div class="aa-bar"><button type="button" class="btn g s" id="aaBack">← <span data-i="All apps|সব অ্যাপ"></span></button><b id="aaName"></b><div id="aaSubs"></div><a class="btn p s" id="aaGo" href="./">&#8599; <span data-i="Go to app|&#x985;&#x9CD;&#x9AF;&#x9BE;&#x9AA;&#x9C7; &#x9AF;&#x9BE;&#x9A8;"></span></a></div>
       <div class="card aa-frame"><iframe id="aaFrame" title="App admin"></iframe></div>
     </div>
   </section>
@@ -193,7 +192,7 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
         </select>
         <input class="in-f" id="baTitle" style="width:auto;min-width:200px" data-iph="Title (e.g. MD signature)|নাম (যেমন MD এর সিগনেচার)" />
         <button class="btn p" type="button" id="baAdd">⬆ <span data-i="Upload|আপলোড"></span></button>
-        <input type="file" id="baFile" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="hidden" />
+        <input type="file" id="baFile" accept="image/png,image/jpeg,image/webp,image/svg+xml,application/pdf" class="hidden" />
       </div>
       <div id="baList" class="docs"><div class="small">…</div></div>
     </div>
@@ -381,26 +380,41 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
     var a = (AA_APPS || []).filter(function (x) { return x.key === key; })[0]; if (!a) return;
     $('aaList').classList.add('hidden'); $('aaPanel').classList.remove('hidden');
     $('aaName').textContent = a.name;
+    $('aaGo').href = SCS.url('/apps/' + key + '/');
     var subs = key === 'monthly-report' ? AA_MR : [];
     sub = sub || (subs.length ? 'loan' : 'admin');
-    $('aaSubs').innerHTML = subs.map(function (s) { return '<button type="button" class="btn s ' + (s[0] === sub ? 'p' : 'g') + '" data-aasub="' + s[0] + '" data-aakey="' + key + '">' + T(s[1], s[2]) + '</button>'; }).join('');
+    $('aaSubs').innerHTML = subs.map(function (s) { return '<button type="button" class="btn s ' + (s[0] === sub ? 'p' : 'g') + '" data-aasub="' + s[0] + '" data-aakey="' + key + '">' + T(s[1], s[2]) + '</button>'; }).join('') + (key === 'attendance' ? '<button type="button" class="btn s g" data-attwho>👥 ' + T('Who gives attendance', 'কে হাজিরা দেবে') + '</button>' : '');
     $('aaFrame').setAttribute('src', SCS.url('/apps/' + key + '/') + (sub === 'admin' ? '?scs_embed=admin' : '?scs_setup=' + sub));
   }
   $('aaList').addEventListener('click', function (e) { var c = e.target.closest('[data-aa]'); if (c) aaShow(c.getAttribute('data-aa')); });
-  $('aaSubs').addEventListener('click', function (e) { var c = e.target.closest('[data-aasub]'); if (c) aaShow(c.getAttribute('data-aakey'), c.getAttribute('data-aasub')); });
+  $('aaSubs').addEventListener('click', function (e) { if (e.target.closest('[data-attwho]')) return attWho(); var c = e.target.closest('[data-aasub]'); if (c) aaShow(c.getAttribute('data-aakey'), c.getAttribute('data-aasub')); });
+  /* v36: হাজিরা অ্যাপের কর্মী = অ্যাকাউন্ট; কার হাজিরা লাগবে না সেটা এখানে টিক তুলে দিন */
+  function attWho() {
+    modal('<div class="mg-hd"><div><h2>👥 ' + T('Who gives attendance', 'কে হাজিরা দেবে') + '</h2><div class="small">' + T('Everyone with an account and an Employee ID is an employee. Untick those who do not need attendance. Saved at once.', 'অ্যাকাউন্ট আর Employee ID আছে এমন সবাই কর্মী। যার হাজিরা লাগবে না তার টিক তুলে দিন। সাথে সাথে সেভ হয়।') + '</div></div><button type="button" class="x" data-close>✕</button></div><div id="attList" style="padding:6px 16px 16px;max-height:62vh;overflow:auto"><div class="spin"></div></div>');
+    SCS.q(sb.from('profiles').select('id,full_name,email,employee_id,att_enabled,is_super_admin').eq('status', 'active').order('full_name')).then(function (rows) {
+      var box = $('attList'); if (!box) return;
+      box.innerHTML = (rows || []).map(function (p) { return '<label class="ap-row" style="cursor:pointer"><input type="checkbox" data-att="' + p.id + '"' + (p.att_enabled === false ? '' : ' checked') + ' style="width:18px;height:18px" /><span style="flex:1"><b>' + esc(p.full_name || p.email) + '</b> <span class="small">' + esc(p.employee_id || T('no Employee ID', 'Employee ID নেই')) + (p.is_super_admin ? ' · Super Admin' : '') + '</span></span></label>'; }).join('');
+      box.onchange = function (e) {
+        var c = e.target.closest('[data-att]'); if (!c) return; c.disabled = true;
+        updProfile(c.getAttribute('data-att'), { att_enabled: c.checked }).then(function () { c.disabled = false; toast(T('Saved', 'সেভ হয়েছে')); $('aaFrame').setAttribute('src', $('aaFrame').getAttribute('src')); }).catch(function (er) { c.disabled = false; c.checked = !c.checked; alert(SCS.err(er)); });
+      };
+    }).catch(function (e) { var box = $('attList'); if (box) box.textContent = SCS.err(e); });
+  }
   $('aaBack').onclick = function () { $('aaFrame').removeAttribute('src'); $('aaPanel').classList.add('hidden'); $('aaList').classList.remove('hidden'); aaOpen(); };
 
   /* ---------- v35: অনুমোদন — অ্যাপের নিজের সার্ভার ফাংশনই চলে (পেছনে অদৃশ্য ফ্রেমে), তাই অ্যাপেও সাথে সাথে অ্যাপ্রুভ হয় ---------- */
   var ENG = {};
+  /* v36: কিছু অ্যাপের (যেমন Leave) পেজে SCS_APP_LOADED বসে না — সার্ভার ইঞ্জিন তৈরি হলেই কাজ শুরু */
   function engine(key) {
     if (ENG[key]) return ENG[key];
     ENG[key] = new Promise(function (ok, no) {
       var f = document.createElement('iframe'); f.setAttribute('aria-hidden', 'true'); f.style.cssText = 'position:fixed;left:-4000px;top:0;width:900px;height:600px;border:0';
       f.src = SCS.url('/apps/' + key + '/'); document.body.appendChild(f);
-      var n = 0, iv = setInterval(function () {
-        var w = f.contentWindow;
-        if (w && w.SCS_APP_LOADED && w.google && w.google.script) { clearInterval(iv); ok(w); }
-        else if (++n > 120) { clearInterval(iv); f.remove(); delete ENG[key]; no(new Error(T('The app did not open: ', 'অ্যাপ খোলা গেল না: ') + key)); }
+      var n = 0, seen = 0, iv = setInterval(function () {
+        var w = f.contentWindow, up = false;
+        try { up = !!(w && w.SCS_GAS_HOST && w.SCS_GAS_HOST.ready && w.google && w.google.script && w.document.readyState === 'complete'); } catch (e) {}
+        if (up && (w.SCS_APP_LOADED || ++seen > 6)) { clearInterval(iv); ok(w); }
+        else if (++n > 180) { clearInterval(iv); f.remove(); delete ENG[key]; no(new Error(T('The app did not answer. Check the internet and press Refresh.', 'অ্যাপ থেকে সাড়া নেই। ইন্টারনেট দেখে রিফ্রেশ দিন।') + ' (' + key + ')')); }
       }, 500);
     });
     return ENG[key];
@@ -415,37 +429,67 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
       });
     });
   }
-  var AP = {};
-  function apCard(id, title) { return '<div class="card" style="margin-bottom:14px"><div class="card-hd"><b>' + title + '</b><span class="small" id="apc-' + id + '"></span></div><div id="ap-' + id + '" style="padding:6px 14px 12px"><div class="spin"></div></div></div>'; }
+  var AP = { view: 'pending', list: {} };
+  var AP_SRC = { users: ['', T('Accounts', 'অ্যাকাউন্ট')], exp: ['daily-expense', 'SCS Daily Expense — ' + T('vouchers', 'ভাউচার')], leave: ['leave', 'SCS Leave Application — ' + T('leave requests', 'ছুটির আবেদন')] };
+  function apCard(id) { var k = AP_SRC[id][0]; return '<div class="card" style="margin-bottom:14px"><div class="card-hd" style="gap:10px;flex-wrap:wrap"><b style="margin-right:auto">' + AP_SRC[id][1] + '</b><span class="small" id="apc-' + id + '"></span>' + (k ? '<a class="btn g s" href="' + SCS.url('/apps/' + k + '/') + '">↗ ' + T('Go to app', 'অ্যাপে যান') + '</a>' : '') + '</div><div id="ap-' + id + '" style="padding:6px 14px 12px"><div class="spin"></div></div></div>'; }
   function apRow(main, sub, btns) { return '<div class="ap-row"><div style="flex:1;min-width:180px"><b>' + main + '</b><div class="small">' + sub + '</div></div><div class="ap-bt">' + btns + '</div></div>'; }
-  function apNone() { return '<p class="small" style="margin:10px 0">' + T('Nothing is waiting.', 'কিছু অপেক্ষায় নেই।') + '</p>'; }
-  function apSet(id, n, html) { var c = $('apc-' + id), b = $('ap-' + id); if (c) c.textContent = n ? n + T(' waiting', ' টি অপেক্ষায়') : ''; if (b) b.innerHTML = html || apNone(); AP['n_' + id] = n; var tot = (AP.n_users || 0) + (AP.n_exp || 0) + (AP.n_leave || 0); $('cAppr').textContent = tot ? '(' + tot + ')' : ''; }
-  function apFail(id, e) { apSet(id, 0, '<p class="small" style="color:var(--bad);margin:10px 0">' + esc(SCS.err(e)) + '</p>'); }
+  function apCount() { var tot = (AP.n_users || 0) + (AP.n_exp || 0) + (AP.n_leave || 0); $('cAppr').textContent = tot ? '(' + tot + ')' : ''; var c = $('apNp'); if (c) c.textContent = tot ? ' (' + tot + ')' : ''; }
+  function apDraw(id) {
+    var s = AP.list[id], c = $('apc-' + id), b = $('ap-' + id); if (!s) return;
+    if (c) c.textContent = s.rows.length ? s.rows.length + (AP.view === 'pending' ? T(' waiting', ' টি অপেক্ষায়') : T(' approved', ' টি অনুমোদিত')) : '';
+    if (!b) return;
+    var more = s.rows.length - s.shown;
+    b.innerHTML = s.rows.length ? s.rows.slice(0, s.shown).join('') + (more > 0 ? '<button type="button" class="btn g s" style="margin-top:10px" data-apmore="' + id + '">' + T('See more', 'আরও দেখুন') + ' (' + more + ')</button>' : '') : '<p class="small" style="margin:10px 0">' + (AP.view === 'pending' ? T('Nothing is waiting.', 'কিছু অপেক্ষায় নেই।') : T('Nothing approved yet.', 'এখনো কিছু অনুমোদিত নেই।')) + '</p>';
+  }
+  function apPut(id, view, rows, n) {
+    if (view === 'pending') AP['n_' + id] = n === undefined ? rows.length : n;
+    apCount();
+    if (AP.view !== view) return;
+    AP.list[id] = { rows: rows, shown: 5 }; apDraw(id);
+  }
+  function apFail(id, view, e) { if (AP.view !== view) return; var b = $('ap-' + id); if (b) b.innerHTML = '<p class="small" style="color:var(--bad);margin:10px 0">' + esc(SCS.err(e)) + '</p>'; }
+  function newest(key) { return function (a, b) { var x = String(key(a) || ''), y = String(key(b) || ''); return x < y ? 1 : x > y ? -1 : 0; }; }
   function apUsers() {
     Promise.all([SCS.q(sb.from('profiles').select('id,full_name,email,phone,status').eq('status', 'pending')), SCS.q(sb.from('profile_change_requests').select('user_id').eq('status', 'pending')).catch(function () { return []; })]).then(function (r) {
       var u = r[0] || [], ch = r[1] || [];
-      apSet('users', u.length + ch.length, u.map(function (p) { return apRow(esc(p.full_name || p.email), T('New account', 'নতুন অ্যাকাউন্ট') + ' · ' + esc(p.phone || p.email || ''), '<button type="button" class="btn p s" data-apgo="users">' + T('Review & approve', 'দেখে অনুমোদন দিন') + '</button>'); }).join('') + (ch.length ? apRow(T('Profile change requests', 'প্রোফাইল বদলের অনুরোধ') + ': ' + ch.length, T('Phone / email changes', 'ফোন / ইমেইল বদল'), '<button type="button" class="btn p s" data-apgo="users">' + T('Open', 'খুলুন') + '</button>') : ''));
-    }).catch(function (e) { apFail('users', e); });
+      var rows = u.map(function (p) { return apRow(esc(p.full_name || p.email), T('New account', 'নতুন অ্যাকাউন্ট') + ' · ' + esc(p.phone || p.email || ''), '<button type="button" class="btn p s" data-apgo="users">' + T('Review & approve', 'দেখে অনুমোদন দিন') + '</button>'); });
+      if (ch.length) rows.unshift(apRow(T('Profile change requests', 'প্রোফাইল বদলের অনুরোধ') + ': ' + ch.length, T('Phone / email changes', 'ফোন / ইমেইল বদল'), '<button type="button" class="btn p s" data-apgo="users">' + T('Open', 'খুলুন') + '</button>'));
+      apPut('users', 'pending', rows, u.length + ch.length);
+    }).catch(function (e) { apFail('users', 'pending', e); });
   }
   function apExpense() {
-    run('daily-expense', 'listVouchers', 'scs-admin', { mode: 'lifetime', status: 'Submitted' }).then(function (r) {
-      var l = ((r && r.vouchers) || []).filter(function (v) { return v.status === 'Submitted'; });
-      apSet('exp', l.length, l.map(function (v) { return apRow(esc(v.empName || v.empId) + ' · ৳ ' + Number(v.total || 0).toLocaleString('en-IN'), esc(v.voucherNo || '') + ' · ' + esc(v.date || '') + (v.title ? ' · ' + esc(v.title) : ''), '<button type="button" class="btn g s" data-apx="view" data-id="' + esc(v.id) + '">' + T('Details', 'বিবরণ') + '</button><button type="button" class="btn p s" data-apx="ok" data-id="' + esc(v.id) + '">✔ ' + T('Approve', 'অনুমোদন') + '</button><button type="button" class="btn g s" data-apx="back" data-id="' + esc(v.id) + '">↩ ' + T('Send back', 'ফেরত') + '</button>') + '<div id="apd-' + esc(v.id) + '"></div>'; }).join(''));
-    }).catch(function (e) { apFail('exp', e); });
+    var view = AP.view, st = view === 'pending' ? 'Submitted' : 'Approved';
+    run('daily-expense', 'listVouchers', 'scs-admin', { mode: 'lifetime', status: st }).then(function (r) {
+      var l = ((r && r.vouchers) || []).filter(function (v) { return v.status === st; }).sort(newest(function (v) { return view === 'pending' ? (v.submittedAt || v.updatedAt) : (v.approvedAt || v.updatedAt); }));
+      apPut('exp', view, l.map(function (v) {
+        var when = view === 'pending' ? (v.submittedAt ? ' · ' + T('submitted ', 'সাবমিট ') + esc(v.submittedAt) : '') : (v.approvedAt ? ' · ' + T('approved ', 'অনুমোদন ') + esc(v.approvedAt) : '') + (v.approvedBy ? ' · ' + esc(v.approvedBy) : '');
+        var bt = '<button type="button" class="btn g s" data-apx="view" data-id="' + esc(v.id) + '">' + T('Details', 'বিবরণ') + '</button>' + (view === 'pending' ? '<button type="button" class="btn p s" data-apx="ok" data-id="' + esc(v.id) + '">✔ ' + T('Approve', 'অনুমোদন') + '</button><button type="button" class="btn g s" data-apx="back" data-id="' + esc(v.id) + '">↩ ' + T('Send back', 'ফেরত') + '</button>' : '');
+        return '<div>' + apRow(esc(v.empName || v.empId) + ' · ৳ ' + Number(v.total || 0).toLocaleString('en-IN'), esc(v.voucherNo || '') + ' · ' + esc(v.date || '') + (v.title ? ' · ' + esc(v.title) : '') + when, bt) + '<div id="apd-' + esc(v.id) + '"></div></div>';
+      }));
+    }).catch(function (e) { apFail('exp', view, e); });
   }
   function apLeave() {
+    var view = AP.view;
     run('leave', 'getBootstrapData').then(function (r) {
-      var l = ((r && r.applications) || []).filter(function (a) { return !/^approved/i.test(a.status || ''); });
-      apSet('leave', l.length, l.map(function (a) { return apRow(esc(a.employeeName || a.employeeId) + ' · ' + (a.totalDays || 0) + T(' day(s)', ' দিন'), esc(a.leaveType || '') + ' · ' + esc(a.fromDate) + ' → ' + esc(a.toDate) + (a.description ? ' · ' + esc(a.description) : ''), '<button type="button" class="btn p s" data-apl="' + esc(a.applicationId) + '">✔ ' + T('Approve', 'অনুমোদন') + '</button>'); }).join(''));
-    }).catch(function (e) { apFail('leave', e); });
+      if (r && r.ok === false) throw new Error(r.error || 'Failed');
+      var l = ((r && r.applications) || []).filter(function (a) { return /^approved/i.test(a.status || '') === (view === 'approved'); }).sort(newest(function (a) { return a.timestamp; }));
+      apPut('leave', view, l.map(function (a) { return apRow(esc(a.employeeName || a.employeeId) + ' · ' + (a.totalDays || 0) + T(' day(s)', ' দিন'), esc(a.leaveType || '') + ' · ' + esc(a.fromDate) + ' → ' + esc(a.toDate) + (a.description ? ' · ' + esc(a.description) : '') + (view === 'approved' && a.approvedBy ? ' · ✔ ' + esc(a.approvedBy) : ''), view === 'pending' ? '<button type="button" class="btn p s" data-apl="' + esc(a.applicationId) + '">✔ ' + T('Approve', 'অনুমোদন') + '</button>' : ''); }));
+    }).catch(function (e) { apFail('leave', view, e); });
   }
   function apLoad() {
-    $('apBody').innerHTML = apCard('users', T('Accounts', 'অ্যাকাউন্ট')) + apCard('exp', 'SCS Daily Expense — ' + T('vouchers', 'ভাউচার')) + apCard('leave', 'SCS Leave Application — ' + T('leave requests', 'ছুটির আবেদন'));
-    apUsers(); apExpense(); apLeave();
+    var ids = AP.view === 'pending' ? ['users', 'exp', 'leave'] : ['exp', 'leave'];
+    AP.list = {};
+    $('apBody').innerHTML = '<div style="display:flex;gap:6px;margin-bottom:12px"><button type="button" class="btn s ' + (AP.view === 'pending' ? 'p' : 'g') + '" data-apview="pending">⏳ ' + T('Pending', 'অপেক্ষমাণ') + '<span id="apNp"></span></button><button type="button" class="btn s ' + (AP.view === 'approved' ? 'p' : 'g') + '" data-apview="approved">✔ ' + T('Approved', 'অনুমোদিত') + '</button></div>' + ids.map(apCard).join('');
+    apCount();
+    if (AP.view === 'pending') apUsers();
+    apExpense(); apLeave();
   }
   $('apReload').onclick = apLoad;
   $('apBody').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
+    if (b.getAttribute('data-apview')) { AP.view = b.getAttribute('data-apview'); return apLoad(); }
+    var mo = b.getAttribute('data-apmore');
+    if (mo) { AP.list[mo].shown += 20; return apDraw(mo); }
     if (b.getAttribute('data-apgo')) return tab(b.getAttribute('data-apgo'));
     var x = b.getAttribute('data-apx'), id = b.getAttribute('data-id'), lv = b.getAttribute('data-apl');
     var fail = function (er) { b.disabled = false; alert(SCS.err(er)); };
@@ -1286,7 +1330,7 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
   function loadLib() {
     SCS.q(sb.from('brand_assets').select('*').order('kind').order('sort_order').order('created_at')).then(function (rows) {
       $('baList').innerHTML = (rows || []).map(function (a) {
-        return '<div class="doc"><div class="th" style="background:#fff url(\'' + esc(a.url) + '\') center/contain no-repeat;border:1px solid var(--line)"></div>' +
+        return '<div class="doc">' + (/pdf/i.test(a.mime || '') ? '<div class="th" style="display:flex;align-items:center;justify-content:center;background:#fff;color:#be123c;font-weight:800;border:1px solid var(--line)">PDF</div>' : '<div class="th" style="background:#fff url(\'' + esc(a.url) + '\') center/contain no-repeat;border:1px solid var(--line)"></div>') +
           '<b>' + esc(a.title || BAK[a.kind]) + '</b><div class="small">' + esc(BAK[a.kind] || a.kind) + '</div>' +
           '<div style="display:flex;gap:8px"><a class="link" href="' + esc(a.url) + '" target="_blank" rel="noopener" style="font-size:12px">' + T('Open', 'খুলুন') + '</a>' +
           '<button type="button" class="link" data-bacopy="' + esc(a.url) + '" style="font-size:12px">' + T('Copy link', 'লিংক কপি') + '</button></div>' +
@@ -1605,6 +1649,8 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
     SCS.live(['profiles', 'app_access'], function () { if ($('modal').classList.contains('hidden')) load(); });
     var h = (location.hash || '').slice(1);
     if (TABS[h] && h !== 'users') tab(h);
+    var rp = h.match(/^report:([a-z0-9-]+)$/);
+    if (rp) { tab('report'); var rn = 0, rv = setInterval(function () { if (AA_APPS) { clearInterval(rv); aaShow(rp[1]); } else if (++rn > 100) clearInterval(rv); }, 200); }
     // ডাটাবেস সর্বশেষ schema.sql দিয়ে আপডেট করা কি না
     sb.rpc('scs_schema_version').then(function (r) {
       if (r.error || Number(r.data) < SCHEMA_NEED) showErr(T('The database is not up to date. Open Supabase → SQL Editor → New query, paste the whole supabase/schema.sql and Run. (Needed version ' + SCHEMA_NEED + ')', 'ডাটাবেস আপডেট করা হয়নি। Supabase → SQL Editor → New query তে পুরো supabase/schema.sql পেস্ট করে Run করুন। (দরকার ভার্সন ' + SCHEMA_NEED + ')'));

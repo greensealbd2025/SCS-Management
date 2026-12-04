@@ -17,6 +17,7 @@
     }).scsGetAttProxy();
   }
   load();
+  var gs = document.createElement('style'); gs.textContent = '[data-scs-gone]{display:none!important}'; document.head.appendChild(gs);
   if (window.SCS) {
     SCS.gearExtras = SCS.gearExtras || [];
     // অ্যাপের নিজের "Activity Log" (গিয়ার আইকন) — SCS সেটিংস মেনুর ভেতরে (আগের adapter.js এর কাজ)

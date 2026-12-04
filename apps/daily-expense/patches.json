@@ -201,5 +201,6 @@
     {
         "find":  "\u0027ডিলিট (অ্যাডমিন পিন)\u0027:\u0027Delete (admin PIN)\u0027",
         "replace":  "\u0027ডিলিট\u0027:\u0027Delete\u0027"
-    }
+    },
+  {"find":"+h(__ap(x[0]))+\u0027\u003c/div\u003e\u0027; });","replace":"+h(__ap(x[0]))+\u0027\u003c/div\u003e\u0027; });\n    if(v.submittedAt \u0026\u0026 (v.status===\u0027Submitted\u0027||v.status===\u0027Approved\u0027)) o += \u0027\u003cdiv style=\"position:absolute;left:22pt;top:581pt;width:116pt;text-align:center;font-size:6.5pt;font-weight:700;color:#000;line-height:1\"\u003e\u0027+h(__ap(v.submittedAt))+\u0027\u003c/div\u003e\u0027;"}
 ]

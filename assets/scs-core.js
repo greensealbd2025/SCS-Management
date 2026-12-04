@@ -1323,7 +1323,7 @@
   }
 
   /* ---------------- কোম্পানির লাইব্রেরি পিকার (📚): অ্যাপের সেটিংসে সিল/সিগনেচার/লোগো/প্যাড ---------------- */
-  var LIB_RE = /(seal|signature|sign\b|sig\b|signat|logo|letter\s*head|\bpad\b|সিল|স্বাক্ষর|সিগনেচার|লোগো|প্যাড)/i;
+  var LIB_RE = /(seal|signature|\bsign\b|\bsig\b|\bsignat|logo|letter\s*head|\bpad\b|সিল|স্বাক্ষর|সিগনেচার|লোগো|প্যাড)/i;
   function libKind(s) {
     s = String(s || '');
     if (/seal|সিল/i.test(s)) return 'seal';
@@ -1361,11 +1361,32 @@
     });
   };
   var LIB_KINDS = [['', 'All', 'সব'], ['pad', 'Pad / Letterhead', 'প্যাড / লেটারহেড'], ['seal', 'Seal', 'সিল'], ['signature', 'Signature', 'সিগনেচার'], ['logo', 'Logo', 'লোগো'], ['other', 'Other', 'অন্যান্য']];
+  /* v36: ডকুমেন্টস লাইব্রেরির ছবি অ্যাপে বসানোর জন্য ছোট করা data URL (শিটের ঘরের সীমার মধ্যে) */
+  SCS.assetData = function (url, maxLen) {
+    maxLen = maxLen || 40000;
+    return new Promise(function (ok, no) {
+      var im = new Image(); im.crossOrigin = 'anonymous';
+      im.onload = function () {
+        try {
+          var w = im.naturalWidth || 420, h = im.naturalHeight || 180, k = Math.min(1, 460 / w, 220 / h), out = '';
+          for (var i = 0; i < 8; i++, k *= 0.8) {
+            var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+            c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+            out = c.toDataURL('image/png'); if (out.length <= maxLen) return ok(out);
+          }
+          no(new Error(T('This picture is too large.', 'ছবিটা অনেক বড়।')));
+        } catch (e) { no(e); }
+      };
+      im.onerror = function () { no(new Error(T('The picture could not be loaded.', 'ছবিটা আনা গেল না।'))); };
+      im.src = url + (/^data:/.test(url) ? '' : (url.indexOf('?') < 0 ? '?' : '&') + 'cors=1');
+    });
+  };
   SCS.pickAsset = function (kind) {
     injectCss();
-    return SCS.libList().then(function (rows) {
+    return SCS.libList().then(function (all) {
+      var rows = all.filter(function (a) { return !/pdf/i.test(a.mime || '') && !/\.pdf(\?|$)/i.test(a.url || ''); });   // ছবির ঘরে শুধু ছবি
       return new Promise(function (resolve) {
-        var w = document.createElement('div'); w.className = 'scs-ui scs-cfm';
+        var w = document.createElement('div'); w.className = 'scs-ui scs-cfm'; w.style.zIndex = '2147483600';
         var cur = kind && rows.some(function (a) { return a.kind === kind; }) ? kind : '';
         function list() { return rows.filter(function (a) { return !cur || a.kind === cur; }); }
         function draw() {
@@ -1875,23 +1896,133 @@
   window.SCS = SCS;
 })();
 
-/* v35: Admin Console এর ভেতরে অ্যাপের অ্যাডমিন (?scs_embed=admin) বা রিপোর্ট সেটআপ (?scs_setup=…) — অ্যাপের উপরের বার/মেনু ছাড়া */
+/* v36: Admin Console এর ভেতরে অ্যাপের শুধু অ্যাডমিন অংশ (?scs_embed=admin) বা রিপোর্ট সেটআপ (?scs_setup=…)
+ * অ্যাপের অ্যাডমিন নিজে থেকে খোলে (অ্যাডমিন পিন নিজে বসে), অ্যাপের উপরের বার / মেনু / ফুটার লুকানো থাকে */
 (function () {
   var q = location.search, admin = /[?&]scs_embed=admin\b/.test(q), setup = /[?&]scs_setup=/.test(q);
   if ((!admin && !setup) || window.top === window) return;
+  var APP = (location.pathname.match(/\/apps\/([^/]+)\//) || [])[1] || '';
   var st = document.createElement('style');
-  st.textContent = '[data-scs-console-hide]{display:none!important}footer{display:none!important}';
+  st.textContent = '[data-scs-console-hide],.scs-gear,[data-scs-bell]{display:none!important}footer{display:none!important}' +
+    'html.scs-console-wait body{visibility:hidden}';
   (document.head || document.documentElement).appendChild(st);
-  var clicked = false, n = 0;
-  function isAdminBtn(b) { return /^(admin|অ্যাডমিন|এডমিন|admin panel|অ্যাডমিন প্যানেল)$/i.test((b.textContent || '').replace(/\s+/g, ' ').trim()); }
+  var html = document.documentElement;
+  if (admin) html.classList.add('scs-console-wait');
+  var done = function () { html.classList.remove('scs-console-wait'); };
+  setTimeout(done, 15000);
+
+  var ADMIN = /^[^A-Za-zঀ-৿]*(admin|admin panel|অ্যাডমিন|এডমিন|অ্যাডমিন প্যানেল|প্রশাসক)[^A-Za-zঀ-৿]*$/i;
+  function clean(e) { return (e.textContent || '').replace(/\s+/g, ' ').trim(); }
+  function navButtons() {
+    return [].filter.call(document.querySelectorAll('button,a,[role=tab]'), function (b) {
+      if (b.closest('.scs-ui')) return false;
+      return b.matches('[data-v="admin"],[data-t="admin"],[data-view="Admin"],#navAdmin') || ADMIN.test(clean(b));
+    });
+  }
+  function ready() {
+    if (APP === 'central-store' || APP === 'daily-expense' || APP === 'chemical-order' || APP === 'leave') {
+      var H = window.SCS_GAS_HOST;
+      if (!H || !H.ready || !H.calls) return false;
+    }
+    return !!navButtons().length;
+  }
+  function openAdmin() {
+    try {
+      if (APP === 'central-store' && typeof window.go === 'function') return window.go('admin'), true;
+      if (APP === 'chemical-order' && typeof window.openAdmin === 'function') return window.openAdmin(), true;
+      if (APP === 'daily-expense' && typeof window.openAdminPin === 'function') return window.openAdminPin(), true;
+      if (APP === 'leave' && typeof window.openApprover === 'function') return window.openApprover(), true;
+      if (APP === 'requisition' && typeof window.switchTab === 'function') return window.switchTab('admin'), true;
+    } catch (e) { console.warn(e); }
+    if (APP === 'quotation' || APP === 'workspace') { try { if (window.SCS && SCS.adminPin) { /* global S */ S.admin = true; S.adminPin = SCS.adminPin; } } catch (e) {} }
+    var b = navButtons()[0]; if (!b) return false; b.click(); return true;
+  }
+
+  /* অ্যাডমিন পিনের ঘর খুললে নিজে থেকে বসানো — শুধু অ্যাডমিন খোলার মুহূর্তে, একবার */
+  var PINTXT = /pin|পিন|admin access|অ্যাডমিন/i;
+  function visible(e) { return !!(e.getClientRects().length); }
+  function boxOf(el) { for (var i = 0; el && el !== document.body && i < 12; i++, el = el.parentElement) { if (getComputedStyle(el).position === 'fixed' || el.tagName === 'FORM' || (el.querySelectorAll('button').length >= 11 && el.querySelectorAll('button').length <= 16 && PINTXT.test(el.textContent || ''))) return el; } return null; }
+  function typePin() {
+    var pin = String((window.SCS && SCS.adminPin) || ''); if (!pin) return false;
+    var zero = [].filter.call(document.querySelectorAll('button'), function (b) { return clean(b) === '0' && visible(b); });
+    for (var i = 0; i < zero.length; i++) {
+      var box = boxOf(zero[i]); if (!box || !PINTXT.test(box.textContent || '')) continue;
+      pressPad(box, pin, 0); return true;
+    }
+    var login = [].filter.call(document.querySelectorAll('button'), function (b) { return /^(login as admin|অ্যাডমিন হিসেবে লগইন)/i.test(clean(b)) && visible(b); })[0];
+    if (login) { login.click(); return false; }
+    var inp = [].filter.call(document.querySelectorAll('input[type=password],input[inputmode=numeric]'), function (x) { var b = visible(x) && boxOf(x); return b && PINTXT.test(b.textContent || '') && b.querySelectorAll('input[type=password],input[inputmode=numeric]').length <= 6; });
+    if (!inp.length) return false;
+    var set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    var put = function (x, v) { x.focus(); set.call(x, v); x.dispatchEvent(new Event('input', { bubbles: true })); x.dispatchEvent(new Event('change', { bubbles: true })); };
+    if (inp.length >= 4 && inp[0].maxLength === 1) inp.slice(0, pin.length).forEach(function (x, k) { put(x, pin.charAt(k)); });
+    else put(inp[0], pin);
+    setTimeout(function () { submit(boxOf(inp[0]), inp[inp.length - 1]); }, 250);
+    return true;
+  }
+  function pressPad(box, pin, k) {
+    if (k >= pin.length) { setTimeout(function () { if (box.isConnected && visible(box)) submit(box); }, 300); return; }
+    var live = box.isConnected ? box : document.body;
+    var b = [].filter.call(live.querySelectorAll('button'), function (x) { return clean(x) === pin.charAt(k) && visible(x); })[0];
+    if (!b) return;
+    var nb = boxOf(b); b.click();
+    setTimeout(function () { pressPad(nb && nb.isConnected ? nb : (boxOf([].filter.call(document.querySelectorAll('button'), function (x) { return clean(x) === '0' && visible(x); })[0]) || box), pin, k + 1); }, 120);
+  }
+  function submit(box, field) {
+    if (!box || !box.isConnected) return;
+    var b = [].filter.call(box.querySelectorAll('button'), function (x) { return /^(authorize|unlock|login|log in|enter|ok|submit|verify|confirm|যাচাই|ঠিক আছে|প্রবেশ|লগইন|আনলক|নিশ্চিত)/i.test(clean(x).replace(/^[^A-Za-zঀ-৿]+/, '')) && visible(x) && !x.disabled; })[0];
+    if (b) b.click();
+    else if (field) field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true }));
+  }
+
+  /* অ্যাপের নিজের উপরের বার আর মেনু লুকানো */
+  function hideChrome() {
+    [].forEach.call(document.querySelectorAll('header,.apphead'), function (h) { if (!h.closest('main') && h.offsetHeight < 200) h.setAttribute('data-scs-console-hide', '1'); });
+    navButtons().forEach(function (b) {
+      if (b.matches('[data-view="Admin"]') && b.closest('nav')) { b.closest('nav').setAttribute('data-scs-console-hide', '1'); return; }
+      var el = b.parentElement, top = null;
+      for (var i = 0; el && el !== document.body && i < 6; i++, el = el.parentElement) {
+        if (el.hasAttribute('data-scs-console-hide')) return;
+        var n = el.querySelectorAll('button,a,[role=tab]').length;
+        if (el.offsetHeight > 150 || n > 24) break;
+        if (n >= 3 && /dashboard|ড্যাশবোর্ড|home|হোম/i.test(el.textContent || '')) top = el;
+      }
+      if (top) top.setAttribute('data-scs-console-hide', '1');
+    });
+  }
+
+  var opened = false, typed = false, n = 0, openedAt = 0, found = 0;
   var iv = setInterval(function () {
     if (!document.body) return;
-    var btn = [].filter.call(document.querySelectorAll('nav button, nav a, header button, header a'), isAdminBtn)[0];
-    [].forEach.call(document.querySelectorAll('header'), function (h) { if (!h.closest('main')) h.setAttribute('data-scs-console-hide', '1'); });
-    if (btn) {
-      if (admin && !clicked && n > 6) { clicked = true; btn.click(); }
-      var nav = btn.closest('nav'); if (nav && (clicked || setup)) nav.setAttribute('data-scs-console-hide', '1');
+    n++;
+    if (admin && !opened) {
+      if (ready() && ++found > 2) { opened = openAdmin(); openedAt = n; }
+      else if (n > 50) done();
+      return;
     }
-    if (++n > 120) clearInterval(iv);
-  }, 500);
+    if (admin && !typed && n - openedAt <= 20) typed = typePin();
+    hideChrome();
+    if (setup || n - openedAt >= 4) done();
+    if (n > 40) { clearInterval(iv); setInterval(hideChrome, 1000); }
+  }, 400);
+})();
+
+/* v36: Chemical Order ও Attendance এর অ্যাডমিন এখন Admin Console → App admin এ।
+ * Super Admin অ্যাপের ভেতরে Admin মেনু দেখে না (⚙ থেকে কনসোলে যাওয়া যায়); Super Admin নন এমন অ্যাপ Admin আগের মতো অ্যাপেই করেন */
+(function () {
+  var APP = (location.pathname.match(/\/apps\/([^/]+)\//) || [])[1] || '';
+  if ((APP !== 'chemical-order' && APP !== 'attendance') || window.top !== window) return;
+  var ADMIN = /^[^A-Za-z\u0980-\u09FF]*(admin|অ্যাডমিন|এডমিন)[^A-Za-z\u0980-\u09FF]*$/i;
+  var added = false;
+  function scan() {
+    var S0 = window.SCS; if (!S0 || !S0.me || !S0.me.isSuper) return;
+    [].forEach.call(document.querySelectorAll('nav button, header button, #navScroll button, #bottomNav button'), function (b) {
+      if (!b.closest('.scs-ui') && ADMIN.test((b.textContent || '').replace(/\s+/g, ' ').trim())) b.style.setProperty('display', 'none', 'important');
+    });
+    if (!added) {
+      added = true; S0.gearExtras = S0.gearExtras || [];
+      S0.gearExtras.push({ icon: '🛠', label: function () { return S0.lang === 'bn' ? 'অ্যাপ অ্যাডমিন (অ্যাডমিন কনসোল)' : 'App admin (Admin Console)'; }, run: function () { location.href = S0.url('/admin.html') + '#report:' + APP; } });
+    }
+  }
+  setInterval(scan, 700);
 })();

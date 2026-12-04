@@ -1206,6 +1206,7 @@ function voucherPages(v, mode){
     [[v.appr1At,AP[0],527],[v.appr2At,AP[1],722]].forEach(function(x){ if(!x[0]) return;
       if(x[1] && x[1].sign) o += '<img src="'+h(signUrl(x[1].sign))+'" style="'+sg+'filter:grayscale(1) contrast(2.6) brightness(.7);mix-blend-mode:multiply;left:'+(x[2]-85)+'pt;top:513pt;width:170pt;height:40pt">';
       o += '<div style="position:absolute;left:'+(x[2]-78)+'pt;top:581pt;width:156pt;text-align:center;font-size:6.5pt;font-weight:700;color:#000;line-height:1">'+h(__ap(x[0]))+'</div>'; });
+    if(v.submittedAt && (v.status==='Submitted'||v.status==='Approved')) o += '<div style="position:absolute;left:22pt;top:581pt;width:116pt;text-align:center;font-size:6.5pt;font-weight:700;color:#000;line-height:1">'+h(__ap(v.submittedAt))+'</div>';
     pages.push(o);
   }
   return pages.map(function(o){

@@ -7,5 +7,9 @@
   { "find": "onLogout:()=>{t(!1),r(!1),f(`dashboard`),", "replace": "onLogout:()=>{if(window.SCS){SCS.signOut();return}t(!1),r(!1),f(`dashboard`)," },
   { "find": "__ol&&S.createElement(`button`,{type:`button`,onClick:__ol,", "replace": "(window.__scsAttLog=__ol,!1)&&S.createElement(`button`,{type:`button`,onClick:__ol," },
   { "find": "jt=({employees:e,attendance:t,onSubmitRecord:n,onShowModal:r,language:i})=>{let a=He[i],[o,s]=(0,S.useState)(``),[c,l]=(0,S.useState)(null),", "replace": "jt=({employees:e0,attendance:t,onSubmitRecord:n,onShowModal:r,language:i})=>{let e=window.scsAttEmployees?window.scsAttEmployees(e0):e0,a=He[i],[o,s]=(0,S.useState)(``),[c,l]=(0,S.useState)(()=>window.scsAttMe?window.scsAttMe(e0):null)," },
-  { "find": "table { page-break-after: always; }", "replace": "table { page-break-after: always; } tr, td, th { page-break-inside: avoid; break-inside: avoid; } thead { display: table-header-group; }" }
+  { "find": "table { page-break-after: always; }", "replace": "table { page-break-after: always; } tr, td, th { page-break-inside: avoid; break-inside: avoid; } thead { display: table-header-group; }" },
+  {"find":"[h,g]=(0,S.useState)(`employees`),","replace":"[h,g]=(0,S.useState)(`manual`),"},
+  {"find":"(`button`,{onClick:()=\u003eg(`employees`)","replace":"(`button`,{\"data-scs-gone\":1,onClick:()=\u003eg(`employees`)"},
+  {"find":"(`button`,{onClick:()=\u003eg(`drive`)","replace":"(`button`,{\"data-scs-gone\":1,onClick:()=\u003eg(`drive`)"},
+  {"find":"key:`__bk`,onClick","replace":"key:`__bk`,\"data-scs-gone\":1,onClick"}
 ]
