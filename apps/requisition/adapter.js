@@ -4,7 +4,8 @@
  *  - অ্যাডমিন পিন = Admin Console এর Requisition পিন (শুধু অ্যাপে Admin অ্যাক্সেস থাকলে)
  *  - Summary: ৩টা ভিউ (Cards / Compact / Table) — একই জায়গায় ছোট টগল
  *  - প্রিন্ট: সিল, লোগো, প্যাড সব ছবি পুরো লোড না হলে প্রিন্ট হয় না
- *  - চালানের প্যাড (ব্যাকগ্রাউন্ড ছবি): Admin → Drive Folder অংশে আপলোড
+ *  - চালানের প্যাড (ব্যাকগ্রাউন্ড ছবি): Admin → Official Seal অংশে আপলোড
+ *  - v37: Drive Folder Setup, Backup ও Drive আপলোড বন্ধ; ফোল্ডার ভিউ
  * ===================================================================== */
 (function () {
   function T(en, bn) { return (window.SCS && SCS.lang === 'bn') ? bn : en; }
@@ -33,8 +34,6 @@
     if (!r.delivered) {
       h += '<button type="button" title="Edit" onclick="requestUserEdit(\'' + c + '\')" class="' + b + 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700">' + ic('pen-line', 'w-3.5 h-3.5') + '</button>' +
            '<button type="button" title="Deliver" onclick="confirmDeliverRequisition(\'' + c + '\')" class="' + b + 'bg-emerald-600 border-emerald-600 text-white">' + ic('check', 'w-3.5 h-3.5') + '</button>';
-    } else {
-      h += '<button type="button" title="Upload to Drive" onclick="uploadToDriveManual(\'' + c + '\')" class="' + b + 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700">' + ic('cloud-upload', 'w-3.5 h-3.5 text-indigo-600') + '</button>';
     }
     return '<div class="flex items-center gap-1 justify-end">' + h + '</div>';
   }
@@ -75,6 +74,33 @@
           '<td class="' + td + '">' + acts(r) + '</td></tr>';
       }).join('') + '</tbody></table></div>';
   }
+  /* v37: ফোল্ডার ভিউ — একই কোম্পানির (গ্রুপের) সব রিকুইজিশন এক ফোল্ডারে; ভেতরে প্রজেক্ট অনুযায়ী */
+  var OPEN = {};
+  function folderName(r) { return String(r.groupName || r.projectName || '').trim() || T('No name', 'নাম নেই'); }
+  window.scsReqFolder = function (el) { OPEN[el.getAttribute('data-k')] = el.open; };
+  function folderHtml(list) {
+    var map = {}, keys = [];
+    list.forEach(function (r) {
+      var n = folderName(r), k = n.toLowerCase().replace(/\s+/g, ' ');
+      if (!map[k]) { map[k] = { name: n, list: [] }; keys.push(k); }
+      map[k].list.push(r);
+    });
+    keys.sort(function (a, b) { return map[a].name.localeCompare(map[b].name); });
+    return keys.map(function (k) {
+      var f = map[k], done = f.list.filter(function (r) { return r.delivered; }).length, pend = f.list.length - done, pj = {}, order = [];
+      f.list.forEach(function (r) { var p = String(r.projectName || '-').trim(); if (!pj[p]) { pj[p] = []; order.push(p); } pj[p].push(r); });
+      var inner = order.map(function (p) {
+        return (order.length > 1 || p.toLowerCase().replace(/\s+/g, ' ') !== k ? '<div class="text-[11px] font-black text-slate-500 pt-1">🏗 ' + e_(p) + ' (' + pj[p].length + ')</div>' : '') + compactHtml(pj[p]);
+      }).join('');
+      return '<details data-k="' + e_(k) + '" ontoggle="scsReqFolder(this)"' + (OPEN[k] || keys.length === 1 ? ' open' : '') + ' class="rounded-2xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/60 dark:bg-amber-950/20 px-3 py-2">' +
+        '<summary class="flex items-center gap-2 cursor-pointer list-none"><span class="text-xl leading-none">📁</span>' +
+        '<span class="font-black text-sm min-w-0 flex-1 break-words" data-noi18n>' + e_(f.name) + '</span>' +
+        '<span class="text-[10.5px] font-bold text-slate-500 whitespace-nowrap">' + f.list.length + ' ' + T('challan', 'চালান') + (order.length > 1 ? ' · ' + order.length + ' ' + T('projects', 'প্রজেক্ট') : '') + '</span>' +
+        (pend ? '<span class="text-[10.5px] font-black px-1.5 py-0.5 rounded-md bg-amber-500 text-white whitespace-nowrap">⏳ ' + pend + '</span>' : '') +
+        (done ? '<span class="text-[10.5px] font-black px-1.5 py-0.5 rounded-md bg-emerald-600 text-white whitespace-nowrap">✓ ' + done + '</span>' : '') +
+        '</summary><div class="mt-2 space-y-1.5">' + inner + '</div></details>';
+    }).join('');
+  }
   function wrapSummary() {
     if (typeof window.buildSummaryCardsHtml !== 'function' || window.__scsReqWrapped) return;
     window.__scsReqWrapped = true;
@@ -84,7 +110,7 @@
       if (v === 'cards') return _build.apply(this, arguments);
       var list = getFilteredRequisitions();
       if (!list.length) return _build.apply(this, arguments);
-      return v === 'table' ? tableHtml(list) : compactHtml(list);
+      return v === 'table' ? tableHtml(list) : v === 'folder' ? folderHtml(list) : compactHtml(list);
     };
     var _render = window.renderSummary;
     window.renderSummary = function (c) {
@@ -94,7 +120,7 @@
       var g = document.createElement('div');
       g.id = 'scs-req-views';
       g.className = 'no-print inline-flex shrink-0 p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800';
-      [['cards', '▦', T('Cards', 'কার্ড')], ['compact', '☰', T('Compact list', 'ছোট তালিকা')], ['table', '▤', T('Table', 'টেবিল')]].forEach(function (m) {
+      [['folder', '📁', T('Folders (by company)', 'ফোল্ডার (কোম্পানি অনুযায়ী)')], ['cards', '▦', T('Cards', 'কার্ড')], ['compact', '☰', T('Compact list', 'ছোট তালিকা')], ['table', '▤', T('Table', 'টেবিল')]].forEach(function (m) {
         var b = document.createElement('button');
         b.type = 'button'; b.title = m[2];
         b.className = 'w-7 h-6 inline-flex items-center justify-center rounded-md cursor-pointer text-[13px] font-black leading-none ' + (view() === m[0] ? 'bg-white dark:bg-slate-700 text-pink-600 shadow-sm' : 'text-slate-500');
@@ -140,10 +166,10 @@
     });
   }
   function wrapAdmin() {
-    if (typeof window.renderAdminDriveFolder !== 'function' || window.__scsPadAdmin) return;
+    if (typeof window.renderAdminSeal !== 'function' || window.__scsPadAdmin) return;
     window.__scsPadAdmin = true;
-    var _r = window.renderAdminDriveFolder;
-    window.renderAdminDriveFolder = function (c) {
+    var _r = window.renderAdminSeal;
+    window.renderAdminSeal = function (c) {
       _r.apply(this, arguments);
       if (!c) return;
       var box = document.createElement('div');
@@ -223,6 +249,7 @@
       return _conf.apply(this, arguments);
     };
   }
+  var noDrive = document.createElement('style'); noDrive.textContent = 'button[onclick^="uploadToDriveManual"]{display:none!important}'; document.head.appendChild(noDrive);
   function hookAll() { wrapSummary(); wrapChallan(); wrapAdmin(); wrapPins(); }
   hookAll();
   if (/[?&]scs_test=1/.test(location.search)) { setTimeout(function () { ADMIN_PIN = '2026'; enter(); }, 0); return; }

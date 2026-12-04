@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612050151"></script>
-<script src="adapter-pre.js?v=202612050151"></script>
-<script src="../../assets/gas/host.js?v=202612050151" data-app="workspace" data-server="adapter.gs"></script>
+<script src="../../assets/scs-core.js?v=202612050306"></script>
+<script src="adapter-pre.js?v=202612050306"></script>
+<script src="../../assets/gas/host.js?v=202612050306" data-app="workspace" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -665,6 +665,7 @@ function confirmBox(msg, okText, danger) {
   });
 }
 function askAdmin() {
+  if (window.SCS && SCS.role === 'admin' && SCS.adminPin) { S.admin = true; S.adminPin = SCS.adminPin; }
   return new Promise(function (res) {
     if (S.admin && S.adminPin) return res(S.adminPin);
     var m = modal('<h3>' + esc(t('adminNeeded')) + '</h3><div class="muted">' + esc(t('enterAdmin')) + '</div><input class="inp" id="apin" type="password" inputmode="numeric" maxlength="8" style="margin-top:12px;font-size:20px;letter-spacing:6px;text-align:center"><div class="lerr" id="aerr"></div><div class="foot"><button class="btn" data-x="0">' + esc(t('cancel')) + '</button><button class="btn pk" data-x="1">' + esc(t('ok')) + '</button></div>', { sticky: true });
@@ -8349,7 +8350,7 @@ var _renderAdmin62 = renderAdmin;
 renderAdmin = function () {
   _renderAdmin62.apply(this, arguments);
   var g = $('adminBody') && $('adminBody').querySelector('.admgrid'); if (!g || $('bkCard')) return;
-  g.insertAdjacentHTML('afterbegin', bkCardShell());
+  return; /* SCS v37: ব্যাকআপ/রিস্টোর/রিসেট শুধু Admin Console এ */
   if (BKU.info) bkRender(); else bkLoad();
 };
 document.addEventListener('click', function (e) {
@@ -10356,5 +10357,5 @@ pickGroupProject = function (title, cb) {
 
 </script>
 <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202612050151"></script></body>
+<script src="adapter.js?v=202612050306"></script></body>
 </html>

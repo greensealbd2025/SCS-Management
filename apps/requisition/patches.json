@@ -2,5 +2,14 @@
   { "in": "html", "find": "var APP_ID = '<?= appId ?>';", "replace": "var APP_ID = 'scs-requisition';" },
   { "in": "html", "find": "var ADMIN_PIN = '2026';", "replace": "var ADMIN_PIN = '\\u0000';   /* SCS: Admin Console এর পিন (adapter.js বসায়) */" },
   { "in": "html", "find": "function handleUserLogout() {", "replace": "function handleUserLogout() { if (window.SCS && SCS.signOut) { SCS.signOut(); return; }" },
-  { "in": "html", "rx": "function renderLoginScreen\\(container\\) \\{.*?updateLangBtn\\(\\);\\s*\\}", "replace": "/* SCS: পিন-লগইন স্ক্রিন বাদ (SCS অ্যাকাউন্টই লগইন) */\n    function renderLoginScreen(container) { container.innerHTML = SCS.startHTML(); }" }
+  { "in": "html", "rx": "function renderLoginScreen\\(container\\) \\{.*?updateLangBtn\\(\\);\\s*\\}", "replace": "/* SCS: পিন-লগইন স্ক্রিন বাদ (SCS অ্যাকাউন্টই লগইন) */\n    function renderLoginScreen(container) { container.innerHTML = SCS.startHTML(); }" },
+  {"find":"function renderAdmin(container) {","replace":"function renderAdmin(container) {\n      if (window.SCS \u0026\u0026 SCS.role === \u0027admin\u0027) state.isAdmin = true;","in":"html"},
+  {"find":"      { key: \u0027a-drive\u0027, label: \u00278. Drive Folder Setup\u0027, icon: \u0027folder\u0027, color: \u0027text-indigo-600\u0027 },","replace":"","in":"html"},
+  {"rx":",\\s*\\{ key: \u0027a-backup\u0027, label: \u002710\\. Backup \u0026 Restore\u0027[^}]*\\}","replace":"","in":"html"},
+  {"rx":"\\{ id: \u0027drive\u0027, label: \u00274\\. Drive Folder Setup\u0027[^}]*\\},\\s*","replace":"","in":"html"},
+  {"rx":"\\{ id: \u0027seal\u0027, label: \u00275\\. Official Seal\u0027, icon: \u0027stamp\u0027 \\},\\s*\\{ id: \u0027backup\u0027[^}]*\\}","replace":"{ id: \u0027seal\u0027, label: \u00274. Official Seal\u0027, icon: \u0027stamp\u0027 }","in":"html"},
+  {"find":"var subContainer = document.getElementById(\u0027admin-subview\u0027);","replace":"var subContainer = document.getElementById(\u0027admin-subview\u0027);\n      if (adminActiveSubTab === \u0027drive\u0027 || adminActiveSubTab === \u0027backup\u0027) adminActiveSubTab = \u0027requisitions\u0027;","in":"html"},
+  {"find":"Requisition blocks, catalog management, Drive folder \u0026amp; official seal","replace":"Requisition blocks, products, projects \u0026amp; official seal","in":"html"},
+  {"find":"showToast(\u0027Saving delivery \u0026 uploading PDF to Google Drive...\u0027, \u0027info\u0027);","replace":"showToast(\u0027Saving delivery...\u0027, \u0027info\u0027);","in":"html"},
+  {"find":"statCard(\u0027Delivered\u0027, delivered, \u0027Saved to Google Drive\u0027,","replace":"statCard(\u0027Delivered\u0027, delivered, \u0027Delivered challans\u0027,","in":"html"}
 ]

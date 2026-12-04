@@ -1296,7 +1296,7 @@ function doPrint(html, kind){
 }
 
 /* ============================== ADMIN ============================== */
-function openAdminPin(){ S.modal={ type:'pin', purpose:'admin', pin:'', title:t('adminPin'), sub:t('adminPinSub') }; renderModal(); }
+function openAdminPin(){ if(window.SCS&&SCS.role==='admin'&&SCS.adminPin){ api('adminUnlock',S.token,SCS.adminPin).then(function(r){ if(!r.ok){ toast(r.message,'error'); return; } S.token=r.token; S.role='admin'; LS.set('scs_exp_token',r.token); LS.set('scs_exp_role','admin'); call('getBootstrap',S.token).then(function(b){ S.boot=b; go('admin'); }); },function(e){ toast(e.message,'error'); }); return; } S.modal={ type:'pin', purpose:'admin', pin:'', title:t('adminPin'), sub:t('adminPinSub') }; renderModal(); }
 function doAdminUnlock(pin){
   S.modal.busy=true; renderModal();
   api('adminUnlock', S.token, pin).then(function(r){
@@ -1325,7 +1325,7 @@ function adminCard(icon, title, body, right){
 
 function renderAdmin(){
   var A=S.admin;
-  var tabs=[['queue','clipboard-check','a1'],['emp','users','a2'],['voucher','receipt','a4n'],['security','key-round','a5n'],['backup','database-backup','a7'],['log','history','a6n']];
+  var tabs=[['queue','clipboard-check','a1'],['voucher','receipt','a4n']]; if(A.tab!=='voucher') A.tab='queue';
   var body='';
   if(A.tab==='queue') body = adminQueue();
   if(A.tab==='emp') body = adminEmp();
@@ -1334,8 +1334,8 @@ function renderAdmin(){
   if(A.tab==='security') body = adminSecurity();
   if(A.tab==='log') body = adminLog();
   if(A.tab==='backup') body = adminBackup();
-  return '<div class="space-y-4"><div class="bg-slate-900 text-white rounded-2xl px-5 py-3.5 shadow-md border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div class="flex items-center gap-2.5"><div class="w-9 h-9 rounded-xl bg-pink-600/20 text-pink-400 flex items-center justify-center shrink-0 border border-pink-500/30">'+ic('shield-check','w-5 h-5 text-pink-400')+'</div><div><h1 class="text-base sm:text-lg font-bold text-white leading-tight">'+h(t('adminTitle'))+'</h1><p class="text-[11px] text-slate-400">'+h(t('adminSub'))+'</p></div></div><div class="flex items-center gap-2"><button type="button" onclick="syncAll()" class="px-3.5 py-1.5 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer active:scale-95 transition-all"><span>'+h(t('syncData'))+'</span></button></div></div>'+
-    '<div class="flex items-center gap-1 sm:gap-2 overflow-x-auto pb-1 border-b border-slate-300 dark:border-slate-700 text-xs font-semibold">'+tabs.map(function(x){ return segBtn(A.tab===x[0], "setAdminTab('"+x[0]+"')", ic(x[1],'w-3.5 h-3.5')+'<span>'+h(t(x[2]))+'</span>'); }).join('')+'</div>'+
+  return '<div class="space-y-4"><div class="bg-slate-900 text-white rounded-2xl px-5 py-3.5 shadow-md border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div class="flex items-center gap-2.5"><div class="w-9 h-9 rounded-xl bg-pink-600/20 text-pink-400 flex items-center justify-center shrink-0 border border-pink-500/30">'+ic('shield-check','w-5 h-5 text-pink-400')+'</div><div><h1 class="text-base sm:text-lg font-bold text-white leading-tight">'+h(t('adminTitle'))+'</h1><p class="text-[11px] text-slate-400">'+h(S.lang==='bn'?'খরচ অ্যাপ্রুভ এবং ভাউচার ও সিগনেচার সেটিং':'Expense approval, voucher & signature settings')+'</p></div></div><div class="flex items-center gap-2"><button type="button" onclick="syncAll()" class="px-3.5 py-1.5 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer active:scale-95 transition-all"><span>'+h(t('syncData'))+'</span></button></div></div>'+
+    '<div class="flex items-center gap-1 sm:gap-2 overflow-x-auto pb-1 border-b border-slate-300 dark:border-slate-700 text-xs font-semibold">'+tabs.map(function(x){ return segBtn(A.tab===x[0], "setAdminTab('"+x[0]+"')", ic(x[1],'w-3.5 h-3.5')+'<span>'+h(String(t(x[2])).replace(/^[0-9০-৯]+\.\s*/,''))+'</span>'); }).join('')+'</div>'+
     body+'</div>';
 }
 
@@ -1633,7 +1633,7 @@ function exportMonthCsv(y, m){
 })();
 
 /* admin must re-enter PIN before approve / send back / edit / delete */
-function adminGate(fn){
+function adminGate(fn){ if(window.SCS&&SCS.role==='admin'){ if(S.vview) S.vview.pinOk=true; fn(); return; }
   if(S.vview && S.vview.pinOk){ fn(); return; }
   S.modal={ type:'pin', purpose:'gate', pin:'', title:t('adminPin'), sub:(S.lang==='bn'?'অ্যাপ্রুভ / সেন্ড ব্যাক / এডিট / ডিলিট করতে অ্যাডমিন পিন দিন':'Enter admin PIN to approve / send back / edit / delete'), then:fn };
   renderModal();

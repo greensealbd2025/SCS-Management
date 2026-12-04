@@ -15,11 +15,13 @@
 (function () {
   var m = location.search.match(/[?&]scs_setup=(store|prevdue|loan|sign)\b/);
   if (m) { window.__scsSetupWanted = m[1]; window.__scsLoanSetup = m[1] === 'loan'; return; }
+  if (/[?&]scs_embed=admin\b/.test(location.search) && window.top !== window) window.__scsLoanSetup = true;
   var rx = /loan setup|লোন সেটআপ|previous due setup|প্রিভিয়াস ডিউ সেটআপ|store setup|স্টোর সেটআপ|signature setup|সিগনেচার সেটআপ/i, tm = null;
   function run() {
     [].forEach.call(document.querySelectorAll('button'), function (b) {
       if (b.closest('.scs-ui')) return;
       var s = (b.textContent || '').trim(), ttl = b.getAttribute('title') || '';
+      if (window.__scsLoanSetup && /loan|লোন/i.test(s + ' ' + ttl)) return;   // কনসোলের অ্যাডমিনে লোন সেটআপ ট্যাব থাকবে
       if (/^💰 /.test(s)) return;                 // স্যালারি রিপোর্টের "এ মাসে কাটবে কি না" থাকে
       if ((s.length < 90 && rx.test(s) || /previous due setup|প্রিভিয়াস ডিউ সেটআপ|store setup|স্টোর সেটআপ|signature setup|সিগনেচার সেটআপ/i.test(ttl)) && b.style.display !== 'none') b.style.setProperty('display', 'none', 'important');
     });

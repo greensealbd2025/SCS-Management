@@ -186,5 +186,14 @@
     {
         "find":  "h2===`loans`\u0026\u0026(0,b.jsxDEV)(`div`",
         "replace":  "h2===`loans`\u0026\u0026!window.__scsLoanSetup\u0026\u0026_.createElement(`div`,{key:`scsLoanMoved`,className:`rounded-2xl p-4 text-sm font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700`},`Employee loan setup moved to SCS Admin Console → Report setup → Loan. / কর্মচারী লোন সেটআপ এখন SCS Admin Console → রিপোর্ট সেটআপ → লোন এ।`),h2===`loans`\u0026\u0026window.__scsLoanSetup\u0026\u0026(0,b.jsxDEV)(`div`"
-    }
+    },
+  {"find":"[r2,i2]=(0,_.useState)(false),[a2,o2]=(0,_.useState)(`en`)","replace":"[r2,i2]=(0,_.useState)(()=\u003ewindow.SCS_ROLE===`admin`),[a2,o2]=(0,_.useState)(`en`)"},
+  {"find":"(0,_.useEffect)(()=\u003e{e2||(u2(``),f2(false),p2.current=false)},[e2]);","replace":"(0,_.useEffect)(()=\u003e{e2||(u2(``),f2(false),p2.current=false)},[e2]);(0,_.useEffect)(()=\u003e{if(e2\u0026\u0026window.SCS\u0026\u0026SCS.role===`admin`\u0026\u0026SCS.adminPin){let k9=a2===`admin`?o2(SCS.adminPin):s2(SCS.adminPin);k9\u0026\u0026(n2(),t2())}},[e2]);"},
+  {"find":"},[e2,l2]),e2?","replace":"},[e2,l2]),e2\u0026\u0026!(window.SCS\u0026\u0026SCS.role===`admin`)?"},
+  {"find":"h2===`backup`\u0026\u0026(0,b.jsxDEV)(ScsDriveCard,{}),h2===`backup`\u0026\u0026(0,b.jsxDEV)(ScsAutoBackupCard,{}),h2===`backup`\u0026\u0026(0,b.jsxDEV)(ScsAdminPinCard,{}),h2===`backup`\u0026\u0026(0,b.jsxDEV)(ScsExportCard,{}),h2===`backup`\u0026\u0026(0,b.jsxDEV)(ScsBackupCard,{}),h2===`backup`\u0026\u0026(0,b.jsxDEV)(`div`,{className:`bg-white dark:bg-slate-900 rounded-2xl p-4","replace":"false\u0026\u0026(0,b.jsxDEV)(`div`,{className:`bg-white dark:bg-slate-900 rounded-2xl p-4"},
+  {"find":"(`button`,{type:`button`,onClick:()=\u003eg2(`music`),","replace":"(`button`,{type:`button`,\"data-scs-gone\":1,onClick:()=\u003eg2(`music`),"},
+  {"find":"(`button`,{type:`button`,onClick:()=\u003eg2(`deployment`),","replace":"(`button`,{type:`button`,\"data-scs-gone\":1,onClick:()=\u003eg2(`deployment`),"},
+  {"find":"`৪. লোগো, পারমিশন ও ব্যাকআপ`:`4. Logo, Control \u0026 Backup`","replace":"`২. অনুমতি ও ইম্পোর্ট`:`2. Permissions \u0026 Import`"},
+  {"find":"`লোন মাস্টার, রবীন্দ্র সংগীত, অ্যাপস স্ক্রিপ্ট, লোগো ও পারমিশন`:`Employee loans, Rabindra Sangeet, Apps Script, logo \u0026 permissions`","replace":"`লোন মাস্টার ও পারমিশন`:`Employee loans \u0026 permissions`"},
+  {"find":"if(k9===`loan`)ctx.setActiveTab(`admin`);else runSetup(k9)","replace":"if(k9===`loan`)ctx.setActiveTab(`admin`);else setup(k9)"}
 ]

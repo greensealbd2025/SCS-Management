@@ -81,3 +81,6 @@
   var t = 0;
   try { new MutationObserver(function () { if (!t) t = setTimeout(function () { t = 0; scan(); }, 30); }).observe(document.documentElement, { childList: true, subtree: true }); } catch (e) {}
 })();
+
+/* v37: অ্যাডমিনে রবীন্দ্র সংগীত ও অ্যাপস স্ক্রিপ্ট ট্যাব বাদ (লুকানো) */
+(function () { var s = document.createElement('style'); s.textContent = '[data-scs-gone]{display:none!important}'; document.head.appendChild(s); })();

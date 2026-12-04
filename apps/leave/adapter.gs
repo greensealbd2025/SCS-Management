@@ -117,7 +117,7 @@ submitLeaveApplication = function (payload) {
   self[fn] = function (applicationId) {
     // "Approved by" = যে Admin অ্যাকাউন্ট অনুমোদন দিচ্ছেন তাঁর নাম (অন্য কারও নাম বেছে দেওয়া যায় না)
     // v31: অ্যাপ্রুভার = Super Admin অ্যাকাউন্টগুলো (অটো); প্রত্যেককে নিজে অ্যাপ্রুভ করতে হয় — সবাই না করলে আবেদন Pending থাকে
-    var apprs = scsLeaveApprovers_(), me0 = SCS_GAS.user(), myN = (me0 && me0.name) ? String(me0.name).trim() : '';
+    var apprs = scsLeaveApprovers_(), me0 = SCS_GAS.user(), myN = (me0 && me0.name) ? scsLeaveShownName_(me0.name) : '';
     if (apprs.length) {
       var mineHit = apprs.filter(function (n) { return n.toLowerCase() === myN.toLowerCase(); })[0];
       if (!mineHit) return { ok: false, error: 'Only the approvers (' + apprs.join(', ') + ') can approve. / শুধু অ্যাপ্রুভাররা (' + apprs.join(', ') + ') অ্যাপ্রুভ করতে পারেন।' };
@@ -147,12 +147,63 @@ function scsLeaveProxySet(ids) {
   PropertiesService.getScriptProperties().setProperty('SCS_LEAVE_PROXY', list.join(','));
   return scsLeaveProxyGet();
 }
-/* v31: ছুটির অ্যাপ্রুভার = Super Admin অ্যাকাউন্টগুলো; সবাই অ্যাপ্রুভ করলেই Approved, না হলে Pending (✓ চিহ্নে দেখায়) */
-function scsLeaveApprovers_() {
-  var out = [];
-  try { (SCS_GAS.employees() || []).forEach(function (e) { if (e.is_super === true) { var n = String(e.full_name || '').trim(); if (n && out.indexOf(n) < 0) out.push(n); } }); } catch (e) {}
+/* v37: অ্যাপ্রুভার = সব Super Admin অ্যাকাউন্ট (অটো)। Admin Console থেকে অ্যাপ্রুভার হিসেবে দেখানো নাম বদলানো যায় (অ্যাকাউন্ট একই) */
+function scsAprAlias_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('SCS_LEAVE_APR_ALIAS') || '{}') || {}; } catch (e) { return {}; } }
+function scsLeaveSupers_() {
+  var out = [], al = scsAprAlias_(), seen = {};
+  try {
+    (SCS_GAS.employees() || []).forEach(function (e) {
+      if (e.is_super !== true) return;
+      var acc = String(e.full_name || '').trim(), id = String(e.user_id || acc);
+      if (!acc || seen[id]) return; seen[id] = 1;
+      out.push({ id: id, acc: acc, name: String(al[id] || acc).trim() });
+    });
+  } catch (e) {}
   return out;
 }
+function scsLeaveApprovers_() {
+  var out = [];
+  scsLeaveSupers_().forEach(function (s) { if (out.indexOf(s.name) < 0) out.push(s.name); });
+  return out;
+}
+/* অ্যাকাউন্টের নাম -> অ্যাপ্রুভার হিসেবে দেখানো নাম */
+function scsLeaveShownName_(accName) {
+  var n = String(accName || '').trim(), hit = scsLeaveSupers_().filter(function (s) { return s.acc.toLowerCase() === n.toLowerCase(); })[0];
+  return hit ? hit.name : n;
+}
+function scsLeaveAprList() {
+  if (!SCS_GAS.isAdmin()) throw new Error('Admin only / শুধু Admin');
+  return { ok: true, list: scsLeaveSupers_() };
+}
+function scsLeaveAprSet(id, newName) {
+  if (!SCS_GAS.isAdmin()) throw new Error('Admin only / শুধু Admin');
+  var s = scsLeaveSupers_().filter(function (x) { return x.id === String(id); })[0];
+  if (!s) throw new Error('Approver not found / অ্যাপ্রুভার পাওয়া যায়নি');
+  var nv = String(newName || '').replace(/,/g, ' ').replace(/\s+/g, ' ').trim() || s.acc, old = s.name;
+  if (scsLeaveSupers_().some(function (x) { return x.id !== s.id && x.name.toLowerCase() === nv.toLowerCase(); })) throw new Error('This name is already used / এই নাম অন্য অ্যাপ্রুভারের আছে');
+  var al = scsAprAlias_();
+  if (nv === s.acc) delete al[s.id]; else al[s.id] = nv;
+  PropertiesService.getScriptProperties().setProperty('SCS_LEAVE_APR_ALIAS', JSON.stringify(al));
+  if (nv !== old) {
+    // আগের অনুমোদন আর সিগনেচার নতুন নামে
+    initializeSystem_();
+    var swap = function (v) { return csvList_(v).map(function (x) { return x.toLowerCase() === old.toLowerCase() ? nv : x; }).join(', '); };
+    var cfg = getSheet_(APP_CONFIG.CONFIG_SHEET);
+    cfg.getRange('B3').setValue(swap(cfg.getRange('B3').getValue()));
+    mapColumn_(getSheet_(APP_CONFIG.EMPLOYEE_SHEET), 9, swap);
+    mapColumn_(getSheet_(APP_CONFIG.APPLICATION_SHEET), 14, swap);
+    var sg = getSheet_('Signatures'), d = sg.getDataRange().getValues();
+    for (var i = 1; i < d.length; i++) if (String(d[i][0]) === 'apr:' + old) sg.getRange(i + 1, 1).setValue('apr:' + nv);
+    try { formatApplicationSheet_(); updateLeaveRecordSheet_(); } catch (e) {}
+  }
+  return { ok: true, list: scsLeaveSupers_() };
+}
+var __scsLeaveCfg = getGlobalConfig_;
+getGlobalConfig_ = function () {
+  var c = __scsLeaveCfg(), a = scsLeaveApprovers_();
+  if (a.length) c.approvers = a.join(', ');
+  return c;
+};
 function scsLeaveFixStatus_(id, apprs) {
   var sh = getSheet_(APP_CONFIG.APPLICATION_SHEET), data = sh.getDataRange().getValues();
   for (var i = 1; i < data.length; i++) {
@@ -167,4 +218,4 @@ function scsLeaveFixStatus_(id, apprs) {
   }
   return false;
 }
-function scsLeaveApproversGet() { return { names: scsLeaveApprovers_(), me: String((SCS_GAS.user() || {}).name || '').trim() }; }
+function scsLeaveApproversGet() { return { names: scsLeaveApprovers_(), me: scsLeaveShownName_((SCS_GAS.user() || {}).name) }; }

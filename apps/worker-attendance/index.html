@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612050151"></script>
-<script src="adapter-pre.js?v=202612050151"></script>
-<script src="../../assets/gas/host.js?v=202612050151" data-app="worker-attendance" data-server="adapter.gs"></script>
+<script src="../../assets/scs-core.js?v=202612050306"></script>
+<script src="adapter-pre.js?v=202612050306"></script>
+<script src="../../assets/gas/host.js?v=202612050306" data-app="worker-attendance" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -1108,18 +1108,20 @@ const ATABS=()=>[['workers',t('wk'),'users'],['visitor',t('visTab'),'link'],['sh
 // এডমিন মেনু লক থাকলে পিন কীপ্যাড
 function adminLockScreen(){return`<div class="flex justify-center py-4"><div class="w-full max-w-sm rounded-2xl p-5 shadow-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"><div class="flex flex-col items-center mb-4"><div class="w-12 h-12 rounded-2xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 flex items-center justify-center mb-2">${ic('lock','w-6 h-6')}</div><h2 class="text-base font-bold text-slate-900 dark:text-slate-100 text-center">${B('এডমিন মেনু লক করা আছে','Admin menu is locked')}</h2><p class="text-xs text-slate-600 dark:text-slate-300 mt-1 text-center">${B('খুলতে এডমিন পিন দিন। "এডমিন লক" না চাপা পর্যন্ত খোলা থাকবে।','Enter the admin PIN. It stays open until you press "Lock Admin".')}</p></div>${keypad('apw','aUnlock',B('এডমিন মেনু খুলুন','Unlock admin menu'),'',1)}</div></div>`}
 function vAdmin(){if(!S.admin)return cardBox(`<div class="text-center py-10 text-slate-500 font-bold">${t('entryOnly')}</div>`);
+if(!S.aul&&window.SCS&&SCS.role==='admin'){S.aul=true;setTimeout(loadAdminTab,0)}
 if(!S.aul)return adminLockScreen();
+if(!['workers','visitor','sig'].includes(S.atab))S.atab='workers';
 const at=S.atab,body={workers:aWorkers,visitor:aVisitor,sheet:aSheet,music:aMusic,deploy:aDeploy,logo:aLogo,sig:aSig,backup:aBackup,control:aControl}[at]||aWorkers;
 return`<div class="space-y-2.5"><div class="bg-slate-900 text-white rounded-xl px-3 py-2 shadow-sm border border-slate-800 flex flex-wrap items-center justify-between gap-2"><div class="flex items-center gap-2 min-w-0">${ic('shield','w-4 h-4 text-pink-400 shrink-0')}<h1 class="text-sm font-bold text-white truncate">${B('এডমিন কন্ট্রোল ও সিস্টেম সেটিংস','Admin Control & System Settings')}</h1></div>
 <div class="flex items-center gap-1.5"><button type="button" data-act="sync" class="px-2.5 py-1 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold flex items-center gap-1 cursor-pointer active:scale-95">${ic('sync','w-3.5 h-3.5'+(S.syncing?' animate-spin':''))}<span>${B('ডাটা সিঙ্ক','Sync Data')}</span></button><button type="button" data-act="aLock" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1 cursor-pointer active:scale-95">${ic('lock','w-3.5 h-3.5')}<span>${B('এডমিন লক','Lock Admin')}</span></button></div></div>
-<div class="flex flex-wrap items-center gap-1 pb-1.5 border-b border-slate-300 dark:border-slate-700 text-xs font-semibold">${ATABS().map(([k,l,i],n)=>`<button type="button" data-act="atab" data-v="${k}" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg transition-all cursor-pointer whitespace-nowrap border ${at==k?'bg-pink-600 border-pink-600 text-white font-bold':'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-pink-50 dark:hover:bg-slate-800'}">${ic(i,'w-3.5 h-3.5')}<span>${n+1}. ${l}</span></button>`).join('')}</div>
+<div class="flex flex-wrap items-center gap-1 pb-1.5 border-b border-slate-300 dark:border-slate-700 text-xs font-semibold">${ATABS().filter(a=>['workers','visitor','sig'].includes(a[0])).map(([k,l,i],n)=>`<button type="button" data-act="atab" data-v="${k}" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg transition-all cursor-pointer whitespace-nowrap border ${at==k?'bg-pink-600 border-pink-600 text-white font-bold':'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-pink-50 dark:hover:bg-slate-800'}">${ic(i,'w-3.5 h-3.5')}<span>${n+1}. ${l}</span></button>`).join('')}</div>
 ${body()}</div>`}
 
 /* ---- ১. লেবার তালিকা ---- */
 function aWorkers(){const f=S.f.w||{},q=String(S.f.wq||'').trim().toLowerCase(),sf=S.f.wst||'all';
 const fld=(k,l,ty='text',ph='')=>`<div><label class="block text-xs font-semibold mb-1">${l}</label><input data-f="w.${k}" type="${ty}" value="${esc(f[k]??'')}" placeholder="${esc(ph)}" class="${IN}"></div>`;
 const list=S.ws.map((w,i)=>({w,i})).filter(({w})=>(!q||(w.name+' '+(w.mobile||'')+' '+(w.designation||'')).toLowerCase().includes(q))&&(sf=='all'||(sf=='on')==activeOn(w,today)));
-return`<div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 shadow-sm border border-slate-300 dark:border-slate-700 space-y-3">${secH('users',f.id?t('editW'):t('newW'),B('নাম, মোবাইল, কাজের ধরন ও দৈনিক মজুরি দিন। সংরক্ষণে এডমিন পিন লাগবে।','Name, mobile, work type and daily wage. Saving needs the admin PIN.'))}
+return`<div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 shadow-sm border border-slate-300 dark:border-slate-700 space-y-3">${secH('users',f.id?t('editW'):t('newW'),B('অ্যাকাউন্ট নেই এমন লেবার এখান থেকে যোগ করুন: নাম, মোবাইল, কাজের ধরন ও দৈনিক মজুরি। যোগ করলেই হাজিরা নেওয়া যাবে।','Add workers who have no account here: name, mobile, work type and daily wage. Attendance can be taken right after.'))}
 <div class="p-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/30"><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">${fld('name',t('name'))}${fld('mobile',t('mobile'),'tel')}${fld('designation',t('desig'))}${fld('wage',t('wage'),'number')}<div class="sm:col-span-2 lg:col-span-4">${fld('photo',t('photo'),'text','https://drive.google.com/...')}</div></div>
 <div class="flex justify-end gap-2 pt-2">${f.id?`<button type="button" data-act="cancelW" class="${BTNO}">${t('cancel')}</button>`:''}<button type="button" data-act="saveW" class="${BTN}">${ic('save','w-3.5 h-3.5')}<span>${t('save')}</span></button></div></div></div>
 <div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 shadow-sm border border-slate-300 dark:border-slate-700">${secH('rows',t('wList')+' ('+S.ws.length+')',t('moveHint'),`<div class="flex items-center gap-2 scs-r2-tools"><div class="relative scs-r2-search">${ic('search','w-4 h-4 absolute left-3 top-2.5 text-slate-400')}<input type="search" data-f="wq" value="${esc(S.f.wq||'')}" placeholder="${B('লেবার খুঁজুন…','Search workers…')}" class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:outline-hidden focus:ring-2 focus:ring-pink-500"></div><select data-f="wst" data-re="1" class="${FI}"><option value="all" ${sf=='all'?'selected':''}>${B('সব লেবার','All workers')}</option><option value="on" ${sf=='on'?'selected':''}>${B('শুধু চালু','Active only')}</option><option value="off" ${sf=='off'?'selected':''}>${B('শুধু বন্ধ','Inactive only')}</option></select></div>`)}
@@ -1521,7 +1523,7 @@ else if(a=='deltx')askPin(t('cfTx'),'deltx',{id:d.id});
 /* ---- লেবার ---- */
 else if(a=='delW')askPin(t('cfDel'),'delW',{id:d.id});
 else if(a=='saveW'){const w=S.f.w||{};if(!(w.name||'').trim())return toast(t('needInfo'),1);
-askPin(t('cfSaveW'),'saveW',{data:{id:w.id||'',name:w.name,mobile:w.mobile||'',designation:w.designation||'',wage:+w.wage||0,photo:w.photo||''}})}
+askPin(t('cfSaveW'),'saveW',{data:{id:w.id||'',name:w.name,mobile:w.mobile||'',designation:w.designation||'',wage:+w.wage||0,photo:w.photo||''}});if(window.SCS&&SCS.role==='admin'&&SCS.adminPin){S.f.pc=SCS.adminPin;await act('pcGo',{})}}
 else if(a=='editW'){S.f.w={...wk(d.id)};render();scrollTo(0,0)}
 else if(a=='cancelW'){S.f.w={};render()}
 else if(a=='togW'){const w=wk(d.id),nv=!activeOn(w,today);w.hist=(w.hist||[]).filter(h=>h.d!=today).concat({d:today,a:nv}).sort((x,y)=>x.d<y.d?-1:1);w.active=nv;render();enqueue('setActive',[w.id,nv,today])}

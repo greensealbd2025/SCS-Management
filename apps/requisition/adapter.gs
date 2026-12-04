@@ -49,3 +49,7 @@ submitRequisition = function (req) {
   } catch (e) {}
   return res;
 };
+
+/* v37: রিকুইজিশনের চালান আর Google Drive এ আপলোড হয় না (আগে আপলোড হওয়া ফাইল যেমন ছিল তেমনই থাকে) */
+uploadChallanPdfToDrive = function () { return null; };
+uploadDeliveredChallanToDrive = function () { return { success: false, message: 'Drive upload is turned off / ড্রাইভে আপলোড বন্ধ' }; };

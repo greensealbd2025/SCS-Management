@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612050151"></script>
-<script src="adapter-pre.js?v=202612050151"></script>
-<script src="../../assets/gas/host.js?v=202612050151" data-app="collection" data-server="adapter.gs"></script>
+<script src="../../assets/scs-core.js?v=202612050306"></script>
+<script src="adapter-pre.js?v=202612050306"></script>
+<script src="../../assets/gas/host.js?v=202612050306" data-app="collection" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
@@ -1197,7 +1197,7 @@ function logTable() {
 /* ---------- অ্যাডমিন ---------- */
 var AB_OPTS = [['m5', 'Every 5 minutes', 'প্রতি ৫ মিনিটে'], ['m10', 'Every 10 minutes', 'প্রতি ১০ মিনিটে'], ['m15', 'Every 15 minutes', 'প্রতি ১৫ মিনিটে'], ['m30', 'Every 30 minutes', 'প্রতি ৩০ মিনিটে'], ['h1', 'Every hour', 'প্রতি ঘণ্টায়'], ['h2', 'Every 2 hours', 'প্রতি ২ ঘণ্টায়'], ['h4', 'Every 4 hours', 'প্রতি ৪ ঘণ্টায়'], ['h6', 'Every 6 hours', 'প্রতি ৬ ঘণ্টায়'], ['h12', 'Every 12 hours', 'প্রতি ১২ ঘণ্টায়'], ['d1', 'Once a day', 'দিনে একবার']];
 function adminView() {
-  var tabs = [['brand', 'Company & Logo', 'কোম্পানি ও লোগো', 'img'], ['print', 'Print & Signature', 'প্রিন্ট ও সিগনেচার', 'print'], ['data', 'Backup, Restore & Reset', 'ব্যাকআপ, রিস্টোর ও রিসেট', 'db'], ['imp', 'Import Old Data', 'পুরনো ডাটা ইম্পোর্ট', 'up'], ['sec', 'Security & Privacy', 'সিকিউরিটি ও প্রাইভেসি', 'shield']];
+  var tabs = [['brand', 'Company & Logo', 'কোম্পানি ও লোগো', 'img'], ['print', 'Print & Signature', 'প্রিন্ট ও সিগনেচার', 'print'], ['imp', 'Import Old Data', 'পুরনো ডাটা ইম্পোর্ট', 'up'], ['sec', 'Security & Privacy', 'সিকিউরিটি ও প্রাইভেসি', 'shield']];
   if (!tabs.some(function (t) { return t[0] === S.atab; })) S.atab = 'brand';
   var body = '';
   if (S.atab === 'brand') {
@@ -1282,6 +1282,7 @@ function recCard() {
     '<button type="button" data-a="testsms" class="' + SBTN + ' ' + SBTN_O + '"' + (ri.sms ? '' : ' disabled') + '>💬 ' + L('Test SMS', 'টেস্ট এসএমএস') + '</button></div></div>';
 }
 function adminGate(go) {
+  if (!isAdmin() && window.SCS && SCS.role === 'admin' && SCS.adminPin) return srv('verifyAdmin', SCS.adminPin).then(function (ok) { if (ok) { S.role = 'admin'; ss('role', 'admin'); render(); go(); } });
   if (isAdmin()) return go();
   modal(mHead(L('Admin Access', 'অ্যাডমিন অ্যাক্সেস')) + '<p class="text-xs text-slate-500 mb-3">' + L('Enter the admin PIN to open this section.', 'এই অংশ খুলতে অ্যাডমিন পিন দিন।') + '</p><input id="gatepin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" class="' + INP + ' font-mono mb-3" placeholder="PIN"><div class="flex justify-end gap-2"><button type="button" data-a="mclose" class="' + BTN_S + '">' + L('Cancel', 'বাতিল') + '</button><button type="button" id="gateok" class="' + BTN_P + '">' + L('Unlock', 'আনলক') + '</button></div>');
   gateWire(function (v) { return srv('verifyAdmin', v).then(function (ok) { if (ok) { S.role = 'admin'; ss('role', 'admin'); closeModal(); toast(L('Admin access granted.', 'অ্যাডমিন এক্সেস অনুমোদিত।')); go(); } return ok; }); }, L('Invalid Admin PIN!', 'ভুল অ্যাডমিন পিন!'));
@@ -2310,5 +2311,5 @@ init();
 })();
     </script>
   <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202612050151"></script></body>
+<script src="adapter.js?v=202612050306"></script></body>
 </html>

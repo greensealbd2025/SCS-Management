@@ -608,6 +608,7 @@ function withPin(run, done, sub) {
     sub: sub || L('Enter your PIN to continue', 'চালিয়ে যেতে আপনার পিন দিন'), run: run, done: done });
 }
 function askAdminPin(cb) {
+  if (window.SCS && SCS.role === 'admin' && SCS.adminPin && !window.__scsStoreDirect) { window.__scsStoreDirect = 1; api('adminLogin', { pin: SCS.adminPin }, { silent: true }).then(function (r) { window.__scsStoreDirect = 0; unlockAdmin(r); if (cb) cb(); }, function (e) { toast((e && e.message) || 'Admin could not open', 'error'); }); return; }
   askPin({ title: L('Admin Security PIN', 'অ্যাডমিন নিরাপত্তা পিন'), sub: L('Enter PIN to access Admin', 'অ্যাডমিন প্যানেলে প্রবেশের জন্য পিন দিন'),
     run: function (pin) { return api('adminLogin', { pin: pin }, { silent: true }); },
     done: function (r) { unlockAdmin(r); if (cb) cb(); } });
@@ -1618,7 +1619,7 @@ var ADMIN_GROUPS = [
   { id: 'equipment', en: 'Equipment', bn: 'ইকুইপমেন্ট', icon: 'wrench', subs: [] },
   { id: 'users', en: 'Users & PIN', bn: 'ইউজার ও পিন', icon: 'users', subs: [] },
   { id: 'records', en: 'Records', bn: 'রেকর্ড', icon: 'archive-restore', subs: [['logs', 'Activity Log', 'অ্যাক্টিভিটি লগ'], ['deleted', 'Deleted Records', 'ডিলিটেড রেকর্ড']] },
-  { id: 'backup', en: 'Backup', bn: 'ব্যাকআপ', icon: 'database', subs: [['drive', 'Google Drive Backup', 'গুগল ড্রাইভ ব্যাকআপ'], ['json', 'JSON Export / Import', 'JSON এক্সপোর্ট / ইমপোর্ট'], ['reset', 'Reset System', 'সিস্টেম রিসেট']] },
+  
   { id: 'settings', en: 'Settings', bn: 'সেটিংস', icon: 'sliders-horizontal', subs: [['store', 'Store, Logo & Drive', 'স্টোর, লোগো ও ড্রাইভ'], ['system', 'System Info', 'সিস্টেম তথ্য']] }
 ];
 (function () {   // old saved tab names → new groups

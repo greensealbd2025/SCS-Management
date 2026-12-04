@@ -160,5 +160,7 @@
         "find":  "function parseOrders(data) {",
         "replace":  "function admTag(o) { return o \u0026\u0026 o.byAdm ? \u0027 \u003cspan title=\"\u0027 + esc(t(\u0027Entered by Admin \u0027, \u0027অ্যাডমিন দিয়েছেন: \u0027)) + esc(o.byAdm) + \u0027\" style=\"font-size:9px;font-weight:700;color:#b45309;background:#fffbeb;border:1px solid #fcd34d;border-radius:999px;padding:0 5px;white-space:nowrap\"\u003e🛡 \u0027 + esc(String(o.byAdm).split(\u0027 \u0027)[0]) + \u0027\u003c/span\u003e\u0027 : \u0027\u0027; }\nfunction parseOrders(data) {"
     },
-  {"in":"html","find":"\u0027নিরাপত্তা পিন\u0027]];","replace":"\u0027নিরাপত্তা পিন\u0027]];\nADM_TABS = ADM_TABS.filter(function (x) { return !/^(sellers|sync|backup|pin)$/.test(x[0]); }); /* scs36 */"}
+  {"in":"html","find":"\u0027নিরাপত্তা পিন\u0027]];","replace":"\u0027নিরাপত্তা পিন\u0027]];\nADM_TABS = ADM_TABS.filter(function (x) { return !/^(sellers|sync|backup|pin)$/.test(x[0]); }); /* scs36 */"},
+  {"find":"function openAdmin() {","replace":"function openAdmin() {\n  if (!S.adminPin \u0026\u0026 window.SCS \u0026\u0026 SCS.role === \u0027admin\u0027) S.adminPin = SCS.adminPin;","in":"html"},
+  {"find":"function admOrders() {","replace":"window.__scsAdmApi = function () { return { t: t, esc: esc, admCard: admCard, gs: gs, gsq: gsq, gsRetry: gsRetry, loading: loading, toast: toast, S: S }; };\nfunction admOrders() {\n  if (window.__scsAdmOrders) return window.__scsAdmOrders();","in":"html"}
 ]

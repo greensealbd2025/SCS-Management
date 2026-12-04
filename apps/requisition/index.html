@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612050151"></script>
-<script src="adapter-pre.js?v=202612050151"></script>
-<script src="../../assets/gas/host.js?v=202612050151" data-app="requisition" data-server="adapter.gs"></script>
+<script src="../../assets/scs-core.js?v=202612050306"></script>
+<script src="adapter-pre.js?v=202612050306"></script>
+<script src="../../assets/gas/host.js?v=202612050306" data-app="requisition" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
   <base target="_top">
   <meta charset="UTF-8">
@@ -791,9 +791,8 @@ var ICONS = {"layout-dashboard":"<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" 
       { key: 'a-requisitions', label: '5. Requisition Blocks', icon: 'list-checks', color: 'text-purple-600' },
       { key: 'a-products', label: '6. Products Catalog', icon: 'package', color: 'text-cyan-600' },
       { key: 'a-projects', label: '7. Projects List', icon: 'building-2', color: 'text-orange-600' },
-      { key: 'a-drive', label: '8. Drive Folder Setup', icon: 'folder', color: 'text-indigo-600' },
-      { key: 'a-seal', label: '9. Official Seal', icon: 'stamp', color: 'text-rose-600' },
-      { key: 'a-backup', label: '10. Backup & Restore', icon: 'database', color: 'text-teal-600' }
+
+      { key: 'a-seal', label: '9. Official Seal', icon: 'stamp', color: 'text-rose-600' }
     ];
 
     // Sub-menu strip shows only the sub-menus of the active main menu (like the original app):
@@ -1280,7 +1279,7 @@ var ICONS = {"layout-dashboard":"<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" 
           '<div class="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">' +
             statCard('Total Requisitions', total, 'All challans', 'from-blue-600 to-cyan-600', 'clipboard-list', "openQuickMenu('all')") +
             statCard('Pending Delivery', pending, 'Waiting for delivery', 'from-amber-600 to-orange-600', 'clock', "openQuickMenu('pending')") +
-            statCard('Delivered', delivered, 'Saved to Google Drive', 'from-emerald-600 to-teal-600', 'circle-check', "openQuickMenu('delivered')") +
+            statCard('Delivered', delivered, 'Delivered challans', 'from-emerald-600 to-teal-600', 'circle-check', "openQuickMenu('delivered')") +
             statCard('This Month', monthList.length, monthLabel(today), 'from-pink-600 to-rose-700', 'layers', "openQuickMenu('all')") +
             statCard('Project Catalog', state.projects.length, 'Projects in sheet', 'from-purple-600 to-indigo-600', 'building-2', "openQuickMenu('a-projects')") +
             statCard('Products Catalog', state.products.length, 'Materials in sheet', 'from-rose-600 to-pink-600', 'package', "openQuickMenu('a-products')") +
@@ -2328,7 +2327,7 @@ var ICONS = {"layout-dashboard":"<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" 
           saveCache();
           refreshAfterChange();
           if (hasServer()) {
-            showToast('Saving delivery & uploading PDF to Google Drive...', 'info');
+            showToast('Saving delivery...', 'info');
             google.script.run
               .withSuccessHandler(function(res) {
                 if (res && res.success === false) {
@@ -2393,9 +2392,7 @@ var ICONS = {"layout-dashboard":"<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" 
       { id: 'requisitions', label: '1. Requisition Blocks', icon: 'list-checks' },
       { id: 'products', label: '2. Products Catalog', icon: 'package' },
       { id: 'projects', label: '3. Projects List', icon: 'building-2' },
-      { id: 'drive', label: '4. Drive Folder Setup', icon: 'folder' },
-      { id: 'seal', label: '5. Official Seal', icon: 'stamp' },
-      { id: 'backup', label: '6. Backup & Restore', icon: 'database' }
+      { id: 'seal', label: '4. Official Seal', icon: 'stamp' }
     ];
 
     function adminHeaderHtml(unlocked) {
@@ -2404,7 +2401,7 @@ var ICONS = {"layout-dashboard":"<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" 
           '<div class="w-8 h-8 rounded-lg bg-pink-600/20 text-pink-400 flex items-center justify-center shrink-0 border border-pink-500/30">' + ic('shield-check', 'w-5 h-5 text-pink-400') + '</div>' +
           '<div><h1 class="text-base sm:text-lg font-bold text-white leading-tight flex items-center gap-2 flex-wrap"><span>Admin Control Center</span>' +
             (unlocked ? '<span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Master Session Active</span>' : '') + '</h1>' +
-          '<p class="text-[11px] text-slate-400">Requisition blocks, catalog management, Drive folder &amp; official seal</p></div>' +
+          '<p class="text-[11px] text-slate-400">Requisition blocks, products, projects &amp; official seal</p></div>' +
         '</div>' +
         (unlocked ? '<div class="flex items-center gap-2">' +
           '<button type="button" onclick="triggerSyncWithFeedback()" class="px-3.5 py-1.5 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer active:scale-95 transition-all">' + ic('rotate-cw', 'w-3.5 h-3.5') + '<span>Sync Data</span></button>' +
@@ -2425,6 +2422,7 @@ var ICONS = {"layout-dashboard":"<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" 
     }
 
     function renderAdmin(container) {
+      if (window.SCS && SCS.role === 'admin') state.isAdmin = true;
       if (!state.isAdmin) {
         renderAdminLoginScreen(container);
         return;
@@ -2437,6 +2435,7 @@ var ICONS = {"layout-dashboard":"<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" 
         '</div>';
 
       var subContainer = document.getElementById('admin-subview');
+      if (adminActiveSubTab === 'drive' || adminActiveSubTab === 'backup') adminActiveSubTab = 'requisitions';
       if (adminActiveSubTab === 'requisitions') renderAdminRequisitions(subContainer);
       else if (adminActiveSubTab === 'drive') renderAdminDriveFolder(subContainer);
       else if (adminActiveSubTab === 'seal') renderAdminSeal(subContainer);
@@ -4624,5 +4623,5 @@ var ICONS = {"layout-dashboard":"<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" 
     });
   </script>
 <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202612050151"></script></body>
+<script src="adapter.js?v=202612050306"></script></body>
 </html>

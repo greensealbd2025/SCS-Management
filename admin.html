@@ -365,7 +365,7 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
   }
   admHead((document.querySelector('#tabs button.on') || {}).dataset ? document.querySelector('#tabs button.on').dataset.tab : 'users');
   /* ---------- v35: অ্যাপ অ্যাডমিন — কনসোলের ভেতরেই ---------- */
-  var AA_MR = [['loan', 'Loan setup', 'লোন সেটআপ'], ['store', 'Store setup', 'স্টোর সেটআপ'], ['prevdue', 'Previous due', 'প্রিভিয়াস ডিউ'], ['sign', 'Report signatures', 'রিপোর্ট সিগনেচার'], ['admin', 'App admin', 'অ্যাপ অ্যাডমিন']];
+  var AA_MR = [['loan', 'Loan setup', 'লোন সেটআপ'], ['store', 'Store setup', 'স্টোর সেটআপ'], ['prevdue', 'Previous due', 'প্রিভিয়াস ডিউ'], ['sign', 'Report signatures', 'রিপোর্ট সিগনেচার']];
   var AA_APPS = null;
   function aaOpen() {
     if (!$('aaPanel').classList.contains('hidden')) return;
@@ -384,7 +384,7 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
     var subs = key === 'monthly-report' ? AA_MR : [];
     sub = sub || (subs.length ? 'loan' : 'admin');
     $('aaSubs').innerHTML = subs.map(function (s) { return '<button type="button" class="btn s ' + (s[0] === sub ? 'p' : 'g') + '" data-aasub="' + s[0] + '" data-aakey="' + key + '">' + T(s[1], s[2]) + '</button>'; }).join('') + (key === 'attendance' ? '<button type="button" class="btn s g" data-attwho>👥 ' + T('Who gives attendance', 'কে হাজিরা দেবে') + '</button>' : '');
-    $('aaFrame').setAttribute('src', SCS.url('/apps/' + key + '/') + (sub === 'admin' ? '?scs_embed=admin' : '?scs_setup=' + sub));
+    $('aaFrame').setAttribute('src', SCS.url('/apps/' + key + '/') + (sub === 'admin' || sub === 'loan' ? '?scs_embed=admin' : '?scs_setup=' + sub));
   }
   $('aaList').addEventListener('click', function (e) { var c = e.target.closest('[data-aa]'); if (c) aaShow(c.getAttribute('data-aa')); });
   $('aaSubs').addEventListener('click', function (e) { if (e.target.closest('[data-attwho]')) return attWho(); var c = e.target.closest('[data-aasub]'); if (c) aaShow(c.getAttribute('data-aakey'), c.getAttribute('data-aasub')); });

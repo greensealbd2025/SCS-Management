@@ -418,3 +418,140 @@
     else menu();
   };
 })();
+
+
+/* =====================================================================
+ *  v37: Delete Order — সব অর্ডারের তালিকা, সার্চ, আগের মাস, মার্ক করে একসাথে ডিলিট (৪ বার নিশ্চিতকরণ)
+ * ===================================================================== */
+(function () {
+  if (!window.__scsAdmApi) return;
+  var A = window.__scsDelApi = window.__scsAdmApi(), S = A.S;
+  function t(en, bn) { return A.t(en, bn); }
+  function esc(v) { return A.esc(v); }
+  function admCard(a, b, c) { return A.admCard(a, b, c); }
+  function gs() { return A.gs.apply(null, arguments); }
+  function gsq() { return A.gsq.apply(null, arguments); }
+  function gsRetry(a, n) { return A.gsRetry(a, n); }
+  function loading(on) { A.loading(on); }
+  function toast(m, k) { A.toast(m, k); }
+  var now = new Date();
+  var ST = { y: now.getFullYear(), m: now.getMonth() + 1, all: false, q: '', list: null, sel: {}, busy: false, err: '', more: false, seq: 0, tm: null };
+  var MEN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var MBN = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
+  function T(en, bn) { return t(en, bn); }
+  function el(id) { return document.getElementById(id); }
+  var BTN = 'border:1px solid rgba(128,128,128,.4);border-radius:10px;padding:7px 12px;font-weight:800;font-size:12px;cursor:pointer;background:transparent;color:inherit';
+  var RED = 'border:0;border-radius:10px;padding:7px 12px;font-weight:800;font-size:12px;cursor:pointer;background:#e11d48;color:#fff';
+
+  function head() {
+    return '<div style="display:flex;flex-wrap:wrap;gap:7px;align-items:center">' +
+      '<button type="button" data-scsdel="prev" style="' + BTN + '"' + (ST.all ? ' disabled' : '') + '>‹</button>' +
+      '<b style="font-size:13px;min-width:120px;text-align:center">' + (ST.all ? T('All months', 'সব মাস') : T(MEN[ST.m - 1], MBN[ST.m - 1]) + ' ' + ST.y) + '</b>' +
+      '<button type="button" data-scsdel="next" style="' + BTN + '"' + (ST.all ? ' disabled' : '') + '>›</button>' +
+      '<button type="button" data-scsdel="all" style="' + (ST.all ? RED.replace('#e11d48', '#0f172a') : BTN) + '">' + T('All months', 'সব মাস') + '</button>' +
+      '<button type="button" data-scsdel="reload" style="' + BTN + '">⟳</button></div>';
+  }
+  function body() {
+    if (ST.err) return '<div style="color:#e11d48;font-size:12px;padding:12px 0">' + esc(ST.err) + '</div>';
+    if (!ST.list) return '<div style="font-size:12px;opacity:.6;padding:18px 0;text-align:center">' + T('Loading orders…', 'অর্ডার আনা হচ্ছে…') + '</div>';
+    if (!ST.list.length) return '<div style="font-size:12px;opacity:.6;padding:18px 0;text-align:center">' + T('No orders found.', 'কোনো অর্ডার পাওয়া যায়নি।') + '</div>';
+    var n = Object.keys(ST.sel).length;
+    return '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;position:sticky;top:0;padding:6px 0">' +
+      '<label style="display:flex;gap:7px;align-items:center;font-size:12px;font-weight:800;cursor:pointer"><input type="checkbox" data-scsdel="markall"' + (n && n === ST.list.length ? ' checked' : '') + ' style="width:17px;height:17px">' + T('Mark all', 'সব মার্ক') + ' (' + ST.list.length + (ST.more ? '+' : '') + ')</label>' +
+      '<button type="button" data-scsdel="delsel" style="' + RED + (n ? '' : ';opacity:.4') + '"' + (n ? '' : ' disabled') + '>🗑 ' + T('Delete marked', 'মার্ক করা ডিলিট') + ' (' + n + ')</button></div>' +
+      ST.list.map(function (o) {
+        return '<div style="display:flex;gap:9px;align-items:flex-start;border:1px solid ' + (ST.sel[o.no] ? '#e11d48' : 'rgba(128,128,128,.28)') + ';border-radius:12px;padding:9px 10px;margin-top:7px">' +
+          '<input type="checkbox" data-scsdel="mark" data-no="' + esc(o.no) + '"' + (ST.sel[o.no] ? ' checked' : '') + ' style="width:18px;height:18px;margin-top:2px;flex:none">' +
+          '<div style="flex:1;min-width:0"><div style="font-size:12.5px;font-weight:800">' + esc(o.no) + ' · ' + esc(o.client || '—') + '</div>' +
+          '<div style="font-size:11px;opacity:.7">' + esc(o.date) + (o.mobile ? ' · ' + esc(o.mobile) : '') + (o.by ? ' · ' + esc(o.by) : '') + '</div>' +
+          '<div style="font-size:11px;opacity:.85;word-break:break-word">' + esc(o.items.join(' · ')) + '</div></div>' +
+          '<div style="text-align:right;flex:none"><div style="font-size:12px;font-weight:800">৳ ' + Math.round(o.total).toLocaleString('en-US') + '</div>' +
+          '<button type="button" data-scsdel="one" data-no="' + esc(o.no) + '" style="' + RED + ';padding:4px 9px;margin-top:5px">' + T('Delete', 'ডিলিট') + '</button></div></div>';
+      }).join('');
+  }
+  function paint() { var h = el('scsDelHead'), b = el('scsDelList'); if (h) h.innerHTML = head(); if (b) b.innerHTML = body(); }
+  function load() {
+    var seq = ++ST.seq; ST.list = null; ST.err = ''; paint();
+    var q = ST.q.trim(), pre = (ST.all || q) ? '' : String(ST.y) + (ST.m < 10 ? '0' : '') + ST.m;   // সার্চ সবসময় সব মাসে
+    gs('scsOrdersRange', pre, q).then(function (r) {
+      if (seq !== ST.seq) return;
+      var map = {}, list = [];
+      (r.rows || []).forEach(function (x) {
+        var no = String(x[1] || '').trim(); if (!no) return;
+        var o = map[no]; if (!o) { o = map[no] = { no: no, date: String(x[0] || '').slice(0, 10), client: x[3], mobile: String(x[4] || ''), by: x[16], items: [], total: Number(x[14]) || 0 }; list.push(o); }
+        o.items.push(String(x[6] || '') + ' ' + (x[7] || '') + ' ' + (x[8] || ''));
+        o.total += Number(x[12]) || 0;
+      });
+      list.sort(function (a, b) { return b.no.localeCompare(a.no, undefined, { numeric: true }); });
+      ST.list = list; ST.more = !!r.more;
+      var keep = {}; list.forEach(function (o) { if (ST.sel[o.no]) keep[o.no] = 1; }); ST.sel = keep;
+      paint();
+    }).catch(function (e) { if (seq !== ST.seq) return; ST.list = []; ST.err = e.message; paint(); });
+  }
+
+  /* নিশ্চিতকরণ ঘর (টাইপ করে নিশ্চিত করার ধাপসহ) */
+  function ask(title, text, yes, word) {
+    return new Promise(function (res) {
+      var w = document.createElement('div'); w.className = 'scs-ui';
+      w.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(2,6,23,.65);display:flex;align-items:center;justify-content:center;padding:16px';
+      w.innerHTML = '<div style="background:#fff;color:#0f172a;border-radius:18px;padding:18px;max-width:380px;width:100%;max-height:85vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.35)">' +
+        '<div style="font-weight:800;font-size:15px;color:#be123c;margin-bottom:8px">' + esc(title) + '</div><div style="font-size:13px;white-space:pre-line;line-height:1.5">' + esc(text) + '</div>' +
+        (word ? '<input data-w autocomplete="off" placeholder="' + word + '" style="width:100%;margin-top:10px;border:2px solid #fda4af;border-radius:10px;padding:9px 11px;font-weight:800;text-transform:uppercase;color:#0f172a;background:#fff">' : '') +
+        '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button type="button" data-n style="border:1px solid #cbd5e1;background:#fff;color:#0f172a;border-radius:10px;padding:9px 14px;font-weight:800;cursor:pointer">' + T('Cancel', 'বাতিল') + '</button>' +
+        '<button type="button" data-y style="' + RED + ';padding:9px 14px' + (word ? ';opacity:.4' : '') + '"' + (word ? ' disabled' : '') + '>' + esc(yes) + '</button></div></div>';
+      var y = w.querySelector('[data-y]'), inp = w.querySelector('[data-w]');
+      function end(v) { w.remove(); res(v); }
+      if (inp) inp.oninput = function () { var ok = inp.value.trim().toUpperCase() === word; y.disabled = !ok; y.style.opacity = ok ? '1' : '.4'; };
+      w.querySelector('[data-n]').onclick = function () { end(false); };
+      y.onclick = function () { end(true); };
+      document.body.appendChild(w);
+    });
+  }
+  function remove(nos) {
+    if (!nos.length || ST.busy) return;
+    var n = nos.length, names = nos.slice(0, 12).map(function (no) { var o = (ST.list || []).filter(function (x) { return x.no === no; })[0]; return '• ' + no + (o && o.client ? ' — ' + o.client : ''); }).join('\n') + (n > 12 ? '\n… +' + (n - 12) : '');
+    ask('1 / 4 · ' + T('Delete ' + n + ' order(s)?', n + ' টি অর্ডার ডিলিট করবেন?'), names, T('Continue', 'এগিয়ে যান'))
+      .then(function (ok) { return ok && ask('2 / 4 · ' + T('This cannot be undone', 'এটা আর ফেরানো যাবে না'), T('All products of these orders are removed from the sheet and the destination sheet. A copy stays in History.', 'এই অর্ডারগুলোর সব প্রোডাক্ট শিট ও ডেস্টিনেশন শিট থেকে মুছে যাবে। হিস্ট্রিতে একটা কপি থাকবে।'), T('I understand', 'বুঝেছি')); })
+      .then(function (ok) { return ok && ask('3 / 4 · ' + T('Type DELETE', 'DELETE লিখুন'), T('Type the word DELETE in the box.', 'নিচের ঘরে ইংরেজিতে DELETE লিখুন।'), T('Continue', 'এগিয়ে যান'), 'DELETE'); })
+      .then(function (ok) { return ok && ask('4 / 4 · ' + T('Last confirmation', 'শেষ নিশ্চিতকরণ'), T(n + ' order(s) will be deleted now.', 'এখনই ' + n + ' টি অর্ডার ডিলিট হবে।'), '🗑 ' + T('Delete now', 'এখনই ডিলিট')); })
+      .then(function (ok) {
+        if (!ok) return;
+        ST.busy = true; loading(true);
+        var done = 0, failed = [];
+        var chain = nos.reduce(function (p, no) {
+          return p.then(function () {
+            return gsq('deleteOrder', no, S.adminPin).then(function () { done++; delete ST.sel[no]; gsRetry(['syncOrderBackground', no], 0).catch(function () {}); }, function (e) { failed.push(no + ': ' + e.message); });
+          });
+        }, Promise.resolve());
+        chain.then(function () {
+          ST.busy = false; loading(false); S.cache = {}; S.stats = null; S.hist = null;
+          if (done) toast(T(done + ' order(s) deleted', done + ' টি অর্ডার ডিলিট হয়েছে'), 'success');
+          if (failed.length) toast(failed.slice(0, 3).join(' | '), 'error');
+          load();
+        });
+      });
+  }
+
+  window.__scsAdmOrders = function () {
+    setTimeout(load, 0);
+    return admCard(T('Delete Order', 'অর্ডার ডিলিট'), T('All orders are listed here. Search, open a previous month, or mark several and delete. Every delete asks 4 times.', 'সব অর্ডার এখানে দেখা যায়। সার্চ করুন, আগের মাস দেখুন, অথবা কয়েকটা মার্ক করে ডিলিট করুন। প্রতিবার ৪ বার নিশ্চিত করতে হবে।'),
+      '<div id="scsDelHead">' + head() + '</div>' +
+      '<input id="scsDelQ" class="inp mt-3" autocomplete="off" value="' + esc(ST.q) + '" placeholder="' + T('Search all months: order no, client, mobile, address, product…', 'সব মাসে খুঁজুন: অর্ডার নং, ক্লায়েন্ট, মোবাইল, ঠিকানা, প্রোডাক্ট…') + '">' +
+      '<div id="scsDelList" class="mt-2">' + body() + '</div>');
+  };
+  document.addEventListener('input', function (e) {
+    if (e.target.id !== 'scsDelQ') return;
+    ST.q = e.target.value; clearTimeout(ST.tm); ST.tm = setTimeout(load, 500);
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-scsdel]'); if (!b || ST.busy) return;
+    var a = b.getAttribute('data-scsdel'), no = b.getAttribute('data-no');
+    if (a === 'prev' || a === 'next') { ST.m += a === 'prev' ? -1 : 1; if (ST.m < 1) { ST.m = 12; ST.y--; } if (ST.m > 12) { ST.m = 1; ST.y++; } ST.sel = {}; load(); }
+    else if (a === 'all') { ST.all = !ST.all; ST.sel = {}; load(); }
+    else if (a === 'reload') load();
+    else if (a === 'mark') { if (b.checked) ST.sel[no] = 1; else delete ST.sel[no]; paint(); }
+    else if (a === 'markall') { ST.sel = {}; if (b.checked) (ST.list || []).forEach(function (o) { ST.sel[o.no] = 1; }); paint(); }
+    else if (a === 'delsel') remove(Object.keys(ST.sel));
+    else if (a === 'one') remove([no]);
+  });
+})();

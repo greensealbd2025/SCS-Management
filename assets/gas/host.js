@@ -380,6 +380,8 @@
       var t = p.textContent || '';
       if (t.length > 600) break;
       if (OTHER.test(t)) break;
+      // পুরো অংশ / অন্য ঘর আছে এমন বাক্স কখনো লুকানো হয় না (লোগোর নিজের ছোট ঘরটুকুই)
+      if (/^(SECTION|MAIN|FORM)$/.test(p.tagName) || p.querySelector('textarea,select,input[type=password],input[type=email],input[type=number]')) break;
       if (LOGO.test(t)) best = p;
     }
     if (best && !best.__scsLogoHidden) { best.__scsLogoHidden = 1; best.style.display = 'none'; }

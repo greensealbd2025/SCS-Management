@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612050151"></script>
-<script src="adapter-pre.js?v=202612050151"></script>
-<script src="../../assets/gas/host.js?v=202612050151" data-app="projects" data-server="adapter.gs"></script>
+<script src="../../assets/scs-core.js?v=202612050306"></script>
+<script src="adapter-pre.js?v=202612050306"></script>
+<script src="../../assets/gas/host.js?v=202612050306" data-app="projects" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -8379,7 +8379,7 @@ var _renderAdmin62 = renderAdmin;
 renderAdmin = function () {
   _renderAdmin62.apply(this, arguments);
   var g = $('adminBody') && $('adminBody').querySelector('.admgrid'); if (!g || $('bkCard')) return;
-  g.insertAdjacentHTML('afterbegin', bkCardShell());
+  return; /* SCS v37: ব্যাকআপ/রিস্টোর/রিসেট শুধু Admin Console এ */
   if (BKU.info) bkRender(); else bkLoad();
 };
 document.addEventListener('click', function (e) {

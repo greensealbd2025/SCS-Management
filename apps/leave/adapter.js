@@ -9,6 +9,7 @@
   st.textContent = '#loginView{display:none!important}' +
     // "Fit" (দুই মাথায় তীর) বাটনের দরকার নেই; টপ বার অন্য অ্যাপের মতো সরু
     'button[onclick="toggleFit()"]{display:none!important}' +
+    '.pill.bell{display:none!important}' +   // v37: মেনুবারের বাড়তি নোটিফিকেশন বাটন বাদ (উপরের নোটিফিকেশনই যথেষ্ট)
     '.apphead{min-height:0!important;padding-top:5px!important;padding-bottom:5px!important}' +
     '.apphead .hbtns{display:flex;align-items:center}' +
     '@media (max-width:640px){.apphead .tag{display:none!important}}';
@@ -122,4 +123,49 @@
     };
   }
   var t2 = setInterval(function () { ensure(); if (window.__scsLvPatched) clearInterval(t2); }, 300);
+})();
+
+/* v37: Admin → অ্যাপ্রুভার: সব Super Admin অটো; এখানে শুধু দেখানো নাম বদলানো যায় (এই পাতা Admin Console → App admin এ) */
+(function () {
+  if (window.top === window || typeof window.renderApprovers !== 'function') return;
+  var L = null, busy = false;
+  function T(en, bn) { return (window.SCS && SCS.lang === 'bn') ? bn : en; }
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function run(fn, args, ok) {
+    var r = google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) { busy = false; SCS.dialog('alert', (e && e.message) || String(e)); });
+    r[fn].apply(r, args);
+  }
+  function paint() {
+    var M = document.getElementById('managerApr'); if (!M) return;
+    var head = '<b>' + T('Approvers', 'অ্যাপ্রুভার') + '</b><div style="font-size:12px;color:#64748b;margin:4px 0 10px">' + T('Every Super Admin account is an approver automatically. You can change the name shown as approver.', 'যত Super Admin আছেন সবাই নিজে থেকে অ্যাপ্রুভার। অ্যাপ্রুভার হিসেবে দেখানো নাম এখান থেকে বদলানো যায়।') + '</div>';
+    if (!L) { M.innerHTML = head + '<div style="font-size:12px;color:#64748b;padding:10px 0">…</div>'; return; }
+    M.innerHTML = head + (L.length ? '<div class="table-wrap"><table><thead><tr><th class="c">#</th><th>' + T('Account', 'অ্যাকাউন্ট') + '</th><th>' + T('Approver name', 'অ্যাপ্রুভারের নাম') + '</th><th></th></tr></thead><tbody>' +
+      L.map(function (x, i) { return '<tr><td class="c">' + (i + 1) + '</td><td>' + esc(x.acc) + '</td><td><input class="field" style="height:34px;min-width:150px" data-aprn="' + i + '" value="' + esc(x.name) + '"></td><td class="c"><button type="button" class="btn b" data-aprs="' + i + '">' + T('Save', 'সেভ') + '</button></td></tr>'; }).join('') + '</tbody></table></div>'
+      : '<div style="font-size:12.5px;color:#be123c">' + T('No Super Admin with an Employee ID was found.', 'Employee ID সহ কোনো Super Admin পাওয়া যায়নি।') + '</div>');
+  }
+  window.renderApprovers = function () {
+    paint();
+    if (!L && !busy) { busy = true; run('scsLeaveAprList', [], function (r) { busy = false; L = (r && r.list) || []; paint(); }); }
+  };
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-aprs]'); if (!b || busy) return;
+    var i = +b.getAttribute('data-aprs'), inp = document.querySelector('[data-aprn="' + i + '"]'); if (!L[i] || !inp) return;
+    busy = true; b.disabled = true;
+    run('scsLeaveAprSet', [L[i].id, inp.value], function (r) {
+      busy = false; L = r.list || []; paint(); SCS.toast && SCS.toast(T('Saved', 'সেভ হয়েছে'));
+      if (typeof window.loadData === 'function') window.loadData();
+    });
+  });
+})();
+
+/* v37: Settings এ হাতে লেখা অ্যাপ্রুভার তালিকা ও অ্যাডমিন PIN বদলের ঘর বাদ (লুকানো); অ্যাপ্রুভার = Super Admin */
+(function () {
+  var G = document.getElementById('managerGlobal'); if (!G) return;
+  function clean() {
+    var a = G.querySelector('#gApprovers');
+    if (a && a.style.display !== 'none') { a.style.display = 'none'; var l = a.previousElementSibling; if (l && l.tagName === 'LABEL') l.style.display = 'none'; }
+    var p = G.querySelector('#pOld'), box = p && p.closest('div[style*="border-top"]');
+    if (box && box.style.display !== 'none') box.style.display = 'none';
+  }
+  new MutationObserver(clean).observe(G, { childList: true, subtree: true }); clean();
 })();

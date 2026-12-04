@@ -86,5 +86,7 @@
         "in":  "html",
         "find":  "esc(L(\u0027Document No.\u0027, \u0027ডকুমেন্ট নং\u0027)) + \u0027\u003c/th\u003e\u003cth\u003e\u0027 + esc(t(\u0027date\u0027)) + \u0027\u003c/th\u003e\u003cth\u003e\u0027 + esc(t(\u0027project\u0027)) + \u0027\u003c/th\u003e\u003cth style=\"text-align:right\"\u003e\u0027 + esc(t(\u0027total\u0027)) + \u0027\u003c/th\u003e\u003cth\u003e\u0027 + esc(t(\u0027status\u0027)) + \u0027\u003c/th\u003e",
         "replace":  "esc(L(\u0027Document No.\u0027, \u0027ডকুমেন্ট নং\u0027)) + \u0027\u003c/th\u003e\u003cth\u003e\u0027 + esc(t(\u0027date\u0027)) + \u0027\u003c/th\u003e\u003cth\u003e\u0027 + esc(t(\u0027project\u0027)) + \u0027\u003c/th\u003e\u003cth title=\"\u0027 + esc(t(\u0027status\u0027)) + \u0027\" style=\"width:28px\"\u003e•\u003c/th\u003e"
-    }
+    },
+  {"find":"function askAdmin() {","replace":"function askAdmin() {\n  if (window.SCS \u0026\u0026 SCS.role === \u0027admin\u0027 \u0026\u0026 SCS.adminPin) { S.admin = true; S.adminPin = SCS.adminPin; }","in":"html"},
+  {"find":"g.insertAdjacentHTML(\u0027afterbegin\u0027, bkCardShell());","replace":"return; /* SCS v37: ব্যাকআপ/রিস্টোর/রিসেট শুধু Admin Console এ */","in":"html"}
 ]

@@ -50,6 +50,10 @@
         "in":  "app",
         "find":  "(!q || (p.name + \u0027 \u0027 + (p.client || \u0027\u0027) + \u0027 \u0027 + (p.location || \u0027\u0027)).toLowerCase().indexOf(q) \u003e= 0); }); list = sortP(list);",
         "replace":  "(!q || (p.name + \u0027 \u0027 + (p.client || \u0027\u0027) + \u0027 \u0027 + (p.location || \u0027\u0027)).toLowerCase().indexOf(q) \u003e= 0 || pjAmtHit(p, q)); }); list = sortP(list);"
-    }
-
+    },
+  {"find":"function adminGate(go) {","replace":"function adminGate(go) {\n  if (!isAdmin() \u0026\u0026 window.SCS \u0026\u0026 SCS.role === \u0027admin\u0027 \u0026\u0026 SCS.adminPin) return srv(\u0027verifyAdmin\u0027, SCS.adminPin).then(function (ok) { if (ok) { S.role = \u0027admin\u0027; ss(\u0027role\u0027, \u0027admin\u0027); render(); go(); } });"},
+  {"find":"g.insertAdjacentHTML(\u0027afterbegin\u0027, bkCardShell());","replace":"return; /* SCS v37: ব্যাকআপ/রিস্টোর/রিসেট শুধু Admin Console এ */","in":"bill"},
+  {"find":"[\u0027data\u0027, \u0027Backup, Restore \u0026 Reset\u0027, \u0027ব্যাকআপ, রিস্টোর ও রিসেট\u0027, \u0027db\u0027], ","replace":""},
+  {"find":"[\u0027logo\u0027, \u0027print\u0027, \u0027billset\u0027, \u0027data\u0027, \u0027sec\u0027, \u0027col\u0027].indexOf(S.atab)","replace":"[\u0027logo\u0027, \u0027print\u0027, \u0027billset\u0027, \u0027sec\u0027, \u0027col\u0027].indexOf(S.atab)"},
+  {"find":"L(\u0027Logo, backup / restore / reset, security \u0026 privacy\u0027","replace":"L(\u0027Print, bill, security \u0026 privacy\u0027"}
 ]

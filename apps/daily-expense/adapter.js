@@ -120,11 +120,11 @@
   function trTable(print) {
     var C = print ? 'border:1px solid #000;padding:2px 5px;' : '', cls = print ? '' : 'border border-slate-300 dark:border-slate-700 px-2 py-1';
     var td = function (v, a, extra) { return '<td class="' + cls + '" style="' + C + 'text-align:' + (a || 'center') + ';' + (extra || '') + '">' + v + '</td>'; };
-    var days = trDays(), tot = 0, cnt = 0;
+    var days = trDays().filter(function (d) { return d.c; }), tot = 0, cnt = 0;   // v37: যেদিন কোনো ভাউচার নেই সেদিন টেবিলে আসে না
     var rows = days.map(function (d, i) {
       tot += d.t; cnt += d.c;
-      return '<tr' + (!d.c && !print ? ' class="text-slate-400"' : '') + '>' + td(i + 1) + td(h(dmy(d.iso)), 'center', 'white-space:nowrap') + td(h(dow(d.iso))) + td(d.c || '—') + td(h(d.who || '—'), 'left') + td(d.c ? fmt(d.t) : '—', 'right', 'font-weight:700') + '</tr>';
-    }).join('');
+      return '<tr>' + td(i + 1) + td(h(dmy(d.iso)), 'center', 'white-space:nowrap') + td(h(dow(d.iso))) + td(d.c || '—') + td(h(d.who || '—'), 'left') + td(d.c ? fmt(d.t) : '—', 'right', 'font-weight:700') + '</tr>';
+    }).join('') || '<tr><td colspan="6" class="' + cls + '" style="' + C + 'text-align:center;padding:10px">' + h(T('No expense in this month.', 'এই মাসে কোনো খরচ নেই।')) + '</td></tr>';
     var th = function (v, a, w) { return '<th class="' + (print ? '' : 'border border-slate-600 px-2 py-1.5') + '" style="' + C + 'text-align:' + (a || 'center') + ';' + (w ? 'width:' + w + ';' : '') + '">' + h(v) + '</th>'; };
     return {
       total: tot, count: cnt,

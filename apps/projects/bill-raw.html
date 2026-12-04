@@ -8369,7 +8369,7 @@ var _renderAdmin62 = renderAdmin;
 renderAdmin = function () {
   _renderAdmin62.apply(this, arguments);
   var g = $('adminBody') && $('adminBody').querySelector('.admgrid'); if (!g || $('bkCard')) return;
-  g.insertAdjacentHTML('afterbegin', bkCardShell());
+  return; /* SCS v37: ব্যাকআপ/রিস্টোর/রিসেট শুধু Admin Console এ */
   if (BKU.info) bkRender(); else bkLoad();
 };
 document.addEventListener('click', function (e) {
