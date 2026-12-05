@@ -220,5 +220,11 @@
   {"in":"app","find":"\u003ctd style=\"\u0027+C+\u0027text-align:right\"\u003e\u0027+fmt(grand)+\u0027\u003c/td\u003e\u003c/tr\u003e\u003c/tfoot\u003e\u003c/table\u003e\u0027;","replace":"\u003ctd style=\"\u0027+C+\u0027text-align:center\"\u003e\u0027+fmt(grand)+\u0027\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd colspan=\"5\" style=\"\u0027+C+\u0027text-align:left;font-size:10.5px\"\u003e\u003cb\u003e\u0027+h(t(\u0027inWord\u0027))+\u0027\u003c/b\u003e \u003ci\u003e\u0027+h(inWords(grand))+\u0027\u003c/i\u003e\u003c/td\u003e\u003c/tr\u003e\u003c/tfoot\u003e\u003c/table\u003e\u0027;"},
   {"in":"app","find":"+RI+\u0027 text-right font-mono\"\u003e\u003c/div\u003e\u0027","replace":"+RI+\u0027 text-center font-mono\"\u003e\u003c/div\u003e\u0027"},
   {"in":"app","find":"+RI+\u0027 text-right font-mono font-bold\"\u003e\u003c/div\u003e\u0027","replace":"+RI+\u0027 text-center font-mono font-bold\"\u003e\u003c/div\u003e\u0027"},
-  {"in":"app","find":"\u003cdiv class=\"col-span-2 text-right pr-2\"\u003e\u0027+h(bn?\u0027দর\u0027:\u0027Rate\u0027)+\u0027\u003c/div\u003e\u003cdiv class=\"col-span-2 text-right pr-2\"\u003e\u0027","replace":"\u003cdiv class=\"col-span-2 text-center\"\u003e\u0027+h(bn?\u0027দর\u0027:\u0027Rate\u0027)+\u0027\u003c/div\u003e\u003cdiv class=\"col-span-2 text-center\"\u003e\u0027"}
+  {"in":"app","find":"\u003cdiv class=\"col-span-2 text-right pr-2\"\u003e\u0027+h(bn?\u0027দর\u0027:\u0027Rate\u0027)+\u0027\u003c/div\u003e\u003cdiv class=\"col-span-2 text-right pr-2\"\u003e\u0027","replace":"\u003cdiv class=\"col-span-2 text-center\"\u003e\u0027+h(bn?\u0027দর\u0027:\u0027Rate\u0027)+\u0027\u003c/div\u003e\u003cdiv class=\"col-span-2 text-center\"\u003e\u0027"},
+  {"in":"app","rx":"VOUCHER_BG=\"data:image/svg\\+xml;base64,[^\"]+\"","replace":"VOUCHER_BG=\"voucher-form.svg?v=41\""},
+  {"in":"app","find":"left:30pt;top:508pt;width:100pt;height:30pt","replace":"left:30pt;top:496.5pt;width:100pt;height:30pt"},
+  {"in":"app","find":"o += vfBox(25,135,538,549, h(v.empName)","replace":"o += vfBox(25,135,526.5,537.5, h(v.empName)"},
+  {"in":"app","find":"left:\u0027+(x[2]-85)+\u0027pt;top:513pt;width:170pt;height:40pt","replace":"left:\u0027+(x[2]-85)+\u0027pt;top:501.5pt;width:170pt;height:40pt"},
+  {"in":"app","find":"pt;top:581pt;width:156pt","replace":"pt;top:569pt;width:156pt"},
+  {"in":"app","find":"left:22pt;top:581pt;width:116pt","replace":"left:22pt;top:569pt;width:116pt"}
 ]
