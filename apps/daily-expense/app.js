@@ -479,8 +479,8 @@ function render(){
   else if(S.page==='total') body = scsRenderTotal();
   else if(S.page==='admin') body = renderAdmin();
   else if(S.page==='settings') body = renderSettingsPage();
-  root.innerHTML = '<div class="min-h-screen flex flex-col transition-colors duration-200 bg-slate-100/70 text-slate-900 dark:bg-slate-950 dark:text-slate-100">'+renderHeader()+renderNav()+
-    '<main class="flex-1 w-full px-2 sm:px-3 lg:px-4 py-3 print:max-w-none print:w-full print:p-0 print:m-0 overflow-x-hidden">'+body+'</main>'+renderFooter()+'</div>';
+  var __h = '<div class="min-h-screen flex flex-col transition-colors duration-200 bg-slate-100/70 text-slate-900 dark:bg-slate-950 dark:text-slate-100">'+renderHeader()+renderNav()+
+    '<main class="flex-1 w-full px-2 sm:px-3 lg:px-4 py-3 print:max-w-none print:w-full print:p-0 print:m-0 overflow-x-hidden">'+body+'</main>'+renderFooter()+'</div>'; if(window.scsPaint) window.scsPaint(root,__h); else root.innerHTML=__h;
   window.scrollTo(0,y);
   renderModal();
 }
@@ -634,8 +634,8 @@ function rowsHtml(ctx){
       '<div class="col-span-10 sm:col-span-4"><input type="text" value="'+h(r.description)+'" placeholder="'+h(bn?'খরচের বিবরণ':'Expense description')+'" oninput="reInput(\''+ctx+'\',\''+r.key+'\',\'description\',this.value)" onkeydown="reKey(event,\''+ctx+'\',\''+r.key+'\')" class="re-desc '+RI+'"></div>'+
       '<div class="col-span-1 sm:hidden flex flex-col items-center gap-0.5">'+doneBtn(ctx,r)+rowDelBtn(ctx,r)+'</div>'+
       '<div class="col-start-2 col-span-3 sm:col-start-auto sm:col-span-2"><input type="number" inputmode="decimal" min="0" step="any" value="'+h(r.qty)+'" placeholder="'+h(bn?'পরিমাণ':'Qty')+'" oninput="reInput(\''+ctx+'\',\''+r.key+'\',\'qty\',this.value)" class="'+RI+' text-center font-mono"></div>'+
-      '<div class="col-span-3 sm:col-span-2"><input type="number" inputmode="decimal" min="0" step="any" value="'+h(r.rate)+'" placeholder="'+h(bn?'দর':'Rate')+'" oninput="reInput(\''+ctx+'\',\''+r.key+'\',\'rate\',this.value)" class="'+RI+' text-right font-mono"></div>'+
-      '<div class="col-span-5 sm:col-span-2"><input id="am-'+r.key+'" type="number" inputmode="decimal" min="0" step="any" value="'+h(r.amount)+'" placeholder="'+h(bn?'টাকা':'Amount')+'" oninput="reInput(\''+ctx+'\',\''+r.key+'\',\'amount\',this.value)" onkeydown="reKey(event,\''+ctx+'\',\''+r.key+'\')" class="'+RI+' text-right font-mono font-bold"></div>'+
+      '<div class="col-span-3 sm:col-span-2"><input type="number" inputmode="decimal" min="0" step="any" value="'+h(r.rate)+'" placeholder="'+h(bn?'দর':'Rate')+'" oninput="reInput(\''+ctx+'\',\''+r.key+'\',\'rate\',this.value)" class="'+RI+' text-center font-mono"></div>'+
+      '<div class="col-span-5 sm:col-span-2"><input id="am-'+r.key+'" type="number" inputmode="decimal" min="0" step="any" value="'+h(r.amount)+'" placeholder="'+h(bn?'টাকা':'Amount')+'" oninput="reInput(\''+ctx+'\',\''+r.key+'\',\'amount\',this.value)" onkeydown="reKey(event,\''+ctx+'\',\''+r.key+'\')" class="'+RI+' text-center font-mono font-bold"></div>'+
       '<div class="hidden sm:flex sm:col-span-1 justify-center gap-0.5">'+doneBtn(ctx,r)+rowDelBtn(ctx,r)+'</div>'+
     '</div>';
   }).join('');
@@ -661,7 +661,7 @@ function editorBox(ctx){
   var E=RE[ctx]; var bn=S.lang==='bn';
   var total=reTotal(E);
   return '<div id="re-'+ctx+'">'+
-    '<div class="hidden sm:grid grid-cols-12 gap-2 px-0 pb-1.5 border-b-2 border-slate-800 dark:border-slate-500 text-[11px] font-bold uppercase text-slate-500"><div class="col-span-1 text-center">SL</div><div class="col-span-4">'+h(bn?'বিবরণ':'Description')+'</div><div class="col-span-2 text-center">'+h(bn?'পরিমাণ':'Qty')+'</div><div class="col-span-2 text-right pr-2">'+h(bn?'দর':'Rate')+'</div><div class="col-span-2 text-right pr-2">'+h(bn?'টাকা':'Amount')+'</div></div>'+
+    '<div class="hidden sm:grid grid-cols-12 gap-2 px-0 pb-1.5 border-b-2 border-slate-800 dark:border-slate-500 text-[11px] font-bold uppercase text-slate-500"><div class="col-span-1 text-center">SL</div><div class="col-span-4">'+h(bn?'বিবরণ':'Description')+'</div><div class="col-span-2 text-center">'+h(bn?'পরিমাণ':'Qty')+'</div><div class="col-span-2 text-center">'+h(bn?'দর':'Rate')+'</div><div class="col-span-2 text-center">'+h(bn?'টাকা':'Amount')+'</div></div>'+
     '<div id="rows-'+ctx+'">'+rowsHtml(ctx)+'</div>'+
     '<div class="flex items-center justify-between gap-2 mt-2"><button type="button" onclick="reAdd(\''+ctx+'\')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-pink-300 dark:border-pink-800 text-pink-600 dark:text-pink-400 text-xs font-bold hover:bg-pink-50 dark:hover:bg-pink-950/30 cursor-pointer active:scale-95 transition-all">'+ic('plus','w-3.5 h-3.5')+'<span>'+h(bn?'সারি যোগ':'Add Row')+'</span></button>'+
     '<div class="flex items-baseline gap-2"><span class="text-[11px] font-bold uppercase text-slate-500">'+h(t('total'))+'</span><span id="tot-'+ctx+'" class="font-black font-mono text-base text-slate-900 dark:text-white">'+tk(total)+'</span></div></div>'+
@@ -1189,12 +1189,12 @@ function voucherPages(v, mode){
       o += vfBox(C.sl[0],C.sl[1],y0,y1, String(p*per+i+1),'center');
       o += vfBox(C.item[0]+4,C.item[1]-3,y0,y1, vfParticular(it),'flex-start','overflow:hidden;white-space:nowrap');
       o += vfBox(C.qty[0],C.qty[1],y0,y1, vfQty(it),'center');
-      o += vfBox(C.rate[0],C.rate[1]-4,y0,y1, num(it.rate)?fmt(it.rate):'','flex-end');
-      o += vfBox(C.amt[0],C.amt[1]-5,y0,y1, fmt(it.amount),'flex-end','font-weight:600');
+      o += vfBox(C.rate[0],C.rate[1],y0,y1, num(it.rate)?fmt(it.rate):'','center');
+      o += vfBox(C.amt[0],C.amt[1],y0,y1, fmt(it.amount),'center','font-weight:600');
     });
     if(last){
       o += vfBox(112,694,VF.IW[0],VF.IW[1], '<i>'+h(inWords(v.total))+'</i>','flex-start','font-weight:600');
-      o += vfBox(C.amt[0],C.amt[1]-5,VF.IW[0],VF.IW[1], '৳ '+fmt(v.total),'flex-end','font-weight:800;font-size:11pt');
+      o += vfBox(C.amt[0],C.amt[1],VF.IW[0],VF.IW[1], '৳ '+fmt(v.total),'center','font-weight:800;font-size:11pt');
     } else {
       o += vfBox(112,694,VF.IW[0],VF.IW[1], '<span class="vf-sm vf-mute">Continued on next page… (Page total ৳ '+fmt(chunk.reduce(function(a,x){return a+num(x.amount);},0))+')</span>','flex-start');
     }
@@ -1265,18 +1265,18 @@ function printTotalReport(){
       var C='border:1px solid #000;padding:2px 4px;', grand=0, cnt=0, sl=0;
       var body=list.map(function(v){
         var its=(v.items||[]).slice().sort(function(a,b){ return a.createdAt<b.createdAt?-1:1; }), tot=0;
-        var rows=its.map(function(it,i){ tot+=num(it.amount); sl++; return '<tr><td style="'+C+'text-align:center">'+(i+1)+'</td><td style="'+C+'">'+h(it.description||'')+(it.remarks?' <span style="font-size:8px">('+h(it.remarks)+')</span>':'')+'</td><td style="'+C+'text-align:center">'+(num(it.qty)?fmt(it.qty):'')+'</td><td style="'+C+'text-align:right">'+(num(it.rate)?fmt(it.rate):'')+'</td><td style="'+C+'text-align:right">'+fmt(it.amount)+'</td></tr>'; }).join('');
+        var rows=its.map(function(it,i){ tot+=num(it.amount); sl++; return '<tr><td style="'+C+'text-align:center">'+(i+1)+'</td><td style="'+C+'">'+h(it.description||'')+(it.remarks?' <span style="font-size:8px">('+h(it.remarks)+')</span>':'')+'</td><td style="'+C+'text-align:center">'+(num(it.qty)?fmt(it.qty):'')+'</td><td style="'+C+'text-align:center">'+(num(it.rate)?fmt(it.rate):'')+'</td><td style="'+C+'text-align:center">'+fmt(it.amount)+'</td></tr>'; }).join('');
         grand+=num(v.total||tot); cnt++;
         return '<tbody style="break-inside:avoid;page-break-inside:avoid">'+
           '<tr style="background:#e2e8f0;font-weight:700"><td colspan="5" style="'+C+'">'+h(v.voucherNo||'')+' &nbsp;•&nbsp; '+h(dmy(v.date))+' &nbsp;•&nbsp; '+h(v.empName)+(v.designation?' ('+h(v.designation)+')':'')+' &nbsp;•&nbsp; '+h(v.status==='Approved'?(bn?'অ্যাপ্রুভড':'Approved'):(bn?'সাবমিটেড':'Submitted'))+'</td></tr>'+
           rows+
-          '<tr style="font-weight:700"><td colspan="4" style="'+C+'text-align:right">'+h(bn?'ভাউচার মোট':'Voucher total')+'</td><td style="'+C+'text-align:right">'+fmt(v.total||tot)+'</td></tr></tbody>';
+          '<tr style="font-weight:700"><td colspan="4" style="'+C+'text-align:right">'+h(bn?'ভাউচার মোট':'Voucher total')+'</td><td style="'+C+'text-align:center">'+fmt(v.total||tot)+'</td></tr></tbody>';
       }).join('');
       var AP=sett().approvers||[];
       var sigs='<div style="display:flex;justify-content:flex-end;gap:48px;margin-top:46px;break-inside:avoid;page-break-inside:avoid">'+[0,1].map(function(i){ var a=AP[i]||{}, nm=(a.name&&!/^\s*(https?:|data:)/i.test(a.name))?a.name:('Approver '+(i+1));
         return '<div style="width:190px;text-align:center"><div style="height:46px;display:flex;align-items:flex-end;justify-content:center">'+(a.sign?'<img src="'+h(signUrl(a.sign))+'" style="max-height:44px;max-width:170px;object-fit:contain">':'')+'</div><div style="border-top:1px solid #000;margin-top:3px;padding-top:3px;font-size:11px;font-weight:700">'+h(nm)+'</div><div style="font-size:10px">'+h(bn?'অ্যাপ্রুভার':'Approver')+'</div></div>'; }).join('')+'</div>';
       var table='<table style="width:100%;border-collapse:collapse;font-size:10px"><thead style="display:table-header-group"><tr style="background:#1e293b;color:#fff"><th style="'+C+'width:32px">SL</th><th style="'+C+'text-align:left">'+h(bn?'বিবরণ':'Description')+'</th><th style="'+C+'width:60px">'+h(bn?'পরিমাণ':'Qty')+'</th><th style="'+C+'width:70px">'+h(bn?'রেট':'Rate')+'</th><th style="'+C+'width:90px">'+h(bn?'টাকা':'Amount')+'</th></tr></thead>'+body+
-        '<tfoot style="display:table-row-group"><tr style="font-weight:800;background:#f1f5f9"><td colspan="4" style="'+C+'text-align:right">'+h(bn?'সর্বমোট ('+cnt+' টি ভাউচার)':'GRAND TOTAL ('+cnt+' vouchers)')+'</td><td style="'+C+'text-align:right">'+fmt(grand)+'</td></tr></tfoot></table>';
+        '<tfoot style="display:table-row-group"><tr style="font-weight:800;background:#f1f5f9"><td colspan="4" style="'+C+'text-align:right">'+h(bn?'সর্বমোট ('+cnt+' টি ভাউচার)':'GRAND TOTAL ('+cnt+' vouchers)')+'</td><td style="'+C+'text-align:center">'+fmt(grand)+'</td></tr><tr><td colspan="5" style="'+C+'text-align:left;font-size:10.5px"><b>'+h(t('inWord'))+'</b> <i>'+h(inWords(grand))+'</i></td></tr></tfoot></table>';
       doPrint('<div class="print-report">'+reportHead(bn?'মাসিক টোটাল খরচ রিপোর্ট':'TOTAL EXPENSE REPORT', reportSub())+table+sigs+'</div>', 'report');
     });
   }).catch(function(e){ toast((e&&e.message)||'Failed','error'); });

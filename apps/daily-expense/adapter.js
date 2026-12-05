@@ -98,11 +98,11 @@
       : Promise.resolve();
     return superDone;
   }
-  function trLoad(force) {
+  function trLoad(force, quiet) {
     if (!TR.y) { TR.y = S.year; TR.m = S.month; }
     var key = TR.y + '-' + TR.m;
     if (TR.loading || (!force && TR.key === key && TR.data)) return;
-    TR.loading = true; TR.err = ''; TR.key = key; TR.data = null;
+    TR.loading = true; TR.err = ''; if (!quiet || TR.key !== key) TR.data = null; TR.key = key;
     syncSupers().then(function () {
       return Promise.all([
         call('listVouchers', S.token, { mode: 'month', year: TR.y, month: TR.m, status: 'All', withItems: false }),
@@ -128,14 +128,14 @@
     var list = TR.data || [], tot = 0;
     var rows = list.map(function (v, i) {
       tot += num(v.total);
-      return '<tr style="break-inside:avoid;page-break-inside:avoid">' + td(i + 1) + td(h(dmy(v.date)), 'center', 'white-space:nowrap') + td(h(v.voucherNo || '—'), 'center', 'white-space:nowrap') + td(h(v.empName || v.empId || '—'), 'left') + td(fmt(v.total), 'right', 'font-weight:700') + '</tr>';
+      return '<tr style="break-inside:avoid;page-break-inside:avoid">' + td(i + 1) + td(h(dmy(v.date)), 'center', 'white-space:nowrap') + td(h(v.voucherNo || '—'), 'center', 'white-space:nowrap') + td(h(v.empName || v.empId || '—'), 'center') + td(fmt(v.total), 'center', 'font-weight:700') + '</tr>';
     }).join('') || '<tr><td colspan="5" class="' + cls + '" style="' + C + 'text-align:center;padding:10px">' + h(T('No expense in this month.', 'এই মাসে কোনো খরচ নেই।')) + '</td></tr>';
     var th = function (v, a, w) { return '<th class="' + (print ? '' : 'border border-slate-600 px-2 py-1.5') + '" style="' + C + 'text-align:' + (a || 'center') + ';' + (w ? 'width:' + w + ';' : '') + '">' + h(v) + '</th>'; };
     return {
       total: tot, count: list.length,
       html: '<table class="' + (print ? '' : 'w-full text-xs') + '" style="width:100%;border-collapse:collapse;' + (print ? 'font-size:10.5px;' : '') + '"><thead style="display:table-header-group"><tr class="' + (print ? '' : 'bg-slate-800 text-white') + '" style="' + (print ? 'background:#1e293b;color:#fff' : '') + '">' +
-        th(T('SL', 'ক্রম'), 'center', '38px') + th(T('Date', 'তারিখ'), 'center', '92px') + th(T('Voucher No', 'ভাউচার নং'), 'center', '120px') + th(T('Submitted by', 'কে দিয়েছেন'), 'left') + th(T('Total amount', 'মোট টাকা'), 'right', '112px') + '</tr></thead><tbody>' + rows + '</tbody>' +
-        '<tfoot style="display:table-row-group"><tr class="' + (print ? '' : 'bg-slate-100 dark:bg-slate-800 font-black') + '" style="font-weight:800">' + '<td colspan="4" class="' + cls + '" style="' + C + 'text-align:right">' + h(T('GRAND TOTAL (' + list.length + ' vouchers)', 'সর্বমোট (' + list.length + ' টি ভাউচার)')) + '</td>' + td(fmt(tot), 'right') + '</tr></tfoot></table>'
+        th(T('SL', 'ক্রম'), 'center', '38px') + th(T('Date', 'তারিখ'), 'center', '92px') + th(T('Voucher No', 'ভাউচার নং'), 'center', '120px') + th(T('Submitted by', 'কে দিয়েছেন'), 'center') + th(T('Total amount', 'মোট টাকা'), 'center', '112px') + '</tr></thead><tbody>' + rows + '</tbody>' +
+        '<tfoot style="display:table-row-group"><tr class="' + (print ? '' : 'bg-slate-100 dark:bg-slate-800 font-black') + '" style="font-weight:800">' + '<td colspan="4" class="' + cls + '" style="' + C + 'text-align:right">' + h(T('GRAND TOTAL (' + list.length + ' vouchers)', 'সর্বমোট (' + list.length + ' টি ভাউচার)')) + '</td>' + td(fmt(tot), 'center') + '</tr><tr><td colspan="5" class="' + cls + '" style="' + C + 'text-align:left;font-weight:600"><b>' + h(t('inWord')) + '</b> <i>' + h(inWords(tot)) + '</i></td></tr></tfoot></table>'
     };
   }
   window.scsTrNav = function (d) { var m = TR.m + d, y = TR.y; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } TR.y = y; TR.m = m; trLoad(true); render(); };
@@ -143,6 +143,7 @@
   window.scsTrReload = function () { trLoad(true); render(); };
   window.scsRenderTotal = function () {
     if (!TR.y) { TR.y = S.year; TR.m = S.month; }
+    window.scsTrQuiet = function () { if (TR.data) trLoad(true, true); };
     if (!TR.data && !TR.loading) setTimeout(function () { trLoad(); if (S.page === 'total') render(); }, 0);
     var btn = 'p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 cursor-pointer';
     var head = '<div class="no-print flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-3 py-2 mb-2">' +
@@ -150,7 +151,7 @@
       '<button type="button" class="' + btn + '" onclick="scsTrNav(-1)">' + ic('chevron-left', 'w-4 h-4') + '</button><input type="month" value="' + TR.y + '-' + (TR.m < 10 ? '0' : '') + TR.m + '" onchange="scsTrSet(this.value)" class="text-xs font-bold border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 bg-white dark:bg-slate-800"><button type="button" class="' + btn + '" onclick="scsTrNav(1)">' + ic('chevron-right', 'w-4 h-4') + '</button></div>' +
       '<div class="flex flex-wrap items-center gap-1.5"><button type="button" onclick="scsTrReload()" class="' + btn + '" title="' + h(T('Refresh', 'রিফ্রেশ')) + '">' + ic('refresh-cw', 'w-4 h-4') + '</button>' +
       '<button type="button" onclick="scsTrPrint()" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-pink-600 text-white cursor-pointer">🖨️ ' + h(T('Print', 'প্রিন্ট')) + '</button></div></div>';
-    if (TR.loading || !TR.data) return head + '<div class="py-12 flex justify-center">' + ic('loader-circle', 'w-8 h-8 animate-spin text-pink-600') + '</div>';
+    if (!TR.data) return head + '<div class="py-12 flex justify-center">' + ic('loader-circle', 'w-8 h-8 animate-spin text-pink-600') + '</div>';
     if (TR.err) return head + '<div class="p-4 text-sm text-rose-600">' + h(TR.err) + '</div>';
     var t = trTable(false);
     var tiles = '<div class="grid grid-cols-3 gap-2 mb-2">' + [[T('Total expense', 'মোট খরচ'), tk(t.total)], [T('Vouchers', 'ভাউচার'), t.count], [T('Days with expense', 'খরচের দিন'), Object.keys((TR.data || []).reduce(function (o, v) { o[v.date] = 1; return o; }, {})).length]].map(function (x) { return '<div class="rounded-2xl p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"><div class="text-[10px] font-bold uppercase text-slate-500">' + h(x[0]) + '</div><div class="text-lg font-black">' + x[1] + '</div></div>'; }).join('') + '</div>';
@@ -340,4 +341,84 @@
     if (window.render) render();
   }
   if (window.SCS_APP_LOADED) setTimeout(apply, 0); else window.addEventListener('scs-app-loaded', function () { setTimeout(apply, 0); }, { once: true });
+})();
+
+/* =====================================================================
+ *  v40: (১) মেনুতে ক্লিক করলে উপরের বার আর মেনু নতুন করে বানানো হয় না — শুধু যেটুকু বদলেছে (কাঁপে না)
+ *       (২) রিয়েল-টাইম: অন্য কেউ কিছু বদলালে খোলা পাতা নিজে থেকে, কোনো লোডিং ছাড়াই, নতুন ডাটা দেখায়
+ * ===================================================================== */
+(function () {
+  var shell = null, prev = null;
+  function injected(n) { return n.nodeType === 1 && (n.classList.contains('scs-ui') || n.classList.contains('scs-gear-wrap') || n.hasAttribute('data-scs-gear')); }
+  function attrs(o, n, l) {
+    var names = {}, i;
+    for (i = 0; i < o.attributes.length; i++) names[o.attributes[i].name] = 1;
+    for (i = 0; i < n.attributes.length; i++) names[n.attributes[i].name] = 1;
+    Object.keys(names).forEach(function (k) {
+      var a = o.getAttribute(k), b = n.getAttribute(k);
+      if (a === b) return;
+      if (k === 'class') {                       // SCS এর যোগ করা ক্লাস থেকে যায়
+        var A = (a || '').split(/\s+/).filter(Boolean), Bc = (b || '').split(/\s+/).filter(Boolean);
+        A.forEach(function (c) { if (Bc.indexOf(c) < 0) l.classList.remove(c); });
+        Bc.forEach(function (c) { l.classList.add(c); });
+      } else if (b === null) l.removeAttribute(k); else l.setAttribute(k, b);
+    });
+  }
+  function patch(o, n, l) {
+    if (n.nodeType !== 1) { if (o.nodeValue !== n.nodeValue) l.nodeValue = n.nodeValue; return; }
+    if (n.tagName === 'MAIN') {                  // মেনুর নিচের অংশ: নতুন করে আঁকা
+      attrs(o, n, l);
+      if (!o.isEqualNode(n) || l.querySelector('input,select,textarea')) l.innerHTML = n.innerHTML;
+      return;
+    }
+    if (o.isEqualNode(n)) return;
+    attrs(o, n, l);
+    var live = [].filter.call(l.childNodes, function (c) { return !injected(c); });
+    var same = o.childNodes.length === n.childNodes.length && live.length === o.childNodes.length &&
+      [].every.call(o.childNodes, function (c, i) { return c.nodeName === n.childNodes[i].nodeName && c.nodeName === live[i].nodeName; });
+    if (!same) { l.innerHTML = n.innerHTML; return; }
+    for (var i = 0; i < live.length; i++) patch(o.childNodes[i], n.childNodes[i], live[i]);
+  }
+  window.scsPaint = function (root, html) {
+    var tp = document.createElement('template'); tp.innerHTML = html;
+    var next = tp.content.firstElementChild;
+    if (!prev || !shell || root.firstElementChild !== shell) { root.innerHTML = html; shell = root.firstElementChild; prev = next; return; }
+    patch(prev, next, shell);
+    prev = next;
+    var spin = next.querySelector('#sync-ic'), ls = shell.querySelector('#sync-ic');
+    if (spin && ls) ls.className = spin.className;
+    var ns = next.querySelectorAll('nav select'), lsel = shell.querySelectorAll('nav select');
+    [].forEach.call(ns, function (s, i) { var op = s.querySelector('option[selected]'); if (op && lsel[i]) lsel[i].value = op.value; });
+  };
+
+  /* ---------- রিয়েল-টাইম ---------- */
+  var tm = null, running = false, again = false;
+  function busy() {
+    var a = document.activeElement;
+    return !!(S.modal || S.ddOpen || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || document.body.classList.contains('printing'));
+  }
+  function later(ms) { clearTimeout(tm); tm = setTimeout(live, ms); }
+  function live() {
+    if (!window.S || !S.token || !S.boot) return;
+    if (busy()) return later(1500);              // লেখার মাঝে পাতা বদলায় না
+    if (running) { again = true; return; }
+    running = true;
+    var done = function () { running = false; if (again) { again = false; later(200); } };
+    call('getBootstrap', S.token).then(function (b) {
+      S.boot = b; try { LS.set('scs_boot', JSON.stringify(b)); } catch (e) {}
+      if (busy()) { later(1500); return; }
+      if (S.vview) {
+        if (RE.modal) return;                    // অ্যাডমিন এডিট চলছে
+        var M = S.vview;
+        return call('getVoucher', S.token, M.v.id).then(function (v) { if (S.vview === M && JSON.stringify(v) !== JSON.stringify(M.v)) { M.v = v; M.dirty = true; render(); } }, function () {});
+      }
+      if (S.page === 'dashboard') loadDash();
+      else if (S.page === 'all') loadAll(true);
+      else if (S.page === 'new') loadDraftCount();
+      else if (S.page === 'total') { if (window.scsTrQuiet) window.scsTrQuiet(); }
+      else if (S.page === 'admin' && S.admin && S.admin.tab === 'queue') loadAdminTab(true);
+    }).then(done, done);
+  }
+  var H = window.SCS_GAS_HOST;
+  if (H) H.onRemoteChange.push(function () { later(50); });
 })();

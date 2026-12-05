@@ -43,6 +43,7 @@
     return v;
   }
   var worker = null, ready = false, seq = 0, pending = {}, queue = [], fatal = null;
+  var mine = {};   // 'app|শিট' -> নিজের শেষ সেভের ভার্সন
   var H = window.SCS_GAS_HOST = {
     app: APP, ready: false, onReady: [], onRemoteChange: [], onEvent: {}, calls: 0,
     /** অ্যাডাপ্টার: কোন ফাংশনের পর কোন নোটিফিকেশন ইত্যাদি */
@@ -113,7 +114,14 @@
       if (window.SCS && SCS.notice) SCS.notice(SCS.t('App could not start', 'অ্যাপ চালু হয়নি'), SCS.esc(fatal));
       return;
     }
-    if (m.type === 'committed') { H.lastCommit = Date.now(); return; }
+    if (m.type === 'committed') {
+      H.lastCommit = Date.now();
+      // v40: নিজের সেভের ভার্সন মনে রাখা — সেটার খবর এলে আবার রিফ্রেশ হয় না, কিন্তু অন্যের সেভ কখনো বাদ যায় না
+      var ap = m.app || APP;
+      Object.keys(m.versions || {}).forEach(function (n) { var k = ap + '|' + n; mine[k] = Math.max(mine[k] || 0, Number(m.versions[n]) || 0); });
+      if (m.props) mine[ap + '|#props'] = -Date.now();
+      return;
+    }
     if (m.type === 'chunks') { if (!test) saveChunks(m.items || []); return; }
     if (m.type === 'chunksKeep') { if (!test) keepChunks(m.pre, m.keep || []); return; }
     if (m.type === 'dump') { var dp = pending['d' + m.id]; if (dp) { delete pending['d' + m.id]; dp.res(m); } return; }
@@ -258,23 +266,68 @@
         SCS.sb.auth.onAuthStateChange(function (ev, session) { if (session && session.access_token) post({ type: 'token', token: session.access_token }); });
         setInterval(function () { SCS.accessToken().then(function (t) { post({ type: 'token', token: t }); }); }, 5 * 60 * 1000);
         // রিয়েল-টাইম: এই অ্যাপের কোনো শিট অন্য কেউ বদলালে
-        SCS.live && (function () {
-          var t = null;
-          try {
-            var onChange = function () {
-              if (H.lastCommit && Date.now() - H.lastCommit < 1500) return;   // নিজের সেভ
-              clearTimeout(t); t = setTimeout(function () { if (!document.hidden) H.nudge(); else H._pendingNudge = true; }, 300);
-            };
-            var ch = SCS.sb.channel('gas-' + APP + '-' + SCS.shortId());
-            [APP].concat(LINKED).forEach(function (a) {
-              ch = ch.on('postgres_changes', { event: '*', schema: 'public', table: 'gas_versions', filter: 'app_key=eq.' + a }, onChange);
-            });
-            ch.subscribe();
-          } catch (e) {}
-          document.addEventListener('visibilitychange', function () { if (!document.hidden && H._pendingNudge) { H._pendingNudge = false; setTimeout(H.nudge, 50); } });
-        })();
+        SCS.live && liveWatch();
       });
     });
+  }
+  /* ---------------- v40: রিয়েল-টাইম ----------------
+   *  (১) ডাটাবেস থেকে সাথে সাথে খবর (Realtime)
+   *  (২) সংযোগ কেটে গেলেও (মোবাইল ঘুমানো, নেট বদল) প্রতি ৭ সেকেন্ডে শুধু ভার্সন নম্বর মিলিয়ে দেখা
+   *  নিজের সেভ ভার্সন নম্বর দিয়ে চেনা হয় — অন্যের বদল কখনো বাদ পড়ে না */
+  function liveWatch() {
+    var apps = [APP].concat(LINKED), seen = {}, primed = false, timer = null, checking = false, ch = null, wait = 2000;
+    function nudge() {
+      clearTimeout(timer);
+      timer = setTimeout(function () { if (document.hidden) { H._pendingNudge = true; return; } H.nudge(); }, 150);
+    }
+    function isNew(row) {
+      if (!row || !row.app_key) return true;
+      var k = row.app_key + '|' + row.name, v = Number(row.version) || 0;
+      if (seen[k] >= v) return false;
+      seen[k] = v;
+      var own = mine[k];
+      if (own > 0 && v <= own) return false;                      // নিজের সেভ
+      if (own < 0 && Date.now() + own < 6000) { mine[k] = 0; return false; }   // নিজের সেটিং সেভ (একবারই বাদ)
+      return true;
+    }
+    function onChange(p) {
+      var row = p && p.new && p.new.app_key ? p.new : null;
+      if (!row) return nudge();
+      // নিজের সেভের উত্তর আসার আগে খবর এলে একটু অপেক্ষা
+      setTimeout(function () { if (isNew(row)) nudge(); }, row.updated_by && SCS.me && row.updated_by === SCS.me.id ? 700 : 0);
+    }
+    function check() {
+      if (checking || document.hidden || !navigator.onLine) return;
+      checking = true;
+      SCS.sb.from('gas_versions').select('app_key,name,version').in('app_key', apps).then(function (r) {
+        checking = false;
+        if (!r || r.error || !r.data) return;
+        var hit = false;
+        r.data.forEach(function (row) { if (!primed) seen[row.app_key + '|' + row.name] = Number(row.version) || 0; else if (isNew(row)) hit = true; });
+        primed = true;
+        if (hit) nudge();
+      }, function () { checking = false; });
+    }
+    function subscribe() {
+      try {
+        ch = SCS.sb.channel('gas-' + APP + '-' + SCS.shortId());
+        apps.forEach(function (a) { ch = ch.on('postgres_changes', { event: '*', schema: 'public', table: 'gas_versions', filter: 'app_key=eq.' + a }, onChange); });
+        var self_ = ch;
+        ch.subscribe(function (st) {
+          if (st === 'SUBSCRIBED') { wait = 2000; check(); return; }
+          if ((st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') && ch === self_) {
+            ch = null; try { SCS.sb.removeChannel(self_); } catch (e) {}
+            setTimeout(subscribe, wait); wait = Math.min(wait * 2, 60000);
+          }
+        });
+      } catch (e) {}
+    }
+    subscribe(); check();
+    setInterval(check, 7000);
+    var back = function () { if (document.hidden) return; if (H._pendingNudge) { H._pendingNudge = false; setTimeout(H.nudge, 50); } check(); };
+    document.addEventListener('visibilitychange', back);
+    window.addEventListener('online', back);
+    window.addEventListener('focus', check);
   }
   /* ---------------- ভিজিটর লিংক (লগইন ছাড়া শুধু দেখা) ----------------
    * ?v=<টোকেন> থাকলে: SCS লগইন লাগে না। ডাটাবেসের gas_visitor_data ফাংশন লিংক (আর পিন থাকলে পিন)
@@ -404,4 +457,44 @@
   var t = 0;
   function start() { scan(); try { new MutationObserver(function () { if (!t) t = setTimeout(function () { t = 0; scan(); }, 120); }).observe(document.documentElement, { childList: true, subtree: true }); } catch (e) {} }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+
+/* =====================================================================
+ *  v40: যে অ্যাপগুলোর নিজের কোনো রিয়েল-টাইম রিফ্রেশ ছিল না — অন্য কেউ বদলালে খোলা পাতা নিজে থেকে নতুন ডাটা দেখায়।
+ *  কেউ লিখছেন বা পপআপ খোলা থাকলে অপেক্ষা করে (লেখা মোছে না)।
+ * ===================================================================== */
+(function () {
+  var H = window.SCS_GAS_HOST; if (!H) return;
+  function typing() { var a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.offsetParent); }
+  var tm = null, dirty = false;
+  function retry(f) { clearTimeout(tm); tm = setTimeout(f, 1500); }
+  var run_ = {
+    'requisition': function f() {
+      if (typeof fetchServerData !== 'function' || typeof state === 'undefined' || !state.isAuthenticated) return;
+      if (state.isSyncing) return retry(f);
+      var sig = function () { return JSON.stringify([state.products, state.projects, state.requisitions, state.sealUrl]); };
+      var before = sig();
+      fetchServerData(function (ok) {
+        if (ok && sig() !== before) dirty = true;
+        (function draw() {
+          if (!dirty || state.currentTab === 'requisition') return;   // নতুন রিকুইজিশন লেখার পাতা বদলায় না (অন্য ট্যাবে গেলে নতুন ডাটাই আসে)
+          if (typing()) return retry(draw);
+          dirty = false; renderCurrentTab(); if (typeof updateBadges === 'function') updateBadges();
+        })();
+      });
+    },
+    'central-store': function () { if (typeof window.__scsCsLive === 'function') window.__scsCsLive(); },
+    'worker-attendance': function f() {
+      if (typeof S === 'undefined' || S.screen !== 'app') return;
+      if (S.loading || S.syncing || S.modal || typing()) return retry(f);
+      Promise.resolve(typeof drain === 'function' ? drain() : null).then(function () { return run('getData', ctx()); }).then(function (d) {
+        if (!d || d.auth) return;
+        if (S.modal || typing()) return retry(f);
+        var before = JSON.stringify([S.ws, S.att, S.tx]);
+        S.ws = d.workers; S.att = d.attendance; S.tx = d.tx; rebuild();
+        if (JSON.stringify([S.ws, S.att, S.tx]) !== before) render();
+      }).catch(function () {});
+    }
+  }[H.app];
+  if (run_) H.onRemoteChange.push(function () { run_(); });
 })();

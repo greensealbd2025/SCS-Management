@@ -1197,7 +1197,12 @@
       }
       document.documentElement.classList.add('scs-has-hdr');
     }
-    var mo = new MutationObserver(function () { clearTimeout(mo._t); mo._t = setTimeout(function () { ensure(); brandApp(); }, 60); });
+    var mo = new MutationObserver(function () {
+      // v40: অ্যাপ হেডার নতুন করে আঁকলে আইকনগুলো পর্দায় আসার আগেই আবার বসে (হেডার কাঁপে না)
+      var h = findHeader();
+      if (h && !h.querySelector('[data-scs-gear]')) { ensure(); brandApp(); }
+      clearTimeout(mo._t); mo._t = setTimeout(function () { ensure(); brandApp(); }, 60);
+    });
     mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'src'] });
     brandApp();
     var iv = setInterval(function () { ensure(); if (tries > 60) clearInterval(iv); }, 250);
@@ -1228,7 +1233,7 @@
   SCS.absorbMatch = function (test, icon, label) {
     function find() { return [].filter.call(document.querySelectorAll('header button, header a'), function (b) { return !b.closest('[data-scs-gear]') && !b.classList.contains('scs-gear') && test(b); }); }
     function hideNow() { find().forEach(function (b) { if (b.style.getPropertyValue('display') !== 'none') b.style.setProperty('display', 'none', 'important'); b.__scsAbs = 1; }); }
-    var mo = new MutationObserver(function () { clearTimeout(mo._t); mo._t = setTimeout(hideNow, 40); });
+    var mo = new MutationObserver(function () { hideNow(); });   // v40: দেখা যাওয়ার আগেই লুকায়
     function start() { hideNow(); mo.observe(document.body, { childList: true, subtree: true }); }
     if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
     SCS.gearExtras = SCS.gearExtras || [];
@@ -2010,12 +2015,28 @@
   var APP = (location.pathname.match(/\/apps\/([^/]+)\//) || [])[1] || '';
   if ((APP !== 'chemical-order' && APP !== 'attendance' && APP !== 'requisition') || window.top !== window) return;
   var ADMIN = /^[^A-Za-z\u0980-\u09FF]*(admin|অ্যাডমিন|এডমিন)[^A-Za-z\u0980-\u09FF]*$/i;
-  var added = false;
-  function scan() {
-    var S0 = window.SCS; if (!S0 || !S0.me || !S0.me.isSuper) return;
+  var added = false, CK = 'scs_hide_appadmin';
+  /* v40: মেনু প্রতিবার নতুন আঁকা হলেও Admin বাটন পর্দায় আসার আগেই লুকায় (আগে ০.৭ সেকেন্ড দেখা গিয়ে মিলিয়ে যেত)।
+   * অ্যাকাউন্টের তথ্য আসার আগে এই ডিভাইসে আগেরবারের উত্তর ধরা হয় */
+  function hideBtns() {
+    var S0 = window.SCS, sup;
+    if (S0 && S0.me && S0.me.profile && !S0.me.test) { sup = !!S0.me.isSuper; try { localStorage.setItem(CK, sup ? '1' : '0'); } catch (e) {} }
+    else if (S0 && S0.me) sup = !!S0.me.isSuper;
+    else { try { sup = localStorage.getItem(CK) === '1'; } catch (e) { sup = false; } }
     [].forEach.call(document.querySelectorAll('nav button, header button, #navScroll button, #bottomNav button'), function (b) {
-      if (!b.closest('.scs-ui') && ADMIN.test((b.textContent || '').replace(/\s+/g, ' ').trim())) b.style.setProperty('display', 'none', 'important');
+      if (b.closest('.scs-ui') || !ADMIN.test((b.textContent || '').replace(/\s+/g, ' ').trim())) return;
+      if (sup) { if (b.style.getPropertyValue('display') !== 'none') { b.style.setProperty('display', 'none', 'important'); b.__scsAdmHid = 1; } }
+      else if (b.__scsAdmHid) { b.style.removeProperty('display'); b.__scsAdmHid = 0; }
     });
+  }
+  function watch() {
+    hideBtns();
+    new MutationObserver(hideBtns).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style'] });
+  }
+  if (document.body) watch(); else document.addEventListener('DOMContentLoaded', watch);
+  function scan() {
+    hideBtns();
+    var S0 = window.SCS; if (!S0 || !S0.me || !S0.me.isSuper) return;
     if (!added) {
       added = true; S0.gearExtras = S0.gearExtras || [];
       if (APP === 'requisition') { var hs = document.createElement('style'); hs.textContent = '[onclick^="openQuickMenu(\'a-"]{display:none!important}'; document.head.appendChild(hs); }

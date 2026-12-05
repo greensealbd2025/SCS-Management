@@ -98,6 +98,7 @@ function scsExpSyncEmployees_() {
 var __scsBoot = getBootstrap;
 getBootstrap = function (token) {
   try { setupDatabase(); scsExpSyncEmployees_(); } catch (e) { Logger.log('expense employee sync: ' + e); }
+  try { var plan = scsNoPlan_(); if (plan.changes.length || plan.seqOff) withLock_(scsRenumber_); } catch (e) { Logger.log('voucher serial: ' + e); }
   var res = __scsBoot.apply(this, arguments);
   var me = SCS_GAS.user();
   res.scsMe = { employeeId: me.employeeId || '', isAdmin: SCS_GAS.isAdmin() };
@@ -363,5 +364,42 @@ listVouchers = function (token, f) {
   try {
     if (f && f.withItems && f.withSign) { var c = {}; (Array.isArray(r) ? r : (r && r.vouchers) || []).forEach(function (v) { scsFillSign_(v, c); }); }
   } catch (e) { Logger.log('sign fill: ' + e); }
+  return r;
+};
+
+/* =====================================================================
+ *  v40: ভাউচার সিরিয়াল সবসময় ফাঁকা ছাড়া ক্রমানুসারে (01, 02, 03 …)
+ *  মাঝের কোনো ভাউচার ডিলিট হলে পরের গুলো পিছিয়ে এসে জায়গা পূরণ করে; পুরনো সব ফাঁকাও একই নিয়মে ভরে।
+ *  নম্বরের মাসের অংশ (SCSV202612-) যার যা ছিল তাই থাকে। পুরনো শিট থেকে আনা "OLD-…" নম্বর বদলায় না।
+ * ===================================================================== */
+function scsNoPlan_() {
+  var list = [];
+  readTable_(APP.SH_VOU).forEach(function (v) {
+    var m = str_(v.VoucherNo).match(/^SCSV(\d{6})-(\d+)$/);
+    if (m) list.push({ v: v, ym: m[1], seq: Number(m[2]), at: str_(v.SubmittedAt) || str_(v.CreatedAt) });
+  });
+  list.sort(function (a, b) { return a.seq - b.seq || (a.at < b.at ? -1 : a.at > b.at ? 1 : 0); });
+  var changes = [];
+  list.forEach(function (x, i) {
+    var n = i + 1, no = 'SCSV' + x.ym + '-' + (n < 10 ? '0' + n : String(n));
+    if (no !== str_(x.v.VoucherNo)) changes.push({ v: x.v, no: no });
+  });
+  return { changes: changes, last: list.length, seqOff: num_(getSetting_('voucher_seq', '0')) !== list.length };
+}
+function scsRenumber_() {   // লকের ভেতরে
+  var p = scsNoPlan_();
+  p.changes.forEach(function (c) {
+    var old = str_(c.v.VoucherNo);
+    c.v.VoucherNo = c.no;
+    writeObj_(APP.SH_VOU, c.v, c.v._row);
+    log_(str_(c.v.VoucherID), 'Voucher Renumbered', 'System', old + ' → ' + c.no, old, c.no);
+  });
+  if (p.seqOff) writeSetting_('voucher_seq', String(p.last));
+  return p.changes.length;
+}
+var __scsDelNo = deleteVoucher;
+deleteVoucher = function () {
+  var r = __scsDelNo.apply(this, arguments);
+  withLock_(scsRenumber_);
   return r;
 };

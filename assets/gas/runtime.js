@@ -402,6 +402,7 @@ function commitApp(app) {
   if (!own_) {
     if (!sheets.length) return;
     var r0 = STORE.commit(app, sheets, [], audit) || {}; markKnown();
+    self.postMessage({ type: 'committed', app: app, sheets: sheets.map(function (s) { return s.name; }), versions: r0 });
     sheets.forEach(function (s) { if (s.deleted) delete SHEET_CACHE[app + '|' + s.name]; else { var t = A.sheets[s.name]; SHEET_CACHE[app + '|' + s.name] = { version: r0[s.name] || (s.base + 1), idx: t.idx, rows: t.rows, meta: t.meta }; } });
     return;
   }
@@ -425,7 +426,7 @@ function commitApp(app) {
     var t = A.sheets[s.name];
     SHEET_CACHE[app + '|' + s.name] = { version: res[s.name] || (s.base + 1), idx: t.idx, rows: t.rows, meta: t.meta };
   });
-  self.postMessage({ type: 'committed', sheets: sheets.map(function (s) { return s.name; }) });
+  self.postMessage({ type: 'committed', app: app, sheets: sheets.map(function (s) { return s.name; }), versions: res, props: props.length });
 }
 
 /* ------------------------------------------------------------------ Range */

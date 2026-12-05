@@ -711,7 +711,7 @@ function softRender() {
   if (typing || MODALS.length) { S.pendingRender = true; return; }
   renderMain();
 }
-ACT['sync'] = function () { if (!S.syncing) refreshAll(false); };
+ACT['sync'] = function () { if (!S.syncing) refreshAll(false); }; window.__scsCsLive = function f() { if (!S.token || !S.boot) return; if (S.busy) return setTimeout(f, 1500); api('rev', {}, { silent: true }).then(function (r) { if (r.rev && r.rev !== S.rev) { S.rev = r.rev; refreshAll(true); } }).catch(function () {}); };
 setInterval(function () {
   if (!S.token || !S.boot || S.busy || document.visibilityState !== 'visible') return;
   api('rev', {}, { silent: true }).then(function (r) {
