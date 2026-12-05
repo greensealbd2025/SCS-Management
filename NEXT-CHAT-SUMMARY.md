@@ -28,6 +28,7 @@
 | requisition | SCS Requsition |
 | worker-attendance | SCS Worker Attendance & Wage |
 | workspace | SCS Workspeace |
+| daily-report | (Apps Script নেই — সরাসরি ওয়েব অ্যাপ, v44) |
 
 (ফোল্ডারের বানান যেমন আছে তেমনই লিখতে হবে।)
 
@@ -235,6 +236,15 @@
 - Admin সেটিংস সাজ: scs-core.js এর শেষ IIFE (`.scs-adm`, `.scs-admhd`); কাজ না করা Security (PIN) কার্ড লুকানো।
 - Chemical Order ফ্রি পণ্য: অর্ডার শিটের কলাম ২৩ `Free Type`; adapter.gs "v43: ফ্রি পণ্য"; adapter.js প্রতি সারিতে `.f-free`।
 - লোকালে ১২টা অ্যাপ চালু। লাইভে যাচাই বাকি: আসল Storage এ PDF, প্রিন্টারে Total Summary ও ফ্রি পণ্যের বিল/চালান, আসল অ্যাকাউন্টে সুপার / অ্যাপ অ্যাডমিন (বিশেষ করে Attendance, Monthly Report), ফোন।
+
+## ৪ত. v44 (২০২৬-১২-০৫) — **SQL লাগে (ভার্সন ৩০)**, Edge না; আপলোড apps, assets, admin.html, supabase
+- নতুন অ্যাপ **SCS Daily Report** (`apps/daily-report`: index.html, app.js, app.css)। এটা Apps Script থেকে বানানো না — build-app.ps1 চলে না; বদলালে index.html এর `?v=` হাতে বাড়াতে হবে।
+- ডাটা: টেবিল `visit_entries` (RLS: Draft শুধু লেখক; Submitted সবাই; Submitted মোছা শুধু অ্যাপ Admin), RPC `visit_submit`, `visit_reopen`, `visit_people`; schema.sql এর শেষে v44 অংশ; reset তালিকায় টেবিল যোগ; admin.html `SCHEMA_NEED` ৩০।
+- পুরো (সব অ্যাপের) Master Backup এ টেবিলটা যায়; অ্যাপ-আলাদা ব্যাকআপ ইঞ্জিনের শিটের জন্য, এতে এই টেবিল যায় না। Activity Log থেকে ডিলিট করা ভিজিট Undo হয় না।
+- অনুমান: "কয়টা বাজেট ভিজিট" কে "কয়টা প্রজেক্ট ভিজিট" ধরা হয়েছে।
+- লোকালে নকল ডাটাবেসে যাচাই (সেভ, সাবমিট, ফিল্টার, সাজানো, সামারি, অ্যাডমিন, মোবাইল)। SQL আর RLS আসল Supabase এ চালিয়ে যাচাই বাকি; প্রিন্টার ও ফোনেও।
+
+- v44.1: schema.sql আবার Run করলে 42P13 (scs_app_employees) — ঠিক। নিয়ম: ফাংশনের কলাম / return type বদলালে আগের সব সংজ্ঞার আগেও `drop function if exists` লাগবে, কারণ পুরো ফাইল বারবার Run হয়।
 
 ## ৫. এখনকার অবস্থা
 
