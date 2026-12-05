@@ -4305,7 +4305,7 @@ grant execute on function public.scs_app_employees(text) to authenticated;
 --   * সাবমিট করা ভিজিট মোছা বা লেখককে ফেরত দেওয়া: শুধু অ্যাপের Admin / Super Admin
 -- =====================================================================
 insert into public.apps (key, name, name_bn, description, path, icon, color, sort_order) values
-  ('daily-report', 'SCS Daily Report', 'এসসিএস ডেইলি রিপোর্ট', 'Daily project visit reports of marketers & sellers, with summary', '/apps/daily-report/', '🧭', '#2563eb', 13)
+  ('daily-report', 'SCS Daily Visit', 'এসসিএস ডেইলি ভিজিট', 'Daily project visit reports of marketers & sellers, with dashboard', '/apps/daily-report/', 'logo', '#db2777', 13)
 on conflict (key) do nothing;
 insert into public.app_pins (app_key) select key from public.apps on conflict (app_key) do nothing;
 
@@ -4443,3 +4443,15 @@ end $$;
 
 create or replace function public.scs_schema_version() returns int
 language sql immutable as $$ select 30; $$;
+
+-- =====================================================================
+--  v45: অ্যাপের নাম SCS Daily Visit (ভেতরের কী daily-report আর টেবিল visit_entries আগেরটাই)
+--   আগে v44 চালানো থাকলে শুধু ডিফল্ট নাম / আইকন / রঙ বদলায়; অ্যাডমিন নিজে বদলে থাকলে সেটা থাকে
+-- =====================================================================
+update public.apps set name = 'SCS Daily Visit' where key = 'daily-report' and name = 'SCS Daily Report';
+update public.apps set name_bn = 'এসসিএস ডেইলি ভিজিট' where key = 'daily-report' and name_bn = 'এসসিএস ডেইলি রিপোর্ট';
+update public.apps set description = 'Daily project visit reports of marketers & sellers, with dashboard' where key = 'daily-report' and description = 'Daily project visit reports of marketers & sellers, with summary';
+update public.apps set icon = 'logo', color = '#db2777' where key = 'daily-report' and icon = '🧭';
+
+create or replace function public.scs_schema_version() returns int
+language sql immutable as $$ select 31; $$;

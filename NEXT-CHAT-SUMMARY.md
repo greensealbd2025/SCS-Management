@@ -28,7 +28,7 @@
 | requisition | SCS Requsition |
 | worker-attendance | SCS Worker Attendance & Wage |
 | workspace | SCS Workspeace |
-| daily-report | (Apps Script নেই — সরাসরি ওয়েব অ্যাপ, v44) |
+| daily-report | (Apps Script নেই — সরাসরি ওয়েব অ্যাপ SCS Daily Visit, v44/v45) |
 
 (ফোল্ডারের বানান যেমন আছে তেমনই লিখতে হবে।)
 
@@ -245,6 +245,12 @@
 - লোকালে নকল ডাটাবেসে যাচাই (সেভ, সাবমিট, ফিল্টার, সাজানো, সামারি, অ্যাডমিন, মোবাইল)। SQL আর RLS আসল Supabase এ চালিয়ে যাচাই বাকি; প্রিন্টার ও ফোনেও।
 
 - v44.1: schema.sql আবার Run করলে 42P13 (scs_app_employees) — ঠিক। নিয়ম: ফাংশনের কলাম / return type বদলালে আগের সব সংজ্ঞার আগেও `drop function if exists` লাগবে, কারণ পুরো ফাইল বারবার Run হয়।
+
+## ৪থ. v45 (২০২৬-১২-০৫) — **SQL লাগে (ভার্সন ৩১)**, Edge না; আপলোড apps/daily-report, admin.html, supabase
+- চাওয়া: Daily Report অ্যাপের ইউআই অন্য অ্যাপের মতো "সেম টু সেম" (Daily Expense এর মতো); নাম **SCS Daily Visit**; ড্যাশবোর্ড (Today অংশ, নিচে মাসিক / বার্ষিক ফিল্টার); All Visit Reports এ মাস / বছর / নির্দিষ্ট তারিখ; Summary Report বাদ; অ্যাডমিন অংশ অ্যাপে (শুধু অনুমতি থাকলে) আর Admin Console এ শুধু অ্যাডমিন অংশ।
+- করা হয়েছে: `apps/daily-report/ui.css` = Daily Expense এর `<style>` ব্লকের কপি (compiled Tailwind); `app.css` এ শুধু বাড়তি ক্লাস; `app.js` নতুন করে লেখা। ভেতরের কী `daily-report` ও টেবিল `visit_entries` আগেরটাই। index.html এর `?v=` হাতে বদলাতে হয়।
+- Admin Console embed (`?scs_embed=admin`) এ পিন চায় না, শুধু অ্যাডমিন পাতা। সাবমিট করা ভিজিট ডিলিটে অ্যাডমিন পিন লাগে (Super Admin বাদে)।
+- লোকাল mock দিয়ে পরীক্ষা করা; আসল Supabase এ এখনো চালিয়ে দেখা হয়নি।
 
 ## ৫. এখনকার অবস্থা
 
