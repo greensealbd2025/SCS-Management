@@ -161,7 +161,7 @@
     if (!TR.data) return;
     var t = trTable(true);
     var sg = (TR.signers || []).map(function (s) {
-      return '<div style="width:190px;text-align:center"><div style="height:48px;display:flex;align-items:flex-end;justify-content:center">' + (s.sign ? '<img src="' + h(s.sign) + '" style="max-height:46px;max-width:170px;object-fit:contain">' : '') + '</div><div style="border-top:1px solid #000;padding-top:2px;font-size:11px;font-weight:800">' + (h(s.name) || '&nbsp;') + '</div><div style="font-size:10px">' + (h(s.title) || '&nbsp;') + '</div></div>';
+      return '<div style="width:210px;text-align:center"><div style="font-size:11.5px;font-weight:800;min-height:16px;margin-bottom:2px">' + (h(s.org) || '&nbsp;') + '</div><div style="height:48px;display:flex;align-items:flex-end;justify-content:center">' + (s.sign ? '<img src="' + h(s.sign) + '" style="max-height:46px;max-width:170px;object-fit:contain">' : '') + '</div><div style="border-top:1px solid #000;padding-top:2px;font-size:11px;font-weight:800">' + (h(s.name) || '&nbsp;') + '</div><div style="font-size:10px">' + (h(s.title) || '&nbsp;') + '</div></div>';
     }).join('');
     var title = T('MONTHLY TOTAL SUMMARY', 'মাসিক টোটাল সামারি'), sub = mName(TR.m) + ' ' + TR.y;
     doPrint('<div class="print-report">' + reportHead(title, sub) + t.html + '<div style="display:flex;justify-content:flex-end;gap:44px;margin-top:46px;break-inside:avoid;page-break-inside:avoid">' + sg + '</div></div>', 'report');
@@ -243,6 +243,35 @@
   }
   var CARD = 'bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-sm border border-slate-300 dark:border-slate-700';
   var SB = 'px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold cursor-pointer';
+  /* v43: প্রতিটি সিগনেচারের উপরে প্রতিষ্ঠানের নাম, নিচে নাম ও পদবি — এখান থেকে সেটআপ */
+  function textForm() {
+    var d = SG.data, IN = 'mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold px-2 py-2';
+    var box = function (i) {
+      var t = (d.text && d.text[i]) || { org: '', name: '', title: '' };
+      var s = d.supers.filter(function (x) { return x.key === d.picks[i]; })[0] || {};
+      var person = d.people.filter(function (x) { return x.key === d.picks[i]; })[0] || {};
+      var f = function (k, label, ph) { return '<label class="block text-[11px] font-bold text-slate-500 mt-2">' + h(label) + '<input type="text" data-scs-lib="no" maxlength="80" value="' + h(t[k]) + '" placeholder="' + h(ph) + '" oninput="scsSgText(' + i + ',\'' + k + '\',this.value)" class="' + IN + '"></label>'; };
+      var pv = function (id, v, st) { return '<div id="scsPv' + id + i + '" style="' + st + '">' + (h(v) || '&nbsp;') + '</div>'; };
+      return '<div class="rounded-xl border border-slate-200 dark:border-slate-700 p-3"><b class="text-xs">' + h(T('Signature ', 'সিগনেচার ') + (i + 1)) + '</b>' +
+        f('org', T('Line above the signature (empty = hidden)', 'সিগনেচারের উপরের লেখা (ফাঁকা = দেখাবে না)'), 'Swarup Construction Solution') +
+        f('name', T('Name (empty = from account)', 'নাম (ফাঁকা = অ্যাকাউন্ট থেকে)'), s.name || '') +
+        f('title', T('Designation (empty = from account)', 'পদবি (ফাঁকা = অ্যাকাউন্ট থেকে)'), s.designation || 'Super Admin') +
+        '<div style="background:#fff;color:#000;border:1px dashed #cbd5e1;border-radius:8px;padding:10px;margin-top:10px;text-align:center">' + pv('Org', t.org, 'font-size:12px;font-weight:800') +
+        '<div style="height:42px;display:flex;align-items:flex-end;justify-content:center">' + (person.sign ? '<img src="' + h(person.sign) + '" alt="" style="max-height:40px;max-width:160px;object-fit:contain">' : '') + '</div><div style="width:180px;margin:0 auto;border-top:1px solid #000"></div>' +
+        pv('Name', t.name || s.name, 'font-size:11px;font-weight:800') + pv('Title', t.title || s.designation || 'Super Admin', 'font-size:10px') + '</div></div>';
+    };
+    return '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">' + box(0) + box(1) + '</div><div class="flex justify-end mt-3"><button type="button" onclick="scsSgTextSave()" class="px-4 py-2 rounded-xl text-xs font-bold bg-pink-600 text-white cursor-pointer">' + h(T('Save signature text', 'সিগনেচারের লেখা সেভ করুন')) + '</button></div>';
+  }
+  window.scsSgText = function (i, k, v) {
+    var d = SG.data; if (!d || !d.text) return;
+    d.text[i][k] = v; SG.dirty = true;
+    var s = d.supers.filter(function (x) { return x.key === d.picks[i]; })[0] || {};
+    var el = document.getElementById('scsPv' + k.charAt(0).toUpperCase() + k.slice(1) + i);
+    if (el) el.textContent = v || (k === 'name' ? s.name : k === 'title' ? (s.designation || 'Super Admin') : '') || '\u00a0';
+  };
+  window.scsSgTextSave = function () {
+    call('scsTotalTextSave', S.token, JSON.stringify(SG.data.text)).then(function (r) { SG.dirty = false; SG.data = r; TR.data = null; sgRender(); toast(T('Saved', 'সেভ হয়েছে'), 'success'); }).catch(function (e) { toast((e && e.message) || 'Failed', 'error'); });
+  };
   window.scsAdminSigns = function () {
     if (!SG.data) {
       if (SG.err) return '<div class="' + CARD + ' text-sm text-rose-600">' + h(SG.err) + ' <button type="button" class="' + SB + '" onclick="scsSgReload()">' + h(T('Try again', 'আবার চেষ্টা')) + '</button></div>';
@@ -260,13 +289,13 @@
         '<div class="flex gap-1.5"><button type="button" class="' + SB + '" onclick="scsSg(\'lib\',' + i + ')">📚 ' + h(T('Documents', 'ডকুমেন্টস')) + '</button><button type="button" class="' + SB + '" onclick="scsSg(\'up\',' + i + ')">🖼️ ' + h(T('Upload', 'আপলোড')) + '</button><button type="button" class="' + SB + '" onclick="scsSg(\'draw\',' + i + ')">✍️ ' + h(T('Draw', 'আঁকুন')) + '</button>' +
         (e.sign ? '<button type="button" class="' + SB + '" onclick="scsSg(\'rm\',' + i + ')">🗑</button>' : '') + '</div></div>';
     }).join('') || '<p class="text-xs text-slate-500 py-4">' + h(T('Nobody found.', 'কাউকে পাওয়া যায়নি।')) + '</p>';
-    return '<div class="space-y-3"><div class="' + CARD + '"><h2 class="text-sm font-bold mb-1">' + h(T('Total Summary — two signatures (bottom right)', 'টোটাল সামারি — নিচে ডান পাশের দুই সিগনেচার')) + '</h2><p class="text-[11px] text-slate-500 mb-2">' + h(T('Super Admins only. Name and designation come from their accounts. Set each signature in the list below.', 'শুধু Super Admin। নাম ও পদবি অ্যাকাউন্ট থেকে আসে। সিগনেচার নিচের তালিকায় সেট করুন।')) + '</p><div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' + pick(0) + pick(1) + '</div></div>' +
+    return '<div class="space-y-3"><div class="' + CARD + '"><h2 class="text-sm font-bold mb-1">' + h(T('Total Summary — two signatures (bottom right)', 'টোটাল সামারি — নিচে ডান পাশের দুই সিগনেচার')) + '</h2><p class="text-[11px] text-slate-500 mb-2">' + h(T('Super Admins only. Name and designation come from their accounts. Set each signature in the list below.', 'শুধু Super Admin। নাম ও পদবি অ্যাকাউন্ট থেকে আসে। সিগনেচার নিচের তালিকায় সেট করুন।')) + '</p><div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' + pick(0) + pick(1) + '</div>' + textForm() + '</div>' +
       '<div class="' + CARD + '"><div class="flex items-center justify-between gap-2"><h2 class="text-sm font-bold">' + h(T('Everyone’s signature', 'প্রত্যেকের সিগনেচার')) + '</h2><button type="button" class="' + SB + '" onclick="scsSgReload()">' + ic('refresh-cw', 'w-3.5 h-3.5') + '</button></div><p class="text-[11px] text-slate-500">' + h(T('When this person submits a voucher, the signature prints in "Prepared By".', 'এই ব্যক্তি ভাউচার সাবমিট করলে প্রিন্টে "Prepared By" ঘরে এই সিগনেচার বসে।')) + '</p>' + rows + '</div></div>';
   };
-  window.scsSgReload = function () { superDone = null; SG.data = null; SG.err = ''; render(); };
+  window.scsSgReload = function () { superDone = null; SG.dirty = false; SG.data = null; SG.err = ''; render(); };
   window.scsSgPick = function () {
     var a = document.getElementById('scsSgP0').value, b = document.getElementById('scsSgP1').value;
-    call('scsTotalPickSave', S.token, a, b).then(function (r) { SG.data = r; TR.data = null; sgRender(); toast(T('Saved', 'সেভ হয়েছে'), 'success'); }).catch(function (e) { toast((e && e.message) || 'Failed', 'error'); sgRender(); });
+    call('scsTotalPickSave', S.token, a, b).then(function (r) { if (SG.dirty && SG.data) r.text = SG.data.text; SG.data = r; TR.data = null; sgRender(); toast(T('Saved', 'সেভ হয়েছে'), 'success'); }).catch(function (e) { toast((e && e.message) || 'Failed', 'error'); sgRender(); });
   };
   window.scsSg = function (act, i) {
     var e = SG.data && SG.data.people[i]; if (!e) return;
@@ -306,14 +335,29 @@
     window.__scsV34 = true;
     /* v38: অ্যাপ্রুভারের সিগনেচার আপলোড — বড় ছবিও নিজে থেকে ছোট হয় */
     window.uploadSign = function (inp, i) { var f = inp.files[0]; if (!f) return; var rd = new FileReader(); rd.onload = function () { window.scsApprFile(i, rd.result); }; rd.readAsDataURL(f); };
+    /* v43: সাবমিট করা খরচ মোছা = অ্যাডমিন পিন বাধ্যতামূলক */
     window.pinDeleteVoucher = function (id) {
       var v = findV(id) || { id: id, total: 0 };
-      confirmBox(T('Delete this voucher?', 'এই ভাউচার ডিলিট করবেন?'), vNo(v) + (v.empName ? ' • ' + v.empName : '') + ' • ' + tk(v.total || 0) + T(' — it is kept in the activity log.', ' — অ্যাক্টিভিটি লগে থাকবে।'), function () {
-        api('deleteVoucher', S.token, id).then(function () {
-          S.modal = null; renderModal(); QC = {}; TR.data = null;
-          if (S.vview && S.vview.id === id) { S.vview.dirty = true; closeVoucher(); }
-          refreshAfterChange(); toast(T('Voucher deleted.', 'ভাউচার ডিলিট হয়েছে।'), 'success');
-        }, function (e) { S.modal = null; renderModal(); toast((e && e.message) || String(e), 'error'); });
+      confirmBox(T('Delete this voucher?', 'এই ভাউচার ডিলিট করবেন?'), vNo(v) + (v.empName ? ' • ' + v.empName : '') + ' • ' + tk(v.total || 0) + T(' — needs the admin PIN. It is kept in the activity log.', ' — অ্যাডমিন পিন লাগবে। অ্যাক্টিভিটি লগে থাকবে।'), function () {
+        askPin(t('adminPin'), T('Enter the admin PIN to delete the voucher', 'ভাউচার ডিলিট করতে অ্যাডমিন পিন দিন'), function (pin, M) {
+          api('deleteVoucher', S.token, id, pin).then(function () {
+            S.modal = null; renderModal(); QC = {}; TR.data = null;
+            if (S.vview && S.vview.id === id) { S.vview.dirty = true; closeVoucher(); }
+            refreshAfterChange(); toast(T('Voucher deleted.', 'ভাউচার ডিলিট হয়েছে।'), 'success');
+          }, function (e) { pinFail(M, e); });
+        });
+      });
+    };
+    /* সাবমিট / অ্যাপ্রুভ করা ভাউচারের একটি খরচের সারি মুছতেও অ্যাডমিন পিন */
+    var reDelNow = window.reDel;
+    window.reDel = function (ctx, key) {
+      var v = ctx === 'modal' && S.vview && S.vview.v, E = RE[ctx], r = E && findRow(E, key);
+      if (!v || !r || !(r.id || r.st === 'saving') || (v.status !== 'Submitted' && v.status !== 'Approved')) return reDelNow(ctx, key);
+      askPin(t('adminPin'), T('Enter the admin PIN to delete this expense', 'এই খরচ মুছতে অ্যাডমিন পিন দিন'), function (pin, M) {
+        api('verifyAdminPin', S.token, pin).then(function (ok) {
+          if (!ok) return pinFail(M, { message: T('Wrong admin PIN!', 'ভুল অ্যাডমিন পিন!') });
+          window.__scsItemPin = pin; S.modal = null; renderModal(); reDelNow(ctx, key);
+        }, function (e) { pinFail(M, e); });
       });
     };
     /* v36: হাতে সিগনেচার দেওয়ার কোনো ধাপ নেই। দুইবার নিশ্চিত করলেই সাবমিট; সেভ করা সিগনেচার ও সাবমিটের সময় ভাউচারে নিজে থেকে বসে */

@@ -821,6 +821,8 @@
     }, function () { SCS.adminPin = '2026'; window.SCS_ADMIN_PIN = SCS.adminPin; return SCS.adminPin; });
   };
   /** অ্যাডমিন পিন সঠিক কি না (শুধু Admin রোলের জন্য) */
+  /** v43: Super Admin — অ্যাডমিনে সরাসরি ঢোকে, পিন / লগইন পর্দা আসে না। অন্য অ্যাপ Admin দের পিন লাগে */
+  SCS.superDirect = function () { return !!(SCS.me && SCS.me.isSuper && SCS.role === 'admin' && SCS.adminPin); };
   SCS.checkAdminPin = function (pin) {
     var ok = SCS.role === 'admin' && SCS.adminPin != null && String(pin == null ? '' : pin) === SCS.adminPin;
     if (ok) SCS.adminUnlocked = true;
@@ -834,7 +836,7 @@
       alert(T('Admin access is required. Ask the SCS Management admin to make you an Admin of this app.', 'এই কাজের জন্য Admin অ্যাক্সেস লাগবে। SCS Management অ্যাডমিনের কাছে অনুমতি চান।'));
       return Promise.resolve(false);
     }
-    if (SCS.adminUnlocked) return Promise.resolve(true);
+    if (SCS.adminUnlocked || SCS.superDirect()) return Promise.resolve(true);
     return new Promise(function (res) {
       var d = document.createElement('div');
       d.className = 'scs-ui scs-pin';
@@ -1429,6 +1431,8 @@
         if (type !== 'file' && /folder|ফোল্ডার/i.test((el.placeholder || '') + ' ' + (el.value || '') + ' ' + (el.id || ''))) return;   // ফোল্ডারের লিংক ছবি নয়
         var imgLink = type !== 'file' && (/drive\.google\.com\/(file|uc|open|thumbnail)/i.test(el.placeholder || '') || (/drive\.google|drive link|ড্রাইভ/i.test(txt) && /image|ছবি|url|link|লিংক/i.test(txt)));
         if (!LIB_RE.test(txt) && !imgLink) return;
+        // v43: পাশে আগে থেকেই "Documents" বাটন থাকলে আরেকটা 📚 নয়
+        for (var up = el.parentElement, u = 0; up && u < 2; up = up.parentElement, u++) { if ([].some.call(up.querySelectorAll('button'), function (x) { return /^[^A-Za-z\u0980-\u09FF]*(documents|ডকুমেন্টস)$/i.test((x.textContent || '').trim()); })) return; }
         if (type !== 'file' && /(^|\W)(name|title|নাম)(\W|$)/i.test((el.placeholder || '') + ' ' + (el.getAttribute('aria-label') || '')) && !imgLink) return;   // নামের ঘর নয়
         el.setAttribute('data-scs-lib', '1');
         var b = document.createElement('button');
@@ -1949,7 +1953,7 @@
       if (APP === 'leave' && typeof window.openApprover === 'function') return window.openApprover(), true;
       if (APP === 'requisition' && typeof window.switchTab === 'function') return window.switchTab('admin'), true;
     } catch (e) { console.warn(e); }
-    if (APP === 'quotation' || APP === 'workspace') { try { if (window.SCS && SCS.adminPin) { /* global S */ S.admin = true; S.adminPin = SCS.adminPin; } } catch (e) {} }
+    if (APP === 'quotation' || APP === 'workspace') { try { if (window.SCS && SCS.superDirect && SCS.superDirect()) { /* global S */ S.admin = true; S.adminPin = SCS.adminPin; } } catch (e) {} }
     /* অ্যাডমিন রোল না থাকলে অ্যাপ নিজের পিন চাইবে */
     var b = navButtons()[0]; if (!b) return false; b.click(); return true;
   }
@@ -2009,39 +2013,85 @@
     if (age > 45000) { clearInterval(iv); done(); if (!setup) setInterval(hideChrome, 1000); }
   }, 150);
 })();
-/* v36: Chemical Order ও Attendance এর অ্যাডমিন এখন Admin Console → App admin এ।
- * Super Admin অ্যাপের ভেতরে Admin মেনু দেখে না (⚙ থেকে কনসোলে যাওয়া যায়); Super Admin নন এমন অ্যাপ Admin আগের মতো অ্যাপেই করেন */
+/* v43: Admin বাটন শুধু যাঁর অ্যাপের Admin অনুমতি আছে (বা Super Admin) তিনি দেখেন; অন্যদের কাছে লুকানো।
+ * অ্যাপ Admin ঢুকতে অ্যাডমিন পিন দেন; Super Admin সরাসরি ঢোকেন (SCS.superDirect) */
 (function () {
   var APP = (location.pathname.match(/\/apps\/([^/]+)\//) || [])[1] || '';
-  if ((APP !== 'chemical-order' && APP !== 'attendance' && APP !== 'requisition') || window.top !== window) return;
-  var ADMIN = /^[^A-Za-z\u0980-\u09FF]*(admin|অ্যাডমিন|এডমিন)[^A-Za-z\u0980-\u09FF]*$/i;
-  var added = false, CK = 'scs_hide_appadmin';
-  /* v40: মেনু প্রতিবার নতুন আঁকা হলেও Admin বাটন পর্দায় আসার আগেই লুকায় (আগে ০.৭ সেকেন্ড দেখা গিয়ে মিলিয়ে যেত)।
-   * অ্যাকাউন্টের তথ্য আসার আগে এই ডিভাইসে আগেরবারের উত্তর ধরা হয় */
-  function hideBtns() {
-    var S0 = window.SCS, sup;
-    if (S0 && S0.me && S0.me.profile && !S0.me.test) { sup = !!S0.me.isSuper; try { localStorage.setItem(CK, sup ? '1' : '0'); } catch (e) {} }
-    else if (S0 && S0.me) sup = !!S0.me.isSuper;
-    else { try { sup = localStorage.getItem(CK) === '1'; } catch (e) { sup = false; } }
-    [].forEach.call(document.querySelectorAll('nav button, header button, #navScroll button, #bottomNav button'), function (b) {
-      if (b.closest('.scs-ui') || !ADMIN.test((b.textContent || '').replace(/\s+/g, ' ').trim())) return;
-      if (sup) { if (b.style.getPropertyValue('display') !== 'none') { b.style.setProperty('display', 'none', 'important'); b.__scsAdmHid = 1; } }
-      else if (b.__scsAdmHid) { b.style.removeProperty('display'); b.__scsAdmHid = 0; }
+  if (!APP || window.top !== window) return;
+  var ADMIN = /^[^A-Za-z\u0980-\u09FF]*(admin|admin panel|অ্যাডমিন|এডমিন|প্রশাসক|অ্যাডমিন প্যানেল)[^A-Za-z\u0980-\u09FF]*$/i;
+  var NAV = '[data-view="Admin"],[data-v="admin"][data-a="nav"],[data-v="admin"][data-act="go"],#navAdmin';
+  var CK = 'scs_isadmin_' + APP, last = null;
+  /* অ্যাকাউন্টের তথ্য আসার আগে এই ডিভাইসে আগেরবারের উত্তর ধরা হয়, যাতে বাটন এসে আবার মিলিয়ে না যায় */
+  function isAdmin() {
+    var S0 = window.SCS;
+    if (S0 && S0.role) { var v = S0.role === 'admin'; if (v !== last) { last = v; try { localStorage.setItem(CK, v ? '1' : '0'); } catch (e) {} } return v; }
+    try { return localStorage.getItem(CK) === '1'; } catch (e) { return false; }
+  }
+  function apply() {
+    var ok = isAdmin();
+    [].forEach.call(document.querySelectorAll('button, a.pill, [role="tab"]'), function (b) {
+      if (b.closest('.scs-ui')) return;
+      if (ok) { if (b.__scsNoAdm) { b.style.removeProperty('display'); b.__scsNoAdm = 0; } return; }
+      if (!b.matches(NAV) && (b.textContent.length > 40 || !ADMIN.test(b.textContent.replace(/\s+/g, ' ').trim()))) return;
+      if (b.style.getPropertyValue('display') !== 'none') { b.style.setProperty('display', 'none', 'important'); b.__scsNoAdm = 1; }
     });
   }
-  function watch() {
-    hideBtns();
-    new MutationObserver(hideBtns).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style'] });
-  }
+  var due = false;
+  function soon() { if (due) return; due = true; Promise.resolve().then(function () { due = false; apply(); }); }   // পর্দায় আঁকার আগেই
+  function watch() { apply(); new MutationObserver(soon).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style'] }); }
   if (document.body) watch(); else document.addEventListener('DOMContentLoaded', watch);
-  function scan() {
-    hideBtns();
-    var S0 = window.SCS; if (!S0 || !S0.me || !S0.me.isSuper) return;
-    if (!added) {
-      added = true; S0.gearExtras = S0.gearExtras || [];
-      if (APP === 'requisition') { var hs = document.createElement('style'); hs.textContent = '[onclick^="openQuickMenu(\'a-"]{display:none!important}'; document.head.appendChild(hs); }
-      S0.gearExtras.push({ icon: '🛠', label: function () { return S0.lang === 'bn' ? 'অ্যাপ অ্যাডমিন (অ্যাডমিন কনসোল)' : 'App admin (Admin Console)'; }, run: function () { location.href = S0.url('/admin.html') + '#report:' + APP; } });
+  setInterval(apply, 900);
+  /* Chemical Order, Attendance, Requisition: Super Admin ⚙ থেকে Admin Console এর অ্যাপ অ্যাডমিনেও যেতে পারেন (v36) */
+  if (APP !== 'chemical-order' && APP !== 'attendance' && APP !== 'requisition') return;
+  var iv = setInterval(function () {
+    var S0 = window.SCS; if (!S0 || !S0.me) return;
+    clearInterval(iv); if (!S0.me.isSuper) return;
+    S0.gearExtras = S0.gearExtras || [];
+    S0.gearExtras.push({ icon: '🛠', label: function () { return S0.lang === 'bn' ? 'অ্যাপ অ্যাডমিন (অ্যাডমিন কনসোল)' : 'App admin (Admin Console)'; }, run: function () { location.href = S0.url('/admin.html') + '#report:' + APP; } });
+  }, 700);
+})();
+
+/* v43: অ্যাপের ভেতরের অ্যাডমিন সেটিংস — গোছানো রূপ: উপরে হেডার, বাঁয়ে সেটিংস মেনু, ডানে বাছাই করা সেটিং (মোবাইলে মেনু দুই কলামে) */
+(function () {
+  var APP = (location.pathname.match(/\/apps\/([^/]+)\//) || [])[1] || '';
+  if (!APP) return;
+  var css = document.createElement('style');
+  css.textContent =
+    '#adminBody.scs-adm{display:grid;grid-template-columns:270px minmax(0,1fr);grid-template-areas:"hd hd" "menu body" "menu foot";grid-template-rows:auto auto 1fr;gap:14px;align-items:start}' +
+    '#adminBody.scs-adm>.row:first-child{justify-content:space-between!important;grid-area:hd;background:#0f172a;color:#fff;border-radius:18px;padding:14px 18px;margin:0;flex-wrap:wrap;gap:10px;align-items:center}#adminBody.scs-adm>.row:first-child .h1{display:flex!important;gap:9px;align-items:center;color:#fff;-webkit-text-fill-color:#fff;margin:0 auto 0 0;font-size:19px}#adminBody.scs-adm>.row:first-child .h1 svg{width:22px;height:22px}' +
+    '#adminBody.scs-adm>.admtabs{grid-area:menu;display:flex;flex-direction:column;gap:3px;overflow:visible;margin:0;padding:10px;border:1px solid rgba(148,163,184,.35);border-radius:18px;background:rgba(148,163,184,.07);position:sticky;top:8px;cursor:default;max-height:calc(100vh - 24px);overflow-y:auto}' +
+    '#adminBody.scs-adm>.admtabs .admtab{width:100%;flex:none;height:auto!important;min-height:38px;justify-content:flex-start;text-align:left;white-space:normal;line-height:1.3;border-radius:11px;padding:10px 12px;box-shadow:none;border-color:transparent}' +
+    '#adminBody.scs-adm>.admtabs .admtab:not(.on){background:transparent}#adminBody.scs-adm>.admtabs .admtab:not(.on):hover{background:rgba(233,30,99,.09)}' +
+    '#adminBody.scs-adm>.admgrid{grid-area:body;margin:0;min-width:0}#adminBody.scs-adm>.admgrid>.card{margin-top:0}#adminBody.scs-adm>.admgrid .card h3{padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid rgba(148,163,184,.3)}' +
+    '#adminBody.scs-adm>.btns{grid-area:foot;justify-content:flex-end;margin:0}' +
+    '@media (max-width:860px){#adminBody.scs-adm{grid-template-columns:minmax(0,1fr);grid-template-areas:"hd" "menu" "body" "foot";grid-template-rows:none}#adminBody.scs-adm>.admtabs{display:grid;grid-template-columns:1fr 1fr;position:static;max-height:none}#adminBody.scs-adm>.admtabs .admtab{font-size:12px;padding:9px 10px;border-color:rgba(148,163,184,.35)}}' +
+    /* অ্যাপের পুরনো পিন বদলানোর ঘর আর কাজ করে না (পিন Admin Console এ), তাই দেখানো হয় না */
+    '#adminBody .admtab[data-admtab="Security (PIN)"],#adminBody .admgrid>[data-tab="Security (PIN)"]{display:none!important}' +
+    '.scs-admhd{display:flex;gap:12px;align-items:center;background:#0f172a;color:#fff;border-radius:18px;padding:13px 18px;margin:0 0 12px}.scs-admhd i{font-style:normal;font-size:20px;width:40px;height:40px;border-radius:12px;background:rgba(233,30,99,.25);display:flex;align-items:center;justify-content:center}.scs-admhd b{display:block;font-size:17px}.scs-admhd small{display:block;opacity:.75;font-size:12px}';
+  function skin() {
+    var a = document.getElementById('adminBody');
+    if (a && a.querySelector(':scope > .admtabs')) {
+      if (!a.classList.contains('scs-adm')) a.classList.add('scs-adm');
+      var sec = a.querySelector('.admtab.on[data-admtab="Security (PIN)"]');
+      if (sec) { var other = a.querySelector('.admtab:not([data-admtab="Security (PIN)"])'); if (other) other.click(); }
+    }
+    if (APP === 'chemical-order') {
+      var v = document.getElementById('viewAdmin');
+      if (v && v.children.length && !v.querySelector(':scope > .scs-admhd')) {
+        var h = document.createElement('div'); h.className = 'scs-admhd';
+        v.insertBefore(h, v.firstChild);
+      }
+      var hd = v && v.querySelector(':scope > .scs-admhd');
+      if (hd) {
+        var bn = window.SCS && SCS.lang === 'bn', k = bn ? 'bn' : 'en';
+        if (hd.getAttribute('data-l') !== k) { hd.setAttribute('data-l', k); hd.innerHTML = '<i>🛡️</i><span><b>' + (bn ? 'অ্যাডমিন কন্ট্রোল ও সেটিংস' : 'Admin Control & System Settings') + '</b><small>' + (bn ? 'এসএমএস, অর্ডার, প্রোডাক্ট, পিডিএফ ও লেটারহেড' : 'SMS, orders, products, PDF & letterhead') + '</small></span>'; }
+      }
     }
   }
-  setInterval(scan, 700);
+  function start() {
+    document.head.appendChild(css); skin();
+    var due = false;
+    new MutationObserver(function () { if (due) return; due = true; Promise.resolve().then(function () { due = false; skin(); }); }).observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();

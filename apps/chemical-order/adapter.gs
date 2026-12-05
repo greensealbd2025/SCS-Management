@@ -77,6 +77,100 @@ submitOrder = function (payload) {
 });
 
 /* =====================================================================
+ *  v43: ফ্রি পণ্য — স্যাম্পল / গিফট / অফার
+ *  - শিটের শেষে নতুন ঘর "Free Type"; ফ্রি পণ্যের দাম, মোট ও কমিশন শূন্য
+ *  - বিল ও চালানে পণ্যের নামের সাথে "(Free Sample / Gift / Offer)", বিলে দামের ঘরে "FREE"
+ *  - একই অর্ডারে টাকার পণ্য ও ফ্রি পণ্য একসাথে থাকতে পারে
+ * ===================================================================== */
+var SCS_FREE_COL = 23;   // ০ থেকে গোনা (২৪ নম্বর ঘর)
+function scsFree_(v) { v = String(v == null ? '' : v).trim(); return /^(Sample|Gift|Offer)$/.test(v) ? v : ''; }
+function scsFreeLabel_(v) { return '(Free ' + v + ')'; }
+var __scsFreeHeaders = getOrderHeaders_;
+getOrderHeaders_ = function () { var h = __scsFreeHeaders.apply(this, arguments).slice(); if (h.indexOf('Free Type') < 0) h.push('Free Type'); return h; };
+var __scsFreeEnsure = ensureOrderHeader_;
+ensureOrderHeader_ = function (sh) {
+  var r = __scsFreeEnsure.apply(this, arguments);
+  if (!String(sh.getRange(1, SCS_FREE_COL + 1).getValue() || '')) sh.getRange(1, SCS_FREE_COL + 1).setValue('Free Type');
+  return r;
+};
+var __scsFreeRows = buildOrderRows_;
+buildOrderRows_ = function (orderNo, ts, payload) {
+  var rows = __scsFreeRows.apply(this, arguments), items = (payload && payload.items) || [];
+  rows.forEach(function (row, i) {
+    var ft = scsFree_(items[i] && items[i].freeType);
+    if (ft) { var fee = Number(row[14] || 0); row[10] = 0; row[11] = 0; row[12] = fee; row[13] = 0; row[17] = 0; row[18] = 0; row[20] = 0; }
+    row[SCS_FREE_COL] = ft;
+  });
+  return rows;
+};
+function scsFreeOf_(sheetName, orderNo) {
+  var sh = getHome_().getSheetByName(sheetName || APP_CONFIG.ORDER_SHEET);
+  if (!sh || sh.getLastRow() < 2) return [];
+  var target = String(orderNo || '').trim();
+  return sh.getDataRange().getValues().slice(1).filter(function (r) { return String(r[1] || '').trim() === target; }).map(function (r) {
+    return { type: scsFree_(r[SCS_FREE_COL]), name: String(r[6] || '').trim(), qty: String(r[7] || '').trim(), unit: String(r[8] || '').trim() };
+  });
+}
+var __scsFreeGet = getOrderByNo;
+getOrderByNo = function () {
+  var res = __scsFreeGet.apply(this, arguments);
+  if (res && res.ok) { var f = scsFreeOf_(res.sheetName, res.orderNo); (res.items || []).forEach(function (it, i) { it.freeType = f[i] ? f[i].type : ''; }); }
+  return res;
+};
+var __scsFreeFromSheet = buildOrderDataFromSheet_;
+buildOrderDataFromSheet_ = function (orderNo) {
+  var res = __scsFreeFromSheet.apply(this, arguments);
+  if (res && res.ok) { var f = scsFreeOf_(APP_CONFIG.ORDER_SHEET, orderNo); res.orderData.items.forEach(function (it, i) { it.freeType = f[i] ? f[i].type : ''; }); }
+  return res;
+};
+var __scsFreeFromObj = buildOrderDataFromOrderObj_;
+buildOrderDataFromOrderObj_ = function (src) {
+  var res = __scsFreeFromObj.apply(this, arguments);
+  if (res && res.ok) res.orderData.items.forEach(function (it, i) { it.freeType = scsFree_(((src.items || [])[i] || {}).freeType); });
+  return res;
+};
+/* শেষ দামের তালিকায় ফ্রি পণ্যের শূন্য দাম ধরা হয় না */
+lastPrices_ = function () {
+  var out = {};
+  try {
+    var sh = getHome_().getSheetByName(APP_CONFIG.ORDER_SHEET);
+    if (!sh || sh.getLastRow() < 2) return out;
+    var n = Math.min(400, sh.getLastRow() - 1), start = sh.getLastRow() - n + 1;
+    sh.getRange(start, 1, n, SCS_FREE_COL + 1).getValues().forEach(function (r) {
+      var name = String(r[6] || '').trim();
+      if (name && !scsFree_(r[SCS_FREE_COL])) out[name] = { up: r[10] || '', dup: r[11] || '', eng: r[17] || '', con: r[18] || '' };
+    });
+  } catch (e) {}
+  return out;
+};
+var __scsFreeSms = renderSmsText_;
+renderSmsText_ = function (cfg, d) {
+  try {
+    var f = d && d.orderNo ? scsFreeOf_(APP_CONFIG.ORDER_SHEET, d.orderNo) : [];
+    if (f.some(function (x) { return x.type; })) {
+      var o = {}; Object.keys(d).forEach(function (k) { o[k] = d[k]; });
+      o.productLines = f.filter(function (x) { return x.name; }).map(function (x) { return [x.name, x.qty, x.unit].filter(Boolean).join(' ') + (x.type ? ' ' + scsFreeLabel_(x.type) : ''); });
+      d = o;
+    }
+  } catch (e) {}
+  return __scsFreeSms.call(this, cfg, d);
+};
+var __scsFreeNum = num_;
+num_ = function (v) { return v === 'FREE' ? 'FREE' : __scsFreeNum.apply(this, arguments); };
+var __scsFreeCopy = buildCopyHtml_;
+buildCopyHtml_ = function (o, copyTitle, opts) {
+  var items = (o && Array.isArray(o.items)) ? o.items : [];
+  if (!items.some(function (it) { return scsFree_(it.freeType); })) return __scsFreeCopy.apply(this, arguments);
+  var o2 = {}; Object.keys(o).forEach(function (k) { o2[k] = o[k]; });
+  o2.items = items.map(function (it) {
+    var ft = scsFree_(it.freeType); if (!ft) return it;
+    var a = {}; Object.keys(it).forEach(function (k) { a[k] = it[k]; });
+    a.productName = String(it.productName || '') + ' ' + scsFreeLabel_(ft); a.unitPrice = 'FREE'; a.total = 'FREE';
+    return a;
+  });
+  return __scsFreeCopy.call(this, o2, copyTitle, opts);
+};
+/* =====================================================================
  *  একই প্রোডাক্টের একাধিক প্যাক সাইজ (যেমন 20 kg + 10 kg)
  *  - ফর্মে একটা প্রোডাক্ট সারিতে কয়েকটা প্যাক সাইজ; সেভ হয় আগের মতোই (প্রতি প্যাক সাইজ একটা আইটেম) — হিসাব, SMS, রিপোর্ট বদলায় না
  *  - বিল / চালান ছাপার সময়: পাশাপাশি থাকা একই প্রোডাক্ট + একই দামের আইটেম এক সারিতে (নাম একবার, পরিমাণ ও টাকা যোগ),
@@ -91,7 +185,7 @@ extractPackSizeNumber_ = function (s) {
 var __scsChemCopy = buildCopyHtml_;
 buildCopyHtml_ = function (o, copyTitle, opts) {
   var items = (o && Array.isArray(o.items)) ? o.items : [];
-  var key = function (it) { return [String(it.productName || '').trim(), String(it.unit || ''), Number(it.unitPrice || 0), Number(it.discountUnitPrice || 0)].join('|'); };
+  var key = function (it) { return [String(it.productName || '').trim(), String(it.unit || ''), Number(it.unitPrice || 0), Number(it.discountUnitPrice || 0), String(it.freeType || '')].join('|'); };
   var groups = [];
   items.forEach(function (it) {
     var last = groups[groups.length - 1];

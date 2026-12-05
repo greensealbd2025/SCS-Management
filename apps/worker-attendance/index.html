@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612051258"></script>
-<script src="adapter-pre.js?v=202612051258"></script>
-<script src="../../assets/gas/host.js?v=202612051258" data-app="worker-attendance" data-server="adapter.gs"></script>
+<script src="../../assets/scs-core.js?v=202612051516"></script>
+<script src="adapter-pre.js?v=202612051516"></script>
+<script src="../../assets/gas/host.js?v=202612051516" data-app="worker-attendance" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -1108,7 +1108,7 @@ const ATABS=()=>[['workers',t('wk'),'users'],['visitor',t('visTab'),'link'],['sh
 // এডমিন মেনু লক থাকলে পিন কীপ্যাড
 function adminLockScreen(){return`<div class="flex justify-center py-4"><div class="w-full max-w-sm rounded-2xl p-5 shadow-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"><div class="flex flex-col items-center mb-4"><div class="w-12 h-12 rounded-2xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 flex items-center justify-center mb-2">${ic('lock','w-6 h-6')}</div><h2 class="text-base font-bold text-slate-900 dark:text-slate-100 text-center">${B('এডমিন মেনু লক করা আছে','Admin menu is locked')}</h2><p class="text-xs text-slate-600 dark:text-slate-300 mt-1 text-center">${B('খুলতে এডমিন পিন দিন। "এডমিন লক" না চাপা পর্যন্ত খোলা থাকবে।','Enter the admin PIN. It stays open until you press "Lock Admin".')}</p></div>${keypad('apw','aUnlock',B('এডমিন মেনু খুলুন','Unlock admin menu'),'',1)}</div></div>`}
 function vAdmin(){if(!S.admin)return cardBox(`<div class="text-center py-10 text-slate-500 font-bold">${t('entryOnly')}</div>`);
-if(!S.aul&&window.SCS&&SCS.role==='admin'){S.aul=true;setTimeout(loadAdminTab,0)}
+if(!S.aul&&window.SCS&&SCS.superDirect && SCS.superDirect()){S.aul=true;setTimeout(loadAdminTab,0)}
 if(!S.aul)return adminLockScreen();
 if(!['workers','visitor','sig'].includes(S.atab))S.atab='workers';
 const at=S.atab,body={workers:aWorkers,visitor:aVisitor,sheet:aSheet,music:aMusic,deploy:aDeploy,logo:aLogo,sig:aSig,backup:aBackup,control:aControl}[at]||aWorkers;
@@ -1523,7 +1523,7 @@ else if(a=='deltx')askPin(t('cfTx'),'deltx',{id:d.id});
 /* ---- লেবার ---- */
 else if(a=='delW')askPin(t('cfDel'),'delW',{id:d.id});
 else if(a=='saveW'){const w=S.f.w||{};if(!(w.name||'').trim())return toast(t('needInfo'),1);
-askPin(t('cfSaveW'),'saveW',{data:{id:w.id||'',name:w.name,mobile:w.mobile||'',designation:w.designation||'',wage:+w.wage||0,photo:w.photo||''}});if(window.SCS&&SCS.role==='admin'&&SCS.adminPin){S.f.pc=SCS.adminPin;await act('pcGo',{})}}
+askPin(t('cfSaveW'),'saveW',{data:{id:w.id||'',name:w.name,mobile:w.mobile||'',designation:w.designation||'',wage:+w.wage||0,photo:w.photo||''}});if(window.SCS&&SCS.superDirect && SCS.superDirect()){S.f.pc=SCS.adminPin;await act('pcGo',{})}}
 else if(a=='editW'){S.f.w={...wk(d.id)};render();scrollTo(0,0)}
 else if(a=='cancelW'){S.f.w={};render()}
 else if(a=='togW'){const w=wk(d.id),nv=!activeOn(w,today);w.hist=(w.hist||[]).filter(h=>h.d!=today).concat({d:today,a:nv}).sort((x,y)=>x.d<y.d?-1:1);w.active=nv;render();enqueue('setActive',[w.id,nv,today])}

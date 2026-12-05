@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612051258"></script>
-<script src="adapter-pre.js?v=202612051258"></script>
-<script src="../../assets/gas/host.js?v=202612051258" data-app="leave" data-server="adapter.gs"></script>
+<script src="../../assets/scs-core.js?v=202612051516"></script>
+<script src="adapter-pre.js?v=202612051516"></script>
+<script src="../../assets/gas/host.js?v=202612051516" data-app="leave" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -357,7 +357,7 @@ body.fit .table-wrap{overflow:visible}body.fit table{font-size:11px}body.fit td{
       }
 
       function openPinModal(title) {
-        if (window.SCS && SCS.role === "admin" && SCS.adminPin) { if (/Delete|Restore|Reset|Unapprove|\/3/i.test(title || "")) return SCS.dialog("confirm", SCS.lang === "bn" ? "আপনি কি নিশ্চিত?" : "Are you sure?").then(function (ok) { return ok ? SCS.adminPin : null; }); return Promise.resolve(SCS.adminPin); }
+        if (window.SCS && SCS.superDirect && SCS.superDirect()) { if (/Delete|Restore|Reset|Unapprove|\/3/i.test(title || "")) return SCS.dialog("confirm", SCS.lang === "bn" ? "আপনি কি নিশ্চিত?" : "Are you sure?").then(function (ok) { return ok ? SCS.adminPin : null; }); return Promise.resolve(SCS.adminPin); }
         document.getElementById("pinModalTitle").innerText = title || "Admin PIN";
         document.getElementById("pinModalInput").value = "";
         document.getElementById("pinModal").classList.remove("hidden");
@@ -481,7 +481,7 @@ body.fit .table-wrap{overflow:visible}body.fit table{font-size:11px}body.fit td{
       }
 
       async function openApprover() {
-      if (window.SCS && SCS.role === "admin") state.approverUnlocked = true;
+      if (window.SCS && SCS.superDirect && SCS.superDirect()) state.approverUnlocked = true;
         if (!state.approverUnlocked) {
           var pin = await openPinModal("Admin Security PIN");
           var res = await runWithLoader("Verifying admin...", function() {
@@ -1370,7 +1370,7 @@ async function saveAppEdit(ev){ev.preventDefault();var f={fromDate:aFrom.value,t
 
 /* ---- Admin PIN modal: dots + 4–8 digits ---- */
 function mdots(){var L=state.adminLen||4,n=document.getElementById('pinModalInput').value.length,x='';for(var i=0;i<L;i++)x+='<i class="'+(i<n?'on':'')+'"></i>';document.getElementById('mdots').innerHTML=x;}
-openPinModal=function(title){if(window.SCS&&SCS.role==='admin'&&SCS.adminPin){if(/Delete|Restore|Reset|Unapprove|\/3/i.test(title||''))return SCS.dialog('confirm',SCS.lang==='bn'?'আপনি কি নিশ্চিত?':'Are you sure?').then(function(ok){return ok?SCS.adminPin:null;});return Promise.resolve(SCS.adminPin);}document.getElementById('pinModalInput').value='';document.getElementById('pinModalTitle').innerText=title||'Admin Security PIN';document.getElementById('pinModal').classList.remove('hidden');mdots();return new Promise(function(res){pinModalResolver=res;});};
+openPinModal=function(title){if(window.SCS&&SCS.superDirect && SCS.superDirect()){if(/Delete|Restore|Reset|Unapprove|\/3/i.test(title||''))return SCS.dialog('confirm',SCS.lang==='bn'?'আপনি কি নিশ্চিত?':'Are you sure?').then(function(ok){return ok?SCS.adminPin:null;});return Promise.resolve(SCS.adminPin);}document.getElementById('pinModalInput').value='';document.getElementById('pinModalTitle').innerText=title||'Admin Security PIN';document.getElementById('pinModal').classList.remove('hidden');mdots();return new Promise(function(res){pinModalResolver=res;});};
 tapModalPin=function(k){var i=document.getElementById('pinModalInput');if(k==='CLEAR')i.value='';else if(k==='DEL')i.value=i.value.slice(0,-1);else if(k==='OK'){if(i.value.length>=4)confirmPinModal();return;}else i.value=(i.value+k).slice(0,8);mdots();if(/^\d$/.test(k)&&i.value.length===(state.adminLen||4))setTimeout(function(){if(!document.getElementById('pinModal').classList.contains('hidden'))confirmPinModal();},60);};
 document.getElementById('pinModalPad').innerHTML=['1','2','3','4','5','6','7','8','9','CLEAR','0','DEL'].map(function(x){return '<button type="button" class="key'+(x==='CLEAR'||x==='DEL'?' sm':'')+'" onclick="tapModalPin(\''+x+'\')">'+(x==='DEL'?'&#9003;':x==='CLEAR'?'CLEAR':x)+'</button>';}).join('');
 document.addEventListener('keydown',function(e){if(document.getElementById('pinModal').classList.contains('hidden'))return;if(/^\d$/.test(e.key))tapModalPin(e.key);else if(e.key==='Backspace')tapModalPin('DEL');else if(e.key==='Enter'){e.preventDefault();tapModalPin('OK');}else if(e.key==='Escape')closePinModal();});
@@ -1853,5 +1853,5 @@ renderAll();
 
     </script>
   <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202612051258"></script></body>
+<script src="adapter.js?v=202612051516"></script></body>
 </html>

@@ -12,5 +12,6 @@
   {"find":"(`button`,{onClick:()=\u003eg(`employees`)","replace":"(`button`,{\"data-scs-gone\":1,onClick:()=\u003eg(`employees`)"},
   {"find":"(`button`,{onClick:()=\u003eg(`drive`)","replace":"(`button`,{\"data-scs-gone\":1,onClick:()=\u003eg(`drive`)"},
   {"find":"key:`__bk`,onClick","replace":"key:`__bk`,\"data-scs-gone\":1,onClick"},
-  {"find":"function Rt(){let[e,t]=(0,S.useState)(!!window.SCS_ROLE),[n,r]=(0,S.useState)(!1),","replace":"function Rt(){let[e,t]=(0,S.useState)(!!window.SCS_ROLE),[n,r]=(0,S.useState)(()=\u003ewindow.SCS_ROLE===`admin`),"}
+  {"find":"function Rt(){let[e,t]=(0,S.useState)(!!window.SCS_ROLE),[n,r]=(0,S.useState)(!1),","replace":"function Rt(){let[e,t]=(0,S.useState)(!!window.SCS_ROLE),[n,r]=(0,S.useState)(()=\u003ewindow.SCS_ROLE===`admin`),"},
+  {"in":"app","find":"[n,r]=(0,S.useState)(()=\u003ewindow.SCS_ROLE===`admin`),","replace":"[n,r]=(0,S.useState)(()=\u003e!!(window.SCS\u0026\u0026SCS.superDirect \u0026\u0026 SCS.superDirect())),"}
 ]

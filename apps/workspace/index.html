@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612051357"></script>
-<script src="adapter-pre.js?v=202612051357"></script>
-<script src="../../assets/gas/host.js?v=202612051357" data-app="workspace" data-server="adapter.gs"></script>
+<script src="../../assets/scs-core.js?v=202612051516"></script>
+<script src="adapter-pre.js?v=202612051516"></script>
+<script src="../../assets/gas/host.js?v=202612051516" data-app="workspace" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -665,7 +665,7 @@ function confirmBox(msg, okText, danger) {
   });
 }
 function askAdmin() {
-  if (window.SCS && SCS.role === 'admin' && SCS.adminPin) { S.admin = true; S.adminPin = SCS.adminPin; }
+  if (window.SCS && SCS.superDirect && SCS.superDirect()) { S.admin = true; S.adminPin = SCS.adminPin; }
   return new Promise(function (res) {
     if (S.admin && S.adminPin) return res(S.adminPin);
     var m = modal('<h3>' + esc(t('adminNeeded')) + '</h3><div class="muted">' + esc(t('enterAdmin')) + '</div><input class="inp" id="apin" type="password" inputmode="numeric" maxlength="8" style="margin-top:12px;font-size:20px;letter-spacing:6px;text-align:center"><div class="lerr" id="aerr"></div><div class="foot"><button class="btn" data-x="0">' + esc(t('cancel')) + '</button><button class="btn pk" data-x="1">' + esc(t('ok')) + '</button></div>', { sticky: true });
@@ -10152,7 +10152,7 @@ docMeta = function () {
 function wsAdminCards() {
   var g = $('adminBody') && $('adminBody').querySelector('.admgrid'); if (!g || $('wsAppName')) return;
   var h = '<div class="card"><h3>🏷 ' + esc(L('App name', 'অ্যাপের নাম')) + '</h3>' +
-    '<div class="muted">' + esc(L('This name is shown at the top of the app, on the login page and in the browser tab. Change it here any time (no code change, no new deployment). The default name for a brand-new install is APP_NAME at the top of Code.gs.', 'এই নাম অ্যাপের উপরে, লগইন পেজে ও ব্রাউজার ট্যাবে দেখায়। যেকোনো সময় এখান থেকে বদলান (কোড বা নতুন ডিপ্লয় লাগবে না)। একদম নতুন ইনস্টলের ডিফল্ট নাম Code.gs ফাইলের শুরুতে APP_NAME।')) + '</div>' +
+    '<div class="muted">' + esc(L('This name is shown at the top of the app, on the login page and in the browser tab. You can change it here at any time.', 'এই নাম অ্যাপের উপরে, লগইন পেজে ও ব্রাউজার ট্যাবে দেখায়। যেকোনো সময় এখান থেকে বদলাতে পারবেন।')) + '</div>' +
     '<label class="lab">' + esc(L('App name', 'অ্যাপের নাম')) + '</label><div class="row" style="gap:6px"><input class="inp" id="wsAppName" maxlength="60" value="' + esc(wsAppName()) + '"><button class="btn pk" data-wsad="name">' + ic('save') + esc(t('save')) + '</button></div></div>';
   h += '<div class="card"><h3>🔒 ' + esc(L('Folder access', 'ফোল্ডার অ্যাক্সেস')) + '</h3><div class="muted">' + esc(L('Admins can always use every folder. For each main folder choose whether users (user PIN) can also use it. “Admin only” folders and everything inside them are hidden from users.', 'অ্যাডমিন সব সময় সব ফোল্ডার ব্যবহার করতে পারে। প্রতিটি মেইন ফোল্ডারের জন্য ঠিক করুন ইউজাররাও (ইউজার পিন) ব্যবহার করতে পারবে কি না। “শুধু অ্যাডমিন” ফোল্ডার ও এর ভেতরের সবকিছু ইউজারদের কাছে লুকানো থাকবে।')) + '</div><div id="wsAccList" style="margin-top:8px"></div></div>';
   h += '<div class="card"><h3>🧾 ' + esc(L('Header designer', 'হেডার ডিজাইনার')) + '</h3><div class="muted">' + esc(L('Choose which items the header of every new document has (Ref No, Date, To, name, address… or your own items), their order, left / right position and bold.', 'প্রতিটি নতুন ডকুমেন্টের হেডারে কোন কোন আইটেম থাকবে (রেফ নং, তারিখ, প্রাপক, নাম, ঠিকানা… বা নিজের আইটেম), তাদের ক্রম, বাম/ডান অবস্থান ও বোল্ড বাছুন।')) + '</div><div class="btns" style="margin-top:8px"><button class="btn pk" data-wsad="hdr">' + ic('sliders') + esc(L('Open header designer', 'হেডার ডিজাইনার খুলুন')) + '</button></div><div id="wsHdrNow" class="muted" style="margin-top:6px"></div></div>';
@@ -10357,5 +10357,5 @@ pickGroupProject = function (title, cb) {
 
 </script>
 <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202612051357"></script></body>
+<script src="adapter.js?v=202612051516"></script></body>
 </html>

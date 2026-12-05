@@ -36,5 +36,6 @@
   {"in":"html","find":"if (!pad) setTimeout(function () { toast(t(\u0027noPad\u0027), \u0027er\u0027, 6000); }, 2800);","replace":"if (window.scsPadWarm) scsPadWarm();"},
   {"in":"html","rx":"return api\\(\u0027getQuotation\u0027, id\\)\\.then\\(function \\(r\\) \\{(?=\\s*hideLoad\\(\\);\\s*var doc = JSON\\.parse\\(r\\.doc\\))","replace":"return api(\u0027getQuotation\u0027, id).then(function (r) { return window.scsPadReady ? scsPadReady(r) : r; }).then(function (r) {"},
   {"in":"html","find":"c.style.transform = \u0027none\u0027; c.style.boxShadow = \u0027none\u0027;","replace":"c.style.transform = \u0027none\u0027; c.style.boxShadow = \u0027none\u0027; if (window.scsFitImgs) scsFitImgs(pg, c);"},
-  {"in":"html","find":"inlineImg(o.rid, Math.round(el.w * 9525), Math.round((el.h || el.w) * 9525), ++imgId)","replace":"inlineImg(o.rid, Math.round((window.scsSealBox ? scsSealBox(el)[0] : el.w) * 9525), Math.round((window.scsSealBox ? scsSealBox(el)[1] : (el.h || el.w)) * 9525), ++imgId)"}
+  {"in":"html","find":"inlineImg(o.rid, Math.round(el.w * 9525), Math.round((el.h || el.w) * 9525), ++imgId)","replace":"inlineImg(o.rid, Math.round((window.scsSealBox ? scsSealBox(el)[0] : el.w) * 9525), Math.round((window.scsSealBox ? scsSealBox(el)[1] : (el.h || el.w)) * 9525), ++imgId)"},
+  {"in":"html","find":"if (window.SCS \u0026\u0026 SCS.role === \u0027admin\u0027 \u0026\u0026 SCS.adminPin) { S.admin = true;","replace":"if (window.SCS \u0026\u0026 SCS.superDirect \u0026\u0026 SCS.superDirect()) { S.admin = true;"}
 ]

@@ -308,80 +308,99 @@
 })();
 
 /* =====================================================================
- *  PDF ফাইল (v41)
- *  - মেনুতে "PDF Files": আপলোড, দেখা, ডাউনলোড, নাম / ফোল্ডার বদল, মোছা
- *  - আসল ফাইল সরাসরি Storage এ (scs-files/workspace/pdf/…), ডাটাবেসে শুধু নাম-তালিকা
+ *  PDF ফাইল (v43) — Import পেজের ভেতরে
+ *  - ফোল্ডার তৈরি করে ফোল্ডারে ফাইল রাখা, টাইটেল দেখা, অ্যাপের ভেতরেই খুলে দেখা
+ *  - আসল ফাইল সরাসরি Storage এ (scs-files/workspace/pdf/…), ডাটাবেসে শুধু টাইটেল ও ফোল্ডারের নাম
  * ===================================================================== */
 (function () {
   if (typeof S === 'undefined' || typeof showView !== 'function') return;
-  var main = document.getElementById('app'), nav = main && main.querySelector('.nav'), after = nav && nav.querySelector('.pill[data-view="Archive"]');
-  if (!after) return;
+  var sec = document.getElementById('vImport'), ib = document.getElementById('importBody');
+  if (!sec || !ib) return;
   var MAX = 50 * 1048576;
-  var P = { list: null, q: '', folder: '', busy: '' };
+  var P = { tab: 'doc', files: null, folders: [], cur: '', q: '', busy: '' };
   var LL = function (en, bn) { return S.lang === 'bn' ? bn : en; };
 
-  var pill = document.createElement('button'); pill.className = 'pill'; pill.setAttribute('data-view', 'Pdf');
-  pill.innerHTML = '<svg class="i" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 14h8M8 17h5"/></svg><span>PDF Files</span>';
-  nav.insertBefore(pill, after.nextSibling);
-  pill.addEventListener('click', function () { showView('Pdf'); });
-  var view = document.createElement('section'); view.id = 'vPdf'; view.className = 'view';
-  view.innerHTML = '<div class="wrap" id="pdfBody"></div>';
-  nav.parentNode.insertBefore(view, nav.nextSibling);
+  var tabs = document.createElement('div'); tabs.className = 'wrap'; tabs.id = 'impTabs';
+  sec.insertBefore(tabs, ib);
+  var body = document.createElement('div'); body.className = 'wrap'; body.id = 'pdfBody'; body.style.display = 'none';
+  sec.insertBefore(body, ib.nextSibling);
 
   var css = document.createElement('style');
-  css.textContent = '#vPdf .pf-top{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}#vPdf .pf-top .inp{flex:1;min-width:150px}' +
-    '#vPdf .pf-drop{border:2px dashed #f3a9c7;border-radius:16px;padding:16px;text-align:center;cursor:pointer;margin-bottom:10px}#vPdf .pf-drop.over{background:rgba(233,30,99,.08)}' +
-    '#vPdf .pf-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 4px;border-bottom:1px solid rgba(148,163,184,.25)}#vPdf .pf-row:last-child{border-bottom:0}' +
-    '#vPdf .pf-nm{flex:1;min-width:200px;word-break:break-word}#vPdf .pf-nm b{display:block}#vPdf .pf-nm small{opacity:.65}#vPdf .pf-acts{display:flex;gap:6px;flex-wrap:wrap}';
+  css.textContent = '#impTabs{padding-bottom:0;margin-bottom:0}#impTabs .pf-tabs{display:inline-flex;gap:4px;padding:4px;border-radius:14px;background:rgba(148,163,184,.18)}#impTabs button{border:0;background:transparent;color:inherit;font:inherit;font-weight:700;padding:8px 16px;border-radius:11px;cursor:pointer}#impTabs button.on{background:#e91e63;color:#fff}' +
+    '#pdfBody .pf-top{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}#pdfBody .pf-top .inp{flex:1;min-width:160px}#pdfBody .pf-crumb{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:800;margin:6px 0}' +
+    '#pdfBody .pf-drop{border:2px dashed #f3a9c7;border-radius:14px;padding:12px;text-align:center;cursor:pointer;margin:8px 0}#pdfBody .pf-drop.over{background:rgba(233,30,99,.08)}' +
+    '#pdfBody .pf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin:8px 0}#pdfBody .pf-fd{display:flex;gap:10px;align-items:center;padding:12px;border:1px solid rgba(148,163,184,.35);border-radius:14px;cursor:pointer;background:transparent;color:inherit;font:inherit;text-align:left;min-width:0}#pdfBody .pf-fd:hover{border-color:#e91e63}#pdfBody .pf-fd i{font-style:normal;font-size:28px}#pdfBody .pf-fd span{min-width:0}#pdfBody .pf-fd b{display:block;word-break:break-word}#pdfBody .pf-fd small{opacity:.65}' +
+    '#pdfBody .pf-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 4px;border-bottom:1px solid rgba(148,163,184,.25)}#pdfBody .pf-row:last-child{border-bottom:0}#pdfBody .pf-ic{width:38px;height:44px;border-radius:8px;background:#e91e63;color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;cursor:pointer;flex:none}' +
+    '#pdfBody .pf-nm{flex:1;min-width:180px;word-break:break-word;cursor:pointer}#pdfBody .pf-nm b{display:block;font-size:15px}#pdfBody .pf-nm small{opacity:.65}#pdfBody .pf-acts{display:flex;gap:6px;flex-wrap:wrap}' +
+    '#pfView{position:fixed;inset:0;z-index:9000;background:rgba(15,23,42,.92);display:flex;flex-direction:column}#pfView .pf-vh{display:flex;gap:8px;align-items:center;padding:8px 12px;color:#fff;flex-wrap:wrap}#pfView .pf-vh b{flex:1;min-width:140px;word-break:break-word}#pfView iframe{flex:1;border:0;width:100%;background:#fff}';
   document.head.appendChild(css);
 
   function $id(x) { return document.getElementById(x); }
   function size(n) { n = Number(n) || 0; return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
   function day(s) { var d = new Date(s); return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }); }
+  function title(r) { return String(r.name || '').replace(/\.pdf$/i, '') || 'PDF'; }
   function fail(e) { toast((e && e.message) || String(e), 'er', 6000); }
-  function folders() { var m = {}; (P.list || []).forEach(function (r) { if (r.folder) m[r.folder] = 1; }); return Object.keys(m).sort(); }
+  function names() {
+    var m = {}; (P.folders || []).forEach(function (f) { m[f] = 1; }); (P.files || []).forEach(function (r) { if (r.folder) m[r.folder] = 1; });
+    return Object.keys(m).sort(function (a, b) { return a.localeCompare(b); });
+  }
+  function btn(a, id, label, cls, tip) { return '<button type="button" class="btn sm ' + (cls || '') + '" data-pf="' + a + '" data-id="' + esc(id) + '"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + label + '</button>'; }
+
+  function drawTabs() {
+    tabs.innerHTML = '<div class="pf-tabs"><button type="button" data-tab="doc" class="' + (P.tab === 'doc' ? 'on' : '') + '">📝 ' + esc(LL('Documents (Word / HTML)', 'ডকুমেন্ট (Word / HTML)')) + '</button><button type="button" data-tab="pdf" class="' + (P.tab === 'pdf' ? 'on' : '') + '">📁 ' + esc(LL('PDF Files', 'পিডিএফ ফাইল')) + '</button></div>';
+    ib.style.display = P.tab === 'doc' ? '' : 'none';
+    body.style.display = P.tab === 'pdf' ? '' : 'none';
+  }
+  tabs.addEventListener('click', function (e) { var b = e.target.closest('[data-tab]'); if (!b) return; P.tab = b.getAttribute('data-tab'); open(); });
 
   function frame() {
-    var b = $id('pdfBody'); if (!b || b.getAttribute('data-lang') === S.lang) return;
-    b.setAttribute('data-lang', S.lang);
-    b.innerHTML = '<div class="h1">📄 ' + esc(LL('PDF Files', 'পিডিএফ ফাইল')) + '</div>' +
-      '<div class="card"><div class="pf-drop" id="pfDrop"><b>⬆ ' + esc(LL('Upload PDF files', 'পিডিএফ ফাইল আপলোড করুন')) + '</b><div class="muted">' + esc(LL('Click, or drop files here (up to 50 MB each)', 'ক্লিক করুন, বা ফাইল টেনে এখানে ছাড়ুন (প্রতিটা ৫০ MB পর্যন্ত)')) + '</div><div id="pfBusy" style="font-weight:700;margin-top:6px"></div></div>' +
+    if (body.getAttribute('data-lang') === S.lang) return;
+    body.setAttribute('data-lang', S.lang);
+    body.innerHTML = '<div class="card"><div class="pf-top"><input class="inp" id="pfQ" placeholder="' + esc(LL('Search PDF title or folder…', 'পিডিএফের টাইটেল বা ফোল্ডার খুঁজুন…')) + '">' +
+      btn('newfolder', '', '📁＋ ' + esc(LL('New folder', 'নতুন ফোল্ডার'))) + btn('pick', '', '⬆ ' + esc(LL('Upload PDF', 'পিডিএফ আপলোড')), 'pk') + '</div>' +
       '<input type="file" id="pfFile" accept="application/pdf,.pdf" multiple hidden>' +
-      '<div class="pf-top"><input class="inp" id="pfInto" list="pfFolders" placeholder="' + esc(LL('Folder for new uploads (optional)', 'নতুন ফাইলের ফোল্ডার (না দিলেও চলে)')) + '"><datalist id="pfFolders"></datalist></div>' +
-      '<div class="pf-top"><input class="inp" id="pfQ" placeholder="' + esc(LL('Search by name or folder…', 'নাম বা ফোল্ডার দিয়ে খুঁজুন…')) + '"><select class="inp" id="pfSel"></select></div>' +
-      '<div id="pfList"></div></div>';
-    $id('pfDrop').addEventListener('click', function () { $id('pfFile').click(); });
+      '<div class="pf-crumb" id="pfCrumb"></div><div class="pf-drop" id="pfDrop"></div><div id="pfFolderList"></div><div id="pfList"></div></div>';
+    var drop = $id('pfDrop');
     $id('pfFile').addEventListener('change', function () { var f = [].slice.call(this.files); this.value = ''; upload(f); });
-    ['dragenter', 'dragover'].forEach(function (n) { $id('pfDrop').addEventListener(n, function (e) { e.preventDefault(); e.stopPropagation(); this.classList.add('over'); }); });
-    ['dragleave', 'drop'].forEach(function (n) { $id('pfDrop').addEventListener(n, function (e) { e.preventDefault(); e.stopPropagation(); this.classList.remove('over'); if (n === 'drop') upload([].slice.call(e.dataTransfer.files)); }); });
+    ['dragenter', 'dragover'].forEach(function (n) { drop.addEventListener(n, function (e) { e.preventDefault(); e.stopPropagation(); this.classList.add('over'); }); });
+    ['dragleave', 'drop'].forEach(function (n) { drop.addEventListener(n, function (e) { e.preventDefault(); e.stopPropagation(); this.classList.remove('over'); if (n === 'drop') upload([].slice.call(e.dataTransfer.files)); }); });
     $id('pfQ').value = P.q; $id('pfQ').addEventListener('input', function () { P.q = this.value; list(); });
-    $id('pfSel').addEventListener('change', function () { P.folder = this.value; list(); });
-    $id('pfList').addEventListener('click', function (e) { var t = e.target.closest('[data-pf]'); if (t) act(t.getAttribute('data-pf'), t.getAttribute('data-id')); });
   }
+  body.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-pf]');
+    if (t) return act(t.getAttribute('data-pf'), t.getAttribute('data-id'));
+    if (e.target.closest('#pfDrop')) $id('pfFile').click();
+  });
+
   function list() {
     var el = $id('pfList'); if (!el) return;
-    $id('pfBusy').textContent = P.busy;
-    var fs = folders();
-    $id('pfFolders').innerHTML = fs.map(function (f) { return '<option value="' + esc(f) + '">'; }).join('');
-    if (P.folder && fs.indexOf(P.folder) < 0) P.folder = '';
-    $id('pfSel').innerHTML = '<option value="">' + esc(LL('All folders', 'সব ফোল্ডার')) + '</option>' + fs.map(function (f) { return '<option value="' + esc(f) + '"' + (f === P.folder ? ' selected' : '') + '>' + esc(f) + '</option>'; }).join('');
-    if (!P.list) { el.innerHTML = '<div class="muted" style="text-align:center;padding:20px">…</div>'; return; }
-    var q = P.q.toLowerCase().trim();
-    var rows = P.list.filter(function (r) { return (!P.folder || r.folder === P.folder) && (!q || (r.name + ' ' + r.folder).toLowerCase().indexOf(q) >= 0); });
-    if (!rows.length) { el.innerHTML = '<div class="muted" style="text-align:center;padding:20px">' + esc(P.list.length ? LL('Nothing found', 'কিছু পাওয়া যায়নি') : LL('No PDF uploaded yet', 'এখনো কোনো পিডিএফ আপলোড হয়নি')) + '</div>'; return; }
-    var btn = function (a, id, label, cls) { return '<button type="button" class="btn sm ' + (cls || '') + '" data-pf="' + a + '" data-id="' + esc(id) + '">' + label + '</button>'; };
+    var all = names(), q = P.q.toLowerCase().trim();
+    if (P.cur && P.files && all.indexOf(P.cur) < 0) P.cur = '';
+    $id('pfCrumb').innerHTML = P.cur ? btn('root', '', '← ' + esc(LL('All folders', 'সব ফোল্ডার'))) + '<span>📂 ' + esc(P.cur) + '</span>' + btn('frename', P.cur, '✏️ ' + esc(LL('Rename', 'নাম বদল'))) + btn('fdel', P.cur, '🗑 ' + esc(LL('Delete folder', 'ফোল্ডার মুছুন'))) : '';
+    $id('pfDrop').innerHTML = P.busy ? '<b>' + esc(P.busy) + '</b>' : '<b>⬆ ' + esc(P.cur ? LL('Drop PDF files into “', 'পিডিএফ এখানে ছাড়ুন → ফোল্ডার “') + P.cur + '”' : LL('Drop PDF files here, or click', 'পিডিএফ ফাইল এখানে টেনে ছাড়ুন, বা ক্লিক করুন')) + '</b><div class="muted">' + esc(LL('Saved straight to file storage (up to 50 MB each)', 'সরাসরি ফাইল স্টোরেজে যায় (প্রতিটা ৫০ MB পর্যন্ত)')) + '</div>';
+    var fl = $id('pfFolderList');
+    fl.innerHTML = (!P.cur && !q && all.length) ? '<div class="pf-grid">' + all.map(function (f) {
+      var n = (P.files || []).filter(function (r) { return r.folder === f; }).length;
+      return '<button type="button" class="pf-fd" data-pf="enter" data-id="' + esc(f) + '"><i>📁</i><span><b>' + esc(f) + '</b><small>' + n + ' ' + esc(LL('file(s)', 'টা ফাইল')) + '</small></span></button>';
+    }).join('') + '</div>' : '';
+    if (!P.files) { el.innerHTML = '<div class="muted" style="text-align:center;padding:20px">…</div>'; return; }
+    var rows = P.files.filter(function (r) { return q ? (title(r) + ' ' + r.folder).toLowerCase().indexOf(q) >= 0 && (!P.cur || r.folder === P.cur) : r.folder === P.cur; });
+    if (!rows.length) {
+      el.innerHTML = (!P.cur && !q && all.length) ? '' : '<div class="muted" style="text-align:center;padding:20px">' + esc(q ? LL('Nothing found', 'কিছু পাওয়া যায়নি') : P.cur ? LL('This folder is empty', 'এই ফোল্ডার ফাঁকা') : LL('No PDF uploaded yet', 'এখনো কোনো পিডিএফ আপলোড হয়নি')) + '</div>';
+      return;
+    }
     el.innerHTML = rows.map(function (r) {
-      return '<div class="pf-row"><div class="pf-nm"><b>' + esc(r.name) + '</b><small>' + (r.folder ? '📁 ' + esc(r.folder) + ' · ' : '') + size(r.size) + ' · ' + esc(day(r.at)) + (r.by ? ' · ' + esc(r.by) : '') + '</small></div><div class="pf-acts">' +
-        btn('view', r.id, '👁 ' + esc(LL('View', 'দেখুন'))) + btn('down', r.id, '⬇ ' + esc(LL('Download', 'ডাউনলোড')), 'pk') + btn('edit', r.id, '✏️') + btn('del', r.id, '🗑') + '</div></div>';
+      return '<div class="pf-row"><div class="pf-ic" data-pf="view" data-id="' + esc(r.id) + '">PDF</div><div class="pf-nm" data-pf="view" data-id="' + esc(r.id) + '"><b>' + esc(title(r)) + '</b><small>' + (r.folder && !P.cur ? '📁 ' + esc(r.folder) + ' · ' : '') + size(r.size) + ' · ' + esc(day(r.at)) + (r.by ? ' · ' + esc(r.by) : '') + '</small></div><div class="pf-acts">' +
+        btn('view', r.id, '👁 ' + esc(LL('Open', 'খুলুন')), 'pk') + btn('down', r.id, '⬇', '', LL('Download', 'ডাউনলোড')) + btn('edit', r.id, '✏️', '', LL('Change title', 'টাইটেল বদল')) + btn('move', r.id, '📁', '', LL('Move to folder', 'ফোল্ডারে সরান')) + btn('del', r.id, '🗑', '', LL('Delete', 'মুছুন')) + '</div></div>';
     }).join('');
   }
   function load() {
-    return api('scsPdfList').then(function (l) { P.list = l || []; list(); }).catch(function (e) { P.list = P.list || []; list(); fail(e); });
+    return api('scsPdfList').then(function (d) { d = d || {}; P.files = d.files || []; P.folders = d.folders || []; list(); }).catch(function (e) { P.files = P.files || []; list(); fail(e); });
   }
   function upload(files) {
     if (P.busy || !files.length) return;
     if (!(window.SCS && SCS.upload)) return fail(new Error('Storage is not available'));
-    var into = ($id('pfInto').value || '').trim(), ok = 0, bad = [], chain = Promise.resolve();
+    var into = P.cur, ok = 0, bad = [], chain = Promise.resolve();
     files.forEach(function (f, i) {
       chain = chain.then(function () {
         if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') { bad.push(f.name + ' — ' + LL('not a PDF', 'পিডিএফ নয়')); return; }
@@ -389,11 +408,11 @@
         P.busy = LL('Uploading', 'আপলোড হচ্ছে') + ' ' + (i + 1) + '/' + files.length + ': ' + f.name; list();
         var path = 'workspace/pdf/' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8) + '.pdf';
         return SCS.upload(path, f, 'application/pdf').then(function () {
-          return api('scsPdfAdd', { name: f.name, folder: into, size: f.size, path: path }).catch(function (e) { SCS.removeFile(path).catch(function () {}); throw e; });
+          return api('scsPdfAdd', { name: f.name.replace(/\.pdf$/i, ''), folder: into, size: f.size, path: path }).catch(function (e) { SCS.removeFile(path).catch(function () {}); throw e; });
         }).then(function () { ok++; }).catch(function (e) { bad.push(f.name + ' — ' + ((e && e.message) || e)); });
       });
     });
-    P.busy = '…'; list();
+    P.busy = LL('Uploading…', 'আপলোড হচ্ছে…'); list();
     chain.then(function () {
       P.busy = ''; list();
       if (ok) toast(LL(ok + ' file(s) uploaded', ok + 'টা ফাইল আপলোড হয়েছে'), 'ok');
@@ -401,58 +420,95 @@
       load();
     });
   }
+  function ask(msg, cur) { return (window.SCS && SCS.dialog) ? SCS.dialog('prompt', msg, cur) : Promise.resolve(window.prompt(msg, cur)); }
+  /* নিজের ফাইল / ফোল্ডার না হলে অ্যাডমিন লাগে */
+  function guarded(run) {
+    return run(S.admin ? S.adminPin : '').catch(function (e) {
+      if (!/PDF_ADMIN/.test(e && e.message)) throw e;
+      return askAdmin().then(function (pin) { if (pin) return run(pin); });
+    }).then(load).catch(fail);
+  }
+  function viewer(r) {
+    var mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+    var w = mobile ? window.open('', '_blank') : null;   // মোবাইল ব্রাউজার ফ্রেমে PDF দেখায় না
+    return SCS.signedUrl(r.path, 3600).then(function (u) {
+      if (mobile) { if (w) w.location.href = u; else location.assign(u); return; }
+      var o = $id('pfView'); if (o) o.remove();
+      o = document.createElement('div'); o.id = 'pfView';
+      o.innerHTML = '<div class="pf-vh"><b>📄 ' + esc(title(r)) + '</b><button type="button" class="btn sm" data-v="tab">↗ ' + esc(LL('New tab', 'নতুন ট্যাব')) + '</button><button type="button" class="btn sm pk" data-v="down">⬇ ' + esc(LL('Download', 'ডাউনলোড')) + '</button><button type="button" class="btn sm dn" data-v="x">✕ ' + esc(LL('Close', 'বন্ধ')) + '</button></div><iframe></iframe>';
+      o.querySelector('iframe').src = u;
+      o.addEventListener('click', function (e) { var b = e.target.closest('[data-v]'); if (!b) return; var k = b.getAttribute('data-v'); if (k === 'x') o.remove(); else if (k === 'tab') window.open(u, '_blank'); else act('down', r.id); });
+      document.body.appendChild(o);
+    }).catch(function (e) { if (w) w.close(); fail(e); });
+  }
   function act(kind, id) {
-    var r = (P.list || []).filter(function (x) { return x.id === id; })[0]; if (!r) return;
-    if (kind === 'view') {
-      var w = window.open('', '_blank');   // ক্লিকের সাথে সাথে খোলা, নইলে ব্রাউজার আটকায়
-      return SCS.signedUrl(r.path, 900).then(function (u) { if (w) w.location.href = u; else location.assign(u); }).catch(function (e) { if (w) w.close(); fail(e); });
+    if (kind === 'pick') return $id('pfFile').click();
+    if (kind === 'root') { P.cur = ''; return list(); }
+    if (kind === 'enter') { P.cur = id; P.q = ''; $id('pfQ').value = ''; return list(); }
+    if (kind === 'newfolder') {
+      return ask(LL('New folder name', 'নতুন ফোল্ডারের নাম'), '').then(function (n) {
+        n = String(n || '').trim(); if (!n) return;
+        return api('scsPdfFolderAdd', n).then(function (x) { P.cur = x.name; P.q = ''; $id('pfQ').value = ''; return load(); }).catch(fail);
+      });
     }
+    if (kind === 'frename') {
+      return ask(LL('Folder name', 'ফোল্ডারের নাম'), id).then(function (n) {
+        n = String(n || '').trim(); if (!n || n === id) return;
+        return guarded(function (pin) { return api('scsPdfFolderRename', id, n, pin).then(function (x) { P.cur = x.name; }); });
+      });
+    }
+    if (kind === 'fdel') {
+      return confirmBox(LL('Delete this folder? Its files are NOT deleted, they move out of the folder.', 'ফোল্ডার মুছবেন? ভেতরের ফাইল মুছবে না, ফোল্ডারের বাইরে চলে আসবে।') + ' — ' + id, LL('Delete', 'মুছুন'), true).then(function (yes) {
+        if (yes) return guarded(function (pin) { return api('scsPdfFolderRemove', id, pin).then(function () { P.cur = ''; }); });
+      });
+    }
+    var r = (P.files || []).filter(function (x) { return x.id === id; })[0]; if (!r) return;
+    if (kind === 'view') return viewer(r);
     if (kind === 'down') {
       toast(LL('Downloading…', 'ডাউনলোড হচ্ছে…'), 'ok');
       return SCS.download(r.path).then(function (blob) {
         var a = document.createElement('a'), u = URL.createObjectURL(blob);
-        a.href = u; a.download = /\.pdf$/i.test(r.name) ? r.name : r.name + '.pdf'; document.body.appendChild(a); a.click(); a.remove();
+        a.href = u; a.download = title(r) + '.pdf'; document.body.appendChild(a); a.click(); a.remove();
         setTimeout(function () { URL.revokeObjectURL(u); }, 30000);
       }).catch(fail);
     }
-    var ask = function (msg, cur) { return (window.SCS && SCS.dialog) ? SCS.dialog('prompt', msg, cur) : Promise.resolve(window.prompt(msg, cur)); };
-    /* নিজের ফাইল না হলে অ্যাডমিন লাগে */
-    var guarded = function (run) {
-      return run(S.admin ? S.adminPin : '').catch(function (e) {
-        if (!/PDF_ADMIN/.test(e && e.message)) throw e;
-        return askAdmin().then(function (pin) { if (pin) return run(pin); });
-      }).then(load).catch(fail);
-    };
     if (kind === 'edit') {
-      return ask(LL('File name', 'ফাইলের নাম'), r.name).then(function (name) {
-        if (name === null || name === undefined) return;
-        return ask(LL('Folder (empty = none)', 'ফোল্ডার (ফাঁকা = নেই)'), r.folder).then(function (folder) {
-          if (folder === null || folder === undefined) return;
-          return guarded(function (pin) { return api('scsPdfEdit', r.id, String(name), String(folder), pin); });
-        });
+      return ask(LL('PDF title', 'পিডিএফের টাইটেল'), title(r)).then(function (n) {
+        if (n === null || n === undefined || !String(n).trim()) return;
+        return guarded(function (pin) { return api('scsPdfEdit', r.id, String(n), r.folder, pin); });
+      });
+    }
+    if (kind === 'move') {
+      var m = modal('<h3>' + esc(LL('Move to folder', 'কোন ফোল্ডারে রাখবেন')) + '</h3><div class="muted">' + esc(title(r)) + '</div><select class="inp" id="pfMv" style="margin-top:10px;width:100%"><option value="">' + esc(LL('(no folder)', '(ফোল্ডার ছাড়া)')) + '</option>' + names().map(function (f) { return '<option value="' + esc(f) + '"' + (f === r.folder ? ' selected' : '') + '>📁 ' + esc(f) + '</option>'; }).join('') + '</select><div class="foot"><button class="btn" data-x="0">' + esc(t('cancel')) + '</button><button class="btn pk" data-x="1">' + esc(LL('Move', 'সরান')) + '</button></div>', {});
+      return m.box.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-x]'); if (!b) return;
+        var to = m.box.querySelector('#pfMv').value; m.close();
+        if (b.getAttribute('data-x') === '1' && to !== r.folder) guarded(function (pin) { return api('scsPdfEdit', r.id, title(r), to, pin); });
       });
     }
     if (kind === 'del') {
-      return confirmBox(LL('Delete this file for good?', 'ফাইলটা পুরোপুরি মুছবেন?') + ' — ' + r.name, LL('Delete', 'মুছুন'), true).then(function (yes) {
+      return confirmBox(LL('Delete this file for good?', 'ফাইলটা পুরোপুরি মুছবেন?') + ' — ' + title(r), LL('Delete', 'মুছুন'), true).then(function (yes) {
         if (!yes) return;
         return guarded(function (pin) {
-          return api('scsPdfRemove', r.id, pin).then(function (x) { P.list = P.list.filter(function (q) { return q.id !== r.id; }); list(); if (x && x.path) return SCS.removeFile(x.path).catch(function () {}); });
+          return api('scsPdfRemove', r.id, pin).then(function (x) { P.files = P.files.filter(function (q) { return q.id !== r.id; }); list(); if (x && x.path) return SCS.removeFile(x.path).catch(function () {}); });
         });
       });
     }
   }
+  function open() { drawTabs(); if (P.tab === 'pdf') { frame(); list(); load(); } }
   var _sv = showView;
   showView = function (name) {
     var out = _sv.apply(this, arguments);
-    if (name === 'Pdf') { frame(); list(); load(); }
+    if (name === 'Import') open();
     return out;
   };
   if (typeof setLang === 'function') {
     var _sl = setLang;
-    setLang = function () { var out = _sl.apply(this, arguments); if (S.view === 'Pdf') { frame(); list(); } return out; };
+    setLang = function () { var out = _sl.apply(this, arguments); if (S.view === 'Import') open(); return out; };
   }
+  drawTabs();
   var H = window.SCS_GAS_HOST;
-  if (H && H.onRemoteChange) H.onRemoteChange.push(function () { if (S.view === 'Pdf' && !P.busy) setTimeout(load, 300); });
+  if (H && H.onRemoteChange) H.onRemoteChange.push(function () { if (S.view === 'Import' && P.tab === 'pdf' && !P.busy) setTimeout(load, 300); });
 })();
 
 /* =====================================================================

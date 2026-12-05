@@ -750,7 +750,7 @@ function reDel(ctx, key){
     if(!E.rows.length) E.rows.push(blankRow());
     document.getElementById('rows-'+ctx).innerHTML=rowsHtml(ctx); refreshEditorBits(ctx);
     /* সেভ চলাকালীন সারি মুছলেও যেন সার্ভারে পড়ে না থাকে: কিউয়ের পরে r.id দেখে মোছা */
-    if(r.id || r.st==='saving'){ E.pending++; refreshEditorBits(ctx); E.q=E.q.then(function(){ if(!r.id){ E.pending--; refreshEditorBits(ctx); return; } return api('deleteItem', S.token, E.vid, r.id).then(function(v){ E.pending--; afterSaved(ctx,v); refreshEditorBits(ctx); }, function(e){ E.pending--; refreshEditorBits(ctx); toast(e.message,'error'); }); }); }
+    if(r.id || r.st==='saving'){ E.pending++; refreshEditorBits(ctx); E.q=E.q.then(function(){ if(!r.id){ E.pending--; refreshEditorBits(ctx); return; } return api('deleteItem', S.token, E.vid, r.id, window.__scsItemPin||'').then(function(v){ E.pending--; afterSaved(ctx,v); refreshEditorBits(ctx); }, function(e){ E.pending--; refreshEditorBits(ctx); toast(e.message,'error'); }); }); }
   };
   /* v32: সারিতে ডাটা থাকলে (সেভ হোক বা না হোক) একবার জিজ্ঞেস, পিন নয়; খালি সারি সরাসরি */
   if(rowFilled(r)) confirmBox(S.lang==='bn'?'এই সারিতে ডাটা আছে, ডিলিট করবেন?':'This row has data. Delete it?', (String(r.description||'').trim()||'—')+(num(r.amount)?' — '+tk(r.amount):''), doIt); else doIt();
@@ -1304,7 +1304,7 @@ function doPrint(html, kind){
 }
 
 /* ============================== ADMIN ============================== */
-function openAdminPin(){ if(window.SCS&&SCS.role==='admin'&&SCS.adminPin){ api('adminUnlock',S.token,SCS.adminPin).then(function(r){ if(!r.ok){ toast(r.message,'error'); return; } S.token=r.token; S.role='admin'; LS.set('scs_exp_token',r.token); LS.set('scs_exp_role','admin'); call('getBootstrap',S.token).then(function(b){ S.boot=b; go('admin'); }); },function(e){ toast(e.message,'error'); }); return; } S.modal={ type:'pin', purpose:'admin', pin:'', title:t('adminPin'), sub:t('adminPinSub') }; renderModal(); }
+function openAdminPin(){ if(window.SCS&&SCS.superDirect && SCS.superDirect()){ api('adminUnlock',S.token,SCS.adminPin).then(function(r){ if(!r.ok){ toast(r.message,'error'); return; } S.token=r.token; S.role='admin'; LS.set('scs_exp_token',r.token); LS.set('scs_exp_role','admin'); call('getBootstrap',S.token).then(function(b){ S.boot=b; go('admin'); }); },function(e){ toast(e.message,'error'); }); return; } S.modal={ type:'pin', purpose:'admin', pin:'', title:t('adminPin'), sub:t('adminPinSub') }; renderModal(); }
 function doAdminUnlock(pin){
   S.modal.busy=true; renderModal();
   api('adminUnlock', S.token, pin).then(function(r){
@@ -1540,7 +1540,7 @@ function voucherPage(M){
   if(admin){
     btns += '<button type="button" onclick="toggleAdminEdit()" class="'+B+(M.editMode?'bg-slate-900 text-white':'border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900')+'">'+ic('pen-line','w-3.5 h-3.5')+h(M.editMode?(bn?'এডিট বন্ধ':'Done'):t('edit'))+'</button>';
     if(v.status==='Submitted' || v.status==='Approved') btns += '<button type="button" onclick="adminGate(adminReturn)" class="'+B+'bg-rose-600 text-white">'+ic('undo-2','w-3.5 h-3.5')+h(t('sendUser'))+'</button>';
-    btns += '<button type="button" onclick="adminGate(adminDeleteVoucher)" title="Delete" class="'+B+'text-rose-600 border border-rose-200 dark:border-rose-900">'+ic('trash-2','w-3.5 h-3.5')+'</button>';
+    btns += '<button type="button" onclick="pinDeleteVoucher(S.vview.id)" title="Delete" class="'+B+'text-rose-600 border border-rose-200 dark:border-rose-900">'+ic('trash-2','w-3.5 h-3.5')+'</button>';
   }
   if(userEditable) btns += '<button type="button" onclick="openDraftNow(\''+h(v.id)+'\')" class="'+B+'bg-slate-900 text-white">'+ic('pen-line','w-3.5 h-3.5')+h(bn?'এডিট করুন':'Edit')+'</button>';
   btns += '<button type="button" onclick="printVoucher(\''+h(v.id)+'\')" class="'+B+'bg-pink-600 text-white">'+ic('printer','w-3.5 h-3.5')+h(bn?'জেনারেট ভাউচার':'Generate Voucher')+'</button>';
@@ -1642,7 +1642,7 @@ function exportMonthCsv(y, m){
 })();
 
 /* admin must re-enter PIN before approve / send back / edit / delete */
-function adminGate(fn){ if(window.SCS&&SCS.role==='admin'){ if(S.vview) S.vview.pinOk=true; fn(); return; }
+function adminGate(fn){ if(window.SCS&&SCS.superDirect && SCS.superDirect()){ if(S.vview) S.vview.pinOk=true; fn(); return; }
   if(S.vview && S.vview.pinOk){ fn(); return; }
   S.modal={ type:'pin', purpose:'gate', pin:'', title:t('adminPin'), sub:(S.lang==='bn'?'অ্যাপ্রুভ / সেন্ড ব্যাক / এডিট / ডিলিট করতে অ্যাডমিন পিন দিন':'Enter admin PIN to approve / send back / edit / delete'), then:fn };
   renderModal();

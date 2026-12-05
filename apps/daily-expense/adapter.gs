@@ -205,7 +205,8 @@ listVouchers = function (token, f) {
 };
 
 /* =====================================================================
- *  v34: পুরো ভাউচার ডিলিটে পিন লাগে না — অ্যাপের Admin যেকোনোটা, সাধারণ ইউজার নিজের (অ্যাপ্রুভ হওয়ার আগে)
+ *  v43: সাবমিট হওয়া খরচ মুছতে অ্যাডমিন পিন বাধ্যতামূলক — অ্যাপের Admin + সঠিক অ্যাডমিন পিন (Super Admin হলেও)।
+ *  ড্রাফট (এখনো সাবমিট হয়নি): নিজের হলে ইউজার, বা অ্যাপের Admin — আগের মতো পিন ছাড়া।
  * ===================================================================== */
 var __scsDelVoucher = deleteVoucher;
 var __scsRoleOfDel = roleOf_;
@@ -214,17 +215,29 @@ roleOf_ = function (token) {
   if (token === 'scs-admin-del') return __scsDelOk ? 'admin' : '';
   return __scsRoleOfDel.apply(this, arguments);
 };
+function scsNeedDelPin_(pin) {
+  if (!SCS_GAS.isAdmin()) throw new Error('সাবমিট করা খরচ শুধু অ্যাডমিন ডিলিট করতে পারেন। / Only an admin can delete a submitted expense.');
+  if (!String(pin == null ? '' : pin).trim()) throw new Error('ডিলিট করতে অ্যাডমিন পিন লাগবে। / The admin PIN is required to delete.');
+  if (!SCS_GAS.isAdminPin(String(pin).trim())) throw new Error('ভুল অ্যাডমিন পিন! ডিলিট হয়নি। / Wrong admin PIN.');
+}
 deleteVoucher = function (token, voucherId, adminPin) {
   if (token === 'scs-admin-del') throw new Error('Login required');   // বাইরে থেকে এই টোকেন চলে না
-  if (!adminPin) {
-    var v = findVoucher_(voucherId);
-    if (v && (SCS_GAS.isAdmin() || (scsExpMine_(v.EmpID) && str_(v.Status) !== 'Approved'))) {
-      __scsDelOk = true;
-      try { return __scsDelVoucher.call(this, 'scs-admin-del', voucherId); } finally { __scsDelOk = false; }
-    }
-    if (v && str_(v.Status) !== 'Draft') throw new Error('এই ভাউচার ডিলিট করতে পারবেন না — নিজের ভাউচার (অ্যাপ্রুভ হওয়ার আগে) অথবা অ্যাপের Admin। / You can delete only your own voucher before approval, or be an app Admin.');
+  var v = findVoucher_(voucherId);
+  if (v && str_(v.Status) !== 'Draft') {
+    scsNeedDelPin_(adminPin);
+    return __scsDelVoucher.call(this, token, voucherId, String(adminPin).trim());
+  }
+  if (v && !adminPin && (SCS_GAS.isAdmin() || scsExpMine_(v.EmpID))) {
+    __scsDelOk = true;
+    try { return __scsDelVoucher.call(this, 'scs-admin-del', voucherId); } finally { __scsDelOk = false; }
   }
   return __scsDelVoucher.apply(this, arguments);
+};
+var __scsDelItem = deleteItem;
+deleteItem = function (token, voucherId, itemId, adminPin) {
+  var v = findVoucher_(voucherId);
+  if (v && (str_(v.Status) === 'Submitted' || str_(v.Status) === 'Approved')) scsNeedDelPin_(adminPin);
+  return __scsDelItem.call(this, token, voucherId, itemId);
 };
 
 /* =====================================================================
@@ -314,11 +327,32 @@ function scsTotalPicks_(supers) {
 }
 function scsTotalSigners(token) {
   need_(token);
-  var s = scsSupers_();
-  return scsTotalPicks_(s).map(function (k) {
-    var x = s.filter(function (v) { return v.key === k; })[0];
-    return x ? { name: x.name, title: x.designation || 'Super Admin', sign: scsSignOf_(x.key) } : { name: '', title: 'Super Admin', sign: '' };
+  var s = scsSupers_(), text = scsTotalText_();
+  return scsTotalPicks_(s).map(function (k, i) {
+    var x = s.filter(function (v) { return v.key === k; })[0], t = text[i];
+    return { org: t.org, name: t.name || (x ? x.name : ''), title: t.title || (x && x.designation) || 'Super Admin', sign: x ? scsSignOf_(x.key) : '' };
   });
+}
+/* v43: টোটাল সামারির সিগনেচারের লেখা — উপরের প্রতিষ্ঠানের নাম, আর চাইলে নিজের মতো নাম / পদবি */
+function scsTotalText_() {
+  var saved = [], org = 'Swarup Construction Solution';
+  try { saved = JSON.parse(getSetting_('total_sign_text', '[]')) || []; } catch (e) {}
+  try { org = publicSettings_().companyName || org; } catch (e) {}
+  return [0, 1].map(function (i) {
+    var t = saved[i] || {};
+    return { org: t.org === undefined ? org : str_(t.org), name: str_(t.name), title: str_(t.title) };
+  });
+}
+function scsTotalTextSave(token, json) {
+  need_(token);
+  if (!SCS_GAS.isAdmin()) throw new Error('Admin only / শুধু অ্যাপের Admin');
+  var l = JSON.parse(String(json || '[]')) || [];
+  var clean = [0, 1].map(function (i) {
+    var t = l[i] || {}, cut = function (v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').replace(/^[=+\s]+/, '').trim().slice(0, 80); };
+    return { org: cut(t.org), name: cut(t.name), title: cut(t.title) };
+  });
+  withLock_(function () { writeSetting_('total_sign_text', JSON.stringify(clean)); });
+  return scsSignPanel(token);
 }
 /* অ্যাডমিন → সিগনেচার সেটআপ: সবার তালিকা, প্রত্যেকের সিগনেচার, আর সামারির দুইজন */
 function scsSignPanel(token) {
@@ -334,7 +368,7 @@ function scsSignPanel(token) {
   }
   supers.forEach(function (s) { add(s.key, s.name, s.designation, true); });
   readTable_(APP.SH_EMP).forEach(function (e) { if (str_(e.Active) !== 'false') add(e.EmpID, str_(e.Name), str_(e.Designation), false); });
-  return { people: people, supers: supers.map(function (s) { return { key: s.key, name: s.name, designation: s.designation }; }), picks: scsTotalPicks_(supers) };
+  return { people: people, supers: supers.map(function (s) { return { key: s.key, name: s.name, designation: s.designation }; }), picks: scsTotalPicks_(supers), text: scsTotalText_() };
 }
 function scsTotalPickSave(token, a, b) {
   need_(token);

@@ -162,5 +162,6 @@
     },
   {"in":"html","find":"\u0027নিরাপত্তা পিন\u0027]];","replace":"\u0027নিরাপত্তা পিন\u0027]];\nADM_TABS = ADM_TABS.filter(function (x) { return !/^(sellers|sync|backup|pin)$/.test(x[0]); }); /* scs36 */"},
   {"find":"function openAdmin() {","replace":"function openAdmin() {\n  if (!S.adminPin \u0026\u0026 window.SCS \u0026\u0026 SCS.role === \u0027admin\u0027) S.adminPin = SCS.adminPin;","in":"html"},
-  {"find":"function admOrders() {","replace":"window.__scsAdmApi = function () { return { t: t, esc: esc, admCard: admCard, gs: gs, gsq: gsq, gsRetry: gsRetry, loading: loading, toast: toast, S: S }; };\nfunction admOrders() {\n  if (window.__scsAdmOrders) return window.__scsAdmOrders();","in":"html"}
+  {"find":"function admOrders() {","replace":"window.__scsAdmApi = function () { return { t: t, esc: esc, admCard: admCard, gs: gs, gsq: gsq, gsRetry: gsRetry, loading: loading, toast: toast, S: S }; };\nfunction admOrders() {\n  if (window.__scsAdmOrders) return window.__scsAdmOrders();","in":"html"},
+  {"in":"html","find":"if (!S.adminPin \u0026\u0026 window.SCS \u0026\u0026 SCS.role === \u0027admin\u0027) S.adminPin = SCS.adminPin;","replace":"if (!S.adminPin \u0026\u0026 window.SCS \u0026\u0026 SCS.superDirect \u0026\u0026 SCS.superDirect()) S.adminPin = SCS.adminPin;"}
 ]

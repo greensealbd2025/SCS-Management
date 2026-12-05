@@ -608,7 +608,7 @@ function withPin(run, done, sub) {
     sub: sub || L('Enter your PIN to continue', 'চালিয়ে যেতে আপনার পিন দিন'), run: run, done: done });
 }
 function askAdminPin(cb) {
-  if (window.SCS && SCS.role === 'admin' && SCS.adminPin && !window.__scsStoreDirect) { window.__scsStoreDirect = 1; api('adminLogin', { pin: SCS.adminPin }, { silent: true }).then(function (r) { window.__scsStoreDirect = 0; unlockAdmin(r); if (cb) cb(); }, function (e) { toast((e && e.message) || 'Admin could not open', 'error'); }); return; }
+  if (window.SCS && SCS.superDirect && SCS.superDirect() && !window.__scsStoreDirect) { window.__scsStoreDirect = 1; api('adminLogin', { pin: SCS.adminPin }, { silent: true }).then(function (r) { window.__scsStoreDirect = 0; unlockAdmin(r); if (cb) cb(); }, function (e) { toast((e && e.message) || 'Admin could not open', 'error'); }); return; }
   askPin({ title: L('Admin Security PIN', 'অ্যাডমিন নিরাপত্তা পিন'), sub: L('Enter PIN to access Admin', 'অ্যাডমিন প্যানেলে প্রবেশের জন্য পিন দিন'),
     run: function (pin) { return api('adminLogin', { pin: pin }, { silent: true }); },
     done: function (r) { unlockAdmin(r); if (cb) cb(); } });

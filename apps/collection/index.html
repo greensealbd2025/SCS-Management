@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612051258"></script>
-<script src="adapter-pre.js?v=202612051258"></script>
-<script src="../../assets/gas/host.js?v=202612051258" data-app="collection" data-server="adapter.gs"></script>
+<script src="../../assets/scs-core.js?v=202612051516"></script>
+<script src="adapter-pre.js?v=202612051516"></script>
+<script src="../../assets/gas/host.js?v=202612051516" data-app="collection" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
@@ -1282,7 +1282,7 @@ function recCard() {
     '<button type="button" data-a="testsms" class="' + SBTN + ' ' + SBTN_O + '"' + (ri.sms ? '' : ' disabled') + '>💬 ' + L('Test SMS', 'টেস্ট এসএমএস') + '</button></div></div>';
 }
 function adminGate(go) {
-  if (!isAdmin() && window.SCS && SCS.role === 'admin' && SCS.adminPin) return srv('verifyAdmin', SCS.adminPin).then(function (ok) { if (ok) { S.role = 'admin'; ss('role', 'admin'); render(); go(); } });
+  if (!isAdmin() && window.SCS && SCS.superDirect && SCS.superDirect()) return srv('verifyAdmin', SCS.adminPin).then(function (ok) { if (ok) { S.role = 'admin'; ss('role', 'admin'); render(); go(); } });
   if (isAdmin()) return go();
   modal(mHead(L('Admin Access', 'অ্যাডমিন অ্যাক্সেস')) + '<p class="text-xs text-slate-500 mb-3">' + L('Enter the admin PIN to open this section.', 'এই অংশ খুলতে অ্যাডমিন পিন দিন।') + '</p><input id="gatepin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" class="' + INP + ' font-mono mb-3" placeholder="PIN"><div class="flex justify-end gap-2"><button type="button" data-a="mclose" class="' + BTN_S + '">' + L('Cancel', 'বাতিল') + '</button><button type="button" id="gateok" class="' + BTN_P + '">' + L('Unlock', 'আনলক') + '</button></div>');
   gateWire(function (v) { return srv('verifyAdmin', v).then(function (ok) { if (ok) { S.role = 'admin'; ss('role', 'admin'); closeModal(); toast(L('Admin access granted.', 'অ্যাডমিন এক্সেস অনুমোদিত।')); go(); } return ok; }); }, L('Invalid Admin PIN!', 'ভুল অ্যাডমিন পিন!'));
@@ -2311,5 +2311,5 @@ init();
 })();
     </script>
   <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202612051258"></script></body>
+<script src="adapter.js?v=202612051516"></script></body>
 </html>

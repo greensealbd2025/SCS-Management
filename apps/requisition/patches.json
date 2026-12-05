@@ -11,5 +11,6 @@
   {"find":"var subContainer = document.getElementById(\u0027admin-subview\u0027);","replace":"var subContainer = document.getElementById(\u0027admin-subview\u0027);\n      if (adminActiveSubTab === \u0027drive\u0027 || adminActiveSubTab === \u0027backup\u0027) adminActiveSubTab = \u0027requisitions\u0027;","in":"html"},
   {"find":"Requisition blocks, catalog management, Drive folder \u0026amp; official seal","replace":"Requisition blocks, products, projects \u0026amp; official seal","in":"html"},
   {"find":"showToast(\u0027Saving delivery \u0026 uploading PDF to Google Drive...\u0027, \u0027info\u0027);","replace":"showToast(\u0027Saving delivery...\u0027, \u0027info\u0027);","in":"html"},
-  {"find":"statCard(\u0027Delivered\u0027, delivered, \u0027Saved to Google Drive\u0027,","replace":"statCard(\u0027Delivered\u0027, delivered, \u0027Delivered challans\u0027,","in":"html"}
+  {"find":"statCard(\u0027Delivered\u0027, delivered, \u0027Saved to Google Drive\u0027,","replace":"statCard(\u0027Delivered\u0027, delivered, \u0027Delivered challans\u0027,","in":"html"},
+  {"in":"html","find":"if (window.SCS \u0026\u0026 SCS.role === \u0027admin\u0027) state.isAdmin = true;","replace":"if (window.SCS \u0026\u0026 SCS.superDirect \u0026\u0026 SCS.superDirect()) state.isAdmin = true;"}
 ]

@@ -20,13 +20,7 @@
   var gs = document.createElement('style'); gs.textContent = '[data-scs-gone]{display:none!important}'; document.head.appendChild(gs);
   if (window.SCS) {
     SCS.gearExtras = SCS.gearExtras || [];
-    // অ্যাপের নিজের "Activity Log" (গিয়ার আইকন) — SCS সেটিংস মেনুর ভেতরে (আগের adapter.js এর কাজ)
-    SCS.gearExtras.push({
-      icon: '📋',
-      label: function () { return SCS.lang === 'bn' ? 'হাজিরার অ্যাক্টিভিটি লগ' : 'Attendance activity log'; },
-      show: function () { return typeof window.__scsAttLog === 'function'; },
-      run: function () { window.__scsAttLog(); }
-    });
+    // v43: আলাদা "হাজিরার অ্যাক্টিভিটি লগ" বাদ — ⚙ এর "অ্যাক্টিভিটি লগ" এ হাজিরার সব পরিবর্তন থাকে (ফেরানোর সুবিধাসহ)
     SCS.gearExtras.push({
       icon: '👥',
       label: function () { return (SCS.lang === 'bn' ? 'অন্যের হাজিরা দেওয়া: ' : 'Give attendance for others: ') + (st.on ? (SCS.lang === 'bn' ? 'চালু' : 'ON') : (SCS.lang === 'bn' ? 'বন্ধ' : 'OFF')); },

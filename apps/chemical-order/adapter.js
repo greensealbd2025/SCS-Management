@@ -156,10 +156,10 @@
     delBtns(row);
   }
   function num(v) { return Number(v || 0); }
-  function key(p) { return [String(p.productName || '').trim(), String(p.unit || ''), num(p.unitPrice), num(p.discountUnitPrice), num(p.engCom), num(p.conCom)].join('|'); }
+  function key(p) { return [String(p.productName || '').trim(), String(p.unit || ''), num(p.unitPrice), num(p.discountUnitPrice), num(p.engCom), num(p.conCom), String(p.freeType || '')].join('|'); }
   function rowKey(r) {
     var q = function (c) { var e = r.querySelector(c); return e ? e.value : ''; };
-    return key({ productName: q('.f-name'), unit: q('.f-unit'), unitPrice: q('.f-up'), discountUnitPrice: q('.f-dup'), engCom: q('.f-eng'), conCom: q('.f-con') });
+    return key({ productName: q('.f-name'), freeType: q('.f-free'), unit: q('.f-unit'), unitPrice: q('.f-up'), discountUnitPrice: q('.f-dup'), engCom: q('.f-eng'), conCom: q('.f-con') });
   }
 
   var origAdd = F.addRow;
@@ -205,7 +205,7 @@
       if (!ls.length) ls = [r];
       ls.forEach(function (l) {
         var qv = l.querySelector('.f-qty').value, qty = num(qv);
-        out.push({ productName: q('.f-name').value.trim(), orig: q('.f-name').dataset.orig, unit: q('.f-unit').value, packSize: l.querySelector('.f-pack').value, quantity: qv, unitPrice: q('.f-up').value, discountUnitPrice: q('.f-dup').value, totalPrice: qty * up, specialPrice: qty * dup, engCom: eng, conCom: con, rowCommission: qty * (eng + con) });
+        out.push({ productName: q('.f-name').value.trim(), orig: q('.f-name').dataset.orig, freeType: r.querySelector('.f-free') ? q('.f-free').value : '', unit: q('.f-unit').value, packSize: l.querySelector('.f-pack').value, quantity: qv, unitPrice: q('.f-up').value, discountUnitPrice: q('.f-dup').value, totalPrice: qty * up, specialPrice: qty * dup, engCom: eng, conCom: con, rowCommission: qty * (eng + con) });
       });
     });
     return out;
@@ -228,6 +228,57 @@
   document.querySelectorAll('#productRows .prow').forEach(build);
 })();
 
+/* =====================================================================
+ *  v43: ফ্রি পণ্য — প্রতিটা সারিতে "টাকায় / স্যাম্পল / গিফট / অফার"
+ *  ফ্রি হলে দাম ও কমিশন শূন্য (লেখা বন্ধ); আবার "টাকায়" করলে আগের দাম ফেরে
+ * ===================================================================== */
+(function () {
+  var F = window.__scsChemFx;
+  if (!F || typeof F.addRow !== 'function') return;
+  function T(en, bn) { return (window.SCS && SCS.lang === 'bn') ? bn : en; }
+  var MONEY = ['.f-up', '.f-dup', '.f-eng', '.f-con'];
+  var st = document.createElement('style');
+  st.textContent = '.fr-box{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}.fr-box label{font-size:11px;font-weight:800;opacity:.7}.fr-box .f-free{width:auto!important;min-width:190px;font-weight:800}' +
+    '.fr-note{font-size:11px;font-weight:800;color:#047857;display:none}.prow.fr-on{border-color:#10b981!important;box-shadow:inset 4px 0 0 #10b981}.prow.fr-on .fr-note{display:inline}.prow.fr-on .f-free{border-color:#10b981!important;color:#047857}.prow.fr-on .f-up,.prow.fr-on .f-dup,.prow.fr-on .f-eng,.prow.fr-on .f-con{opacity:.5;pointer-events:none}';
+  document.head.appendChild(st);
+  function apply(row) {
+    var sel = row.querySelector('.f-free'); if (!sel) return;
+    var free = !!sel.value, was = row.classList.contains('fr-on');
+    MONEY.forEach(function (c) {
+      var e = row.querySelector(c); if (!e) return;
+      if (free) { if (!was && e.value !== '0') e.setAttribute('data-paid', e.value); e.value = '0'; e.readOnly = true; e.tabIndex = -1; }
+      else if (was) { e.value = e.getAttribute('data-paid') || ''; e.readOnly = false; e.removeAttribute('tabindex'); }
+    });
+    row.classList.toggle('fr-on', free);
+  }
+  function build(row, val) {
+    if (!row || row.querySelector('.f-free')) return;
+    var box = document.createElement('div'); box.className = 'fr-box';
+    box.innerHTML = '<label>' + T('Price type', 'দামের ধরন') + '</label><select data-lock class="inp f-free">' +
+      [['', T('💵 Paid', '💵 টাকায়')], ['Sample', T('🧪 Free — Sample', '🧪 ফ্রি — স্যাম্পল')], ['Gift', T('🎁 Free — Gift', '🎁 ফ্রি — গিফট')], ['Offer', T('🏷 Free — Offer', '🏷 ফ্রি — অফার')]].map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') +
+      '</select><span class="fr-note">' + T('No amount. Written on the bill and challan.', 'টাকা আসবে না। বিল ও চালানে লেখা থাকবে।') + '</span>';
+    var name = row.querySelector('.f-name'), anchor = name && name.parentNode;
+    if (anchor && anchor.parentNode === row) row.insertBefore(box, anchor.nextSibling); else row.appendChild(box);
+    var sel = box.querySelector('.f-free'); sel.value = val || '';
+    sel.addEventListener('change', function () { apply(row); F.recalc(); });
+    apply(row);
+  }
+  var add = F.addRow;
+  F.addRow = function (p) {
+    var before = document.querySelectorAll('#productRows .prow').length;
+    var r = add.apply(this, arguments);
+    var rows = document.querySelectorAll('#productRows .prow');
+    if (rows.length > before) { build(rows[rows.length - 1], p && p.freeType); if (typeof F.isResub === 'function' && F.isResub()) F.lockAll(true); F.recalc(); }
+    return r;
+  };
+  var choose = F.chooseProduct;
+  F.chooseProduct = function (row) {
+    var r = choose.apply(this, arguments);
+    if (row.classList.contains('fr-on')) { apply(row); var h = row.querySelector('.f-hint'); if (h) h.textContent = ''; F.recalc(); }
+    return r;
+  };
+  document.querySelectorAll('#productRows .prow').forEach(function (r) { build(r, ''); });
+})();
 /* =====================================================================
  *  v25: প্রোডাক্ট বাছাই — সব প্রোডাক্ট ড্রপডাউনে, সাথে খোঁজা
  *  - কম্পিউটার: ঘরে ক্লিক করলেই পুরো তালিকা (লিখলে ছেঁকে নেয়), পাশে ▾ বাটন

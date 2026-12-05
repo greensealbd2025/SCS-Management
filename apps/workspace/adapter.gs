@@ -103,8 +103,62 @@ function scsPdfRows_() {
     return { row: i + 2, id: String(r[0]), name: String(r[1]), folder: String(r[2]), size: Number(r[3]) || 0, path: String(r[4]), at: r[5] instanceof Date ? r[5].toISOString() : String(r[5]), by: String(r[6]), uid: String(r[7]) };
   }).filter(function (x) { return x.id; });
 }
+var WS_PDF_FSH = 'PDF_Folders', WS_PDF_FHEAD = ['Name', 'CreatedAt', 'By', 'ByUid'];
+function scsPdfFolderSheet_() { return ensureSheet_(getHome_(), WS_PDF_FSH, WS_PDF_FHEAD); }
+function scsPdfFolderRows_() {
+  var sh = scsPdfFolderSheet_(), n = sh.getLastRow();
+  if (n < 2) return [];
+  return sh.getRange(2, 1, n - 1, WS_PDF_FHEAD.length).getValues().map(function (r, i) { return { row: i + 2, name: String(r[0]), uid: String(r[3]) }; }).filter(function (x) { return x.name; });
+}
 function scsPdfList() {
-  return scsPdfRows_().sort(function (a, b) { return a.at < b.at ? 1 : -1; }).map(function (x) { return { id: x.id, name: x.name, folder: x.folder, size: x.size, path: x.path, at: x.at, by: x.by }; });
+  var files = scsPdfRows_().sort(function (a, b) { return a.at < b.at ? 1 : -1; }).map(function (x) { return { id: x.id, name: x.name, folder: x.folder, size: x.size, path: x.path, at: x.at, by: x.by }; });
+  return { files: files, folders: scsPdfFolderRows_().map(function (x) { return x.name; }) };
+}
+function scsPdfFolderFind_(name) {
+  var k = String(name).toLowerCase(), hit = '';
+  scsPdfFolderRows_().forEach(function (x) { if (x.name.toLowerCase() === k) hit = x.name; });
+  if (!hit) scsPdfRows_().forEach(function (x) { if (x.folder.toLowerCase() === k) hit = x.folder; });
+  return hit;
+}
+function scsPdfFolderAdd(name) {
+  name = scsPdfText_(name, 80);
+  if (!name) throw new Error('ফোল্ডারের নাম দিন। / Enter a folder name.');
+  return withLock_(function () {
+    var had = scsPdfFolderFind_(name);
+    if (had) return { ok: true, name: had };
+    var u = SCS_GAS.user() || {};
+    scsPdfFolderSheet_().appendRow([name, new Date().toISOString(), u.name || u.email || '', u.id || '']);
+    return { ok: true, name: name };
+  });
+}
+/* ফোল্ডার বদলানো / মোছা: যিনি বানিয়েছেন (বা ভেতরের সব ফাইল যাঁর), অথবা অ্যাডমিন */
+function scsPdfFolderMine_(name, pin) {
+  var rows = scsPdfFolderRows_().filter(function (x) { return x.name === name; });
+  var files = scsPdfRows_().filter(function (x) { return x.folder === name; });
+  if (!rows.length && !files.length) throw new Error('Folder not found. Please refresh.');
+  var uid = String((SCS_GAS.user() || {}).id || '');
+  var mine = !!uid && rows.every(function (x) { return x.uid === uid; }) && files.every(function (x) { return x.uid === uid; });
+  if (!mine && pinRole_(pin) !== 'admin') throw new Error('PDF_ADMIN: only the folder owner or an admin can change this folder.');
+  return { rows: rows, files: files };
+}
+function scsPdfFolderRename(name, to, pin) {
+  to = scsPdfText_(to, 80);
+  if (!to) throw new Error('ফোল্ডারের নাম দিন। / Enter a folder name.');
+  return withLock_(function () {
+    var x = scsPdfFolderMine_(String(name), pin), other = scsPdfFolderFind_(to);
+    if (other && other !== String(name)) throw new Error('এই নামে ফোল্ডার আগে থেকেই আছে। / A folder with this name already exists.');
+    x.rows.forEach(function (r) { scsPdfFolderSheet_().getRange(r.row, 1).setValue(to); });
+    x.files.forEach(function (r) { scsPdfSheet_().getRange(r.row, 3).setValue(to); });
+    return { ok: true, name: to };
+  });
+}
+function scsPdfFolderRemove(name, pin) {
+  return withLock_(function () {
+    var x = scsPdfFolderMine_(String(name), pin);
+    x.files.forEach(function (r) { scsPdfSheet_().getRange(r.row, 3).setValue(''); });
+    x.rows.map(function (r) { return r.row; }).sort(function (a, b) { return b - a; }).forEach(function (r) { scsPdfFolderSheet_().deleteRow(r); });
+    return { ok: true };
+  });
 }
 function scsPdfAdd(m) {
   m = m || {};
