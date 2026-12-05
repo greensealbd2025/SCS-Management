@@ -361,6 +361,18 @@ function auditFor(s) {
   return out;
 }
 
+/** v41: Quotation / Workspace এ প্রতিটা সেভে ডকুমেন্টের পুরো লেখা Activity Log এ আবার কপি হত (ব্যাকআপ বড় হত)।
+    এখন সেই কপি থাকে শুধু মুছে ফেললে (ফেরানোর জন্য); কে কখন কোন ডকুমেন্ট বদলাল সেটা আগের মতোই লগে থাকে */
+function lightAudit(app, sheet, list) {
+  if (app !== 'quotation' && app !== 'workspace') return list;
+  if (sheet === 'Q_Data') return list.filter(function (a) { return a.action === 'Delete'; });
+  if (sheet === 'Q_Index') list.forEach(function (a) {
+    if (a.action === 'Delete') return;
+    [a.before, a.after].forEach(function (o) { if (o && o.__row && o.__row.length > 18) o.__row[18] = ''; });   // 18 = Body (খোঁজার লেখা)
+  });
+  return list;
+}
+
 /** একটা শিট সেভের জন্য: ছোট হলে পুরো ডাটা, বড় হলে টুকরো (নতুন টুকরোগুলো আগে আপলোড) */
 function sheetPayload(app, n, s, known) {
   var enc = encRows(s.rows), strs = enc.map(function (r) { return JSON.stringify(r); }), total = 0;
@@ -392,7 +404,7 @@ function commitApp(app) {
     sheets.push(sheetPayload(app, n, s, known));
     // অ্যাপের নিজের হিস্ট্রি/লগ শিট অ্যাক্টিভিটি লগে আসে না (নইলে একই কাজ দুবার: আসল পরিবর্তন + "DB History")
     if (LOG_SHEET_RX.test(n)) return;
-    try { audit = audit.concat(slimAudit(auditFor(s))); } catch (e) {}
+    try { audit = audit.concat(slimAudit(lightAudit(app, n, auditFor(s)))); } catch (e) {}
   });
   var markKnown = function () { Object.keys(known).forEach(function (k) { CHUNK_KNOWN[k] = known[k]; }); };
   Object.keys(A.deleted).forEach(function (n) {

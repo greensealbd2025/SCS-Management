@@ -1108,8 +1108,16 @@ function itemsTable(v){
 function vHead(v){
   return '<div class="min-w-0"><div class="flex flex-wrap items-center gap-1.5"><span class="font-mono text-[11px] font-bold '+(v.voucherNo?'text-pink-600':'text-slate-400')+'">'+h(vNo(v))+'</span>'+badge(v.status, v)+(v.submitCount>1?'<span class="text-[9px] px-1 rounded bg-rose-100 text-rose-700 font-bold">RE-SUBMIT</span>':'')+'</div><div class="text-xs font-bold truncate">'+h(v.empName)+' <span class="font-mono text-[10px] text-slate-400">'+h(v.empId)+'</span>'+(v.title?' <span class="text-pink-600 font-semibold">• '+h(v.title)+'</span>':'')+'</div><div class="text-[10px] text-slate-500">'+h(dmy(v.date))+' • '+v.itemCount+' '+h(t('items'))+'</div></div>';
 }
+/* v42: All Expenses (টেবিল) এর প্রতিটা ভাউচারের মাথায় সিরিয়াল নম্বর, তারিখ, আইটেম বড় করে */
+function scsTHead(v){
+  var chip='display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-weight:800;white-space:nowrap';
+  return '<div class="min-w-0" style="flex:1 1 260px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 28px">'+
+    '<div class="min-w-0" style="flex:0 1 auto"><div class="flex flex-wrap items-center gap-1.5"><span class="font-mono '+(v.voucherNo?'text-pink-600':'text-slate-400')+'" style="font-size:19px;font-weight:900;line-height:1.25">'+h(vNo(v))+'</span>'+badge(v.status, v)+(v.submitCount>1?'<span class="px-1.5 rounded bg-rose-100 text-rose-700 font-bold" style="font-size:10px">RE-SUBMIT</span>':'')+'</div>'+
+    '<div class="font-bold" style="font-size:14px;line-height:1.35">'+h(v.empName)+' <span class="font-mono text-slate-500" style="font-size:12px">'+h(v.empId)+'</span>'+(v.title?' <span class="text-pink-600 font-semibold">• '+h(v.title)+'</span>':'')+'</div></div>'+
+    '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px"><span class="font-mono" style="'+chip+';font-size:17px">'+ic('calendar','w-4 h-4 text-pink-600')+h(dmy(v.date))+'</span><span style="'+chip+';font-size:14px">'+v.itemCount+' '+h(t('items'))+'</span></div></div>';
+}
 function tableView(list, admin){
-  return '<div class="space-y-2">'+list.map(function(v){ return '<div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-300 dark:border-slate-700 shadow-xs overflow-hidden"><div class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800/50">'+vHead(v)+'<div class="flex items-center">'+rowActs(v, admin)+'</div></div>'+itemsTable(v)+'</div>'; }).join('')+'</div>';
+  return '<div class="space-y-2">'+list.map(function(v){ return '<div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-300 dark:border-slate-700 shadow-xs overflow-hidden"><div class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800/50">'+scsTHead(v)+'<div class="flex items-center">'+rowActs(v, admin)+'</div></div>'+itemsTable(v)+'</div>'; }).join('')+'</div>';
 }
 function cardsView(list, admin){
   return '<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">'+list.map(function(v){

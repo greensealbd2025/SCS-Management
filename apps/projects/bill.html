@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612050306"></script>
-<script src="adapter-pre.js?v=202612050306"></script>
-<script src="../../assets/gas/host.js?v=202612050306" data-app="projects" data-server="adapter.gs"></script>
+<script src="../../assets/scs-core.js?v=202612051358"></script>
+<script src="adapter-pre.js?v=202612051358"></script>
+<script src="../../assets/gas/host.js?v=202612051358" data-app="projects" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -6398,7 +6398,7 @@ function buildDocxEditable() {
       body += '<w:tbl><w:tblPr><w:tblW w:w="' + colw * n + '" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>' + new Array(n + 1).join('<w:gridCol w:w="' + colw + '"/>') + '</w:tblGrid><w:tr>' + cells + '</w:tr></w:tbl>' + wP('', { after: 40 });
     } else if (el.type === 'pic' || (el.type === 'seal' && el.kind === 'image') || (el.type === 'seal' && !el.kind)) {
       var du = el.src ? getImg(el.src) : null, o = du ? addMedia(media, du) : null;
-      if (o) body += wP(inlineImg(o.rid, Math.round(el.w * 9525), Math.round((el.h || el.w) * 9525), ++imgId), { al: 'c', after: 60 });
+      if (o) body += wP(inlineImg(o.rid, Math.round((window.scsSealBox ? scsSealBox(el)[0] : el.w) * 9525), Math.round((window.scsSealBox ? scsSealBox(el)[1] : (el.h || el.w)) * 9525), ++imgId), { al: 'c', after: 60 });
     }
   });
   var padData = S.expPad === false ? '' : padDataFor(doc), headerXml = '', headerRels = '';
@@ -6630,7 +6630,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   function cleanClone(pg) {
     var c = pg.cloneNode(true);
-    c.style.margin = '0'; c.style.width = PW + 'px'; c.style.height = PH + 'px'; c.style.transform = 'none'; c.style.boxShadow = 'none';
+    c.style.margin = '0'; c.style.width = PW + 'px'; c.style.height = PH + 'px'; c.style.transform = 'none'; c.style.boxShadow = 'none'; if (window.scsFitImgs) scsFitImgs(pg, c);
     qsa(HIDE + ',.padimg', c).forEach(function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
     qsa('[contenteditable]', c).forEach(function (n) { n.removeAttribute('contenteditable'); });
     qsa('.sel,.csel,.anch', c).forEach(function (n) { n.classList.remove('sel', 'csel', 'anch'); });
@@ -9028,6 +9028,100 @@ function printExact() {
   }).catch(function (e) { S.hiRes = false; hideLoad(); try { if (w) w.close(); } catch (er) {} toast(e.message || t('errGeneric'), 'er', 6000); });
 }
 printDoc = printExact;
+
+/* =====================================================================
+ *  প্রিন্ট / PDF ঠিক করা (v42)
+ *  ১) সিল ও ছবি স্ক্রিনে যেমন, প্রিন্ট / PDF / Word এও তেমন — চেপে লম্বাটে হয় না
+ *  ২) ফন্ট বা ছবি দেরিতে এলে পেজ নতুন করে সাজে, লেখা মার্জিনের নিচে যায় না
+ *  ৩) কম্পিউটারে প্রিন্ট: প্রিন্ট উইন্ডো বাছাই করা পেপার সাইজ (A4 / Letter / Legal) নিজে থেকে পায়
+ * ===================================================================== */
+(function () {
+  if (typeof S === 'undefined') return;
+  function contain(W, H, nw, nh) { var s = Math.min(W / nw, H / nh); return [nw * s, nh * s]; }
+  /* PDF বানানোর টুল object-fit বোঝে না, তাই কপিতে ছবির আসল অনুপাতের মাপ বসিয়ে দেওয়া */
+  window.scsFitImgs = function (live, copy) {
+    var a = live.querySelectorAll('img'), b = copy.querySelectorAll('img');
+    for (var i = 0; i < a.length && i < b.length; i++) {
+      var im = a[i], cs = getComputedStyle(im);
+      if (cs.objectFit !== 'contain' || /\bpadimg\b/.test(im.className)) continue;
+      var box = im.parentElement, W = im.offsetWidth || parseFloat(box && box.style.width) || 0, H = im.offsetHeight || parseFloat(box && box.style.height) || 0;
+      if (!W || !H || !im.naturalWidth || !im.naturalHeight) continue;
+      var d = contain(W, H, im.naturalWidth, im.naturalHeight);
+      if (Math.abs(d[0] - W) < 0.6 && Math.abs(d[1] - H) < 0.6) continue;
+      var st = b[i].style;
+      st.width = d[0] + 'px'; st.height = d[1] + 'px'; st.maxWidth = 'none'; st.maxHeight = 'none';
+      st.margin = ((H - d[1]) / 2) + 'px ' + ((W - d[0]) / 2) + 'px';
+      if (cs.display === 'inline') st.display = 'inline-block';
+    }
+  };
+  window.scsSealBox = function (el) {
+    var w = el.w, h = el.h || el.w;
+    if (el.type !== 'seal') return [w, h];
+    var im = document.querySelector('#pages .el[data-id="' + el.id + '"] img');
+    return im && im.naturalWidth && im.naturalHeight ? contain(w, h, im.naturalWidth, im.naturalHeight) : [w, h];
+  };
+
+  /* দেরিতে আসা ফন্ট / ছবির পর পেজ নতুন করে সাজানো (লেখার মধ্যে থাকলে অপেক্ষা) */
+  var tm = 0;
+  function reflow(ms) {
+    clearTimeout(tm);
+    tm = setTimeout(function () {
+      if (!S.doc || S.view !== 'Builder' || document.body.classList.contains('exporting')) return;
+      var a = document.activeElement;
+      if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return reflow(1500);
+      try { refresh({ noProps: true }); } catch (e) {}
+    }, ms || 200);
+  }
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { reflow(); });
+  var seen = {};
+  document.addEventListener('load', function (e) {
+    var t = e.target;
+    if (!t || t.tagName !== 'IMG' || /\bpadimg\b/.test(t.className) || !t.closest || !t.closest('#pages')) return;
+    var k = String(t.src).length + ':' + String(t.src).slice(-80);
+    if (seen[k]) return;
+    seen[k] = 1; reflow();
+  }, true);
+
+  /* প্রিন্ট: PDF এ যা যায় ঠিক সেই পেজগুলোই, @page এ বাছাই করা কাগজের মাপসহ */
+  if (typeof printExact !== 'function' || typeof renderPageJpegs !== 'function') return;
+  var viaPdf = printExact, busy = false;
+  function printPages() {
+    if (!S.doc || busy) return;
+    if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) return viaPdf();   // মোবাইলে আগের মতো PDF
+    busy = true;
+    blurEditing(); S.sel = null; S.cell = null; S.rng = null; if (typeof setMulti === 'function') setMulti([]); paintSelection();
+    showLoad(L('Preparing print…', 'প্রিন্ট প্রস্তুত হচ্ছে…'));
+    var pg = PGSZ[CURPG] || PGSZ.a4, name = pdfName().replace(/\.pdf$/i, '');
+    var pre = (S.dirty && !S.ro) ? doSave(false).catch(function () {}) : Promise.resolve();
+    pre.then(function () { S.hiRes = true; return renderPageJpegs(); }).then(function (imgs) {
+      S.hiRes = false;
+      var old = document.getElementById('scsPrintFrame'); if (old) old.remove();
+      var fr = document.createElement('iframe'); fr.id = 'scsPrintFrame';
+      fr.style.cssText = 'position:fixed;right:0;bottom:0;width:' + PW + 'px;height:' + PH + 'px;border:0;opacity:0;pointer-events:none;z-index:-1';
+      document.body.appendChild(fr);
+      var d = fr.contentWindow.document; d.open();
+      d.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(name) + '</title><style>@page{size:' + pg.css + ';margin:0}html,body{margin:0;padding:0;background:#fff}' +
+        '.pg{width:' + pg.mmw + 'mm;height:' + (pg.mmh - 0.5) + 'mm;overflow:hidden;break-after:page;page-break-after:always}.pg:last-child{break-after:auto;page-break-after:auto}' +
+        '.pg img{display:block;width:100%;height:100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>' +
+        imgs.map(function (s) { return '<div class="pg"><img alt="" src="' + s + '"></div>'; }).join('') + '</body></html>');
+      d.close();
+      return Promise.all(Array.prototype.map.call(d.images, function (im) { return im.decode ? im.decode().catch(function () {}) : 0; })).then(function () {
+        hideLoad(); busy = false;
+        var w = fr.contentWindow, title = document.title;
+        document.title = name;   // "Save as PDF" এ ফাইলের নাম
+        var back = function () { document.title = title; };
+        w.onafterprint = function () { back(); setTimeout(function () { fr.remove(); }, 500); };
+        setTimeout(back, 60000);
+        toast('🖨 ' + L('Paper: ', 'কাগজ: ') + pg.n, 'ok', 6000);
+        w.focus(); w.print();
+      });
+    }).catch(function (e) { S.hiRes = false; busy = false; hideLoad(); toast((e && e.message) || t('errGeneric'), 'er', 6000); });
+  }
+  window.scsPrintPages = printPages;
+  printExact = printPages; printDoc = printPages;
+  if (typeof DO !== 'undefined') DO.tbPrint = printPages;
+})();
+
 DO.tbPrint = function () { printExact(); };
 
 /* ---------- one "Print & Share" button ---------- */

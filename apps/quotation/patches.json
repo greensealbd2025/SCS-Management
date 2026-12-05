@@ -30,5 +30,11 @@
         "replace":  "\u0027Baloo+Da+2\u0027, \u0027Noto+Serif+Bengali\u0027, \u0027Anek+Bangla\u0027, \u0027Galada\u0027, \u0027Atma\u0027, \u0027Mina\u0027]"
     },
   {"find":"function askAdmin() {","replace":"function askAdmin() {\n  if (window.SCS \u0026\u0026 SCS.role === \u0027admin\u0027 \u0026\u0026 SCS.adminPin) { S.admin = true; S.adminPin = SCS.adminPin; }","in":"html"},
-  {"find":"g.insertAdjacentHTML(\u0027afterbegin\u0027, bkCardShell());","replace":"return; /* SCS v37: ব্যাকআপ/রিস্টোর/রিসেট শুধু Admin Console এ */","in":"html"}
+  {"find":"g.insertAdjacentHTML(\u0027afterbegin\u0027, bkCardShell());","replace":"return; /* SCS v37: ব্যাকআপ/রিস্টোর/রিসেট শুধু Admin Console এ */","in":"html"},
+  {"in":"html","find":"var pPad = api(\u0027getPadDataUrl\u0027).catch(function () { return \u0027\u0027; });","replace":"/* SCS v41: pad loads when a document opens */"},
+  {"in":"html","rx":"return pPad;\\s*\\}\\)\\.then\\(function \\(pad\\) \\{\\s*hideLoad\\(\\); S\\.pad = pad \\|\\| \u0027\u0027; S\\.padUrl = pad \\? dataToBlobUrl\\(pad\\) : \u0027\u0027;","replace":"return null;\n    }).then(function () {\n      hideLoad();"},
+  {"in":"html","find":"if (!pad) setTimeout(function () { toast(t(\u0027noPad\u0027), \u0027er\u0027, 6000); }, 2800);","replace":"if (window.scsPadWarm) scsPadWarm();"},
+  {"in":"html","rx":"return api\\(\u0027getQuotation\u0027, id\\)\\.then\\(function \\(r\\) \\{(?=\\s*hideLoad\\(\\);\\s*var doc = JSON\\.parse\\(r\\.doc\\))","replace":"return api(\u0027getQuotation\u0027, id).then(function (r) { return window.scsPadReady ? scsPadReady(r) : r; }).then(function (r) {"},
+  {"in":"html","find":"c.style.transform = \u0027none\u0027; c.style.boxShadow = \u0027none\u0027;","replace":"c.style.transform = \u0027none\u0027; c.style.boxShadow = \u0027none\u0027; if (window.scsFitImgs) scsFitImgs(pg, c);"},
+  {"in":"html","find":"inlineImg(o.rid, Math.round(el.w * 9525), Math.round((el.h || el.w) * 9525), ++imgId)","replace":"inlineImg(o.rid, Math.round((window.scsSealBox ? scsSealBox(el)[0] : el.w) * 9525), Math.round((window.scsSealBox ? scsSealBox(el)[1] : (el.h || el.w)) * 9525), ++imgId)"}
 ]

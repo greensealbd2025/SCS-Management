@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612051258"></script>
-<script src="adapter-pre.js?v=202612051258"></script>
-<script src="../../assets/gas/host.js?v=202612051258" data-app="quotation" data-server="adapter.gs"></script>
+<script src="../../assets/scs-core.js?v=202612051357"></script>
+<script src="adapter-pre.js?v=202612051357"></script>
+<script src="../../assets/gas/host.js?v=202612051357" data-app="quotation" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -2135,7 +2135,7 @@ function startNew() {
 }
 function openDoc(id, mode, after) {
   showLoad('…');
-  return api('getQuotation', id).then(function (r) {
+  return api('getQuotation', id).then(function (r) { return window.scsPadReady ? scsPadReady(r) : r; }).then(function (r) {
     hideLoad();
     var doc = JSON.parse(r.doc); doc.id = r.info.id; doc.no = r.info.no; doc.status = r.info.status;
     if (r.info.company) doc.group = String(r.info.company).toUpperCase(); if (r.info.project) doc.proj = String(r.info.project).toUpperCase();
@@ -2448,17 +2448,17 @@ function doLogin() {
   api('login', pin).then(function (r) {
     S.admin = r.role === 'admin'; S.adminPin = S.admin ? pin : ''; S.autoTry = false; saveSess(pin);
     showLoad('…');
-    var pPad = api('getPadDataUrl').catch(function () { return ''; });
+    /* SCS v41: pad loads when a document opens */
     api('listQuotations').then(function (l) { S.list = l; rememberList(l); }).catch(function () {});
     api('getRegistry').then(function (g) { S.reg = g || []; }).catch(function () {});
     return api('getBootstrap').then(function (b) {
       S.cfg = b.config; S.info = { nextNo: b.nextNo };
-      return pPad;
-    }).then(function (pad) {
-      hideLoad(); S.pad = pad || ''; S.padUrl = pad ? dataToBlobUrl(pad) : '';
+      return null;
+    }).then(function () {
+      hideLoad();
       $('login').classList.add('hide'); $('app').classList.remove('hide'); $('btnOut').classList.remove('hide'); $('btnSync').classList.remove('hide'); startPresence();
       S.pin = ''; drawDots(); toast(t('welcome'), 'ok');
-      if (!pad) setTimeout(function () { toast(t('noPad'), 'er', 6000); }, 2800);
+      if (window.scsPadWarm) scsPadWarm();
       S.doc = null; S.known = {}; applyLogo(); return loadPrefs().then(function () { showView('Companies'); restoreLoc(); });
     });
   }).catch(function (e) {
@@ -6365,7 +6365,7 @@ function buildDocxEditable() {
       body += '<w:tbl><w:tblPr><w:tblW w:w="' + colw * n + '" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>' + new Array(n + 1).join('<w:gridCol w:w="' + colw + '"/>') + '</w:tblGrid><w:tr>' + cells + '</w:tr></w:tbl>' + wP('', { after: 40 });
     } else if (el.type === 'pic' || (el.type === 'seal' && el.kind === 'image') || (el.type === 'seal' && !el.kind)) {
       var du = el.src ? getImg(el.src) : null, o = du ? addMedia(media, du) : null;
-      if (o) body += wP(inlineImg(o.rid, Math.round(el.w * 9525), Math.round((el.h || el.w) * 9525), ++imgId), { al: 'c', after: 60 });
+      if (o) body += wP(inlineImg(o.rid, Math.round((window.scsSealBox ? scsSealBox(el)[0] : el.w) * 9525), Math.round((window.scsSealBox ? scsSealBox(el)[1] : (el.h || el.w)) * 9525), ++imgId), { al: 'c', after: 60 });
     }
   });
   var padData = S.expPad === false ? '' : padDataFor(doc), headerXml = '', headerRels = '';
@@ -6597,7 +6597,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   function cleanClone(pg) {
     var c = pg.cloneNode(true);
-    c.style.margin = '0'; c.style.width = PW + 'px'; c.style.height = PH + 'px'; c.style.transform = 'none'; c.style.boxShadow = 'none';
+    c.style.margin = '0'; c.style.width = PW + 'px'; c.style.height = PH + 'px'; c.style.transform = 'none'; c.style.boxShadow = 'none'; if (window.scsFitImgs) scsFitImgs(pg, c);
     qsa(HIDE + ',.padimg', c).forEach(function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
     qsa('[contenteditable]', c).forEach(function (n) { n.removeAttribute('contenteditable'); });
     qsa('.sel,.csel,.anch', c).forEach(function (n) { n.classList.remove('sel', 'csel', 'anch'); });
@@ -9901,5 +9901,5 @@ window.SCSQ_VERSION = 'v7.0';
 })();
 </script>
 <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202612051258"></script></body>
+<script src="adapter.js?v=202612051357"></script></body>
 </html>

@@ -17,3 +17,10 @@ changePin = function (kind) {
   if (kind === 'admin') throw new Error('Change the admin PIN in SCS Management → Admin Console → Apps & admin PINs. / অ্যাডমিন পিন Admin Console থেকে বদলান।');
   return __scsChangePin.apply(this, arguments);
 };
+
+/* v41: অ্যাপ খোলার সময় ডকুমেন্টের পুরো ডাটা (Q_Data) পড়া হয় না — ডকুমেন্ট খুললে / সেভ করলে তখন পড়ে */
+var __scsEnsureSheet = ensureSheet_;
+ensureSheet_ = function (ss, name, headers) {
+  if (name === Q.SH_DATA) { var sh = ss.getSheetByName(name); if (sh) return sh; }
+  return __scsEnsureSheet.apply(this, arguments);
+};
