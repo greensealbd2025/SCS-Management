@@ -321,7 +321,7 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var T = SCS.t, esc = SCS.esc, sb = SCS.sb;
-  var SCHEMA_NEED = 29;
+  var SCHEMA_NEED = 30;
   var st = { status: 'all', q: '', profiles: [], access: [], apps: [], pins: {}, me: null, keep: {}, flash: '' };
   var tt = null;
   function toast(t) { var e = $('toast'); e.textContent = t; e.classList.remove('hidden'); clearTimeout(tt); tt = setTimeout(function () { e.classList.add('hidden'); }, 3200); }
@@ -1513,6 +1513,7 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
     'chemical-order': [['chem_orders', 'Orders'], ['chem_products', 'Products'], ['chem_sellers', 'Sellers'], ['chem_settings', 'Settings']],
     'attendance': [['att_records', 'Attendance records'], ['att_employees', 'Employees'], ['att_settings', 'Settings']],
     'monthly-report': [['mr_month_data', 'Monthly reports'], ['mr_settings', 'Settings']],
+    'daily-report': [['visit_entries', 'Visit reports']],
     'leave': [['leave_applications', 'Leave applications'], ['leave_employees', 'Employees'], ['leave_settings', 'Settings'], ['leave_signatures', 'Signatures & seal']]
   };
   var nf = { rules: [], hidden: [] };

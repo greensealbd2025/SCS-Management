@@ -1972,6 +1972,8 @@ end $$;
 revoke execute on function public.scs_app_notify(text, text, text, text, text, uuid) from public, anon;
 
 -- এমপ্লয়ি অটো-সিঙ্ক: অনুমোদিত এমপ্লয়ি অ্যাকাউন্টগুলো (কোনো অ্যাপে আলাদা করে কর্মী যোগ করতে হয় না)
+-- v44: আবার Run করলে ডাটাবেসে নিচের দিকের (বেশি কলামের) ভার্সনটা আগে থেকেই থাকে — তাই আগে drop, না হলে 42P13 এরর
+drop function if exists public.scs_app_employees(text);
 create or replace function public.scs_app_employees(p_app text)
 returns table (user_id uuid, employee_id text, full_name text, phone text, email text, photo_url text, designation text, department text, app_role text, created_at timestamptz)
 language sql stable security definer set search_path = public as $$
@@ -3085,7 +3087,7 @@ begin
   update public.gas_versions set version = version + 1, updated_at = now();
   foreach t in array array['gas_chunks', 'gas_sheets', 'gas_props', 'gas_files', 'gas_locks',
     'chem_orders', 'chem_products', 'chem_sellers', 'chem_settings', 'att_records', 'att_employees', 'att_settings', 'att_monthly_summary',
-    'mr_month_data', 'mr_settings', 'leave_applications', 'leave_employees', 'leave_settings', 'leave_signatures',
+    'mr_month_data', 'mr_settings', 'leave_applications', 'leave_employees', 'leave_settings', 'leave_signatures', 'visit_entries',
     'notifications', 'notif_sent', 'notif_snooze'] loop
     if to_regclass('public.' || t) is not null then
       if t = 'gas_props' then execute 'delete from public.gas_props where key !~* ''(pin|pass|secret|token|api_?key|apikey|hash|otp)''';
@@ -3221,7 +3223,7 @@ begin
   update public.gas_versions set version = version + 1, updated_at = now();
   foreach t in array array['gas_chunks', 'gas_sheets', 'gas_props', 'gas_files', 'gas_locks',
     'chem_orders', 'chem_products', 'chem_sellers', 'chem_settings', 'att_records', 'att_employees', 'att_settings', 'att_monthly_summary',
-    'mr_month_data', 'mr_settings', 'leave_applications', 'leave_employees', 'leave_settings', 'leave_signatures',
+    'mr_month_data', 'mr_settings', 'leave_applications', 'leave_employees', 'leave_settings', 'leave_signatures', 'visit_entries',
     'notifications', 'notif_sent', 'notif_snooze'] loop
     if to_regclass('public.' || t) is not null then
       if t = 'gas_props' then execute 'delete from public.gas_props where key !~* ''(pin|pass|secret|token|api_?key|apikey|hash|otp)''';
@@ -3694,7 +3696,7 @@ begin
   end loop;
   delete from public.gas_locks where true;
   foreach t in array array['chem_orders', 'chem_products', 'chem_sellers', 'att_records', 'att_employees', 'att_monthly_summary',
-    'mr_month_data', 'leave_applications', 'leave_employees', 'notifications', 'notif_sent', 'notif_snooze'] loop
+    'mr_month_data', 'leave_applications', 'leave_employees', 'visit_entries', 'notifications', 'notif_sent', 'notif_snooze'] loop
     if to_regclass('public.' || t) is not null then
       execute format('delete from public.%I where true', t);
       get diagnostics n = row_count;
@@ -4295,3 +4297,149 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke execute on function public.scs_app_employees(text) from public, anon;
 grant execute on function public.scs_app_employees(text) to authenticated;
+
+-- =====================================================================
+--  v44: SCS Daily Report — মার্কেটার / সেলারদের প্রতিদিনের প্রজেক্ট ভিজিট রিপোর্ট
+--   * সাবমিট করার আগে (Draft) শুধু যিনি লিখেছেন তিনিই দেখেন — অ্যাডমিন / সুপার অ্যাডমিনও না
+--   * সাবমিট করার পরে অ্যাপের সবাই সবারটা দেখে; আর বদলানো যায় না
+--   * সাবমিট করা ভিজিট মোছা বা লেখককে ফেরত দেওয়া: শুধু অ্যাপের Admin / Super Admin
+-- =====================================================================
+insert into public.apps (key, name, name_bn, description, path, icon, color, sort_order) values
+  ('daily-report', 'SCS Daily Report', 'এসসিএস ডেইলি রিপোর্ট', 'Daily project visit reports of marketers & sellers, with summary', '/apps/daily-report/', '🧭', '#2563eb', 13)
+on conflict (key) do nothing;
+insert into public.app_pins (app_key) select key from public.apps on conflict (app_key) do nothing;
+
+create table if not exists public.visit_entries (
+  id                  uuid primary key default gen_random_uuid(),
+  user_id             uuid not null default auth.uid(),
+  visitor_name        text not null default '',
+  visitor_designation text not null default '',
+  visitor_emp_id      text not null default '',
+  visit_date          date not null default ((now() at time zone 'Asia/Dhaka')::date),
+  serial              int  not null default 1,
+  project_name        text not null default '',
+  address             text not null default '',
+  contact_name        text not null default '',
+  contact_designation text not null default '',
+  contact_mobile      text not null default '',
+  visit_time          text not null default '',          -- HH:MM
+  visit_area          text not null default '',
+  details             text not null default '',          -- সেখানে গিয়ে কী হলো
+  status              text not null default 'Draft' check (status in ('Draft','Submitted')),
+  submitted_at        timestamptz,
+  created_at timestamptz default now(), created_by uuid,
+  updated_at timestamptz default now(), updated_by uuid
+);
+create index if not exists visit_entries_day  on public.visit_entries (visit_date desc, serial);
+create index if not exists visit_entries_user on public.visit_entries (user_id, status, visit_date desc);
+
+-- কে লিখল (নাম, পদবি, ID) ডাটাবেস নিজেই বসায়; নতুন রো সবসময় Draft
+create or replace function public.visit_entries_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare p public.profiles;
+begin
+  if current_setting('scs.restoring', true) = '1' or auth.uid() is null then return new; end if;
+  if tg_op = 'INSERT' then
+    new.user_id := auth.uid(); new.status := 'Draft'; new.submitted_at := null;
+    select * into p from public.profiles where id = new.user_id;
+    new.visitor_name := coalesce(nullif(trim(p.full_name), ''), p.email, '');
+    new.visitor_designation := coalesce(p.designation, '');
+    new.visitor_emp_id := coalesce(p.employee_id, '');
+  else
+    new.user_id := old.user_id; new.visitor_name := old.visitor_name;
+    new.visitor_designation := old.visitor_designation; new.visitor_emp_id := old.visitor_emp_id;
+    if new.status = 'Submitted' and old.status = 'Draft' then new.submitted_at := now();
+    elsif new.status = 'Draft' then new.submitted_at := null;
+    else new.submitted_at := old.submitted_at; end if;
+  end if;
+  if new.status = 'Submitted' and trim(new.project_name) = '' then
+    raise exception 'Project name is required. / প্রজেক্টের নাম দিন।';
+  end if;
+  return new;
+end $$;
+drop trigger if exists bb_visit_guard on public.visit_entries;
+create trigger bb_visit_guard before insert or update on public.visit_entries
+  for each row execute function public.visit_entries_guard();
+drop trigger if exists aa_stamp on public.visit_entries;
+create trigger aa_stamp before insert or update on public.visit_entries
+  for each row execute function public.stamp_row();
+
+-- Activity Log: শুধু সাবমিট করা ভিজিটের (খসড়া লগে যায় না — অন্য কেউ দেখে ফেলতে না পারে)
+drop trigger if exists zz_audit_upd on public.visit_entries;
+create trigger zz_audit_upd after update on public.visit_entries for each row
+  when (old.status = 'Submitted' or new.status = 'Submitted')
+  execute function public.audit_trigger('daily-report', 'Visit Report', 'project_name');
+drop trigger if exists zz_audit_del on public.visit_entries;
+create trigger zz_audit_del after delete on public.visit_entries for each row
+  when (old.status = 'Submitted')
+  execute function public.audit_trigger('daily-report', 'Visit Report', 'project_name');
+
+alter table public.visit_entries enable row level security;
+drop policy if exists scs_visit_read   on public.visit_entries;
+drop policy if exists scs_visit_insert on public.visit_entries;
+drop policy if exists scs_visit_update on public.visit_entries;
+drop policy if exists scs_visit_delete on public.visit_entries;
+create policy scs_visit_read   on public.visit_entries for select to authenticated
+  using (public.has_app('daily-report') and (status = 'Submitted' or user_id = auth.uid()));
+create policy scs_visit_insert on public.visit_entries for insert to authenticated
+  with check (public.has_app('daily-report') and user_id = auth.uid());
+create policy scs_visit_update on public.visit_entries for update to authenticated
+  using (public.has_app('daily-report') and user_id = auth.uid() and status = 'Draft')
+  with check (public.has_app('daily-report') and user_id = auth.uid());
+create policy scs_visit_delete on public.visit_entries for delete to authenticated
+  using (public.has_app('daily-report') and ((user_id = auth.uid() and status = 'Draft')
+         or (status = 'Submitted' and public.has_app('daily-report', 'admin'))));
+
+-- দিনের সব খসড়া একসাথে সাবমিট
+create or replace function public.visit_submit(p_date date) returns int
+language plpgsql security invoker set search_path = public as $$
+declare n int;
+begin
+  update public.visit_entries set status = 'Submitted'
+   where user_id = auth.uid() and status = 'Draft' and visit_date = p_date;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke execute on function public.visit_submit(date) from public, anon;
+grant execute on function public.visit_submit(date) to authenticated;
+
+-- অ্যাপের Admin: সাবমিট করা ভিজিট সংশোধনের জন্য লেখককে ফেরত (আবার Draft)
+create or replace function public.visit_reopen(p_id uuid) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare u uuid;
+begin
+  if not public.has_app('daily-report', 'admin') then raise exception 'Admin access required'; end if;
+  update public.visit_entries set status = 'Draft' where id = p_id and status = 'Submitted' returning user_id into u;
+  if u is null then raise exception 'Visit not found. / ভিজিট পাওয়া যায়নি।'; end if;
+  return u;
+end $$;
+revoke execute on function public.visit_reopen(uuid) from public, anon;
+grant execute on function public.visit_reopen(uuid) to authenticated;
+
+-- ভিজিটরদের এখনকার নাম, ছবি, পদবি (সবার প্রোফাইল ছবি দেখানোর জন্য)
+create or replace function public.visit_people()
+returns table (user_id uuid, full_name text, photo_url text, designation text, employee_id text)
+language sql stable security definer set search_path = public as $$
+  select p.id, coalesce(nullif(trim(p.full_name), ''), p.email), p.photo_url, p.designation, p.employee_id
+  from public.profiles p
+  where public.has_app('daily-report')
+    and (p.id = auth.uid() or exists (select 1 from public.visit_entries v where v.user_id = p.id and v.status = 'Submitted'));
+$$;
+revoke execute on function public.visit_people() from public, anon;
+grant execute on function public.visit_people() to authenticated;
+
+insert into public.notif_rules (event_key, app_key, label, label_bn, enabled, audience, options, sort_order) values
+  ('daily-report.submitted', 'daily-report', 'Daily visit report submitted (to app admins)', 'ডেইলি ভিজিট রিপোর্ট সাবমিট (অ্যাপের Admin কে)', true, 'app_admins', '{}', 60),
+  ('daily-report.returned',  'daily-report', 'Visit sent back for correction (to the visitor)', 'ভিজিট সংশোধনের জন্য ফেরত (ভিজিটরকে)', true, 'person', '{}', 61)
+on conflict (event_key) do update set app_key = excluded.app_key, label = excluded.label, label_bn = excluded.label_bn, sort_order = excluded.sort_order;
+
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'visit_entries') then
+    alter publication supabase_realtime add table public.visit_entries;
+  end if;
+end $$;
+
+create or replace function public.scs_schema_version() returns int
+language sql immutable as $$ select 30; $$;
