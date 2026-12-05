@@ -144,11 +144,40 @@ function scsChemSyncMonth_(monthKey, data, sh, rows, match, cnt) {
     if (s.indexOf(pre) === 0 && !keep[s]) { sh.deleteRow(k + 2); rows.splice(k, 1); if (cnt) cnt.removed++; }
   }
 }
+if (typeof SCS_LOG === 'object' && SCS_LOG.COMPUTED) SCS_LOG.COMPUTED.editedAt = 1;
 var __scsMrSave = saveManualMonthData;
-saveManualMonthData = function (monthKey, jsonString) {
+saveManualMonthData = function (monthKey, jsonString, meta) {
   // v26: এখান থেকে Collection এ লেখা হয় না — Collection অ্যাপ খুললেই সব মাসের কালেকশন নিজে হুবহু নিয়ে নেয় (যোগ/বদল/বাদ)
-  return __scsMrSave.apply(this, arguments);
+  var keptLoans = 0;
+  try {
+    var kept = scsKeepLoans_(monthKey, jsonString);
+    jsonString = kept.json; keptLoans = kept.n;
+  } catch (e) { Logger.log('keep loans: ' + e); }
+  var res = __scsMrSave.call(this, monthKey, jsonString, meta);
+  if (keptLoans && res) res.rev = '';   // পাঠানো ডাটা পুরনো ছিল — অ্যাপ সার্ভার থেকে নতুন করে পড়বে
+  return res;
 };
+/* v39: লোন কখনো হারাবে না — অন্য ট্যাব / ডিভাইসের পুরনো ডাটা সেভ হলেও পরে সেট করা লোন থেকে যায়।
+   যে লোন যত পরে হাতে বদলানো (editedAt), সেটাই থাকে */
+function scsKeepLoans_(monthKey, jsonString) {
+  var inc = JSON.parse(String(jsonString || ''));
+  var cur = __scsMrReadMonth_(monthKey);
+  var n = 0;
+  if (!inc || typeof inc !== 'object' || !cur || !cur.loans) return { json: jsonString, n: 0 };
+  if (!inc.loans || typeof inc.loans !== 'object') inc.loans = {};
+  Object.keys(cur.loans).forEach(function (id) {
+    var o = cur.loans[id], x = inc.loans[id];
+    if (!o) return;
+    var has = (Number(o.totalLoanAmount) || 0) > 0 || (Number(o.monthlyDeduction) || 0) > 0;
+    var newer = o.editedAt && (!x || String(x.editedAt || '') < String(o.editedAt));
+    if (newer || (!x && has)) { inc.loans[id] = o; n++; }
+  });
+  return { json: n ? JSON.stringify(inc) : jsonString, n: n };
+}
+function __scsMrReadMonth_(monthKey) {
+  var r = getManualMonthData(monthKey);
+  return r && r.data;
+}
 /** প্রথমবার: সব মাসের কালেকশন Collection অ্যাপে আনা (Admin) — আগে হাতে দেওয়া একই এন্ট্রি থাকলে সেটার সাথে যুক্ত করে */
 function scsSyncAllChemCollections() {
   if (!SCS_GAS.isAdmin()) throw new Error('Admin only / শুধু Admin');

@@ -271,23 +271,97 @@ submitVoucher = function (token, voucherId, pin, sign) {
   return __scsSubmitSign.call(this, token, voucherId, pin, sign);
 };
 
-/* v34: মাসিক টোটাল রিপোর্টের নিচের সই — ২ থেকে ৪ জন (নাম, পদবি, ইচ্ছা হলে সিগনেচার ছবি) */
+/* =====================================================================
+ *  v38: টোটাল সামারির নিচের সই = দুইজন Super Admin (নাম ও পদবি অ্যাকাউন্ট থেকে)
+ *  প্রত্যেকের সিগনেচার আলাদা সারিতে (SCS_Signs) থাকে, তাই একসাথে বড় হয়ে আটকায় না
+ *  সুপার অ্যাডমিনের তালিকা: Super Admin অ্যাপ / কনসোল খুললে অ্যাকাউন্ট থেকে সেভ হয় + কর্মী তালিকার is_super
+ * ===================================================================== */
+function scsSupers_() {
+  var snap = [], by = {}, out = [];
+  try { snap = JSON.parse(getSetting_('super_list', '[]')) || []; } catch (e) { snap = []; }
+  var live = (SCS_GAS.employees() || []).filter(function (e) { return e.is_super === true; })
+    .map(function (e) { return { uid: str_(e.user_id), name: str_(e.full_name), designation: str_(e.designation), empId: str_(e.employee_id) }; });
+  snap.concat(live).forEach(function (s) {
+    if (!s || !s.uid || !s.name) return;
+    var o = by[s.uid];
+    if (!o) { o = by[s.uid] = { uid: s.uid, name: s.name, designation: s.designation || '', empId: s.empId || '' }; out.push(o); return; }
+    o.name = s.name; if (s.designation) o.designation = s.designation; if (s.empId) o.empId = s.empId;
+  });
+  out.forEach(function (s) { s.key = s.empId || ('uid:' + s.uid); });
+  return out;
+}
+function scsSupersPut(token, json) {
+  need_(token);
+  if (!SCS_GAS.isAdmin()) return false;
+  var l = (JSON.parse(String(json || '[]')) || []).slice(0, 12).map(function (x) {
+    return { uid: str_(x.uid).slice(0, 60), name: str_(x.name).slice(0, 80), designation: str_(x.designation).slice(0, 80), empId: str_(x.empId).slice(0, 40) };
+  }).filter(function (x) { return x.uid && x.name; });
+  if (!l.length) return false;
+  var j = JSON.stringify(l);
+  if (j !== getSetting_('super_list', '[]')) withLock_(function () { writeSetting_('super_list', j); });
+  return true;
+}
+function scsTotalPicks_(supers) {
+  var keys = supers.map(function (s) { return s.key; }), p = [], out = [];
+  try { p = JSON.parse(getSetting_('total_signer_keys', '[]')) || []; } catch (e) { p = []; }
+  [0, 1].forEach(function (i) {
+    var k = p[i];
+    if (k && keys.indexOf(k) >= 0 && out.indexOf(k) < 0) out[i] = k;
+  });
+  [0, 1].forEach(function (i) { if (!out[i]) out[i] = keys.filter(function (k) { return out.indexOf(k) < 0 && p.indexOf(k) < 0; })[0] || keys.filter(function (k) { return out.indexOf(k) < 0; })[0] || ''; });
+  return out;
+}
 function scsTotalSigners(token) {
   need_(token);
-  var l = [];
-  try { l = JSON.parse(getSetting_('total_signers', '[]')) || []; } catch (e) { l = []; }
-  if (l.length < 2) l = [{ name: '', title: 'Prepared By', sign: '' }, { name: '', title: 'Approved By', sign: '' }];
-  return l.slice(0, 4);
+  var s = scsSupers_();
+  return scsTotalPicks_(s).map(function (k) {
+    var x = s.filter(function (v) { return v.key === k; })[0];
+    return x ? { name: x.name, title: x.designation || 'Super Admin', sign: scsSignOf_(x.key) } : { name: '', title: 'Super Admin', sign: '' };
+  });
 }
-function scsTotalSignersSave(token, json) {
+/* অ্যাডমিন → সিগনেচার সেটআপ: সবার তালিকা, প্রত্যেকের সিগনেচার, আর সামারির দুইজন */
+function scsSignPanel(token) {
   need_(token);
   if (!SCS_GAS.isAdmin()) throw new Error('Admin only / শুধু অ্যাপের Admin');
-  var l = (JSON.parse(String(json || '[]')) || []).slice(0, 4).map(function (x) {
-    var sg = str_(x.sign); if (sg && !/^data:image\/(png|jpeg);base64,/.test(sg)) sg = '';
-    if (sg.length > 40000) throw new Error('সিগনেচার ছবি অনেক বড়। / Signature image is too large.');
-    return { name: str_(x.name).slice(0, 80), title: str_(x.title).slice(0, 80), sign: sg };
-  });
-  if (l.length < 2) throw new Error('কমপক্ষে ২ জন / At least 2 signers');
-  if (JSON.stringify(l).length > 49000) throw new Error('সিগনেচার ছবিগুলো মিলে অনেক বড় — ছোট ছবি দিন। / Images are too large together.');
-  return withLock_(function () { writeSetting_('total_signers', JSON.stringify(l)); return l; });
+  var map = {}, people = [], seen = {}, supers = scsSupers_();
+  scsSignRows_().forEach(function (r) { map[str_(r[0]).toLowerCase()] = String(r[1] || ''); });
+  function add(key, name, designation, isSuper) {
+    var k = str_(key).toLowerCase();
+    if (!k || seen[k]) return;
+    seen[k] = 1;
+    people.push({ key: str_(key), name: name || str_(key), designation: designation || '', isSuper: isSuper, sign: map[k] || '' });
+  }
+  supers.forEach(function (s) { add(s.key, s.name, s.designation, true); });
+  readTable_(APP.SH_EMP).forEach(function (e) { if (str_(e.Active) !== 'false') add(e.EmpID, str_(e.Name), str_(e.Designation), false); });
+  return { people: people, supers: supers.map(function (s) { return { key: s.key, name: s.name, designation: s.designation }; }), picks: scsTotalPicks_(supers) };
 }
+function scsTotalPickSave(token, a, b) {
+  need_(token);
+  if (!SCS_GAS.isAdmin()) throw new Error('Admin only / শুধু অ্যাপের Admin');
+  if (a && a === b) throw new Error('দুইজন আলাদা হতে হবে / Choose two different people');
+  withLock_(function () { writeSetting_('total_signer_keys', JSON.stringify([str_(a), str_(b)])); });
+  return scsSignPanel(token);
+}
+
+/* v38: ভাউচার যিনি সাবমিট করেছেন তাঁর সেট করা সিগনেচার — আগে সাবমিট হওয়া (সই ছাড়া) ভাউচারেও "Prepared By" তে বসে */
+function scsFillSign_(v, cache) {
+  if (!v || v.userSign || (v.status !== 'Submitted' && v.status !== 'Approved')) return v;
+  var k = str_(v.empId).toLowerCase();
+  if (!(k in cache)) cache[k] = scsSignOf_(v.empId);
+  if (cache[k]) v.userSign = cache[k];
+  return v;
+}
+var __scsGetVSign = getVoucher;
+getVoucher = function () {
+  var v = __scsGetVSign.apply(this, arguments);
+  try { scsFillSign_(v, {}); } catch (e) { Logger.log('sign fill: ' + e); }
+  return v;
+};
+var __scsListSign = listVouchers;
+listVouchers = function (token, f) {
+  var r = __scsListSign.apply(this, arguments);
+  try {
+    if (f && f.withItems && f.withSign) { var c = {}; (Array.isArray(r) ? r : (r && r.vouchers) || []).forEach(function (v) { scsFillSign_(v, c); }); }
+  } catch (e) { Logger.log('sign fill: ' + e); }
+  return r;
+};

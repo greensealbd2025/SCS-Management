@@ -55,7 +55,7 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
 .rs-card b{font-size:15px}
 .rs-card span{font-size:12.5px;color:var(--adm-muted);line-height:1.5}
 .aa-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px}.aa-bar b{font-size:15px;margin-right:auto}#aaSubs{display:flex;flex-wrap:wrap;gap:6px}
-.aa-frame{padding:0;overflow:hidden}.aa-frame iframe{display:block;width:100%;height:calc(100vh - 210px);min-height:520px;border:0;background:#fff}
+.aa-frame{padding:0;overflow:hidden;position:relative}.aa-frame iframe.aa-off{position:absolute;left:-12000px;top:0;visibility:hidden}.aa-frame iframe{display:block;width:100%;height:calc(100vh - 210px);min-height:520px;border:0;background:#fff}
 .ap-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--adm-line)}.ap-bt{display:flex;flex-wrap:wrap;gap:6px}
 .ap-det{background:var(--adm-bg);border-radius:9px;padding:8px 12px;margin:6px 0;font-size:13px}.ap-det div{display:flex;justify-content:space-between;gap:12px;padding:2px 0}
 .rs-over{position:fixed;inset:0;z-index:1000;background:var(--adm-bg);display:flex;flex-direction:column}
@@ -118,7 +118,7 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
     <div class="rs-grid" id="aaList"></div>
     <div id="aaPanel" class="hidden">
       <div class="aa-bar"><button type="button" class="btn g s" id="aaBack">← <span data-i="All apps|সব অ্যাপ"></span></button><b id="aaName"></b><div id="aaSubs"></div><a class="btn p s" id="aaGo" href="./">&#8599; <span data-i="Go to app|&#x985;&#x9CD;&#x9AF;&#x9BE;&#x9AA;&#x9C7; &#x9AF;&#x9BE;&#x9A8;"></span></a></div>
-      <div class="card aa-frame"><iframe id="aaFrame" title="App admin"></iframe></div>
+      <div class="card aa-frame" id="aaBox"></div>
     </div>
   </section>
   <!-- USERS -->
@@ -370,7 +370,8 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
   function aaOpen() {
     if (!$('aaPanel').classList.contains('hidden')) return;
     var draw = function () {
-      $('aaList').innerHTML = AA_APPS.map(function (a) { return '<button type="button" class="rs-card" data-aa="' + esc(a.key) + '"><b>' + esc(a.name) + '</b><span>' + (a.key === 'monthly-report' ? T('Loan, store, previous due, signatures and admin', 'লোন, স্টোর, প্রিভিয়াস ডিউ, সিগনেচার ও অ্যাডমিন') : T('Admin panel and setup', 'অ্যাডমিন প্যানেল ও সেটআপ')) + '</span></button>'; }).join('');
+      $('aaList').innerHTML = AA_APPS.map(function (a) { return '<button type="button" class="rs-card" data-aa="' + esc(a.key) + '"><b>' + esc(a.name) + '</b><span>' + (a.key === 'monthly-report' ? T('Loan, store, previous due, signatures and admin', 'লোন, স্টোর, প্রিভিয়াস ডিউ, সিগনেচার ও অ্যাডমিন') : a.key === 'daily-expense' ? T('Expense approval, voucher and signature setup', 'খরচ অ্যাপ্রুভ, ভাউচার ও সিগনেচার সেটআপ') : T('Admin panel and setup', 'অ্যাডমিন প্যানেল ও সেটআপ')) + '</span></button>'; }).join('');
+      aaWarm();
     };
     if (AA_APPS) return draw();
     $('aaList').innerHTML = '<div class="spin"></div>';
@@ -383,11 +384,39 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
     $('aaGo').href = SCS.url('/apps/' + key + '/');
     var subs = key === 'monthly-report' ? AA_MR : [];
     sub = sub || (subs.length ? 'loan' : 'admin');
-    $('aaSubs').innerHTML = subs.map(function (s) { return '<button type="button" class="btn s ' + (s[0] === sub ? 'p' : 'g') + '" data-aasub="' + s[0] + '" data-aakey="' + key + '">' + T(s[1], s[2]) + '</button>'; }).join('') + (key === 'attendance' ? '<button type="button" class="btn s g" data-attwho>👥 ' + T('Who gives attendance', 'কে হাজিরা দেবে') + '</button>' : '');
-    $('aaFrame').setAttribute('src', SCS.url('/apps/' + key + '/') + (sub === 'admin' || sub === 'loan' ? '?scs_embed=admin' : '?scs_setup=' + sub));
+    $('aaSubs').innerHTML = subs.map(function (s) { return '<button type="button" class="btn s ' + (s[0] === sub ? 'p' : 'g') + '" data-aasub="' + s[0] + '" data-aakey="' + key + '">' + T(s[1], s[2]) + '</button>'; }).join('') + (key === 'attendance' ? '<button type="button" class="btn s g" data-attwho>👥 ' + T('Who gives attendance', 'কে হাজিরা দেবে') + '</button>' : '') +
+      '<button type="button" class="btn s g" data-aareload title="' + T('Load again', 'আবার লোড') + '">⟳</button>';
+    aaCur = aaFrame(aaUrl(key, sub));
+    AAF.forEach(function (f) { f.el.classList.toggle('aa-off', f !== aaCur); });
+    try { var rc = JSON.parse(localStorage.getItem('scs_aa_recent') || '[]').filter(function (k) { return k !== key; }); rc.unshift(key); localStorage.setItem('scs_aa_recent', JSON.stringify(rc.slice(0, 2))); } catch (e) {}
   }
-  $('aaList').addEventListener('click', function (e) { var c = e.target.closest('[data-aa]'); if (c) aaShow(c.getAttribute('data-aa')); });
-  $('aaSubs').addEventListener('click', function (e) { if (e.target.closest('[data-attwho]')) return attWho(); var c = e.target.closest('[data-aasub]'); if (c) aaShow(c.getAttribute('data-aakey'), c.getAttribute('data-aasub')); });
+  /* v38: খোলা অ্যাডমিন ফ্রেম মনে রাখা (আবার খুললে সাথে সাথে), কার্ডে মাউস/আঙুল পড়লেই আগে থেকে লোড শুরু */
+  var AAF = [], aaCur = null, AA_KEEP = 4;
+  function aaUrl(key, sub) { sub = sub || (key === 'monthly-report' ? 'loan' : 'admin'); return SCS.url('/apps/' + key + '/') + (sub === 'admin' || sub === 'loan' ? '?scs_embed=admin' : '?scs_setup=' + sub); }
+  function aaFrame(url) {
+    var f = AAF.filter(function (x) { return x.url === url; })[0];
+    if (f) AAF.splice(AAF.indexOf(f), 1);
+    else {
+      f = { url: url, el: document.createElement('iframe') };
+      f.el.title = 'App admin'; f.el.className = 'aa-off'; f.el.src = url;
+      $('aaBox').appendChild(f.el);
+    }
+    AAF.push(f);
+    while (AAF.length > AA_KEEP) { var old = AAF.filter(function (x) { return x !== f && x !== aaCur; })[0]; if (!old) break; old.el.remove(); AAF.splice(AAF.indexOf(old), 1); }
+    return f;
+  }
+  var aaWarmed = false;
+  function aaWarm() {
+    if (aaWarmed) return; aaWarmed = true;
+    var rc = []; try { rc = JSON.parse(localStorage.getItem('scs_aa_recent') || '[]'); } catch (e) {}
+    rc.slice(0, 2).forEach(function (k, i) { setTimeout(function () { if (AA_APPS.some(function (a) { return a.key === k; })) aaFrame(aaUrl(k)); }, 200 + i * 2500); });
+  }
+  var aaHover = null;
+  $('aaList').addEventListener('pointerover', function (e) { var c = e.target.closest('[data-aa]'); clearTimeout(aaHover); if (c && e.pointerType === 'mouse') aaHover = setTimeout(function () { aaFrame(aaUrl(c.getAttribute('data-aa'))); }, 250); });
+  $('aaList').addEventListener('pointerout', function () { clearTimeout(aaHover); });
+  $('aaList').addEventListener('click', function (e) { var c = e.target.closest('[data-aa]'); clearTimeout(aaHover); if (c) aaShow(c.getAttribute('data-aa')); });
+  $('aaSubs').addEventListener('click', function (e) { if (e.target.closest('[data-attwho]')) return attWho(); if (e.target.closest('[data-aareload]')) return aaReload(); var c = e.target.closest('[data-aasub]'); if (c) aaShow(c.getAttribute('data-aakey'), c.getAttribute('data-aasub')); });
+  function aaReload() { if (aaCur) aaCur.el.setAttribute('src', aaCur.url); }
   /* v36: হাজিরা অ্যাপের কর্মী = অ্যাকাউন্ট; কার হাজিরা লাগবে না সেটা এখানে টিক তুলে দিন */
   function attWho() {
     modal('<div class="mg-hd"><div><h2>👥 ' + T('Who gives attendance', 'কে হাজিরা দেবে') + '</h2><div class="small">' + T('Everyone with an account and an Employee ID is an employee. Untick those who do not need attendance. Saved at once.', 'অ্যাকাউন্ট আর Employee ID আছে এমন সবাই কর্মী। যার হাজিরা লাগবে না তার টিক তুলে দিন। সাথে সাথে সেভ হয়।') + '</div></div><button type="button" class="x" data-close>✕</button></div><div id="attList" style="padding:6px 16px 16px;max-height:62vh;overflow:auto"><div class="spin"></div></div>');
@@ -396,11 +425,11 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
       box.innerHTML = (rows || []).map(function (p) { return '<label class="ap-row" style="cursor:pointer"><input type="checkbox" data-att="' + p.id + '"' + (p.att_enabled === false ? '' : ' checked') + ' style="width:18px;height:18px" /><span style="flex:1"><b>' + esc(p.full_name || p.email) + '</b> <span class="small">' + esc(p.employee_id || T('no Employee ID', 'Employee ID নেই')) + (p.is_super_admin ? ' · Super Admin' : '') + '</span></span></label>'; }).join('');
       box.onchange = function (e) {
         var c = e.target.closest('[data-att]'); if (!c) return; c.disabled = true;
-        updProfile(c.getAttribute('data-att'), { att_enabled: c.checked }).then(function () { c.disabled = false; toast(T('Saved', 'সেভ হয়েছে')); $('aaFrame').setAttribute('src', $('aaFrame').getAttribute('src')); }).catch(function (er) { c.disabled = false; c.checked = !c.checked; alert(SCS.err(er)); });
+        updProfile(c.getAttribute('data-att'), { att_enabled: c.checked }).then(function () { c.disabled = false; toast(T('Saved', 'সেভ হয়েছে')); aaReload(); }).catch(function (er) { c.disabled = false; c.checked = !c.checked; alert(SCS.err(er)); });
       };
     }).catch(function (e) { var box = $('attList'); if (box) box.textContent = SCS.err(e); });
   }
-  $('aaBack').onclick = function () { $('aaFrame').removeAttribute('src'); $('aaPanel').classList.add('hidden'); $('aaList').classList.remove('hidden'); aaOpen(); };
+  $('aaBack').onclick = function () { $('aaPanel').classList.add('hidden'); $('aaList').classList.remove('hidden'); aaOpen(); };   // ফ্রেম রেখে দেওয়া হয় — আবার খুললে সাথে সাথে
 
   /* ---------- v35: অনুমোদন — অ্যাপের নিজের সার্ভার ফাংশনই চলে (পেছনে অদৃশ্য ফ্রেমে), তাই অ্যাপেও সাথে সাথে অ্যাপ্রুভ হয় ---------- */
   var ENG = {};

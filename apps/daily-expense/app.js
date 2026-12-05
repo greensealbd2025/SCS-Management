@@ -337,7 +337,7 @@ function renderNav(){
     '<button type="button" onclick="go(\'dashboard\')" class="'+NAV_BASE+(S.page==='dashboard'?NAV_ON:NAV_OFF)+'">'+ic('layout-dashboard','w-4 h-4')+'<span>'+h(t('dashboard'))+'</span></button>'+
     '<button type="button" onclick="newDraft()" class="'+NAV_BASE+(S.page==='new'?NAV_ON:NAV_OFF)+'">'+ic('file-plus','w-4 h-4 '+(S.page==='new'?'':'text-pink-600 dark:text-pink-400'))+'<span>'+h(t('newExpense'))+'</span></button>'+
     '<button type="button" onclick="expenseTab(\'all\')" class="'+NAV_BASE+(S.page==='all'?NAV_ON:NAV_OFF)+'">'+ic('receipt','w-4 h-4 '+(S.page==='all'?'':'text-pink-600 dark:text-pink-400'))+'<span>'+h(t('allExpenses'))+'</span></button>'+
-    '<button type="button" onclick="go(\'total\')" class="'+NAV_BASE+(S.page==='total'?NAV_ON:NAV_OFF)+'">'+ic('file-text','w-4 h-4 '+(S.page==='total'?'':'text-pink-600 dark:text-pink-400'))+'<span>'+h(S.lang==='bn'?'টোটাল রিপোর্ট':'Total Report')+'</span></button>'+
+    '<button type="button" onclick="go(\'total\')" class="'+NAV_BASE+(S.page==='total'?NAV_ON:NAV_OFF)+'">'+ic('file-text','w-4 h-4 '+(S.page==='total'?'':'text-pink-600 dark:text-pink-400'))+'<span>'+h(S.lang==='bn'?'টোটাল সামারি':'Total Summary')+'</span></button>'+
      '<button type="button" onclick="go(\'admin\')" class="'+NAV_BASE+(S.page==='admin'?'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm':'text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700')+'">'+ic('shield-check','w-4 h-4 '+(S.page==='admin'?'':'text-emerald-600'))+'<span>'+h(t('admin'))+'</span></button>'+
    '</div>'+
    '<div class="'+(S.page!=='dashboard'?'hidden':'flex')+' items-center gap-1 sm:gap-2 self-end sm:self-auto"><div class="flex items-center gap-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-1 rounded-xl shadow-xs">'+
@@ -1325,17 +1325,18 @@ function adminCard(icon, title, body, right){
 
 function renderAdmin(){
   var A=S.admin;
-  var tabs=[['queue','clipboard-check','a1'],['voucher','receipt','a4n']]; if(A.tab!=='voucher') A.tab='queue';
+  var tabs=[['queue','clipboard-check','a1'],['voucher','receipt','a4n'],['sign','pen-tool','sign']]; if(A.tab!=='voucher' && A.tab!=='sign') A.tab='queue';
   var body='';
   if(A.tab==='queue') body = adminQueue();
   if(A.tab==='emp') body = adminEmp();
   if(A.tab==='cat') body = adminCat();
   if(A.tab==='voucher') body = adminVoucherSet();
+  if(A.tab==='sign') body = scsAdminSigns();
   if(A.tab==='security') body = adminSecurity();
   if(A.tab==='log') body = adminLog();
   if(A.tab==='backup') body = adminBackup();
   return '<div class="space-y-4"><div class="bg-slate-900 text-white rounded-2xl px-5 py-3.5 shadow-md border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div class="flex items-center gap-2.5"><div class="w-9 h-9 rounded-xl bg-pink-600/20 text-pink-400 flex items-center justify-center shrink-0 border border-pink-500/30">'+ic('shield-check','w-5 h-5 text-pink-400')+'</div><div><h1 class="text-base sm:text-lg font-bold text-white leading-tight">'+h(t('adminTitle'))+'</h1><p class="text-[11px] text-slate-400">'+h(S.lang==='bn'?'খরচ অ্যাপ্রুভ এবং ভাউচার ও সিগনেচার সেটিং':'Expense approval, voucher & signature settings')+'</p></div></div><div class="flex items-center gap-2"><button type="button" onclick="syncAll()" class="px-3.5 py-1.5 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer active:scale-95 transition-all"><span>'+h(t('syncData'))+'</span></button></div></div>'+
-    '<div class="flex items-center gap-1 sm:gap-2 overflow-x-auto pb-1 border-b border-slate-300 dark:border-slate-700 text-xs font-semibold">'+tabs.map(function(x){ return segBtn(A.tab===x[0], "setAdminTab('"+x[0]+"')", ic(x[1],'w-3.5 h-3.5')+'<span>'+h(String(t(x[2])).replace(/^[0-9০-৯]+\.\s*/,''))+'</span>'); }).join('')+'</div>'+
+    '<div class="flex items-center gap-1 sm:gap-2 overflow-x-auto pb-1 border-b border-slate-300 dark:border-slate-700 text-xs font-semibold">'+tabs.map(function(x){ return segBtn(A.tab===x[0], "setAdminTab('"+x[0]+"')", ic(x[1],'w-3.5 h-3.5')+'<span>'+h(x[0]==='sign'?(S.lang==='bn'?'সিগনেচার সেটআপ':'Signature Setup'):String(t(x[2])).replace(/^[0-9০-৯]+\.\s*/,''))+'</span>'); }).join('')+'</div>'+
     body+'</div>';
 }
 
@@ -1413,7 +1414,7 @@ function adminVoucherSet(){
     '<div class="grid grid-cols-1 md:grid-cols-2 gap-3">'+S.admin.ap.map(function(a,i){ return '<div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 space-y-2"><div class="text-[11px] font-bold text-slate-500">'+(S.lang==='bn'?'অ্যাপ্রুভার ':'Approver ')+(i+1)+'</div>'+
       '<input type="text" value="'+h(a.name)+'" oninput="S.admin.ap['+i+'].name=this.value" placeholder="Approver name / অ্যাপ্রুভারের নাম" class="'+inputCls('font-bold')+'">'+
       '<input type="text" value="'+h(/^data:/.test(a.sign)?'':a.sign)+'" oninput="S.admin.ap['+i+'].sign=this.value" placeholder="'+h(S.lang==='bn'?'সিগনেচার PNG এর লিংক (Google Drive লিংকও চলবে)':'Signature PNG link (Google Drive link works)')+'" class="'+inputCls()+'">'+
-      '<div class="flex items-center gap-2"><div class="h-12 flex-1 rounded-lg bg-white border border-slate-200 flex items-center justify-center overflow-hidden">'+(a.sign?'<img src="'+h(signUrl(a.sign))+'" class="max-h-11 object-contain">':'<span class="text-[10px] text-slate-400">'+(S.lang==='bn'?'কোনো সিগনেচার নেই':'No signature')+'</span>')+'</div><label class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold cursor-pointer">'+ic('upload','w-3.5 h-3.5 inline -mt-0.5')+' PNG<input type="file" accept="image/png,image/*" class="hidden" onchange="uploadSign(this,'+i+')"></label></div></div>'; }).join('')+'</div>'+
+      '<div class="flex items-center gap-2"><div class="h-12 flex-1 rounded-lg bg-white border border-slate-200 flex items-center justify-center overflow-hidden">'+(a.sign?'<img src="'+h(signUrl(a.sign))+'" class="max-h-11 object-contain">':'<span class="text-[10px] text-slate-400">'+(S.lang==='bn'?'কোনো সিগনেচার নেই':'No signature')+'</span>')+'</div><label class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold cursor-pointer">'+ic('upload','w-3.5 h-3.5 inline -mt-0.5')+' PNG<input type="file" accept="image/png,image/*" class="hidden" onchange="uploadSign(this,'+i+')"></label><button type="button" onclick="scsApprPick('+i+')" class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold cursor-pointer">📚 Documents</button></div></div>'; }).join('')+'</div>'+
     '<div class="flex justify-end"><button type="button" onclick="saveSet({approvers:S.admin.ap});S.admin.ap=null" class="px-4 py-1.5 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold cursor-pointer active:scale-95">'+ic('save','w-3.5 h-3.5 inline -mt-0.5')+' '+h(t('save'))+'</button></div>'+
     '<p class="text-[11px] text-slate-400">'+h(S.lang==='bn'?'যে অ্যাপ্রুভার অ্যাপ্রুভ করবেন, ভাউচারে তাঁর নামের উপরে এই সিগনেচারটা বসবে। লিংকের ছবিটা "Anyone with the link" শেয়ার করা থাকতে হবে।':'When an approver approves, this signature prints above their name on the voucher. A linked image must be shared as "Anyone with the link".')+'</p>');
   var vpc = apc + adminCard('printer', S.lang==='bn'?'ভাউচার প্রিন্ট সেটিং (আপনার VOUCHER FORM)':'Voucher Print Settings (your VOUCHER FORM)',

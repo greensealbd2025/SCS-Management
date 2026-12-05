@@ -1932,6 +1932,8 @@
       var H = window.SCS_GAS_HOST;
       if (!H || !H.ready || !H.calls) return false;
     }
+    if (APP === 'daily-expense') { try { /* global S */ if (!S.boot) return false; } catch (e) {} }   // ডাটা আসার আগে অ্যাডমিন খুললে অনেক কিছু ফাঁকা থাকত
+    if (APP === 'quotation' || APP === 'workspace') { try { if (!S.cfg) return false; } catch (e) {} }   // সেটিং আসার আগে খুললে অ্যাডমিন পাতা অর্ধেক আঁকা হতো
     return !!navButtons().length;
   }
   function openAdmin() {
@@ -1949,7 +1951,10 @@
 
   /* অ্যাপের নিজের উপরের বার আর মেনু লুকানো */
   function hideChrome() {
-    [].forEach.call(document.querySelectorAll('header,.apphead'), function (h) { if (!h.closest('main') && h.offsetHeight < 200) h.setAttribute('data-scs-console-hide', '1'); });
+    if (!document.body.offsetWidth) return;   // ফ্রেম আড়ালে থাকলে মাপ ভুল আসে — তখন কিছু লুকানো হয় না
+    /* v38: প্রতিবার নতুন করে বিচার — লোড হওয়ার সময় ছোট থাকা কোনো অংশ ভুল করে স্থায়ীভাবে লুকিয়ে থাকবে না */
+    [].forEach.call(document.querySelectorAll('[data-scs-console-hide]'), function (el) { el.removeAttribute('data-scs-console-hide'); });
+    [].forEach.call(document.querySelectorAll('header,.apphead'),function (h) { if (!h.closest('main') && h.offsetHeight < 200) h.setAttribute('data-scs-console-hide', '1'); });
     navButtons().forEach(function (b) {
       if (b.matches('[data-view="Admin"]') && b.closest('nav')) { b.closest('nav').setAttribute('data-scs-console-hide', '1'); return; }
       var el = b.parentElement, top = null;
@@ -1974,20 +1979,30 @@
     } catch (e) { return null; }   // অ্যাপের ভেতরের অবস্থা বাইরে থেকে দেখা না গেলে
     return null;
   }
-  var opened = false, n = 0, openedAt = 0, found = 0;
+  /* সেটআপ মোড: অ্যাপ তৈরি হয়ে পপআপ পর্দায় এসেছে কি না */
+  function popupUp() {
+    var H = window.SCS_GAS_HOST;
+    if (H && (!H.ready || !H.calls)) return false;
+    return [].some.call(document.querySelectorAll('.fixed.inset-0'), function (p) { return p.offsetHeight > 0 && p.querySelector('input,select,table,textarea'); });
+  }
+  var opened = false, n = 0, openedAt = 0, found = 0, tries = 0, popAt = 0, t0 = Date.now();
   var iv = setInterval(function () {
     if (!document.body) return;
     n++;
+    var now = Date.now(), age = now - t0;
     if (admin && !opened) {
-      if (ready() && ++found > 2) { opened = openAdmin(); openedAt = n; }
-      else if (n > 75) done();
-      return;
+      if (ready() && ++found >= 2) { opened = openAdmin(); openedAt = now; }
+      if (!opened) { if (age > 45000) { done(); clearInterval(iv); } return; }
     }
-    if (!setup) hideChrome();
-    if (setup && n >= 14) done();   // সেটআপ পপআপ খোলার পর পাতা দেখানো
-    if (admin) { var s = shown(); if (s === true ? n - openedAt >= 2 : s === null ? n - openedAt >= 3 : n - openedAt >= 60) done(); }
-    if (n > 90) { clearInterval(iv); done(); if (!setup) setInterval(hideChrome, 1000); }
-  }, 400);
+    if (!setup && n % 3 === 0) hideChrome();
+    if (setup) { if (!popAt && popupUp()) popAt = now; if ((popAt && now - popAt > 300 && age > 1200) || age > 8000) done(); }
+    if (admin) {
+      var s = shown(), w = now - openedAt;
+      if (s === true ? w >= 250 : s === null ? w >= 700 : w >= 15000) { hideChrome(); done(); }
+      if (s === false && w > 5000 && tries < 3) { tries++; opened = openAdmin(); openedAt = now; }   // অ্যাপ ড্যাশবোর্ডে ফিরে গেলে আবার খোলা
+    }
+    if (age > 45000) { clearInterval(iv); done(); if (!setup) setInterval(hideChrome, 1000); }
+  }, 150);
 })();
 /* v36: Chemical Order ও Attendance এর অ্যাডমিন এখন Admin Console → App admin এ।
  * Super Admin অ্যাপের ভেতরে Admin মেনু দেখে না (⚙ থেকে কনসোলে যাওয়া যায়); Super Admin নন এমন অ্যাপ Admin আগের মতো অ্যাপেই করেন */
