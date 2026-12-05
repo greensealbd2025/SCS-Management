@@ -321,7 +321,7 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var T = SCS.t, esc = SCS.esc, sb = SCS.sb;
-  var SCHEMA_NEED = 30;
+  var SCHEMA_NEED = 31;
   var st = { status: 'all', q: '', profiles: [], access: [], apps: [], pins: {}, me: null, keep: {}, flash: '' };
   var tt = null;
   function toast(t) { var e = $('toast'); e.textContent = t; e.classList.remove('hidden'); clearTimeout(tt); tt = setTimeout(function () { e.classList.add('hidden'); }, 3200); }
@@ -370,7 +370,7 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
   function aaOpen() {
     if (!$('aaPanel').classList.contains('hidden')) return;
     var draw = function () {
-      $('aaList').innerHTML = AA_APPS.map(function (a) { return '<button type="button" class="rs-card" data-aa="' + esc(a.key) + '"><b>' + esc(a.name) + '</b><span>' + (a.key === 'monthly-report' ? T('Loan, store, previous due, signatures and admin', 'লোন, স্টোর, প্রিভিয়াস ডিউ, সিগনেচার ও অ্যাডমিন') : a.key === 'daily-expense' ? T('Expense approval, voucher and signature setup', 'খরচ অ্যাপ্রুভ, ভাউচার ও সিগনেচার সেটআপ') : T('Admin panel and setup', 'অ্যাডমিন প্যানেল ও সেটআপ')) + '</span></button>'; }).join('');
+      $('aaList').innerHTML = AA_APPS.map(function (a) { return '<button type="button" class="rs-card" data-aa="' + esc(a.key) + '"><b>' + esc(a.name) + '</b><span>' + (a.key === 'monthly-report' ? T('Loan, store, previous due, signatures and admin', 'লোন, স্টোর, প্রিভিয়াস ডিউ, সিগনেচার ও অ্যাডমিন') : a.key === 'daily-expense' ? T('Expense approval, voucher and signature setup', 'খরচ অ্যাপ্রুভ, ভাউচার ও সিগনেচার সেটআপ') : a.key === 'daily-report' ? T('Submitted visits: send back or delete', 'সাবমিট করা ভিজিট: ফেরত দেওয়া ও ডিলিট') : T('Admin panel and setup', 'অ্যাডমিন প্যানেল ও সেটআপ')) + '</span></button>'; }).join('');
       aaWarm();
     };
     if (AA_APPS) return draw();
