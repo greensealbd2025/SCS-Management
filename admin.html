@@ -321,7 +321,7 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var T = SCS.t, esc = SCS.esc, sb = SCS.sb;
-  var SCHEMA_NEED = 31;
+  var SCHEMA_NEED = 32;
   var st = { status: 'all', q: '', profiles: [], access: [], apps: [], pins: {}, me: null, keep: {}, flash: '' };
   var tt = null;
   function toast(t) { var e = $('toast'); e.textContent = t; e.classList.remove('hidden'); clearTimeout(tt); tt = setTimeout(function () { e.classList.add('hidden'); }, 3200); }
@@ -499,10 +499,18 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
   }
   function apLeave() {
     var view = AP.view;
-    run('leave', 'getBootstrapData').then(function (r) {
+    // v47: সব Super Admin কে নিজে অ্যাপ্রুভ করতে হয় — একজন করলে Partially, সবাই করলে Fully; প্রত্যেকে শুধু নিজেরটা আনঅ্যাপ্রুভ করতে পারে
+    Promise.all([run('leave', 'getBootstrapData'), run('leave', 'scsLeaveApproversGet').catch(function () { return null; })]).then(function (rr) {
+      var r = rr[0], ap = rr[1] || {}, names = ap.names || [], me = String(ap.me || '').toLowerCase();
       if (r && r.ok === false) throw new Error(r.error || 'Failed');
       var l = ((r && r.applications) || []).filter(function (a) { return /^approved/i.test(a.status || '') === (view === 'approved'); }).sort(newest(function (a) { return a.timestamp; }));
-      apPut('leave', view, l.map(function (a) { return apRow(esc(a.employeeName || a.employeeId) + ' · ' + (a.totalDays || 0) + T(' day(s)', ' দিন'), esc(a.leaveType || '') + ' · ' + esc(a.fromDate) + ' → ' + esc(a.toDate) + (a.description ? ' · ' + esc(a.description) : '') + (view === 'approved' && a.approvedBy ? ' · ✔ ' + esc(a.approvedBy) : ''), view === 'pending' ? '<button type="button" class="btn p s" data-apl="' + esc(a.applicationId) + '">✔ ' + T('Approve', 'অনুমোদন') + '</button>' : ''); }));
+      apPut('leave', view, l.map(function (a) {
+        var have = String(a.approvedBy || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean), low = have.map(function (s) { return s.toLowerCase(); });
+        var mine = !!me && low.indexOf(me) >= 0, n = names.length ? names.filter(function (s) { return low.indexOf(s.toLowerCase()) >= 0; }).length : have.length;
+        var st = /^approved/i.test(a.status || '') ? T('Fully approved', 'সম্পূর্ণ অ্যাপ্রুভড') : (n ? T('Partially approved', 'আংশিক অ্যাপ্রুভড') + ' ' + n + '/' + (names.length || n) : '');
+        var btn = mine ? '<button type="button" class="btn g s" data-apu="' + esc(a.applicationId) + '">↩ ' + T('Unapprove (mine)', 'আমার অ্যাপ্রুভ সরান') + '</button>' : (view === 'pending' ? '<button type="button" class="btn p s" data-apl="' + esc(a.applicationId) + '">✔ ' + T('Approve', 'অনুমোদন') + '</button>' : '');
+        return apRow(esc(a.employeeName || a.employeeId) + ' · ' + (a.totalDays || 0) + T(' day(s)', ' দিন'), esc(a.leaveType || '') + ' · ' + esc(a.fromDate) + ' → ' + esc(a.toDate) + (a.description ? ' · ' + esc(a.description) : '') + (have.length ? ' · ✔ ' + esc(have.join(', ')) : '') + (st ? ' · <b>' + st + '</b>' : ''), btn);
+      }));
     }).catch(function (e) { apFail('leave', view, e); });
   }
   function apLoad() {
@@ -529,6 +537,10 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
     }
     if (x === 'ok') return SCS.confirmBox(T('Approve this voucher?', 'এই ভাউচার অনুমোদন করবেন?'), '', T('Approve', 'অনুমোদন')).then(function (y) { if (!y) return; b.disabled = true; run('daily-expense', 'approveVoucher', 'scs-admin', id, 1, '').then(function () { toast('✅ ' + T('Approved', 'অনুমোদন হয়েছে')); apExpense(); }).catch(fail); });
     if (x === 'back') return SCS.dialog('prompt', T('Why is it sent back?', 'কেন ফেরত পাঠাচ্ছেন?')).then(function (note) { if (note === null || note === false || note === undefined) return; b.disabled = true; run('daily-expense', 'returnVoucher', 'scs-admin', id, String(note)).then(function () { toast(T('Sent back', 'ফেরত পাঠানো হয়েছে')); apExpense(); }).catch(fail); });
+    if (b.getAttribute('data-apu')) return SCS.confirmBox(T('Remove your approval?', 'আপনার অ্যাপ্রুভ সরাবেন?'), '', T('Unapprove', 'আনঅ্যাপ্রুভ')).then(function (y) {
+      if (!y) return; b.disabled = true;
+      SCS.q(sb.from('app_pins').select('pin').eq('app_key', 'leave').maybeSingle()).then(function (p) { return run('leave', 'unapproveApplication', b.getAttribute('data-apu'), (SCS.me && SCS.me.name) || 'Admin', (p && p.pin) || ''); }).then(function (r) { if (r && r.ok === false) throw new Error(r.error || 'Failed'); toast(T('Your approval was removed', 'আপনার অ্যাপ্রুভ সরানো হয়েছে')); apLeave(); }).catch(fail);
+    });
     if (lv) return SCS.confirmBox(T('Approve this leave?', 'এই ছুটি অনুমোদন করবেন?'), '', T('Approve', 'অনুমোদন')).then(function (y) {
       if (!y) return; b.disabled = true;
       SCS.q(sb.from('app_pins').select('pin').eq('app_key', 'leave').maybeSingle()).then(function (p) { return run('leave', 'approveApplication', lv, (SCS.me && SCS.me.name) || 'Admin', (p && p.pin) || ''); }).then(function (r) { if (r && r.ok === false) throw new Error(r.error || 'Failed'); toast('✅ ' + T('Approved', 'অনুমোদন হয়েছে')); apLeave(); }).catch(fail);

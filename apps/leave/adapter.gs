@@ -122,7 +122,7 @@ submitLeaveApplication = function (payload) {
       var mineHit = apprs.filter(function (n) { return n.toLowerCase() === myN.toLowerCase(); })[0];
       if (!mineHit) return { ok: false, error: 'Only the approvers (' + apprs.join(', ') + ') can approve. / শুধু অ্যাপ্রুভাররা (' + apprs.join(', ') + ') অ্যাপ্রুভ করতে পারেন।' };
       arguments[1] = mineHit;                    // নিজের নামেই অ্যাপ্রুভ / নিজেরটাই সরানো
-    } else if (fn === 'approveApplication' && myN) arguments[1] = myN;
+    } else if (myN) arguments[1] = myN;                 // সুপার অ্যাডমিন তালিকা না পেলেও: অ্যাপ্রুভ / আনঅ্যাপ্রুভ শুধু নিজের নামে
     var res = orig.apply(this, arguments);
     if (res && res.ok !== false && apprs.length) { try { if (scsLeaveFixStatus_(applicationId, apprs)) res = getBootstrapData(); } catch (e3) { Logger.log('leave status: ' + e3); } }
     if (res && res.ok !== false) {
