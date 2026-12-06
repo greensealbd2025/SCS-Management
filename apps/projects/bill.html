@@ -7,10 +7,10 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612061205"></script>
-<script src="../../assets/scs-datepick.js?v=202612061205"></script>
-<script src="adapter-pre.js?v=202612061205"></script>
-<script src="../../assets/gas/host.js?v=202612061205" data-app="projects" data-server="adapter.gs"></script>
+<script src="../../assets/scs-core.js?v=202612061925"></script>
+<script src="../../assets/scs-datepick.js?v=202612061925"></script>
+<script src="adapter-pre.js?v=202612061925"></script>
+<script src="../../assets/gas/host.js?v=202612061925" data-app="projects" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -10043,8 +10043,8 @@ function hideCols(root) {
       '.sigs .sg.v2 .sp.hasd{align-items:flex-start}' +
       '.sigs .sp.hasd img{max-height:46px}' +
       /* signature date: "Date: ........ 6 December 2026" — dotted leader, never a solid line */
-      '.sigs .sdt{display:flex;align-items:flex-end;gap:5px;width:100%;font-size:.85em;line-height:1.25;margin-top:3px;white-space:nowrap}' +
-      '.sigs .sdt .dl{flex:none}.sigs .sdt .dv{flex:1;min-width:0;border-bottom:1.5px dotted #111;padding:0 4px;text-align:center}' +
+      '.sigs .sdt{display:flex;align-items:flex-end;justify-content:flex-start;gap:4px;width:100%;font-size:.85em;line-height:1.25;margin-top:3px;white-space:nowrap}' +
+      '.sigs .sdt .dl{flex:none}.sigs .sdt .dv{flex:none;min-width:0;border:0;padding:0;text-align:left}' +
       '#stage .sigs .sdt[title]{cursor:pointer}#stage .sigs .sdt[title]:hover .dv{background:rgba(229,0,125,.08)}' +
       /* switch buttons in the properties panel */
       '.props .swrow{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin-top:5px;padding:6px 9px;border:1px solid var(--line,#d6dbe3);border-radius:9px;background:transparent;color:inherit;font:inherit;font-size:12.5px;text-align:left;cursor:pointer}' +
@@ -10055,7 +10055,7 @@ function hideCols(root) {
       /* the bill's own date dialog already has Day / Month / Year lists: hide the extra native date box in it */
       '#dpN,#dpN+.scsdp{display:none!important}' +
       /* History / Settings opened from inside the editor */
-      'body.embed .nav{display:flex!important}body.embed.bld .nav{display:none!important}body.embed .nav [data-view="NewQ"]{display:none!important}' +
+      'body.embed .nav{display:flex!important;top:0!important}body.embed.bld .nav{display:none!important}body.embed .nav [data-view="NewQ"]{display:none!important}' +
       '#vAdmin.ovl{display:block!important;position:fixed;left:0;right:0;top:0;bottom:0;z-index:2500;overflow:auto;background:var(--bg,#fff)}' +
       '#vAdmin .ovbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px;background:var(--card,#fff);border-bottom:1px solid var(--line,#d6dbe3);font-weight:700}' +
       /* 3) cut tool */
@@ -10336,6 +10336,35 @@ function hideCols(root) {
     };
   }
 
+  /* ---------------------------------------------------------------
+   *  6) Insert table — inside a MEASUREMENT the first choice is the measurement table
+   *     (SL / Description / Length / Width / Nos / Qty / Op / Area, with the Grand Total);
+   *     the bill table, a blank table and saved templates stay below it
+   * ------------------------------------------------------------- */
+  if (typeof tablePicker === 'function') {
+    var _tablePickerM = tablePicker;
+    tablePicker = function () {
+      var r = _tablePickerM.apply(this, arguments);
+      if (!S.doc || S.doc.kind !== 'meas' || !window.SCSB_build || !window.SCSB_build.meas) return r;
+      var n = 0, iv = setInterval(function () {
+        var std = document.querySelector('#modalHost [data-tp="std"]');
+        if (++n > 60 || std) clearInterval(iv);
+        if (!std || document.querySelector('#modalHost [data-tpm]')) return;
+        var list = std.parentNode;
+        std.querySelector('span').textContent = L('Bill table (Sl / Description / Unit / Qty / Rate / Amount)', 'বিল টেবিল (ক্র. / বিবরণ / একক / পরিমাণ / দর / টাকা)');
+        list.insertAdjacentHTML('afterbegin', '<button data-tpm="meas">📐 <span><b>' + esc(L('Measurement table (default)', 'মেজারমেন্ট টেবিল (ডিফল্ট)')) + '</b> — ' + esc(L('Length × Width × Nos × Qty = Sft, Grand Total', 'দৈর্ঘ্য × প্রস্থ × সংখ্যা × পিস = বর্গফুট, গ্র্যান্ড টোটাল')) + '</span></button>');
+        var mask = list.closest('.mask');
+        list.firstChild.addEventListener('click', function () {
+          var tmp = clone(S.doc); tmp.els = []; tmp.kind = 'meas';
+          window.SCSB_build.meas(tmp, '', '');
+          var el = null; (tmp.els || []).forEach(function (x) { if (!el && x.type === 'table') el = x; });
+          if (mask && mask.parentNode) mask.parentNode.removeChild(mask);
+          if (el) { el.w = PW - 2 * S.doc.m.s; placeOrAdd('table', el); }
+        });
+      }, 50);
+      return r;
+    };
+  }
   /* day · month name · year pickers (same file the other Projects pages use) */
   if (!window.__scsDP) { var dp = document.createElement('script'); dp.src = '../../assets/scs-datepick.js'; document.head.appendChild(dp); }
 })();

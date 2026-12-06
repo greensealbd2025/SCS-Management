@@ -87,17 +87,69 @@
         "find":  "esc(L(\u0027Document No.\u0027, \u0027ডকুমেন্ট নং\u0027)) + \u0027\u003c/th\u003e\u003cth\u003e\u0027 + esc(t(\u0027date\u0027)) + \u0027\u003c/th\u003e\u003cth\u003e\u0027 + esc(t(\u0027project\u0027)) + \u0027\u003c/th\u003e\u003cth style=\"text-align:right\"\u003e\u0027 + esc(t(\u0027total\u0027)) + \u0027\u003c/th\u003e\u003cth\u003e\u0027 + esc(t(\u0027status\u0027)) + \u0027\u003c/th\u003e",
         "replace":  "esc(L(\u0027Document No.\u0027, \u0027ডকুমেন্ট নং\u0027)) + \u0027\u003c/th\u003e\u003cth\u003e\u0027 + esc(t(\u0027date\u0027)) + \u0027\u003c/th\u003e\u003cth\u003e\u0027 + esc(t(\u0027project\u0027)) + \u0027\u003c/th\u003e\u003cth title=\"\u0027 + esc(t(\u0027status\u0027)) + \u0027\" style=\"width:28px\"\u003e•\u003c/th\u003e"
     },
-  {"find":"function askAdmin() {","replace":"function askAdmin() {\n  if (window.SCS \u0026\u0026 SCS.role === \u0027admin\u0027 \u0026\u0026 SCS.adminPin) { S.admin = true; S.adminPin = SCS.adminPin; }","in":"html"},
-  {"find":"g.insertAdjacentHTML(\u0027afterbegin\u0027, bkCardShell());","replace":"return; /* SCS v37: ব্যাকআপ/রিস্টোর/রিসেট শুধু Admin Console এ */","in":"html"},
-  {"in":"html","find":"var pPad = api(\u0027getPadDataUrl\u0027).catch(function () { return \u0027\u0027; });","replace":"/* SCS v41: pad loads when a document opens */"},
-  {"in":"html","rx":"return pPad;\\s*\\}\\)\\.then\\(function \\(pad\\) \\{\\s*hideLoad\\(\\); S\\.pad = pad \\|\\| \u0027\u0027; S\\.padUrl = pad \\? dataToBlobUrl\\(pad\\) : \u0027\u0027;","replace":"return null;\n    }).then(function () {\n      hideLoad();"},
-  {"in":"html","find":"if (!pad) setTimeout(function () { toast(t(\u0027noPad\u0027), \u0027er\u0027, 6000); }, 2800);","replace":"if (window.scsPadWarm) scsPadWarm();"},
-  {"in":"html","rx":"return api\\(\u0027getQuotation\u0027, id\\)\\.then\\(function \\(r\\) \\{(?=\\s*hideLoad\\(\\);\\s*var doc = JSON\\.parse\\(r\\.doc\\))","replace":"return api(\u0027getQuotation\u0027, id).then(function (r) { return window.scsPadReady ? scsPadReady(r) : r; }).then(function (r) {"},
-  {"in":"html","find":"c.style.transform = \u0027none\u0027; c.style.boxShadow = \u0027none\u0027;","replace":"c.style.transform = \u0027none\u0027; c.style.boxShadow = \u0027none\u0027; if (window.scsFitImgs) scsFitImgs(pg, c);"},
-  {"in":"html","find":"inlineImg(o.rid, Math.round(el.w * 9525), Math.round((el.h || el.w) * 9525), ++imgId)","replace":"inlineImg(o.rid, Math.round((window.scsSealBox ? scsSealBox(el)[0] : el.w) * 9525), Math.round((window.scsSealBox ? scsSealBox(el)[1] : (el.h || el.w)) * 9525), ++imgId)"},
-  {"in":"html","find":"if (window.SCS \u0026\u0026 SCS.role === \u0027admin\u0027 \u0026\u0026 SCS.adminPin) { S.admin = true;","replace":"if (window.SCS \u0026\u0026 SCS.superDirect \u0026\u0026 SCS.superDirect()) { S.admin = true;"},
-  {"in":"html","find":"Change it here any time (no code change, no new deployment). The default name for a brand-new install is APP_NAME at the top of Code.gs.","replace":"You can change it here at any time."},
-  {"in":"html","find":"যেকোনো সময় এখান থেকে বদলান (কোড বা নতুন ডিপ্লয় লাগবে না)। একদম নতুন ইনস্টলের ডিফল্ট নাম Code.gs ফাইলের শুরুতে APP_NAME।","replace":"যেকোনো সময় এখান থেকে বদলাতে পারবেন।"},
-  {"in":"html","find":"S.elClip = { t: Date.now(), els: els };","replace":"S.elClip = { t: Date.now(), els: els };\n  try { localStorage.setItem('scs_elclip_shared', JSON.stringify(S.elClip)); } catch (e) {}"},
-  {"in":"html","find":"var clip = S.elClip; if (!clip) {","replace":"var clip = S.elClip; try { var __sh = JSON.parse(localStorage.getItem('scs_elclip_shared') || 'null'); if (__sh && __sh.els && __sh.els.length && (!clip || (__sh.t || 0) > (clip.t || 0))) clip = __sh; } catch (e) {} if (!clip) {"}
+    {
+        "find":  "function askAdmin() {",
+        "replace":  "function askAdmin() {\n  if (window.SCS \u0026\u0026 SCS.role === \u0027admin\u0027 \u0026\u0026 SCS.adminPin) { S.admin = true; S.adminPin = SCS.adminPin; }",
+        "in":  "html"
+    },
+    {
+        "find":  "g.insertAdjacentHTML(\u0027afterbegin\u0027, bkCardShell());",
+        "replace":  "return; /* SCS v37: ব্যাকআপ/রিস্টোর/রিসেট শুধু Admin Console এ */",
+        "in":  "html"
+    },
+    {
+        "in":  "html",
+        "find":  "var pPad = api(\u0027getPadDataUrl\u0027).catch(function () { return \u0027\u0027; });",
+        "replace":  "/* SCS v41: pad loads when a document opens */"
+    },
+    {
+        "in":  "html",
+        "rx":  "return pPad;\\s*\\}\\)\\.then\\(function \\(pad\\) \\{\\s*hideLoad\\(\\); S\\.pad = pad \\|\\| \u0027\u0027; S\\.padUrl = pad \\? dataToBlobUrl\\(pad\\) : \u0027\u0027;",
+        "replace":  "return null;\n    }).then(function () {\n      hideLoad();"
+    },
+    {
+        "in":  "html",
+        "find":  "if (!pad) setTimeout(function () { toast(t(\u0027noPad\u0027), \u0027er\u0027, 6000); }, 2800);",
+        "replace":  "if (window.scsPadWarm) scsPadWarm();"
+    },
+    {
+        "in":  "html",
+        "rx":  "return api\\(\u0027getQuotation\u0027, id\\)\\.then\\(function \\(r\\) \\{(?=\\s*hideLoad\\(\\);\\s*var doc = JSON\\.parse\\(r\\.doc\\))",
+        "replace":  "return api(\u0027getQuotation\u0027, id).then(function (r) { return window.scsPadReady ? scsPadReady(r) : r; }).then(function (r) {"
+    },
+    {
+        "in":  "html",
+        "find":  "c.style.transform = \u0027none\u0027; c.style.boxShadow = \u0027none\u0027;",
+        "replace":  "c.style.transform = \u0027none\u0027; c.style.boxShadow = \u0027none\u0027; if (window.scsFitImgs) scsFitImgs(pg, c);"
+    },
+    {
+        "in":  "html",
+        "find":  "inlineImg(o.rid, Math.round(el.w * 9525), Math.round((el.h || el.w) * 9525), ++imgId)",
+        "replace":  "inlineImg(o.rid, Math.round((window.scsSealBox ? scsSealBox(el)[0] : el.w) * 9525), Math.round((window.scsSealBox ? scsSealBox(el)[1] : (el.h || el.w)) * 9525), ++imgId)"
+    },
+    {
+        "in":  "html",
+        "find":  "if (window.SCS \u0026\u0026 SCS.role === \u0027admin\u0027 \u0026\u0026 SCS.adminPin) { S.admin = true;",
+        "replace":  "if (window.SCS \u0026\u0026 SCS.superDirect \u0026\u0026 SCS.superDirect()) { S.admin = true;"
+    },
+    {
+        "in":  "html",
+        "find":  "Change it here any time (no code change, no new deployment). The default name for a brand-new install is APP_NAME at the top of Code.gs.",
+        "replace":  "You can change it here at any time."
+    },
+    {
+        "in":  "html",
+        "find":  "যেকোনো সময় এখান থেকে বদলান (কোড বা নতুন ডিপ্লয় লাগবে না)। একদম নতুন ইনস্টলের ডিফল্ট নাম Code.gs ফাইলের শুরুতে APP_NAME।",
+        "replace":  "যেকোনো সময় এখান থেকে বদলাতে পারবেন।"
+    },
+    {
+        "in":  "html",
+        "find":  "S.elClip = { t: Date.now(), els: els };",
+        "replace":  "S.elClip = { t: Date.now(), els: els };\n  try { localStorage.setItem(\u0027scs_elclip_shared\u0027, JSON.stringify(S.elClip)); } catch (e) {}"
+    },
+    {
+        "in":  "html",
+        "find":  "var clip = S.elClip; if (!clip) {",
+        "replace":  "var clip = S.elClip; try { var __sh = JSON.parse(localStorage.getItem(\u0027scs_elclip_shared\u0027) || \u0027null\u0027); if (__sh \u0026\u0026 __sh.els \u0026\u0026 __sh.els.length \u0026\u0026 (!clip || (__sh.t || 0) \u003e (clip.t || 0))) clip = __sh; } catch (e) {} if (!clip) {"
+    }
 ]
