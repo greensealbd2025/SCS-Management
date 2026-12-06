@@ -122,6 +122,7 @@ function scsExpUserId_(empId) {
 var __scsSubmit = submitVoucher;
 submitVoucher = function () {
   var v = __scsSubmit.apply(this, arguments);
+  try { withLock_(scsRenumber_); if (v && v.id) { var nv = findVoucher_(v.id); if (nv) v.voucherNo = str_(nv.VoucherNo); } } catch (e) { Logger.log('voucher serial: ' + e); }
   if (v) SCS_GAS.notify('submitted', 'Expense voucher · ' + (v.voucherNo || '') + ' · ' + (v.empName || ''), 'Total ৳' + (v.total || 0) + ' · ' + (v.date || ''), '', null,
     { kind: 'approve', what: 'expense voucher ' + (v.voucherNo || '') + (v.empName ? ' of ' + v.empName : '') });
   return v;
@@ -403,19 +404,24 @@ listVouchers = function (token, f) {
 
 /* =====================================================================
  *  v40: ভাউচার সিরিয়াল সবসময় ফাঁকা ছাড়া ক্রমানুসারে (01, 02, 03 …)
- *  মাঝের কোনো ভাউচার ডিলিট হলে পরের গুলো পিছিয়ে এসে জায়গা পূরণ করে; পুরনো সব ফাঁকাও একই নিয়মে ভরে।
+ *  মাঝের কোনো ভাউচার ডিলিট হলে পরের গুলো পিছিয়ে এসে জায়গা পূরণ করে; ক্রম = ভাউচারের তারিখ অনুযায়ী, একটাই চলমান সিরিয়াল, মাসে রিসেট হয় না; পুরনো সব ফাঁকাও একই নিয়মে ভরে।
  *  নম্বরের মাসের অংশ (SCSV202612-) যার যা ছিল তাই থাকে। পুরনো শিট থেকে আনা "OLD-…" নম্বর বদলায় না।
  * ===================================================================== */
 function scsNoPlan_() {
   var list = [];
   readTable_(APP.SH_VOU).forEach(function (v) {
     var m = str_(v.VoucherNo).match(/^SCSV(\d{6})-(\d+)$/);
-    if (m) list.push({ v: v, ym: m[1], seq: Number(m[2]), at: str_(v.SubmittedAt) || str_(v.CreatedAt) });
+    if (m) {
+      var vd = str_(v.Date).match(/^(\d{4})-(\d{2})-(\d{2})/), sub = str_(v.SubmittedAt) || str_(v.CreatedAt);
+      list.push({ v: v, ym: vd ? vd[1] + vd[2] : m[1], key: vd ? vd[0] : '0000-00-00', at: sub, seq: Number(m[2]) });
+    }
   });
-  list.sort(function (a, b) { return a.seq - b.seq || (a.at < b.at ? -1 : a.at > b.at ? 1 : 0); });
+  /* v45: সিরিয়াল ভাউচারের তারিখ অনুযায়ী (পুরনো তারিখ আগে); একই তারিখে সাবমিটের সময়, তারপর আগের নম্বর */
+  list.sort(function (a, b) { return (a.key < b.key ? -1 : a.key > b.key ? 1 : 0) || (a.at < b.at ? -1 : a.at > b.at ? 1 : 0) || a.seq - b.seq; });
   var changes = [];
-  list.forEach(function (x, i) {
-    var n = i + 1, no = 'SCSV' + x.ym + '-' + (n < 10 ? '0' + n : String(n));
+  var cnt = 0;   /* v46: একটাই সিরিয়াল — একবার 01 থেকে শুরু, মাস বদলালে রিসেট হয় না */
+  list.forEach(function (x) {
+    var n = ++cnt, no = 'SCSV' + x.ym + '-' + (n < 10 ? '0' + n : String(n));
     if (no !== str_(x.v.VoucherNo)) changes.push({ v: x.v, no: no });
   });
   return { changes: changes, last: list.length, seqOff: num_(getSetting_('voucher_seq', '0')) !== list.length };
@@ -437,3 +443,14 @@ deleteVoucher = function () {
   withLock_(scsRenumber_);
   return r;
 };
+/* v45: তারিখ বদলালে/ফেরত পাঠালেও সিরিয়াল সবসময় ঠিক থাকে */
+['updateDraftHeader', 'returnVoucher', 'approveVoucher'].forEach(function (fn) {
+  var orig = self[fn]; if (typeof orig !== 'function') return;
+  self[fn] = function () { var r = orig.apply(this, arguments); try { withLock_(scsRenumber_); } catch (e) { Logger.log('voucher serial: ' + e); } return r; };
+});
+
+/* v47: ভাউচারের তালিকা/দিন দেখানোর আগেও সিরিয়াল ঠিক করে নেয় (লিস্টে পুরনো নম্বর যেন না আসে) */
+['listVouchers', 'getDayVouchers', 'getVoucher'].forEach(function (fn) {
+  var orig = self[fn]; if (typeof orig !== 'function') return;
+  self[fn] = function () { try { var pl = scsNoPlan_(); if (pl.changes.length) withLock_(scsRenumber_); } catch (e) { Logger.log('voucher serial: ' + e); } return orig.apply(this, arguments); };
+});
