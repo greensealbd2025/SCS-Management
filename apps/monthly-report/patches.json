@@ -176,7 +176,7 @@
     },
     {
         "find":  "var setup=function(kind){if(kind!==`sign`)setOpen(false);if(ctx.isEditUnlocked)runSetup(kind);else setPinFor(kind)};",
-        "replace":  "var setup=function(kind){if(kind!==`sign`)setOpen(false);if(ctx.isEditUnlocked)runSetup(kind);else setPinFor(kind)};_.useEffect(function(){var k9=window.__scsSetupWanted;if(!k9)return;var t9=setTimeout(function(){window.__scsSetupWanted=``;if(k9===`loan`)ctx.setActiveTab(`admin`);else runSetup(k9)},3500);return function(){clearTimeout(t9)}},[]);"
+        "replace":  "var __tb=_.useState(`loan`),tab2=__tb[0],setTab2=__tb[1];var setup=function(kind){if(kind!==`sign`)setOpen(false);runSetup(kind)};_.useEffect(function(){var k9=window.__scsSetupWanted;if(!k9)return;var t9=setTimeout(function(){window.__scsSetupWanted=``;if(k9===`loan`)ctx.setActiveTab(`admin`);else runSetup(k9)},3500);return function(){clearTimeout(t9)}},[]);"
     },
     {
         "find":  "bn?`রিপোর্ট সেটআপ`:`Report Setup`",
@@ -283,5 +283,14 @@
         "find":  "onSettings:()=\u003eo2(true),settingsTitle:`Loan Setup`,children:[",
         "replace":  "onSettings:()=\u003eo2(true),settingsTitle:`Loan Setup`,children:[n2\u0026\u0026(0,b.jsxDEV)(`button`,{type:`button`,onClick:()=\u003eo2(true),className:`no-print mb-2 px-3 py-1.5 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold cursor-pointer`,children:t2===`bn`?`💰 চলতি মাসের লোন কর্তন`:`💰 This month loan deduction`},void 0,false,{fileName:B,lineNumber:1,columnNumber:1},void 0),"
     },
-  {"in":"app","find":"item(`⬇`,bn?`রিপোর্ট এক্সপোর্ট`:`Export Reports`,`PDF / CSV`,function(){window.dispatchEvent(new CustomEvent(`scs-open-export`))}),","replace":"item(`⬇`,bn?`রিপোর্ট এক্সপোর্ট`:`Export Reports`,`PDF / CSV`,function(){window.dispatchEvent(new CustomEvent(`scs-open-export`))}),(ctx.isAdmin||window.SCS_ROLE===`admin`||(window.SCS&&SCS.role===`admin`))?item(`💰`,bn?`চলতি মাসের লোন কর্তন`:`This month loan deduction`,bn?`এই মাসের স্যালারিতে লোন কাটবে কি না (চালু / বন্ধ)`:`Deduct loan from this month's salary? (On / Off)`,function(){setup(`loan`)}):null,"}
+    {
+        "in":  "app",
+        "find":  "E2(`div`,{className:`scs-sp-nav`},E2(`div`,{className:`scs-gh`},bn?`সাধারণ`:`General`),item(`🕘`,bn?`অ্যাক্টিভিটি লগ হিস্টোরি`:`Activity Log History`,bn?`কে কখন কী করেছে (ডানে দেখুন)`:`Who did what, when (shown here)`,function(){},true),item(`⬇`,bn?`রিপোর্ট এক্সপোর্ট`:`Export Reports`,`PDF / CSV`,function(){window.dispatchEvent(new CustomEvent(`scs-open-export`))}),E2(`div`,{className:`scs-gh`},bn?`রিপোর্ট সেটআপ → Admin Console`:`Report Setup → Admin Console`),item(`📦`,bn?`স্টোর সেটআপ`:`Store Setup`,bn?`প্রোডাক্ট সিরিয়াল ও প্যাক`:`Product order \u0026 pack`,function(){setup(`store`)}),item(`🧾`,bn?`প্রিভিয়াস ডিউ সেটআপ`:`Previous Due Setup`,bn?`ডিউ সামারি`:`Due Summary`,function(){setup(`prevdue`)}),item(`💰`,bn?`লোন সেটআপ`:`Loan Setup`,bn?`কর্মচারী লোন ও কিস্তি`:`Employee loans`,function(){setup(`loan`)}),item(`✍️`,bn?`সিগনেচার সেটআপ`:`Signature Setup`,bn?`রিপোর্টের নিচের সই`:`Report signatures`,function(){setup(`sign`)})),",
+        "replace":  "E2(`div`,{className:`scs-sp-nav`},E2(`div`,{className:`scs-gh`},bn?`রিপোর্ট সেটিংস`:`Report Settings`),item(`💰`,bn?`চলতি মাসের লোন কর্তন`:`This month loan deduction`,bn?`এই মাসের স্যালারিতে লোন কাটবে কি না (চালু / বন্ধ)`:`Loan deducted from salary this month? (On / Off)`,function(){setup(`loan`)},tab2!==`log`),item(`🕘`,bn?`অ্যাক্টিভিটি লগ`:`Activity Log`,bn?`কে কখন কী বদলেছে — আন্ডু / রিডু`:`Who changed what - Undo / Redo`,function(){setTab2(`log`)},tab2===`log`)),"
+    },
+    {
+        "in":  "app",
+        "find":  "E2(`div`,{className:`scs-sp-main`},E2(ScsActivityLog,{inline:true,onClose:function(){}}))",
+        "replace":  "E2(`div`,{className:`scs-sp-main`},tab2===`log`?E2(`iframe`,{src:SCS.url(`/activity.html`)+`?embed=1\u0026app=monthly-report`,style:{width:`100%`,height:`calc(100vh - 150px)`,minHeight:`420px`,border:0,borderRadius:`12px`,background:`#fff`}}):E2(ScsInlineBox,{title:bn?`চলতি মাসের লোন কর্তন`:`This month loan deduction`,onClose:function(){}},E2(`p`,{className:`scs-muted`,style:{marginBottom:`12px`,lineHeight:`1.6`}},bn?`এই মাসে কোন কোন কর্মীর স্যালারি থেকে লোনের কিস্তি কাটা হবে তা এখান থেকে চালু / বন্ধ করুন। মোট লোন ও শুরুর মাস Admin Console থেকে ঠিক হয়।`:`Switch on / off, for each employee, whether the loan installment is deducted from salary this month. Total loan and start month are set in the Admin Console.`),E2(`button`,{type:`button`,onClick:function(){setup(`loan`)},style:{background:`#db2777`,color:`#fff`,border:0,borderRadius:`12px`,padding:`8px 16px`,fontWeight:700,cursor:`pointer`}},bn?`খুলুন`:`Open`)))"
+    }
 ]

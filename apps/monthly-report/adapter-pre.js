@@ -2,7 +2,7 @@
 (function () {
   if (!window.SCS || !SCS.absorbButton) return;
   SCS.absorbButton('header button[title="Settings"], header button[title="সেটিংস"]', '📊',
-    function () { return SCS.lang === 'bn' ? 'রিপোর্ট সেটিংস ও লগ' : 'Report settings & log'; });
+    function () { return SCS.lang === 'bn' ? 'রিপোর্ট সেটিংস (লোন কর্তন)' : 'Report settings (loan deduction)'; });
 })();
 /* জাতীয় সংগীত এখন SCS Management এর হোম পেজ থেকে বাজে (সব অ্যাপে চলতে থাকে) — এই অ্যাপের নিজের গানের বাটন লুকানো */
 (function () {
