@@ -1,0 +1,194 @@
+/* =====================================================================
+ *  SCS Workspeace — সার্ভার অ্যাডাপ্টার
+ *  - লগইন পিন নেই: SCS অ্যাকাউন্ট দিয়ে ঢোকা ("scs-account" -> user)
+ *  - অ্যাডমিন পিন = Admin Console এর পিন + অ্যাপে Admin অ্যাক্সেস
+ *  - ইউজার পিন (অ্যাপের ভেতরের) আগের মতোই কাজ করে
+ * ===================================================================== */
+var __scsPinRole = pinRole_;
+pinRole_ = function (pin) {
+  pin = String(pin == null ? '' : pin);
+  if (SCS_GAS.isAdminPin(pin)) return 'admin';
+  if (pin === 'scs-account') return 'user';
+  var r = __scsPinRole.apply(this, arguments);
+  return r === 'admin' ? '' : r;                 // অ্যাপের পুরনো অ্যাডমিন পিন আর চলে না
+};
+var __scsChangePin = changePin;
+changePin = function (kind) {
+  if (kind === 'admin') throw new Error('Change the admin PIN in SCS Management → Admin Console → Apps & admin PINs. / অ্যাডমিন পিন Admin Console থেকে বদলান।');
+  return __scsChangePin.apply(this, arguments);
+};
+/* =====================================================================
+ *  প্রতিটা ডকুমেন্টের টাইটেল (v18)
+ *  - আলাদা "Titles" শিট: ID · Title · Snip (লেখার শুরু) · UpdatedAt · By — আগের ডাটায় কোনো বদল নেই
+ *  - তালিকায় টাইটেল দেখায়; টাইটেল না থাকলে ডকুমেন্টের ভেতরের লেখার শুরুটা
+ * ===================================================================== */
+var WS_TITLE_SH = 'Titles', WS_TITLE_HEAD = ['ID', 'Title', 'Snip', 'UpdatedAt', 'By'];
+function scsWsTitleSheet_() { return ensureSheet_(getHome_(), WS_TITLE_SH, WS_TITLE_HEAD); }
+function scsWsTitleMap_() {
+  var sh = scsWsTitleSheet_(), n = sh.getLastRow(), m = {};
+  if (n >= 2) sh.getRange(2, 1, n - 1, 3).getValues().forEach(function (r, i) { if (r[0] !== '') m[String(r[0])] = { title: String(r[1] || ''), snip: String(r[2] || ''), row: i + 2 }; });
+  return m;
+}
+function scsWsTitlePut_(id, patch) {
+  var sh = scsWsTitleSheet_(), m = scsWsTitleMap_(), cur = m[id], u = SCS_GAS.user() || {};
+  var title = patch.title !== undefined ? patch.title : (cur ? cur.title : ''), snip = patch.snip !== undefined ? patch.snip : (cur ? cur.snip : '');
+  var row = [id, title, snip, new Date().toISOString(), u.name || ''];
+  if (cur) sh.getRange(cur.row, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
+}
+/** ডকুমেন্টের ভেতরের প্রথম লেখা (হেডার বাদে) — টাইটেল না থাকলে এটাই দেখায় */
+function scsWsSnip_(docJson) {
+  try {
+    var d = typeof docJson === 'string' ? JSON.parse(docJson) : docJson, out = '';
+    (d && d.els || []).some(function (e) {
+      if (!e) return false;
+      if (e.type === 'text') out = stripTags_(e.html || '');
+      else if (e.type === 'table' && e.t && e.t.rows) e.t.rows.some(function (r) { (r.cells || []).forEach(function (c) { if (c && c.t != null && String(c.t).charAt(0) !== '=') out += ' ' + stripTags_(c.t); }); return out.length > 60; });
+      out = String(out || '').replace(/\s+/g, ' ').trim();
+      return out.length > 3;
+    });
+    return out.slice(0, 160);
+  } catch (e) { return ''; }
+}
+var __scsWsSave = saveQuotation;
+saveQuotation = function (payload) {
+  var r = __scsWsSave.apply(this, arguments);
+  try {
+    var id = String((r && r.id) || (payload && payload.id) || '');
+    if (id) { var sn = scsWsSnip_(payload && payload.doc); if (sn) scsWsTitlePut_(id, { snip: sn }); }
+  } catch (e) {}
+  return r;
+};
+var __scsWsList = listQuotations;
+listQuotations = function () {
+  var out = __scsWsList.apply(this, arguments);
+  try {
+    var m = scsWsTitleMap_(), fill = 0;
+    (out || []).forEach(function (o) {
+      var t = m[o.id]; o.title = t ? t.title : ''; o.snip = t ? t.snip : '';
+      // পুরনো ডকুমেন্ট: লেখার শুরুটা একবার বের করে রাখা (প্রতিবারে সর্বোচ্চ ২৫টা, যাতে তালিকা ধীর না হয়)
+      if (!o.snip && fill < 25) {
+        fill++;
+        try { var g = getQuotation_(o.id), sn = scsWsSnip_(g && (g.doc || g.json || g.data)); if (sn) { o.snip = sn; scsWsTitlePut_(o.id, { snip: sn }); } else scsWsTitlePut_(o.id, { snip: ' ' }); } catch (e2) {}
+      }
+    });
+  } catch (e) {}
+  return out;
+};
+/** টাইটেল লেখা / বদলানো (ফাঁকা দিলে মুছে যায়) */
+function scsWsSetTitle(id, title) {
+  id = String(id || ''); if (!id) throw new Error('No document');
+  title = String(title == null ? '' : title).replace(/\s+/g, ' ').trim().slice(0, 200);
+  return withLock_(function () { scsWsTitlePut_(id, { title: title }); return { ok: true, id: id, title: title }; });
+}
+
+/* v41: অ্যাপ খোলার সময় ডকুমেন্টের পুরো ডাটা (Q_Data) পড়া হয় না — ডকুমেন্ট খুললে / সেভ করলে তখন পড়ে */
+var __scsEnsureSheet = ensureSheet_;
+ensureSheet_ = function (ss, name, headers) {
+  if (name === Q.SH_DATA) { var sh = ss.getSheetByName(name); if (sh) return sh; }
+  return __scsEnsureSheet.apply(this, arguments);
+};
+
+/* =====================================================================
+ *  PDF ফাইলের তালিকা (v41)
+ *  - আসল ফাইল Storage এ (scs-files/workspace/pdf/…); "PDF_Files" শিটে শুধু নাম, ফোল্ডার, সাইজ, কে, কবে
+ *  - বদলানো / মোছা: যিনি আপলোড করেছেন তিনি, অথবা অ্যাডমিন
+ * ===================================================================== */
+var WS_PDF_SH = 'PDF_Files', WS_PDF_HEAD = ['ID', 'Name', 'Folder', 'Size', 'Path', 'UploadedAt', 'By', 'ByUid'];
+function scsPdfSheet_() { return ensureSheet_(getHome_(), WS_PDF_SH, WS_PDF_HEAD); }
+function scsPdfText_(v, n) { return String(v == null ? '' : v).replace(/\s+/g, ' ').replace(/^[=+\s]+/, '').trim().slice(0, n); }
+function scsPdfRows_() {
+  var sh = scsPdfSheet_(), n = sh.getLastRow();
+  if (n < 2) return [];
+  return sh.getRange(2, 1, n - 1, WS_PDF_HEAD.length).getValues().map(function (r, i) {
+    return { row: i + 2, id: String(r[0]), name: String(r[1]), folder: String(r[2]), size: Number(r[3]) || 0, path: String(r[4]), at: r[5] instanceof Date ? r[5].toISOString() : String(r[5]), by: String(r[6]), uid: String(r[7]) };
+  }).filter(function (x) { return x.id; });
+}
+var WS_PDF_FSH = 'PDF_Folders', WS_PDF_FHEAD = ['Name', 'CreatedAt', 'By', 'ByUid'];
+function scsPdfFolderSheet_() { return ensureSheet_(getHome_(), WS_PDF_FSH, WS_PDF_FHEAD); }
+function scsPdfFolderRows_() {
+  var sh = scsPdfFolderSheet_(), n = sh.getLastRow();
+  if (n < 2) return [];
+  return sh.getRange(2, 1, n - 1, WS_PDF_FHEAD.length).getValues().map(function (r, i) { return { row: i + 2, name: String(r[0]), uid: String(r[3]) }; }).filter(function (x) { return x.name; });
+}
+function scsPdfList() {
+  var files = scsPdfRows_().sort(function (a, b) { return a.at < b.at ? 1 : -1; }).map(function (x) { return { id: x.id, name: x.name, folder: x.folder, size: x.size, path: x.path, at: x.at, by: x.by }; });
+  return { files: files, folders: scsPdfFolderRows_().map(function (x) { return x.name; }) };
+}
+function scsPdfFolderFind_(name) {
+  var k = String(name).toLowerCase(), hit = '';
+  scsPdfFolderRows_().forEach(function (x) { if (x.name.toLowerCase() === k) hit = x.name; });
+  if (!hit) scsPdfRows_().forEach(function (x) { if (x.folder.toLowerCase() === k) hit = x.folder; });
+  return hit;
+}
+function scsPdfFolderAdd(name) {
+  name = scsPdfText_(name, 80);
+  if (!name) throw new Error('ফোল্ডারের নাম দিন। / Enter a folder name.');
+  return withLock_(function () {
+    var had = scsPdfFolderFind_(name);
+    if (had) return { ok: true, name: had };
+    var u = SCS_GAS.user() || {};
+    scsPdfFolderSheet_().appendRow([name, new Date().toISOString(), u.name || u.email || '', u.id || '']);
+    return { ok: true, name: name };
+  });
+}
+/* ফোল্ডার বদলানো / মোছা: যিনি বানিয়েছেন (বা ভেতরের সব ফাইল যাঁর), অথবা অ্যাডমিন */
+function scsPdfFolderMine_(name, pin) {
+  var rows = scsPdfFolderRows_().filter(function (x) { return x.name === name; });
+  var files = scsPdfRows_().filter(function (x) { return x.folder === name; });
+  if (!rows.length && !files.length) throw new Error('Folder not found. Please refresh.');
+  var uid = String((SCS_GAS.user() || {}).id || '');
+  var mine = !!uid && rows.every(function (x) { return x.uid === uid; }) && files.every(function (x) { return x.uid === uid; });
+  if (!mine && pinRole_(pin) !== 'admin') throw new Error('PDF_ADMIN: only the folder owner or an admin can change this folder.');
+  return { rows: rows, files: files };
+}
+function scsPdfFolderRename(name, to, pin) {
+  to = scsPdfText_(to, 80);
+  if (!to) throw new Error('ফোল্ডারের নাম দিন। / Enter a folder name.');
+  return withLock_(function () {
+    var x = scsPdfFolderMine_(String(name), pin), other = scsPdfFolderFind_(to);
+    if (other && other !== String(name)) throw new Error('এই নামে ফোল্ডার আগে থেকেই আছে। / A folder with this name already exists.');
+    x.rows.forEach(function (r) { scsPdfFolderSheet_().getRange(r.row, 1).setValue(to); });
+    x.files.forEach(function (r) { scsPdfSheet_().getRange(r.row, 3).setValue(to); });
+    return { ok: true, name: to };
+  });
+}
+function scsPdfFolderRemove(name, pin) {
+  return withLock_(function () {
+    var x = scsPdfFolderMine_(String(name), pin);
+    x.files.forEach(function (r) { scsPdfSheet_().getRange(r.row, 3).setValue(''); });
+    x.rows.map(function (r) { return r.row; }).sort(function (a, b) { return b - a; }).forEach(function (r) { scsPdfFolderSheet_().deleteRow(r); });
+    return { ok: true };
+  });
+}
+function scsPdfAdd(m) {
+  m = m || {};
+  var path = String(m.path || '');
+  if (!/^workspace\/pdf\/[a-z0-9-]+\.pdf$/.test(path)) throw new Error('Bad file path');
+  var name = scsPdfText_(m.name, 200) || 'file.pdf', u = SCS_GAS.user() || {};
+  var id = 'pdf_' + path.slice(14, -4);
+  return withLock_(function () {
+    scsPdfSheet_().appendRow([id, name, scsPdfText_(m.folder, 80), Number(m.size) || 0, path, new Date().toISOString(), u.name || u.email || '', u.id || '']);
+    return { ok: true, id: id };
+  });
+}
+function scsPdfMine_(id, pin) {
+  var x = scsPdfRows_().filter(function (r) { return r.id === String(id); })[0];
+  if (!x) throw new Error('File not found. Please refresh.');
+  var u = SCS_GAS.user() || {};
+  if (!(u.id && x.uid === String(u.id)) && pinRole_(pin) !== 'admin') throw new Error('PDF_ADMIN: only the uploader or an admin can change this file.');
+  return x;
+}
+function scsPdfEdit(id, name, folder, pin) {
+  return withLock_(function () {
+    var x = scsPdfMine_(id, pin);
+    scsPdfSheet_().getRange(x.row, 2, 1, 2).setValues([[scsPdfText_(name, 200) || x.name, scsPdfText_(folder, 80)]]);
+    return { ok: true };
+  });
+}
+function scsPdfRemove(id, pin) {
+  return withLock_(function () {
+    var x = scsPdfMine_(id, pin);
+    scsPdfSheet_().deleteRow(x.row);
+    return { ok: true, path: x.path };
+  });
+}

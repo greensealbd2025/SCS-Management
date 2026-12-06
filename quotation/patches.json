@@ -1,0 +1,87 @@
+[
+    {
+        "in":  "html",
+        "find":  "function logout() {",
+        "replace":  "function logout() { if (window.SCS \u0026\u0026 SCS.signOut) { SCS.signOut(); return; }"
+    },
+    {
+        "in":  "html",
+        "rx":  "\u003csection id=\"login\"\u003e.*?\u003c/section\u003e",
+        "replace":  "\u003csection id=\"login\"\u003e\u003cdiv data-scs-start style=\"width:100%\"\u003e\u003c/div\u003e\u003cdiv hidden\u003e\u003cdiv id=\"dots\"\u003e\u003c/div\u003e\u003cdiv id=\"padKeys\"\u003e\u003c/div\u003e\u003cbutton id=\"btnGo\" disabled\u003e\u003c/button\u003e\u003c/div\u003e\u003cdiv id=\"lerr\" hidden\u003e\u003c/div\u003e\u003c/section\u003e"
+    },
+    {
+        "in":  "html",
+        "find":  "S.pin = \u0027\u0027; drawDots(); $(\u0027lerr\u0027).textContent = e.message || t(\u0027wrongPin\u0027);",
+        "replace":  "S.pin = \u0027\u0027; drawDots(); $(\u0027lerr\u0027).textContent = e.message || t(\u0027wrongPin\u0027); if (window.SCS) SCS.startError(e.message || t(\u0027wrongPin\u0027));"
+    },
+    {
+        "replace":  "function askPin() {\n  /* SCS: ইউজার পিন নেই — অ্যাকাউন্টই যথেষ্ট */\n  return Promise.resolve(\u0027scs-account\u0027);\n}\nfunction __scsOldAskPin() {",
+        "in":  "html",
+        "find":  "function askPin() {"
+    },
+    {
+        "in":  "html",
+        "find":  "\u0027Baloo Da 2\u0027, \u0027Noto Serif Bengali\u0027];",
+        "replace":  "\u0027Baloo Da 2\u0027, \u0027Noto Serif Bengali\u0027, \u0027Anek Bangla\u0027, \u0027SolaimanLipi\u0027, \u0027Kalpurush\u0027, \u0027Nikosh\u0027, \u0027Galada\u0027, \u0027Atma\u0027, \u0027Mina\u0027];   /* SCS: অফিসের বাংলা ফন্ট + স্টাইলিশ ফন্ট */"
+    },
+    {
+        "in":  "html",
+        "find":  "\u0027Baloo+Da+2\u0027, \u0027Noto+Serif+Bengali\u0027]",
+        "replace":  "\u0027Baloo+Da+2\u0027, \u0027Noto+Serif+Bengali\u0027, \u0027Anek+Bangla\u0027, \u0027Galada\u0027, \u0027Atma\u0027, \u0027Mina\u0027]"
+    },
+    {
+        "find":  "function askAdmin() {",
+        "replace":  "function askAdmin() {\n  if (window.SCS \u0026\u0026 SCS.role === \u0027admin\u0027 \u0026\u0026 SCS.adminPin) { S.admin = true; S.adminPin = SCS.adminPin; }",
+        "in":  "html"
+    },
+    {
+        "find":  "g.insertAdjacentHTML(\u0027afterbegin\u0027, bkCardShell());",
+        "replace":  "return; /* SCS v37: ব্যাকআপ/রিস্টোর/রিসেট শুধু Admin Console এ */",
+        "in":  "html"
+    },
+    {
+        "in":  "html",
+        "find":  "var pPad = api(\u0027getPadDataUrl\u0027).catch(function () { return \u0027\u0027; });",
+        "replace":  "/* SCS v41: pad loads when a document opens */"
+    },
+    {
+        "in":  "html",
+        "rx":  "return pPad;\\s*\\}\\)\\.then\\(function \\(pad\\) \\{\\s*hideLoad\\(\\); S\\.pad = pad \\|\\| \u0027\u0027; S\\.padUrl = pad \\? dataToBlobUrl\\(pad\\) : \u0027\u0027;",
+        "replace":  "return null;\n    }).then(function () {\n      hideLoad();"
+    },
+    {
+        "in":  "html",
+        "find":  "if (!pad) setTimeout(function () { toast(t(\u0027noPad\u0027), \u0027er\u0027, 6000); }, 2800);",
+        "replace":  "if (window.scsPadWarm) scsPadWarm();"
+    },
+    {
+        "in":  "html",
+        "rx":  "return api\\(\u0027getQuotation\u0027, id\\)\\.then\\(function \\(r\\) \\{(?=\\s*hideLoad\\(\\);\\s*var doc = JSON\\.parse\\(r\\.doc\\))",
+        "replace":  "return api(\u0027getQuotation\u0027, id).then(function (r) { return window.scsPadReady ? scsPadReady(r) : r; }).then(function (r) {"
+    },
+    {
+        "in":  "html",
+        "find":  "c.style.transform = \u0027none\u0027; c.style.boxShadow = \u0027none\u0027;",
+        "replace":  "c.style.transform = \u0027none\u0027; c.style.boxShadow = \u0027none\u0027; if (window.scsFitImgs) scsFitImgs(pg, c);"
+    },
+    {
+        "in":  "html",
+        "find":  "inlineImg(o.rid, Math.round(el.w * 9525), Math.round((el.h || el.w) * 9525), ++imgId)",
+        "replace":  "inlineImg(o.rid, Math.round((window.scsSealBox ? scsSealBox(el)[0] : el.w) * 9525), Math.round((window.scsSealBox ? scsSealBox(el)[1] : (el.h || el.w)) * 9525), ++imgId)"
+    },
+    {
+        "in":  "html",
+        "find":  "if (window.SCS \u0026\u0026 SCS.role === \u0027admin\u0027 \u0026\u0026 SCS.adminPin) { S.admin = true;",
+        "replace":  "if (window.SCS \u0026\u0026 SCS.superDirect \u0026\u0026 SCS.superDirect()) { S.admin = true;"
+    },
+    {
+        "in":  "html",
+        "find":  "S.elClip = { t: Date.now(), els: els };",
+        "replace":  "S.elClip = { t: Date.now(), els: els };\n  try { localStorage.setItem(\u0027scs_elclip_shared\u0027, JSON.stringify(S.elClip)); } catch (e) {}"
+    },
+    {
+        "in":  "html",
+        "find":  "var clip = S.elClip; if (!clip) {",
+        "replace":  "var clip = S.elClip; try { var __sh = JSON.parse(localStorage.getItem(\u0027scs_elclip_shared\u0027) || \u0027null\u0027); if (__sh \u0026\u0026 __sh.els \u0026\u0026 __sh.els.length \u0026\u0026 (!clip || (__sh.t || 0) \u003e (clip.t || 0))) clip = __sh; } catch (e) {} if (!clip) {"
+    }
+]
