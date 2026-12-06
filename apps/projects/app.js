@@ -832,6 +832,8 @@ function addBillTab(o) {
     mkBillFrame(id, o, html); showBillTab(BT.act);
   }).catch(function (e) { toast(L('Could not open: ', 'খোলা যায়নি: ') + e.message, 'error'); closeBillTab(id, true); });
 }
+/* editor toolbar: History / Settings -> show that view in the main list tab */
+window.SCSBillGo = function (view) { if (!S.billOpen) return; showBillTab('btm'); var w = billWin('btm'); try { if (w && w.showView) w.showView(view || 'Archive'); } catch (e) {} };
 window.SCSBillTab = function (o) {
   if (!S.billOpen) return; o = o || {};
   var have = o.openId && BT.tabs.filter(function (x) { return !x.main && x.docId === o.openId; })[0];

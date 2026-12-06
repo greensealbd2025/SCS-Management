@@ -7,9 +7,10 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612051516"></script>
-<script src="adapter-pre.js?v=202612051516"></script>
-<script src="../../assets/gas/host.js?v=202612051516" data-app="workspace" data-server="adapter.gs"></script>
+<script src="../../assets/scs-core.js?v=202612061200"></script>
+
+<script src="adapter-pre.js?v=202612061200"></script>
+<script src="../../assets/gas/host.js?v=202612061200" data-app="workspace" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -4540,13 +4541,14 @@ function copyEls() {
   var ids = S.multi.length > 1 ? S.multi.slice() : (S.sel ? [S.sel] : []);
   var els = ids.map(findEl).filter(Boolean).map(function (e) { return clone(e); }); if (!els.length) return false;
   S.elClip = { t: Date.now(), els: els };
+  try { localStorage.setItem('scs_elclip_shared', JSON.stringify(S.elClip)); } catch (e) {}
   try { localStorage.setItem('scsw_elclip', JSON.stringify(S.elClip)); } catch (e) { toast(L('Copied (too large to keep after reload)', 'কপি হয়েছে (রিলোডের পর থাকবে না)'), 'ok', 2500); }
   try { navigator.clipboard.writeText('SCSQ-ELEMENTS:' + S.elClip.t); } catch (e) {}
   toast(L('Copied ', 'কপি হয়েছে ') + els.length + L(' element(s) — press Ctrl+V in any document', ' টি এলিমেন্ট — যেকোনো ডকুমেন্টে Ctrl+V চাপুন'), 'ok', 2500);
   return true;
 }
 function pasteEls() {
-  var clip = S.elClip; if (!clip) { try { clip = JSON.parse(localStorage.getItem('scsw_elclip') || 'null'); } catch (e) {} }
+  var clip = S.elClip; try { var __sh = JSON.parse(localStorage.getItem('scs_elclip_shared') || 'null'); if (__sh && __sh.els && __sh.els.length && (!clip || (__sh.t || 0) > (clip.t || 0))) clip = __sh; } catch (e) {} if (!clip) { try { clip = JSON.parse(localStorage.getItem('scsw_elclip') || 'null'); } catch (e) {} }
   if (!clip || !clip.els || !clip.els.length || !S.doc || S.ro) return false;
   var idMap = {}, out = [];
   clip.els.forEach(function (e) { idMap[e.id] = uid('e'); if (e.type === 'table') e.t.rows.forEach(function (r) { r.cells.forEach(function (c) { idMap[c.id] = uid('c'); }); }); });
@@ -10357,5 +10359,5 @@ pickGroupProject = function (title, cb) {
 
 </script>
 <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202612051516"></script></body>
+<script src="adapter.js?v=202612061200"></script></body>
 </html>

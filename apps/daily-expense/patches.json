@@ -221,7 +221,7 @@
   {"in":"app","find":"+RI+\u0027 text-right font-mono\"\u003e\u003c/div\u003e\u0027","replace":"+RI+\u0027 text-center font-mono\"\u003e\u003c/div\u003e\u0027"},
   {"in":"app","find":"+RI+\u0027 text-right font-mono font-bold\"\u003e\u003c/div\u003e\u0027","replace":"+RI+\u0027 text-center font-mono font-bold\"\u003e\u003c/div\u003e\u0027"},
   {"in":"app","find":"\u003cdiv class=\"col-span-2 text-right pr-2\"\u003e\u0027+h(bn?\u0027দর\u0027:\u0027Rate\u0027)+\u0027\u003c/div\u003e\u003cdiv class=\"col-span-2 text-right pr-2\"\u003e\u0027","replace":"\u003cdiv class=\"col-span-2 text-center\"\u003e\u0027+h(bn?\u0027দর\u0027:\u0027Rate\u0027)+\u0027\u003c/div\u003e\u003cdiv class=\"col-span-2 text-center\"\u003e\u0027"},
-  {"in":"app","rx":"VOUCHER_BG=\"data:image/svg\\+xml;base64,[^\"]+\"","replace":"VOUCHER_BG=\"voucher-form.svg?v=41\""},
+  {"in":"app","rx":"VOUCHER_BG=\"data:image/svg\\+xml;base64,[^\"]+\"","replace":"VOUCHER_BG=\"voucher-form.svg?v=42\""},
   {"in":"app","find":"left:30pt;top:508pt;width:100pt;height:30pt","replace":"left:30pt;top:496.5pt;width:100pt;height:30pt"},
   {"in":"app","find":"o += vfBox(25,135,538,549, h(v.empName)","replace":"o += vfBox(25,135,526.5,537.5, h(v.empName)"},
   {"in":"app","find":"left:\u0027+(x[2]-85)+\u0027pt;top:513pt;width:170pt;height:40pt","replace":"left:\u0027+(x[2]-85)+\u0027pt;top:501.5pt;width:170pt;height:40pt"},
@@ -232,5 +232,13 @@
   {"in":"app","find":"api(\u0027deleteItem\u0027, S.token, E.vid, r.id)","replace":"api(\u0027deleteItem\u0027, S.token, E.vid, r.id, window.__scsItemPin||\u0027\u0027)"},
   {"in":"app","find":"onclick=\"adminGate(adminDeleteVoucher)\"","replace":"onclick=\"pinDeleteVoucher(S.vview.id)\""},
   {"in":"app","find":"if(window.SCS\u0026\u0026SCS.role===\u0027admin\u0027\u0026\u0026SCS.adminPin){ api(\u0027adminUnlock\u0027","replace":"if(window.SCS\u0026\u0026SCS.superDirect \u0026\u0026 SCS.superDirect()){ api(\u0027adminUnlock\u0027"},
-  {"in":"app","find":"function adminGate(fn){ if(window.SCS\u0026\u0026SCS.role===\u0027admin\u0027){","replace":"function adminGate(fn){ if(window.SCS\u0026\u0026SCS.superDirect \u0026\u0026 SCS.superDirect()){"}
+  {"in":"app","find":"function adminGate(fn){ if(window.SCS\u0026\u0026SCS.role===\u0027admin\u0027){","replace":"function adminGate(fn){ if(window.SCS\u0026\u0026SCS.superDirect \u0026\u0026 SCS.superDirect()){"},
+  {"in":"app","find":"r.push(144.53+i*19.163)","replace":"r.push(140.53+i*19.163)"},
+  {"in":"app","find":"IW:[470.31,489.47]","replace":"IW:[466.31,485.47]"},
+  {"in":"app","find":"vfBox(184,320,80,96,","replace":"vfBox(184,320,76,92,"},
+  {"in":"app","find":"vfBox(138,320,97,113,","replace":"vfBox(138,320,93,109,"},
+  {"in":"app","find":"left:30pt;top:496.5pt;width:100pt;height:30pt","replace":"left:30pt;top:509pt;width:100pt;height:34pt"},
+  {"in":"app","find":"vfBox(25,135,526.5,537.5, h(v.empName)","replace":"vfBox(25,135,569.5,580.5, h(v.empName)"},
+  {"in":"app","find":"top:501.5pt;width:170pt;height:40pt","replace":"top:503pt;width:170pt;height:40pt"},
+  {"in":"app","find":"top:569pt;width:","replace":"top:545.5pt;width:","all":true}
 ]

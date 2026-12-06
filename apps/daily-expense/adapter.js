@@ -465,5 +465,5 @@
   }
   var H = window.SCS_GAS_HOST;
   if (H) H.onRemoteChange.push(function () { later(50); });
-  setTimeout(function () { new Image().src = 'voucher-form.svg?v=41'; }, 2500);   // v41: ভাউচার ফর্ম আগে থেকে নামানো
+  setTimeout(function () { new Image().src = 'voucher-form.svg?v=42'; }, 2500);   // v41: ভাউচার ফর্ম আগে থেকে নামানো
 })();

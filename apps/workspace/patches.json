@@ -97,5 +97,7 @@
   {"in":"html","find":"inlineImg(o.rid, Math.round(el.w * 9525), Math.round((el.h || el.w) * 9525), ++imgId)","replace":"inlineImg(o.rid, Math.round((window.scsSealBox ? scsSealBox(el)[0] : el.w) * 9525), Math.round((window.scsSealBox ? scsSealBox(el)[1] : (el.h || el.w)) * 9525), ++imgId)"},
   {"in":"html","find":"if (window.SCS \u0026\u0026 SCS.role === \u0027admin\u0027 \u0026\u0026 SCS.adminPin) { S.admin = true;","replace":"if (window.SCS \u0026\u0026 SCS.superDirect \u0026\u0026 SCS.superDirect()) { S.admin = true;"},
   {"in":"html","find":"Change it here any time (no code change, no new deployment). The default name for a brand-new install is APP_NAME at the top of Code.gs.","replace":"You can change it here at any time."},
-  {"in":"html","find":"যেকোনো সময় এখান থেকে বদলান (কোড বা নতুন ডিপ্লয় লাগবে না)। একদম নতুন ইনস্টলের ডিফল্ট নাম Code.gs ফাইলের শুরুতে APP_NAME।","replace":"যেকোনো সময় এখান থেকে বদলাতে পারবেন।"}
+  {"in":"html","find":"যেকোনো সময় এখান থেকে বদলান (কোড বা নতুন ডিপ্লয় লাগবে না)। একদম নতুন ইনস্টলের ডিফল্ট নাম Code.gs ফাইলের শুরুতে APP_NAME।","replace":"যেকোনো সময় এখান থেকে বদলাতে পারবেন।"},
+  {"in":"html","find":"S.elClip = { t: Date.now(), els: els };","replace":"S.elClip = { t: Date.now(), els: els };\n  try { localStorage.setItem('scs_elclip_shared', JSON.stringify(S.elClip)); } catch (e) {}"},
+  {"in":"html","find":"var clip = S.elClip; if (!clip) {","replace":"var clip = S.elClip; try { var __sh = JSON.parse(localStorage.getItem('scs_elclip_shared') || 'null'); if (__sh && __sh.els && __sh.els.length && (!clip || (__sh.t || 0) > (clip.t || 0))) clip = __sh; } catch (e) {} if (!clip) {"}
 ]

@@ -37,12 +37,26 @@
       '.sigs.rowl .so{font-weight:700}' +
       '.sigs.rowl .dtl{display:flex;align-items:flex-end;gap:6px;margin-top:2px}' +
       '.sigs.rowl .dtlab{white-space:nowrap}' +
-      '.sigs.rowl .dtv{flex:1;display:inline-block;min-width:80px;min-height:1.3em;border-bottom:1px solid #111;outline:none}' +
+      '.sigs.rowl .dtv{flex:1;display:inline-block;min-width:80px;min-height:1.3em;border-bottom:1.5px dotted #111;outline:none}' +
       '.sigs .sp.hasd{flex-direction:column;justify-content:flex-end;align-items:center}' +
       '.sigs .sg.v2 .sp.hasd{align-items:flex-start}' +
       '.sigs .sp.hasd img{max-height:46px}' +
-      '.sigs .sdt{font-size:.85em;line-height:1.2;margin-top:2px;white-space:nowrap}' +
-      '#stage .sigs .sdt[title]{cursor:pointer}#stage .sigs .sdt[title]:hover{text-decoration:underline dotted}' +
+      /* signature date: "Date: ........ 6 December 2026" — dotted leader, never a solid line */
+      '.sigs .sdt{display:flex;align-items:flex-end;gap:5px;width:100%;font-size:.85em;line-height:1.25;margin-top:3px;white-space:nowrap}' +
+      '.sigs .sdt .dl{flex:none}.sigs .sdt .dv{flex:1;min-width:0;border-bottom:1.5px dotted #111;padding:0 4px;text-align:center}' +
+      '#stage .sigs .sdt[title]{cursor:pointer}#stage .sigs .sdt[title]:hover .dv{background:rgba(229,0,125,.08)}' +
+      /* switch buttons in the properties panel */
+      '.props .swrow{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin-top:5px;padding:6px 9px;border:1px solid var(--line,#d6dbe3);border-radius:9px;background:transparent;color:inherit;font:inherit;font-size:12.5px;text-align:left;cursor:pointer}' +
+      '.props .swrow:hover{border-color:var(--pink,#e5007d)}.props .swrow small{display:block;opacity:.65;font-size:11px}' +
+      '.props .sw{flex:none;width:36px;height:20px;border-radius:999px;background:#cbd5e1;position:relative;transition:background .15s}' +
+      '.props .sw:after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:left .15s}' +
+      '.props .sw.on{background:#16a34a}.props .sw.on:after{left:18px}' +
+      /* the bill's own date dialog already has Day / Month / Year lists: hide the extra native date box in it */
+      '#dpN,#dpN+.scsdp{display:none!important}' +
+      /* History / Settings opened from inside the editor */
+      'body.embed .nav{display:flex!important}body.embed.bld .nav{display:none!important}body.embed .nav [data-view="NewQ"]{display:none!important}' +
+      '#vAdmin.ovl{display:block!important;position:fixed;left:0;right:0;top:0;bottom:0;z-index:2500;overflow:auto;background:var(--bg,#fff)}' +
+      '#vAdmin .ovbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px;background:var(--card,#fff);border-bottom:1px solid var(--line,#d6dbe3);font-weight:700}' +
       /* 3) cut tool */
       'body.cutmode #stage .el.tbl,body.cutmode #stage .el.tbl *{cursor:row-resize!important}' +
       '#tbCutBtn.on{background:var(--pink)!important;color:#fff!important;border-color:var(--pink)!important}' +
@@ -90,7 +104,7 @@
         if (!sp || !g.img || !g.sdt || !fmtDate(g.sdt)) return;
         sp.classList.add('hasd');
         sp.style.height = Math.max(parseInt(sp.style.height, 10) || 0, 72) + 'px';
-        sp.insertAdjacentHTML('beforeend', '<div class="sdt" data-sd="' + k + '"' + (S.ro ? '' : ' title="' + esc(L('Click to change the date (calendar)', 'তারিখ বদলাতে ক্লিক করুন (ক্যালেন্ডার)')) + '"') + '>' + esc(fmtDate(g.sdt)) + '</div>');
+        sp.insertAdjacentHTML('beforeend', '<div class="sdt" data-sd="' + k + '"' + (S.ro ? '' : ' title="' + esc(L('Click to change the date (calendar)', 'তারিখ বদলাতে ক্লিক করুন (ক্যালেন্ডার)')) + '"') + '><span class="dl">Date:</span><span class="dv">' + esc(fmtDate(g.sdt)) + '</span></div>');
       });
       /* every signing space the same height, so names / dates of all columns stay level */
       if (box && box.querySelector('.sp.hasd')) {
@@ -108,7 +122,9 @@
     var b = e.target.closest && e.target.closest('.sdt[data-sd]'); if (!b || S.ro) return;
     var node = b.closest('.el'), el = node && findEl(node.getAttribute('data-id')), g = el && el.list[+b.getAttribute('data-sd')]; if (!g) return;
     e.preventDefault(); e.stopPropagation();
-    var r = b.getBoundingClientRect(), inp = document.createElement('input');
+    var r = b.getBoundingClientRect();
+    if (window.scsDatePop) { window.scsDatePop(r.left, r.bottom + 4, g.sdt || todayISO(), function (v) { g.sdt = v; commit(); refresh({ noProps: true }); }); return; }
+    var inp = document.createElement('input'); inp.setAttribute('data-nodp', '1');
     inp.type = 'date'; inp.value = g.sdt || todayISO();
     inp.style.cssText = 'position:fixed;left:' + Math.round(r.left) + 'px;top:' + Math.round(r.bottom) + 'px;width:1px;height:1px;opacity:0;z-index:5000';
     document.body.appendChild(inp);
@@ -140,19 +156,19 @@
       '<div class="muted" style="margin-top:4px;line-height:1.5">' + esc(row
         ? L('All headings on one line · signing space · type the date right on the page. The space is set by “Space for signature”.', 'সব শিরোনাম এক লাইনে · সইয়ের জায়গা · তারিখ পেজেই লেখা যায়। জায়গার মাপ “সিগনেচারের জায়গা” থেকে।')
         : L('Classic: as it was. Choose “Aligned + Date” to put RECEIVED BY level with Prepared By / Approved By.', 'বর্তমান: আগের মতো। RECEIVED BY কে Prepared By / Approved By এর সমান লাইনে আনতে “সমান লাইন + তারিখ” বাছুন।')) + '</div>';
+    var sw = function (act, label, on, sub) { return '<button type="button" class="swrow" data-do="' + act + '" role="switch" aria-checked="' + (on ? 'true' : 'false') + '"><span>' + label + (sub ? '<small>' + sub + '</small>' : '') + '</span><span class="sw' + (on ? ' on' : '') + '"></span></button>'; };
     var withImg = '';
     for (var j = 0; j < el.count; j++) {
       var gj = el.list[j] || {};
-      if (gj.img) withImg += '<button class="btn sm' + (gj.sdt ? ' on' : '') + '" data-do="sgSd' + j + '">✍ #' + (j + 1) + ' ' + esc(L('Signature date', 'সইয়ের তারিখ')) + ': ' + (gj.sdt ? esc(fmtDate(gj.sdt)) : 'OFF') + '</button>';
+      if (gj.img) withImg += sw('sgSd' + j, '✍ #' + (j + 1) + ' ' + esc(L('Signature date', 'সইয়ের তারিখ')), !!gj.sdt, gj.sdt ? esc(fmtDate(gj.sdt)) : '');
     }
-    if (withImg) h += '<div class="btns" style="margin-top:6px">' + withImg + '</div><div class="muted" style="margin-top:4px">' + esc(L('The date is set to today when the signature is placed. Click the date on the page to change it (calendar).', 'সই বসানোর দিনের তারিখ নিজে বসে। পেজে তারিখে ক্লিক করলে ক্যালেন্ডার থেকে বদলানো যায়।')) + '</div>';
+    if (withImg) h += '<label class="lab" style="margin-top:8px">' + esc(L('Date under signature', 'সইয়ের নিচে তারিখ')) + '</label>' + withImg + '<div class="muted" style="margin-top:4px">' + esc(L('The date is set to today when the signature is placed. Click the date on the page to change it (calendar).', 'সই বসানোর দিনের তারিখ নিজে বসে। পেজে তারিখে ক্লিক করলে ক্যালেন্ডার থেকে বদলানো যায়।')) + '</div>';
     if (row) {
-      h += '<div class="btns" style="margin-top:6px">';
+      h += '<label class="lab" style="margin-top:8px">' + esc(L('Date line (type the date)', 'তারিখ লাইন (হাতে লেখার জন্য)')) + '</label>';
       for (var i = 0; i < el.count; i++) {
-        var g = el.list[i] || {}, on = dtOn(g);
-        h += '<button class="btn sm' + (on ? ' on' : '') + '" data-do="sgDt' + i + '">📅 #' + (i + 1) + ' ' + esc(L('Date line', 'তারিখ লাইন')) + ': ' + (on ? 'ON' : 'OFF') + '</button>';
+        var g = el.list[i] || {};
+        h += sw('sgDt' + i, '📅 #' + (i + 1) + (hasTxt(g.title) ? ' · ' + esc(g.title) : ''), dtOn(g));
       }
-      h += '</div>';
     }
     return h + '</div>';
   };
@@ -259,4 +275,66 @@
       (ks.length ? '<div class="btns"><button class="btn sm" data-do="tblJoinAll">🔗 ' + esc(L('Join all cuts', 'সব জোড়া লাগান')) + '</button></div>' : '') + '</div>';
     return h;
   };
+
+  /* ---------------------------------------------------------------
+   *  4) History + Settings, reachable while editing
+   *     (inside SCS Projects the top menu is hidden, so these two are in the toolbar)
+   * ------------------------------------------------------------- */
+  var _showViewX = showView;
+  showView = function () {
+    var cfg = $('vAdmin'); if (cfg) cfg.classList.remove('ovl');
+    var r = _showViewX.apply(this, arguments);
+    document.body.classList.toggle('bld', S.view === 'Builder');
+    return r;
+  };
+  document.body.classList.toggle('bld', S.view === 'Builder');
+
+  DO.histOpen = function () {
+    try { if (window.parent && window.parent !== window && window.parent.SCSBillGo) { window.parent.SCSBillGo('Archive'); return; } } catch (e) {}
+    showView('Archive');
+  };
+  function cfgClose() { var v = $('vAdmin'); if (v) v.classList.remove('ovl'); }
+  function cfgShow() {
+    try { renderAdmin(); } catch (e) {}
+    var v = $('vAdmin'); if (!v) return;
+    if (!v.querySelector('.ovbar')) {
+      v.insertAdjacentHTML('afterbegin', '<div class="ovbar"><span>⚙ ' + esc(L('Settings — signatures, seals, letterhead, numbering…', 'সেটিংস — সিগনেচার, সিল, লেটারহেড, নম্বর…')) + '</span><button type="button" class="btn sm pk" data-cfgx="1">✕ ' + esc(L('Close', 'বন্ধ')) + '</button></div>');
+      v.querySelector('.ovbar').addEventListener('click', function (e) { if (e.target.closest('[data-cfgx]')) cfgClose(); });
+    }
+    v.classList.add('ovl'); v.scrollTop = 0;
+  }
+  DO.cfgOpen = function () { if (S.admin) cfgShow(); else askAdmin().then(function (p) { if (p) cfgShow(); }); };
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { var v = $('vAdmin'); if (v && v.classList.contains('ovl') && !document.querySelector('.mask')) cfgClose(); } });
+
+  var _renderToolsH = renderTools;
+  renderTools = function () {
+    _renderToolsH.apply(this, arguments);
+    var tb = $('tools'); if (!tb || !S.doc || $('tbHistBtn')) return;
+    var html = '<button class="btn" id="tbHistBtn" data-do="histOpen" title="' + esc(L('History — all saved bills & measurements', 'হিস্টোরি — সব সেভ করা বিল ও মেজারমেন্ট')) + '">🕘 ' + esc(L('History', 'হিস্টোরি')) + '</button>' +
+      '<button class="btn" id="tbCfgBtn" data-do="cfgOpen" title="' + esc(L('Settings — default signatures, seals, letterhead, numbering', 'সেটিংস — ডিফল্ট সিগনেচার, সিল, লেটারহেড, নম্বর')) + '">⚙ ' + esc(L('Settings', 'সেটিংস')) + '</button>';
+    var ref = $('tbCutBtn') || $('tbPSBtn'); if (ref) ref.insertAdjacentHTML('beforebegin', html); else tb.insertAdjacentHTML('beforeend', html);
+  };
+
+  /* ---------------------------------------------------------------
+   *  5) copy / paste of elements (a header, a table…) between SCS apps:
+   *     Bill, Measurement, Workspace, Quotation share one clipboard
+   * ------------------------------------------------------------- */
+  if (typeof copyEls === 'function' && typeof pasteEls === 'function') {
+    var _copyX = copyEls, _pasteX = pasteEls, SHK = 'scs_elclip_shared';
+    copyEls = function () {
+      var r = _copyX.apply(this, arguments);
+      if (r && S.elClip) { try { localStorage.setItem(SHK, JSON.stringify(S.elClip)); } catch (e) {} }
+      return r;
+    };
+    pasteEls = function () {
+      try {
+        var sh = JSON.parse(localStorage.getItem(SHK) || 'null');
+        if (sh && sh.els && sh.els.length && (!S.elClip || (sh.t || 0) > (S.elClip.t || 0))) S.elClip = sh;
+      } catch (e) {}
+      return _pasteX.apply(this, arguments);
+    };
+  }
+
+  /* day · month name · year pickers (same file the other Projects pages use) */
+  if (!window.__scsDP) { var dp = document.createElement('script'); dp.src = '../../assets/scs-datepick.js'; document.head.appendChild(dp); }
 })();
