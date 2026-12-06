@@ -4455,3 +4455,168 @@ update public.apps set icon = 'logo', color = '#db2777' where key = 'daily-repor
 
 create or replace function public.scs_schema_version() returns int
 language sql immutable as $$ select 31; $$;
+
+-- =====================================================================
+--  v47: Leave অ্যাপ্রুভার = সব Super Admin — Employee ID না থাকলেও তালিকায় আসে
+--   (আগে scs_app_employees শুধু Employee ID থাকা মানুষ দিত; Super Admin এর ID না থাকলে অ্যাপ্রুভার তালিকা ফাঁকা হয়ে
+--    যেত আর যে কেউ একজন অ্যাপ্রুভ করলেই "Approved" হয়ে যেত)
+-- =====================================================================
+create or replace function public.scs_leave_supers()
+returns table (user_id uuid, employee_id text, full_name text, is_super boolean, is_employee boolean)
+language sql stable security definer set search_path = public as $$
+  select p.id, coalesce(p.employee_id, ''), coalesce(nullif(trim(p.full_name), ''), p.email), true, p.is_employee
+  from public.profiles p
+  where public.has_app('leave') and p.status = 'active' and p.is_super_admin
+  order by p.created_at;
+$$;
+revoke execute on function public.scs_leave_supers() from public, anon;
+grant execute on function public.scs_leave_supers() to authenticated;
+
+create or replace function public.scs_schema_version() returns int
+language sql immutable as $$ select 32; $$;
+
+-- =====================================================================
+--  v49: Activity Log — Undo + Redo (আন্ডু করা জিনিস রিডু করা যায়) + স্বয়ংক্রিয় ছাঁটাই (লগ বেশি জমে অ্যাপ ধীর / ডাটাবেস ভরে যাবে না)
+-- =====================================================================
+alter table public.audit_log add column if not exists redo_data jsonb;
+
+create or replace function public.scs_audit_apply(p_id bigint, p_redo boolean) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare a public.audit_log; sh text; k int; ref text; raw jsonb; cur jsonb; uid uuid := auth.uid(); eff text;
+  s public.gas_sheets; ch text[]; cd jsonb; ci int; j int; m int; off int := 0; fc int; fj int; lastc int;
+  d jsonb; v bigint; h2 text; v_email text; v_name text; meta jsonb;
+begin
+  select * into a from public.audit_log where id = p_id;
+  if a.id is null then raise exception 'Log entry not found. / লগ পাওয়া যায়নি।'; end if;
+  if not (public.is_super_admin() or public.has_app(a.app_key, 'admin') or (a.actor_id = uid and public.has_app(a.app_key))) then
+    raise exception 'Only the app Admin or the person who made this change can do this. / শুধু অ্যাপের Admin বা যিনি পরিবর্তন করেছেন তিনি পারবেন।';
+  end if;
+  if p_redo and a.undone_at is null then raise exception 'Nothing to redo. / রিডু করার কিছু নেই।'; end if;
+  if not p_redo and a.undone_at is not null then raise exception 'Already restored. / আগেই ফেরানো হয়েছে।'; end if;
+  if a.table_name not like 'sheet:%' or a.action not in ('Add', 'Edit', 'Delete') then raise exception 'This entry cannot be restored. / এই লগ থেকে ফেরানো যায় না।'; end if;
+  sh := substr(a.table_name, 7);
+  meta := coalesce(a.old_data, a.new_data);
+  if meta is null or not (meta ? '__key') then raise exception 'This is an older entry without the full row — it cannot be restored. / পুরনো লগ, পুরো রো রাখা নেই — ফেরানো যাবে না।'; end if;
+  k := (meta ->> '__key')::int;
+  ref := rtrim(coalesce(a.record_ref, ''), '′');
+  -- আন্ডু = উল্টো কাজ; রিডু = আসল কাজটাই আবার
+  eff := case when not p_redo then a.action when a.action = 'Delete' then 'Add' when a.action = 'Add' then 'Delete' else 'Edit' end;
+  if eff in ('Edit', 'Delete') then
+    raw := case when p_redo then a.redo_data else a.old_data -> '__row' end;
+    if raw is null then raise exception 'The full row was not saved. / পুরো রো রাখা নেই।'; end if;
+  end if;
+  select * into s from public.gas_sheets where app_key = a.app_key and name = sh for update;
+  if s.app_key is null then raise exception 'Sheet not found: %', sh; end if;
+  ch := s.chunks;
+
+  if ch is null or cardinality(ch) = 0 then
+    d := s.data; m := jsonb_array_length(d);
+    for j in 1 .. m - 1 loop
+      if ref !~ '^#' and ((d -> j -> k ->> '$d') = ref or trim(d -> j -> k #>> '{}') = ref) then fj := j; exit; end if;
+    end loop;
+    if eff = 'Delete' then
+      if fj is not null then raise exception 'This row is already there. / রো টা আগেই আছে।'; end if;
+      d := d || jsonb_build_array(raw);
+    elsif eff = 'Edit' then
+      if fj is null then raise exception 'The row was not found (maybe deleted later). / রো পাওয়া যায়নি (পরে হয়তো মুছে গেছে)।'; end if;
+      cur := d -> fj; d := jsonb_set(d, array[fj::text], raw);
+    else
+      if fj is null then raise exception 'The row is not there any more. / রো টা আর নেই।'; end if;
+      cur := d -> fj; d := d - fj;
+    end if;
+    update public.gas_sheets set data = d, version = version + 1, updated_at = now(), updated_by = uid
+      where app_key = a.app_key and name = sh returning version into v;
+  else
+    lastc := cardinality(ch);
+    for ci in 1 .. lastc loop
+      select data into cd from public.gas_chunks where app_key = a.app_key and name = sh and h = ch[ci];
+      m := coalesce(jsonb_array_length(cd), 0);
+      for j in 0 .. m - 1 loop
+        if off + j > 0 and ref !~ '^#' and ((cd -> j -> k ->> '$d') = ref or trim(cd -> j -> k #>> '{}') = ref) then fc := ci; fj := j; exit; end if;
+      end loop;
+      exit when fc is not null;
+      off := off + m;
+    end loop;
+    if eff = 'Delete' then
+      if fc is not null then raise exception 'This row is already there. / রো টা আগেই আছে।'; end if;
+      fc := lastc; select data into cd from public.gas_chunks where app_key = a.app_key and name = sh and h = ch[fc];
+      cd := coalesce(cd, '[]'::jsonb) || jsonb_build_array(raw);
+    else
+      if fc is null then raise exception 'The row was not found. / রো পাওয়া যায়নি।'; end if;
+      select data into cd from public.gas_chunks where app_key = a.app_key and name = sh and h = ch[fc];
+      cur := cd -> fj;
+      if eff = 'Edit' then cd := jsonb_set(cd, array[fj::text], raw); else cd := cd - fj; end if;
+    end if;
+    h2 := 'u' || substr(md5(random()::text || clock_timestamp()::text), 1, 15) || jsonb_array_length(cd)::text;
+    insert into public.gas_chunks (app_key, name, h, data) values (a.app_key, sh, h2, cd);
+    ch[fc] := h2;
+    update public.gas_sheets set chunks = ch, version = version + 1, updated_at = now(), updated_by = uid
+      where app_key = a.app_key and name = sh returning version into v;
+  end if;
+
+  insert into public.gas_versions (app_key, name, version, updated_at, updated_by) values (a.app_key, sh, v, now(), uid)
+  on conflict (app_key, name) do update set version = excluded.version, updated_at = now(), updated_by = uid;
+  if p_redo then
+    update public.audit_log set undone_at = null, undone_by = null, redo_data = null where id = p_id;
+  else
+    -- রিডুর জন্য যা সরে গেল/বদলে গেল সেটা রাখা (শুধু Add / Edit এর ক্ষেত্রে)
+    update public.audit_log set undone_at = now(), undone_by = uid, redo_data = case when a.action = 'Delete' then null else cur end where id = p_id;
+  end if;
+  select email, coalesce(nullif(full_name, ''), email) into v_email, v_name from public.profiles where id = uid;
+  insert into public.audit_log (app_key, table_name, entity, record_ref, action, old_data, new_data, actor_id, actor_email, actor_name)
+  values (a.app_key, a.table_name, a.entity, a.record_ref, 'Restore', null,
+          jsonb_build_object('note', case when p_redo then 'Redo of log #' else 'Undo of log #' end || p_id || ' (' || a.action || ')'), uid, v_email, coalesce(v_name, 'System'));
+  return jsonb_build_object('ok', true, 'sheet', sh);
+end $$;
+revoke execute on function public.scs_audit_apply(bigint, boolean) from public, anon;
+grant execute on function public.scs_audit_apply(bigint, boolean) to authenticated;
+
+create or replace function public.scs_audit_undo(p_id bigint) returns jsonb
+language sql security definer set search_path = public as $$ select public.scs_audit_apply(p_id, false); $$;
+create or replace function public.scs_audit_redo(p_id bigint) returns jsonb
+language sql security definer set search_path = public as $$ select public.scs_audit_apply(p_id, true); $$;
+revoke execute on function public.scs_audit_undo(bigint) from public, anon;
+revoke execute on function public.scs_audit_redo(bigint) from public, anon;
+grant execute on function public.scs_audit_undo(bigint) to authenticated;
+grant execute on function public.scs_audit_redo(bigint) to authenticated;
+
+-- স্বয়ংক্রিয় ছাঁটাই সবসময় চালু (বন্ধ করা যায় না): দিন + মোট সংখ্যা + প্রতি অ্যাপের সংখ্যা।
+-- ডিফল্ট: ৩০ দিন · মোট ৩,০০০ · প্রতি অ্যাপ ৫০০ (Admin Console > Activity Log এ বদলানো যায়)
+update public.sys_settings set value = value || jsonb_build_object('on', true) where key = 'audit_retention' and not coalesce((value ->> 'on')::boolean, false);
+create or replace function public.scs_audit_retention_run() returns int
+language plpgsql security definer set search_path = public as $$
+declare c jsonb; n int := 0; m int; keep_max int; keep_app int; cut bigint; r record;
+begin
+  select value into c from public.sys_settings where key = 'audit_retention';
+  begin execute 'delete from cron.job_run_details where end_time < now() - interval ''3 days'''; exception when others then null; end;
+  c := coalesce(c, '{}'::jsonb);
+  delete from public.audit_log where at < now() - make_interval(days => greatest(1, coalesce((c ->> 'days')::int, 30)));
+  get diagnostics n = row_count;
+  keep_app := greatest(100, coalesce((c ->> 'per_app')::int, 500));
+  for r in select distinct app_key from public.audit_log loop
+    select id into cut from public.audit_log where app_key = r.app_key order by id desc offset keep_app limit 1;
+    if cut is not null then
+      delete from public.audit_log where app_key = r.app_key and id <= cut;
+      get diagnostics m = row_count; n := n + m;
+    end if;
+  end loop;
+  keep_max := greatest(500, coalesce((c ->> 'max')::int, 3000));
+  select id into cut from public.audit_log order by id desc offset keep_max limit 1;
+  if cut is not null then
+    delete from public.audit_log where id <= cut;
+    get diagnostics m = row_count; n := n + m;
+  end if;
+  return n;
+end $$;
+revoke execute on function public.scs_audit_retention_run() from public, anon, authenticated;
+do $$
+begin
+  begin perform cron.unschedule('scs-audit-retention'); exception when others then null; end;
+  begin perform cron.schedule('scs-audit-retention', '17 */6 * * *', 'select public.scs_audit_retention_run()');   -- প্রতি ৬ ঘণ্টায়
+  exception when others then raise notice 'Log clean-up job not scheduled (enable pg_cron): %', sqlerrm;
+  end;
+end $$;
+select public.scs_audit_retention_run();
+
+create or replace function public.scs_schema_version() returns int
+language sql immutable as $$ select 33; $$;

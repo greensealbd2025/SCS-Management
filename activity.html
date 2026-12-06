@@ -45,14 +45,16 @@
     <input id="fQ" class="in-f" type="search" name="scs-activity-filter" autocomplete="off" readonly onpointerdown="this.removeAttribute('readonly')" onfocus="this.removeAttribute('readonly')" data-ph="Order no / name / user…|অর্ডার নং / নাম / ইউজার খুঁজুন…" />
   </div>
   <div class="card pad hidden" id="retBox" style="margin-bottom:12px">
-    <b data-i="Clean up old logs (Super Admin)|পুরনো লগ মোছা (Super Admin)"></b>
+    <b data-i="Auto clean-up (Super Admin)|স্বয়ংক্রিয় ছাঁটাই (Super Admin)"></b>
     <div class="toolbar" style="margin:8px 0 0;flex-wrap:wrap;align-items:center">
-      <label style="display:flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" id="retOn" /> <span data-i="Auto-delete logs older than|নিজে থেকে মুছবে — এর চেয়ে পুরনো লগ"></span></label>
-      <input id="retDays" type="number" min="1" class="in-f" style="flex:none;width:90px" /> <span class="small" data-i="days|দিন"></span>
+      <span class="small" data-i="Keep at most|সর্বোচ্চ রাখবে"></span>
+      <input id="retDays" type="number" min="1" class="in-f" style="flex:none;width:80px" /> <span class="small" data-i="days|দিন"></span>
+      <input id="retApp" type="number" min="100" class="in-f" style="flex:none;width:90px" /> <span class="small" data-i="per app|প্রতি অ্যাপে"></span>
+      <input id="retMax" type="number" min="500" class="in-f" style="flex:none;width:90px" /> <span class="small" data-i="in total|মোট"></span>
       <button class="btn p s" type="button" id="retSave" data-i="Save|সেভ"></button>
       <button class="btn g s" type="button" id="retNow" data-i="Delete older ones now|এখনই পুরনোগুলো মুছুন"></button>
     </div>
-    <p class="small" style="margin:6px 0 0" data-i="Off = logs are kept forever. Only the Super Admin can delete logs, and only from here.|বন্ধ রাখলে লগ চিরকাল থাকবে। লগ মুছতে পারেন শুধু Super Admin, আর শুধু এখান থেকে।"></p>
+    <p class="small" style="margin:6px 0 0" id="retInfo" data-i="The system trims old logs by itself every few hours, so the database never fills up. Only the Super Admin can delete logs, and only from here.|সিস্টেম নিজেই কয়েক ঘণ্টা পরপর পুরনো লগ মুছে ফেলে — তাই ডাটাবেস ভরে না, অ্যাপও ধীর হয় না। লগ হাতে মুছতে পারেন শুধু Super Admin, আর শুধু এখান থেকে।"></p>
   </div>
   <p class="small" id="info" style="margin:-4px 0 12px"></p>
   <div class="card" id="list"><div class="spin"></div></div>
@@ -128,7 +130,11 @@
     return st.me.isSuper || SCS.roleFor(st.me, h.app_key) === 'admin' || h.actor_id === st.me.id;
   }
   function undoBtn(h) {
-    if (h.undone_at) return '<span class="badge" title="' + esc(SCS.fmt(h.undone_at, 'd MMM yyyy, HH:mm')) + '">✓ ' + T('Restored', 'ফেরানো হয়েছে') + '</span>';
+    if (h.undone_at) {
+      var rd = canUndo(Object.assign({}, h, { undone_at: null })) && (h.action === 'Delete' || h.redo_data)
+        ? '<button type="button" class="btn g s" style="flex:none;white-space:nowrap" data-redo="' + h.id + '">↪ ' + T('Redo', 'রিডু') + '</button>' : '';
+      return '<span class="badge" title="' + esc(SCS.fmt(h.undone_at, 'd MMM yyyy, HH:mm')) + '">✓ ' + T('Undone', 'আন্ডু হয়েছে') + '</span>' + rd;
+    }
     if (!canUndo(h)) return '';
     var lab = h.action === 'Delete' ? '♻️ ' + T('Restore', 'ফেরত আনুন') : h.action === 'Edit' ? '↩ ' + T('Undo edit', 'আগের মতো করুন') : '↩ ' + T('Undo (remove)', 'আন্ডু (সরান)');
     return '<button type="button" class="btn g s" style="flex:none;white-space:nowrap" data-undo="' + h.id + '">' + lab + '</button>';
@@ -217,6 +223,19 @@
       });
       return;
     }
+    var rr = e.target.closest('[data-redo]');
+    if (rr) {
+      var idr = Number(rr.getAttribute('data-redo'));
+      SCS.confirmBox(T('Redo', 'রিডু'), T('Apply this change again?', 'এই পরিবর্তনটা আবার করবেন?'), T('Yes', 'হ্যাঁ')).then(function (ok) {
+        if (!ok) return;
+        rr.disabled = true;
+        SCS.q(sb.rpc('scs_audit_redo', { p_id: idr })).then(function () {
+          if (SCS.toast) SCS.toast('✅ ' + T('Done. Open apps update by themselves.', 'হয়ে গেছে। খোলা অ্যাপ নিজে থেকেই আপডেট হবে।'));
+          reload();
+        }).catch(function (er) { rr.disabled = false; alert(SCS.err(er)); });
+      });
+      return;
+    }
     var d = e.target.closest('[data-del]');
     if (d) {
       if (!confirm(T('Delete this activity log entry permanently? This cannot be undone.', 'এই অ্যাক্টিভিটি লগটি স্থায়ীভাবে মুছবেন? আর ফেরত আনা যাবে না।'))) return;
@@ -238,14 +257,15 @@
     if (me.isSuper && (!EMBED || ADMINV)) {
       $('retBox').classList.remove('hidden');
       SCS.q(sb.from('sys_settings').select('value').eq('key', 'audit_retention').maybeSingle()).then(function (r) {
-        var c = (r && r.value) || {}; $('retOn').checked = !!c.on; $('retDays').value = c.days || 180;
-      }).catch(function () { $('retDays').value = 180; });
+        var c = (r && r.value) || {}; $('retDays').value = c.days || 30; $('retApp').value = c.per_app || 500; $('retMax').value = c.max || 3000;
+      }).catch(function () { $('retDays').value = 30; $('retApp').value = 500; $('retMax').value = 3000; });
+      sb.from('audit_log').select('id', { count: 'exact', head: true }).then(function (r) { if (r && r.count != null) $('retInfo').textContent = T('Logs stored now: ', 'এখন লগ আছে: ') + r.count + ' · ' + $('retInfo').textContent; });
       $('retSave').onclick = function () {
-        var v = { on: $('retOn').checked, days: Math.max(1, Number($('retDays').value) || 180) };
+        var v = { on: true, days: Math.max(1, Number($('retDays').value) || 30), per_app: Math.max(100, Number($('retApp').value) || 500), max: Math.max(500, Number($('retMax').value) || 3000) };
         SCS.q(sb.from('sys_settings').upsert({ key: 'audit_retention', value: v })).then(function () { if (SCS.toast) SCS.toast('✅ ' + T('Saved', 'সেভ হয়েছে')); }).catch(function (er) { alert(SCS.err(er)); });
       };
       $('retNow').onclick = function () {
-        var days = Math.max(1, Number($('retDays').value) || 180);
+        var days = Math.max(1, Number($('retDays').value) || 30);
         SCS.confirmBox(T('Delete old logs', 'পুরনো লগ মুছুন'), T('Delete all logs older than ', 'এর চেয়ে পুরনো সব লগ মুছবেন: ') + days + T(' days? This cannot be undone.', ' দিন? আর ফেরানো যাবে না।'), T('Delete', 'মুছুন'), true).then(function (ok) {
           if (!ok) return;
           SCS.q(sb.rpc('scs_audit_purge', { p_days: days, p_app: $('fApp').value || null })).then(function (n) { if (SCS.toast) SCS.toast('🗑 ' + n + T(' logs deleted', 'টি লগ মুছে গেছে')); reload(); }).catch(function (er) { alert(SCS.err(er)); });
