@@ -10028,6 +10028,11 @@ function hideCols(root) {
       '.sigs.rowl .dtl{display:flex;align-items:flex-end;gap:6px;margin-top:2px}' +
       '.sigs.rowl .dtlab{white-space:nowrap}' +
       '.sigs.rowl .dtv{flex:1;display:inline-block;min-width:80px;min-height:1.3em;border-bottom:1px solid #111;outline:none}' +
+      '.sigs .sp.hasd{flex-direction:column;justify-content:flex-end;align-items:center}' +
+      '.sigs .sg.v2 .sp.hasd{align-items:flex-start}' +
+      '.sigs .sp.hasd img{max-height:46px}' +
+      '.sigs .sdt{font-size:.85em;line-height:1.2;margin-top:2px;white-space:nowrap}' +
+      '#stage .sigs .sdt[title]{cursor:pointer}#stage .sigs .sdt[title]:hover{text-decoration:underline dotted}' +
       /* 3) cut tool */
       'body.cutmode #stage .el.tbl,body.cutmode #stage .el.tbl *{cursor:row-resize!important}' +
       '#tbCutBtn.on{background:var(--pink)!important;color:#fff!important;border-color:var(--pink)!important}' +
@@ -10044,16 +10049,20 @@ function hideCols(root) {
   function dtOn(g) { return g.dt === undefined ? /receiv/i.test(String(g.title || '')) : !!g.dt; }
 
   function sigRowHtml(el) {
-    var h = '', gap = Math.max(sigGap(el) || 0, 30);
+    var h = '', gap = Math.max(sigGap(el) || 0, 56);   /* signing space: at least as tall as a signature picture */
+    /* a line that only says "Date" / "Date:" typed in the settings is the date line itself — never printed twice */
+    var isDateTxt = function (x) { return /^\s*(date|তারিখ)\s*[:：]?\s*$/i.test(String(x == null ? '' : x)); };
     for (var k = 0; k < el.count; k++) {
-      var g = el.list[k] || {}, im = g.img ? getImg(g.img) : null;
+      var g = el.list[k] || {}, im = g.img ? getImg(g.img) : null, on = dtOn(g);
+      var nm = on && isDateTxt(g.name) ? '' : g.name, ds = on && isDateTxt(g.designation) ? '' : g.designation, og = on && isDateTxt(g.org) ? '' : g.org;
       h += '<div class="sg v2 rowl">';
       h += '<div class="st"' + ceAttr('sg:' + k + ':title') + '>' + (hasTxt(g.title) ? esc(g.title) : ' ') + '</div>';
       h += '<div class="sp" style="height:' + Math.max(gap, im ? 56 : 0) + 'px">' + (im ? '<img alt="" src="' + im + '">' : '') + '</div>';
-      if (hasTxt(g.name)) h += '<div class="ln"' + ceAttr('sg:' + k + ':name') + '>' + esc(g.name) + '</div>';
-      if (hasTxt(g.designation)) h += '<div class="ds"' + ceAttr('sg:' + k + ':designation') + '>' + esc(g.designation) + '</div>';
-      if (hasTxt(g.org)) h += '<div class="so"' + ceAttr('sg:' + k + ':org') + '>' + esc(g.org) + '</div>';
-      if (dtOn(g)) h += '<div class="dtl"><span class="dtlab"' + ceAttr('sg:' + k + ':dtl') + '>' + esc(hasTxt(g.dtl) ? g.dtl : 'Date:') + '</span><span class="dtv"' + ceAttr('sg:' + k + ':dtv') + '>' + esc(g.dtv || '') + '</span></div>';
+      if (hasTxt(nm)) h += '<div class="ln"' + ceAttr('sg:' + k + ':name') + '>' + esc(nm) + '</div>';
+      else if (on && !hasTxt(ds)) h += '<div class="ln"> </div>';   /* empty name row: the Date line sits level with the others' designation row */
+      if (hasTxt(ds)) h += '<div class="ds"' + ceAttr('sg:' + k + ':designation') + '>' + esc(ds) + '</div>';
+      if (hasTxt(og)) h += '<div class="so"' + ceAttr('sg:' + k + ':org') + '>' + esc(og) + '</div>';
+      if (on) h += '<div class="dtl"><span class="dtlab"' + ceAttr('sg:' + k + ':dtl') + '>' + esc(hasTxt(g.dtl) ? g.dtl : 'Date:') + '</span><span class="dtv"' + ceAttr('sg:' + k + ':dtv') + '>' + esc(g.dtv || '') + '</span></div>';
       h += '</div>';
     }
     return h;
@@ -10062,20 +10071,53 @@ function hideCols(root) {
   var _nodeForX = nodeFor;
   nodeFor = function (el) {
     var d = _nodeForX.apply(this, arguments);
-    if (d && el && el.type === 'sig' && el.lay === 'row') {
+    if (d && el && el.type === 'sig') {
       var box = d.querySelector('.sigs');
-      if (box) { box.className = 'sigs rowl'; box.innerHTML = sigRowHtml(el); }
+      if (box && el.lay === 'row') { box.className = 'sigs rowl'; box.innerHTML = sigRowHtml(el); }
+      /* signature date: sits under the signature picture, in the signing space */
+      if (box) qsa('.sg', box).forEach(function (sgn, k) {
+        var g = el.list[k] || {}, sp = sgn.querySelector('.sp');
+        if (!sp || !g.img || !g.sdt || !fmtDate(g.sdt)) return;
+        sp.classList.add('hasd');
+        sp.style.height = Math.max(parseInt(sp.style.height, 10) || 0, 72) + 'px';
+        sp.insertAdjacentHTML('beforeend', '<div class="sdt" data-sd="' + k + '"' + (S.ro ? '' : ' title="' + esc(L('Click to change the date (calendar)', 'তারিখ বদলাতে ক্লিক করুন (ক্যালেন্ডার)')) + '"') + '>' + esc(fmtDate(g.sdt)) + '</div>');
+      });
+      /* every signing space the same height, so names / dates of all columns stay level */
+      if (box && box.querySelector('.sp.hasd')) {
+        var sps = qsa('.sp', box), mx = 0;
+        sps.forEach(function (s) { mx = Math.max(mx, parseInt(s.style.height, 10) || 0); });
+        sps.forEach(function (s) { s.style.height = mx + 'px'; });
+      }
     }
     return d;
   };
+
+  /* signature date: stamped with today's date when the signature is placed; can be changed from a calendar */
+  function stampSig(el) { (el.list || []).forEach(function (g) { if (g && g.img && !g.sdt) g.sdt = todayISO(); }); }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.sdt[data-sd]'); if (!b || S.ro) return;
+    var node = b.closest('.el'), el = node && findEl(node.getAttribute('data-id')), g = el && el.list[+b.getAttribute('data-sd')]; if (!g) return;
+    e.preventDefault(); e.stopPropagation();
+    var r = b.getBoundingClientRect(), inp = document.createElement('input');
+    inp.type = 'date'; inp.value = g.sdt || todayISO();
+    inp.style.cssText = 'position:fixed;left:' + Math.round(r.left) + 'px;top:' + Math.round(r.bottom) + 'px;width:1px;height:1px;opacity:0;z-index:5000';
+    document.body.appendChild(inp);
+    var done = function () { setTimeout(function () { if (inp.parentNode) inp.parentNode.removeChild(inp); }, 200); };
+    inp.addEventListener('change', function () { if (inp.value) { g.sdt = inp.value; commit(); refresh({ noProps: true }); } done(); });
+    inp.addEventListener('blur', done);
+    try { inp.focus(); if (inp.showPicker) inp.showPicker(); else inp.click(); } catch (er) { inp.click(); }
+  }, true);
 
   /* new footers start in the layout that was chosen last */
   var _mkSigElX = mkSigEl;
   mkSigEl = function () {
     var el = _mkSigElX.apply(this, arguments);
     try { if (localStorage.getItem('scsb_siglay') === 'row') el.lay = 'row'; } catch (e) {}
+    stampSig(el);
     return el;
   };
+  var _sigDefaultX = DO.sigDefault;
+  DO.sigDefault = function () { _sigDefaultX.apply(this, arguments); var el = curEl(); if (el && el.type === 'sig') { stampSig(el); afterEdit(true); } };
 
   var _elSectionX = elSection;
   elSection = function (el) {
@@ -10088,6 +10130,12 @@ function hideCols(root) {
       '<div class="muted" style="margin-top:4px;line-height:1.5">' + esc(row
         ? L('All headings on one line · signing space · type the date right on the page. The space is set by “Space for signature”.', 'সব শিরোনাম এক লাইনে · সইয়ের জায়গা · তারিখ পেজেই লেখা যায়। জায়গার মাপ “সিগনেচারের জায়গা” থেকে।')
         : L('Classic: as it was. Choose “Aligned + Date” to put RECEIVED BY level with Prepared By / Approved By.', 'বর্তমান: আগের মতো। RECEIVED BY কে Prepared By / Approved By এর সমান লাইনে আনতে “সমান লাইন + তারিখ” বাছুন।')) + '</div>';
+    var withImg = '';
+    for (var j = 0; j < el.count; j++) {
+      var gj = el.list[j] || {};
+      if (gj.img) withImg += '<button class="btn sm' + (gj.sdt ? ' on' : '') + '" data-do="sgSd' + j + '">✍ #' + (j + 1) + ' ' + esc(L('Signature date', 'সইয়ের তারিখ')) + ': ' + (gj.sdt ? esc(fmtDate(gj.sdt)) : 'OFF') + '</button>';
+    }
+    if (withImg) h += '<div class="btns" style="margin-top:6px">' + withImg + '</div><div class="muted" style="margin-top:4px">' + esc(L('The date is set to today when the signature is placed. Click the date on the page to change it (calendar).', 'সই বসানোর দিনের তারিখ নিজে বসে। পেজে তারিখে ক্লিক করলে ক্যালেন্ডার থেকে বদলানো যায়।')) + '</div>';
     if (row) {
       h += '<div class="btns" style="margin-top:6px">';
       for (var i = 0; i < el.count; i++) {
@@ -10107,6 +10155,11 @@ function hideCols(root) {
     afterEdit(true);
   };
   [0, 1, 2, 3].forEach(function (i) {
+    DO['sgSd' + i] = function () {
+      var el = curEl(); if (!el || el.type !== 'sig' || !el.list[i]) return;
+      if (el.list[i].sdt) delete el.list[i].sdt; else el.list[i].sdt = todayISO();
+      afterEdit(true);
+    };
     DO['sgDt' + i] = function () {
       var el = curEl(); if (!el || el.type !== 'sig') return;
       if (!el.list[i]) el.list[i] = {};
