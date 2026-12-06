@@ -70,7 +70,25 @@
     return _pick.apply(this, arguments);
   };
 
+  // v46: Admin এ ঢোকা এক ধাক্কায় — সার্ভারে "Verifying admin..." যাওয়া নেই; Super Admin সরাসরি, অ্যাপ Admin পিন দিলে সাথে সাথে (পিনের দৈর্ঘ্য পূর্ণ হলেই) যাচাই
+  function fitPinLen() { if (window.SCS && SCS.adminPin && window.state) state.adminLen = String(SCS.adminPin).length; }
+  openApprover = async function () {
+    if (state.view === 'approver') return;
+    if (!(window.SCS && SCS.role === 'admin')) return;                       // অনুমতি নেই — ঢোকা যায় না
+    var inConsole = window.top !== window && /[?&]scs_embed=admin\b/.test(location.search);   // Admin Console এর ভেতরে — আলাদা পিন লাগে না
+    if (!inConsole && !(SCS.superDirect && SCS.superDirect())) {
+      fitPinLen();
+      var pin = await openPinModal('Admin Security PIN');
+      if (!pin) return;
+      if (!SCS.checkAdminPin(pin)) return showToast(SCS.lang === 'bn' ? 'ভুল অ্যাডমিন পিন' : 'Invalid admin PIN');
+    }
+    state.approverUnlocked = true; state.approverTab = 'applications'; state.view = 'approver'; renderAll();
+  };
+
   function go() {
+    fitPinLen();
+    // অনুমতি না থাকলে Admin বোতামই দেখাবে না (Super Admin / অ্যাপ Admin দেখবেন)
+    if (!(window.SCS && SCS.role === 'admin')) { var nb = document.getElementById('navAdmin'); if (nb) nb.style.setProperty('display', 'none', 'important'); }
     var lv = document.getElementById('loginView'), av = document.getElementById('appView');
     if (lv) lv.classList.add('hidden');
     if (av) av.classList.remove('hidden');
@@ -112,13 +130,44 @@
       callServer(on ? 'unapproveApplication' : 'approveApplication', [id, name]).then(function (r) { if (r && r.ok) updateStateFromServer(r); else { showToast((r && r.error) || 'Failed'); loadData(); } }).catch(function () { showToast('Failed'); loadData(); });
     };
 
+    /* v46: প্রত্যেক Super Admin শুধু নিজের অ্যাপ্রুভ / আনঅ্যাপ্রুভ করতে পারেন; সবাই করলে "Fully Approved", একজন করলে "Partially Approved" */
+    var oldApply = window.applyApprove;
+    window.applyApprove = function (id, name, add) {
+      var a = state.applications.find(function (x) { return x.applicationId === id; });
+      if (!a) return;
+      if (APPR.length && ME && String(name).toLowerCase() !== String(ME).toLowerCase()) { showToast('Only ' + name + ' can do this for ' + name + '. / ' + name + ' নিজেই করবেন।'); return; }
+      var cur = apNames(a);
+      if (add) { if (cur.indexOf(name) < 0) cur.push(name); } else cur = cur.filter(function (x) { return x !== name; });
+      a.approvedBy = cur.join(', ');
+      var low = cur.map(function (x) { return x.toLowerCase(); });
+      a.status = (APPR.length ? APPR.every(function (n) { return low.indexOf(n.toLowerCase()) >= 0; }) : cur.length) ? 'Approved' : 'Pending';
+      renderAll();
+      callServer(add ? 'approveApplication' : 'unapproveApplication', [id, name]).then(function (r) { if (r && r.ok) updateStateFromServer(r); else { showToast((r && r.error) || 'Failed'); loadData(); } }).catch(function () { showToast('Failed'); loadData(); });
+    };
+    var oldBadge = window.stBadge;
+    window.stBadge = function (a) {
+      if (!APPR.length) return oldBadge(a);
+      var low = String(a.approvedBy || '').split(',').map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean);
+      var n = APPR.filter(function (x) { return low.indexOf(x.toLowerCase()) >= 0; }).length, bn = window.SCS && SCS.lang === 'bn';
+      var txt, col;
+      if (a.status === 'Approved') { txt = bn ? 'সম্পূর্ণ অ্যাপ্রুভড' : 'Fully Approved'; col = '#059669'; }
+      else if (n > 0) { txt = (bn ? 'আংশিক অ্যাপ্রুভড ' : 'Partially Approved ') + n + '/' + APPR.length; col = '#2563eb'; }
+      else { txt = a.status; col = '#f59e0b'; }
+      return '<span class="chip" style="background:' + col + '">' + h(txt) + '</span>';
+    };
+
     var oldCard = window.applicationCard;
     window.applicationCard = function (app, mode) {
       var html = oldCard(app, mode);
       if (!APPR.length) return html;
       var have = apNames(app).map(function (x) { return x.toLowerCase(); }), n = APPR.filter(function (x) { return have.indexOf(x.toLowerCase()) >= 0; }).length;
       var ticks = APPR.map(function (x, i) { return '<span title="' + h(x) + (i < n ? '' : ' — waiting') + '" style="font-weight:900;font-size:15px;color:' + (have.indexOf(x.toLowerCase()) >= 0 ? '#16a34a' : '#cbd5e1') + '">✓</span>'; }).join('');
-      html = html.replace(/>(Pending|Approved)<\/span>/, function (m, s) { return '>' + s + (s === 'Pending' && n ? ' ' + n + '/' + APPR.length : '') + '</span> ' + ticks; });
+      html = html.replace(/(<span class="chip"[^>]*>[^<]*<\/span>)/, function (m) { return m + ' ' + ticks; });
+      if (mode === 'admin' && ME) {
+        var me = String(ME).toLowerCase();
+        html = html.replace(/<button class="ap[^"]*" data-id="[^"]*" data-name="([^"]*)" onclick="pickApprover\(this\)">[^<]*<\/button>/g, function (m, nm) { return String(nm).toLowerCase() === me ? m : '<span class="ap" style="opacity:.55;cursor:not-allowed" title="' + nm + ' নিজে অ্যাপ্রুভ করবেন / must approve themselves">' + nm + ' · waiting</span>'; });
+        html = html.replace(/<b data-id="[^"]*" data-name="([^"]*)" onclick="removeApprover\(this\)" title="Unapprove">×<\/b>/g, function (m, nm) { return String(nm).toLowerCase() === me ? m : ''; });
+      }
       return html;
     };
   }
