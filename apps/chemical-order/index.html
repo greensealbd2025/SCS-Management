@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612051516"></script>
-<script src="adapter-pre.js?v=202612051516"></script>
-<script src="../../assets/gas/host.js?v=202612051516" data-app="chemical-order" data-server="adapter.gs"></script>
+<script src="../../assets/scs-core.js?v=202612061056"></script>
+<script src="adapter-pre.js?v=202612061056"></script>
+<script src="../../assets/gas/host.js?v=202612061056" data-app="chemical-order" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
@@ -1356,7 +1356,32 @@ function toggleOrder(no) {
   S.open[no] = !S.open[no];
   document.querySelectorAll('.od[data-no="' + no + '"]').forEach(function (el) { el.innerHTML = S.open[no] ? detailHtml(S.ordMap[no]) : ''; });
 }
-function printOrder(no, lh, paper) {
+function printOrder(no, lh, paper) { return isApplePrint() ? printOrderApple(no, lh, paper) : printOrderWeb(no, lh, paper); }
+/* iPhone / iPad / Safari on Mac ignore @page{margin:0}: they add the address bar, date and "Page 1 of 2" and shrink the page. So there we make the full-page PDF (same as the PDF button) and open it - printing a PDF is always full page. */
+function isApplePrint() {
+  var ua = navigator.userAgent || '';
+  if (/iPhone|iPad|iPod/.test(ua)) return true;
+  if (/Macintosh/.test(ua) && navigator.maxTouchPoints > 0) return true;
+  return /Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|CriOS|FxiOS|Edg|OPR/.test(ua);
+}
+function printOrderApple(no, lh, paper) {
+  var w = null; try { w = window.open('', '_blank'); } catch (e) {}
+  if (w) { try { w.document.write('<p style="font:16px sans-serif;padding:24px">Preparing full-page PDF… / পূর্ণ পেজের PDF তৈরি হচ্ছে…</p>'); } catch (e) {} }
+  loading(true);
+  gs('generateInstantHtmlContent', no, lh || '', paper || 'a4').then(function (res) {
+    if (!res.ok) throw new Error(res.error || 'Could not generate print content.');
+    return renderPdf(res.html, res.w, res.h).then(function (pdf) {
+      loading(false);
+      var url = URL.createObjectURL(pdf.output('blob'));
+      if (w && !w.closed) w.location.href = url; else window.location.href = url;
+      toast(t('PDF opened — use Print (or Share → Print)', 'PDF খুলেছে — Print (বা Share → Print) চাপুন'), 'success');
+    });
+  }).catch(function (e) {
+    loading(false); try { if (w) w.close(); } catch (x) {}
+    printOrderWeb(no, lh, paper);
+  });
+}
+function printOrderWeb(no, lh, paper) {
   loading(true);
   gs('generateInstantHtmlContent', no, lh || '', paper || 'a4').then(function (res) {
     loading(false);
@@ -1881,5 +1906,5 @@ if (ses) { S.role = ses.role || 'user'; bootstrap(); }
 })();
 </script>
 <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202612051516"></script></body>
+<script src="adapter.js?v=202612061056"></script></body>
 </html>
