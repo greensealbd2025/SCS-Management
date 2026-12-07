@@ -451,13 +451,85 @@
     });
   });
 
-  /* a copy of a measurement stays a measurement (the app's duplicate left the kind out) */
+  /* ---------------- live: every open list follows a save at once ----------------
+     Bill & Measurement keeps the list and each opened file in separate tabs (frames), and
+     a hidden tab did not redraw itself. Saves are announced to all of them (and to other
+     browser tabs); changes from other people arrive through the engine's realtime watch. */
+  var HOST = window.SCS_GAS_HOST; try { HOST = HOST || window.parent.SCS_GAS_HOST; } catch (e) {}
+  var bus = null; try { if (window.BroadcastChannel) bus = new BroadcastChannel('scs-live-' + ((HOST && HOST.app) || 'docs')); } catch (e) {}
+  var tell = function (m) { m.from = S.cid; try { if (bus) bus.postMessage(m); } catch (e) {} };
+
+  var paintT = null;
+  /* draws the list even while its tab is hidden; waits if something is being typed into it */
+  function paint() {
+    clearTimeout(paintT);
+    if (S.view !== 'Companies' && S.view !== 'Archive') return;
+    var a = document.activeElement;
+    if (a && !document.hidden && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.type !== 'checkbox' && a.getClientRects().length && a.closest('#companiesBody,#archiveBody')) { paintT = setTimeout(paint, 1500); return; }
+    redraw();
+  }
+  if (typeof rerenderLists === 'function') {
+    rerenderLists = function () { paint(); try { if (S.view === 'Import' && typeof renderImport === 'function') renderImport(); } catch (e) {} };
+  }
+  function applyRow(row, addNew) {
+    var r = rowOf(row.id);
+    if (r) { Object.keys(row).forEach(function (k) { if (row[k] !== undefined) r[k] = row[k]; }); return; }
+    if (!addNew || !S.list) return;
+    var n = {}; Object.keys(row).forEach(function (k) { if (row[k] !== undefined) n[k] = row[k]; });
+    n.seq = Number((String(n.no || '').match(/-(\d+)$/) || [])[1]) || 0; n.createdAt = n.updatedAt;
+    S.list.unshift(n);
+  }
+  var syncT = null, syncing = false;
+  function sync(wait) {
+    clearTimeout(syncT);
+    syncT = setTimeout(function () {
+      if (syncing || !S.list) { sync(1500); return; }
+      syncing = true;
+      Promise.all([api('listQuotations'), api('getRegistry').catch(function () { return null; })]).then(function (rs) {
+        var list = rs[0], reg = rs[1], changed = false;
+        if (!list) return;
+        if (JSON.stringify(list) !== JSON.stringify(S.list)) { S.list = list; if (typeof rememberList === 'function') rememberList(list); changed = true; }
+        if (reg && reg.length) {
+          /* the project this window was opened for stays, even before it has a file */
+          (S.reg || []).forEach(function (c) { if (typeof CV !== 'undefined' && c.name === CV.co && !reg.some(function (x) { return x.name === c.name; })) reg.push(c); });
+          if (JSON.stringify(reg) !== JSON.stringify(S.reg)) { S.reg = reg; changed = true; }
+        }
+        if (changed) paint();
+        followOpenDoc();
+      }).catch(function () {}).then(function () { syncing = false; });
+    }, wait);
+  }
+  /* the file open here was saved somewhere else: show that version (never over unsaved work) */
+  function followOpenDoc() {
+    var d = S.doc; if (S.view !== 'Builder' || !d || S.dirty || S.saving || typeof reloadDocSilent !== 'function') return;
+    var r = rowOf(d.id), a = document.activeElement;
+    if (!r || !r.updatedAt || S.docBaseId !== d.id || !S.docBase || String(r.updatedAt) <= String(S.docBase)) return;
+    if (a && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName))) return;
+    reloadDocSilent(d.id);
+  }
+  if (bus) bus.onmessage = function (e) {
+    var m = e.data || {}; if (m.from && m.from === S.cid) return;
+    if (m.type === 'row' && m.row) { applyRow(m.row, true); paint(); sync(2500); return; }
+    sync(500);
+  };
+
+  var CHANGES = /^(delete|move|rename|restore|file|add|remove|set|merge|save)\w*(Quotation|Quotations|Company|Project|Imports|Registry|Folder)/i;
   var _api = api;
   api = function (name, p) {
+    /* a copy of a measurement stays a measurement (the app's duplicate left the kind out) */
     if (name === 'saveQuotation' && p && p.meta && !p.meta.kind) {
       try { var k = JSON.parse(p.doc).kind; if (k) p.meta.kind = k; } catch (e) {}
     }
-    return _api.apply(this, arguments);
+    var out = _api.apply(this, arguments);
+    if (!out || !out.then) return out;
+    if (name === 'saveQuotation' && p && p.meta) {
+      out.then(function (res) {
+        var m = p.meta, row = { id: p.id, no: (res && res.no) || p.no, status: (res && res.status) || p.status, subject: m.subject || '', total: m.total, date: m.dateISO, kind: m.kind || undefined, updatedAt: res && res.updatedAt,
+          company: m.company || undefined, contact: m.contact || undefined, project: m.project || undefined };
+        applyRow(row, false); tell({ type: 'row', row: row }); paint();
+      }, function () {});
+    } else if (CHANGES.test(name)) out.then(function () { tell({ type: 'changed' }); }, function () {});
+    return out;
   };
   var watched = [];
   function redraw() {

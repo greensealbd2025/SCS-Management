@@ -222,6 +222,8 @@
 
   /** অ্যাপের পুরনো "পেজে ফিরে এলে রিফ্রেশ" নিয়ম দিয়ে সাথে সাথে রিফ্রেশ */
   H.nudge = function () {
+    // অ্যাপের ভেতরের আলাদা ট্যাব/ফ্রেমগুলোকেও খবর দেওয়া (যেমন বিল ও মেজারমেন্টের তালিকা)
+    try { if (window.BroadcastChannel) { H._bus = H._bus || new BroadcastChannel('scs-live-' + APP); H._bus.postMessage({ type: 'remote' }); } } catch (e) {}
     if (H.onRemoteChange.length) H.onRemoteChange.forEach(function (f) { try { f(); } catch (e) { console.warn(e); } });
     else document.dispatchEvent(new Event('visibilitychange'));
   };

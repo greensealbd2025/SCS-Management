@@ -2095,3 +2095,198 @@
   }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
+
+/* =====================================================================
+ *  v60: রিফ্রেশ দিলে ঠিক আগের জায়গায় — একই পাতা/ট্যাব, খোলা বিল বা ডকুমেন্ট, স্ক্রল
+ *  শুধু রিফ্রেশে (reload); অ্যাপ নতুন করে খুললে আগের মতোই প্রথম পাতা। ব্রাউজার ট্যাব অনুযায়ী মনে রাখা।
+ * ===================================================================== */
+(function () {
+  var APP = (location.pathname.match(/\/apps\/([^/]+)\/(?:index\.html)?$/) || [])[1];
+  if (!APP || window.__scsPlace) return;
+  window.__scsPlace = 1;
+  var KEY = 'scs_place_' + APP, type = '', saved = null, touched = false, restoring = false;
+  try { type = performance.getEntriesByType('navigation')[0].type; } catch (e) {}
+  if (type === 'reload' || type === 'back_forward') { try { saved = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (e) {} }
+  restoring = !!saved;
+  var mark = function (e) { if (e.isTrusted) touched = true; };
+  window.addEventListener('pointerdown', mark, true);
+  window.addEventListener('keydown', mark, true);
+
+  var el = function (id) { return document.getElementById(id); };
+  var same = function (a, b) { return JSON.stringify(a) === JSON.stringify(b); };
+  var every = function (ms, tries, f) { var n = 0, iv = setInterval(function () { var done = false; try { done = f(); } catch (e) {} if (done || ++n >= tries) clearInterval(iv); }, ms); };
+
+  /* মেনু-বাটনে চাপ মনে রাখা — যেসব অ্যাপের পাতার অবস্থা বাইরে থেকে পড়া যায় না।
+     বাটন চেনা হয় তার data-… দিয়ে (ভাষা বদলালেও মেলে), না থাকলে লেখা দিয়ে। কোনো কাজের বাটন কখনো নয়। */
+  function byClick() {
+    var last = null, ATTR = ['data-tab', 'data-act', 'data-a', 'data-v', 'data-t', 'data-view', 'data-nav', 'data-page', 'data-id'];
+    var SKIP = /^(admin|adm|approver|settings|gear|logout|lang|theme|new|add)$|new|add|create|save|delete|log ?out|sign|back|print|export|download|upload|sync|refresh|admin|নতুন|যোগ|সেভ|ডিলিট|লগ ?আউট|ফিরে|প্রিন্ট|ডাউনলোড|আপলোড|রিফ্রেশ|অ্যাডমিন|এডমিন/i;
+    var idOf = function (b) {
+      var a = ATTR.filter(function (n) { return b.hasAttribute(n); }).map(function (n) { return n + '=' + b.getAttribute(n); });
+      return a.length ? a.join('|') : 'text=' + (b.textContent || '').replace(/[0-9০-৯]+/g, '').replace(/\s+/g, ' ').trim();
+    };
+    var isTab = function (b) {
+      if (!b || b.closest('.scs-ui')) return false;
+      var go = /^(go|tab)$/.test(b.getAttribute('data-act') || '') || b.getAttribute('data-a') === 'nav' || b.hasAttribute('data-tab');
+      return go || !!b.closest('nav,[role=tablist],.tabs,.nav,.tabbar,.bottom-nav');
+    };
+    var find = function (id) { return [].filter.call(document.querySelectorAll('button,[role=tab]'), function (b) { return isTab(b) && idOf(b) === id; }); };
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('button,[role=tab]'); if (!e.isTrusted || !isTab(b)) return;
+      var id = idOf(b), skip = id.split('|').some(function (x) { return SKIP.test(x.slice(x.indexOf('=') + 1)); });
+      if (!skip && id.length > 5 && id.length <= 120) last = id;
+    }, true);
+    return {
+      get: function () { return last; },
+      ready: function (v) { return find(v).length > 0; },
+      set: function (v) { last = v; var all = find(v), b = all.filter(function (x) { return x.getClientRects().length; })[0] || all[0]; if (b) b.click(); },
+      once: true
+    };
+  }
+
+  /* প্রতিটি অ্যাপ: কোন পাতায় আছি (get) আর সেখানে ফেরা (set) */
+  var P = {
+    'daily-expense': { get: function () { return S.page; }, set: function (v) { if (v !== 'admin') go(v); } },
+    'requisition': { get: function () { return state.isAuthenticated === false ? null : state.currentTab; }, set: function (v) { switchTab(v); } },
+    'leave': { get: function () { return state.view; }, set: function (v) { if (v !== 'approver') setView(v); } },
+    'worker-attendance': { get: function () { return S.screen === 'app' ? S.tab : null; }, set: function (v) { if (v !== 'admin' && S.screen === 'app') { S.tab = v; render(); } } },
+
+    /* Quotation, Workspace: খোলা ডকুমেন্ট (দেখা/এডিট), ফোল্ডার, আর পাতার কোথায় ছিলাম */
+    'quotation': null, 'workspace': null,
+
+    /* Projects: প্রজেক্টের পাতা + বিল ও মেজারমেন্টের খোলা ট্যাবগুলো */
+    'projects': {
+      get: function () {
+        var J = window.SCS_PJ, S = J.S, BT = J.BT(), billWin = J.billWin;
+        if (!S.role) return null;
+        var p = { view: S.view, pid: S.pid, co: S.co, setTab: S.setTab, bill: null };
+        if (S.billOpen && BT.tabs.length) {
+          var tabs = BT.tabs.map(function (tb) {
+            var o = { main: !!tb.main, docId: tb.docId || '', ro: tb.scsRo !== false, top: 0, view: '' }, w = billWin(tb.id);
+            try {
+              o.view = w.S.view;
+              if (w.S.view === 'Builder' && w.S.doc) { o.docId = w.S.doc.id; o.ro = !!w.S.ro || w.S.doc.status === 'Final'; tb.scsRo = o.ro; var st = w.document.getElementById('stage'); o.top = st ? st.scrollTop : 0; }
+              /* a hidden tab cannot tell where it is scrolled: keep what was last seen */
+              if (tb.id !== BT.act || tb.scsWait != null) o.top = tb.scsWait != null ? tb.scsWait : tb.scsTop || 0; else tb.scsTop = o.top;
+            } catch (e) {}
+            return o;
+          });
+          p.bill = { all: !!BT.all, act: Math.max(0, BT.tabs.map(function (x) { return x.id; }).indexOf(BT.act)), tabs: tabs };
+        }
+        return p;
+      },
+      ready: function (p) { var J = window.SCS_PJ; return !!J && !!J.S.role && (!p.pid || !!J.proj(p.pid)); },
+      set: function (p) {
+        var J = window.SCS_PJ, S = J.S, billWin = J.billWin, showBillTab = J.showBillTab;
+        S.pid = p.pid || ''; S.co = p.co || ''; S.setTab = p.setTab || S.setTab;
+        S.view = p.view === 'admin' ? 'dash' : p.view; J.render();
+        if (!p.bill) return;
+        J.openBill('', p.bill.all);
+        every(300, 100, function () {
+          var w = billWin('btm'); if (!w || !w.S || !w.S.list) return false;
+          var ids = ['btm'], main = p.bill.tabs[0];
+          if (main && main.view === 'Archive') setTimeout(function () { try { w.showView('Archive'); } catch (e) {} }, 800);
+          /* one file at a time, each on screen while it draws (a hidden page measures wrong) */
+          var open = function (i) {
+            if (!S.billOpen) return;
+            var t = p.bill.tabs[i];
+            if (!t) { showBillTab(ids[p.bill.act] || 'btm'); watchScroll(); return; }
+            if (t.main || !t.docId) return open(i + 1);
+            window.SCSBillTab({ openId: t.docId, mode: t.ro ? 'view' : 'edit' });
+            var tabs = J.BT().tabs, tb = tabs[tabs.length - 1]; tb.scsWait = t.top; tb.scsRo = t.ro; ids[i] = tb.id;
+            every(300, 40, function () {
+              var bw = billWin(tb.id);
+              if (bw && bw.S && bw.S.view === 'Builder' && bw.document.querySelector('#stage .page')) { setTimeout(function () { open(i + 1); }, 500); return true; }
+              return false;
+            });
+            /* a file that cannot be opened must not hold back the rest */
+            setTimeout(function () { var bw = billWin(tb.id); if (!(bw && bw.S && bw.S.view === 'Builder')) open(i + 1); }, 12500);
+          };
+          /* each file goes back to its page once it is on screen */
+          var watchScroll = function () {
+            every(400, 150, function () {
+              var left = 0;
+              var BT = J.BT();
+              BT.tabs.forEach(function (tb) {
+                if (tb.scsWait == null) return;
+                left++;
+                var bw = billWin(tb.id); if (tb.id !== BT.act || !bw || !bw.S || bw.S.view !== 'Builder' || !bw.document.querySelector('#stage .page')) return;
+                var st = bw.document.getElementById('stage'); st.scrollTop = tb.scsWait;
+                if (Math.abs(st.scrollTop - tb.scsWait) < 3) { tb.scsTop = tb.scsWait; tb.scsWait = null; }
+              });
+              return !left;
+            });
+          };
+          open(1);
+          return true;
+        });
+      },
+      once: true
+    }
+  };
+  var docApp = {
+    get: function () {
+      var a = el('app'); if (!a || a.classList.contains('hide')) return null;
+      var st = el('stage'), b = S.view === 'Builder' && S.doc;
+      return { view: S.view, co: CV.co || null, pj: CV.pj || '', doc: b ? S.doc.id : null, ro: !!S.ro, top: b && st ? st.scrollTop : 0 };
+    },
+    ready: function () { var a = el('app'); return !!a && !a.classList.contains('hide') && !!S.list; },
+    set: function (p) {
+      var wait = 0;
+      every(400, 60, function () {
+        if (touched) return true;
+        if (p.doc) {
+          if (S.view === 'Builder' && S.doc && S.doc.id === p.doc) {
+            if (!document.querySelector('#stage .page')) return false;
+            if (p.ro === false && S.ro && S.doc.status !== 'Final') editCurrent();
+            setTimeout(function () { var st = el('stage'); if (st) st.scrollTop = p.top; }, 500);
+            return true;
+          }
+          /* the app's own memory did not reopen it: open it here */
+          if (++wait === 8) openDoc(p.doc, p.ro ? 'view' : 'edit');
+          return false;
+        }
+        if (p.view === 'Companies' && S.view === 'Companies') { CV.co = p.co; CV._last = p.co; CV.pj = p.pj; renderCompanies(); return true; }
+        if (p.view && p.view !== 'Builder' && p.view !== 'NewQ' && p.view !== 'Admin' && S.view !== p.view) { showView(p.view); return false; }
+        return S.view === p.view;
+      });
+    },
+    once: true
+  };
+  P.quotation = P.workspace = docApp;
+  var H = P[APP] || byClick();
+
+  function current() { try { return H.get(); } catch (e) { return null; } }
+  function keep() {
+    if (restoring) return;
+    var v = current(); if (v == null) return;
+    try { sessionStorage.setItem(KEY, JSON.stringify({ p: v, y: Math.round(window.scrollY) })); } catch (e) {}
+  }
+  setInterval(keep, 1000);
+  window.addEventListener('pagehide', keep);
+  if (!saved || saved.p == null) { restoring = false; return; }
+
+  /* অ্যাপ চালু হয়ে ডাটা আসা পর্যন্ত অপেক্ষা, তারপর আগের জায়গা */
+  var quiet = 0;
+  function finish() {
+    var tries = 0;
+    every(300, 20, function () {
+      if (touched || !saved.y) { restoring = false; return true; }
+      window.scrollTo(0, saved.y);
+      if (Math.abs(window.scrollY - saved.y) < 3 || ++tries >= 19) { restoring = false; return true; }
+      return false;
+    });
+  }
+  every(300, 100, function () {
+    if (touched) { restoring = false; return true; }
+    var G = window.SCS_GAS_HOST, ok = !G || (G.ready && G.calls > 0);
+    try { if (ok) ok = H.ready ? H.ready(saved.p) : H.get() != null; } catch (e) { ok = false; }
+    if (!ok) { quiet = 0; return false; }
+    if (++quiet < 3) return false;
+    try { if (!same(current(), saved.p)) H.set(saved.p); } catch (e) { console.warn('place', e); }
+    /* অ্যাপ চালুর শেষ ধাপে আবার প্রথম পাতায় নিলে আরেকবার */
+    setTimeout(function () { try { if (!touched && !H.once && !same(current(), saved.p)) H.set(saved.p); } catch (e) {} finish(); }, 1800);
+    return true;
+  });
+  setTimeout(function () { restoring = false; }, 45000);
+})();
