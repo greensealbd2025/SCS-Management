@@ -10356,136 +10356,7 @@ function hideCols(root) {
       return r;
     };
   }
-  /* ---------------------------------------------------------------
-   *  7) Toolbar: nothing can get lost off the right edge
-   *     - the bar scrolls: finger swipe, mouse drag, mouse wheel
-   *     - a ⋮ button stays at the right corner: History, Settings
-   *       and every tool that does not fit on the screen
-   * ------------------------------------------------------------- */
-  (function () {
-    var tst = document.createElement('style');
-    tst.textContent =
-      '.tools{overflow-x:auto!important;overflow-y:hidden!important;flex-wrap:nowrap!important;min-width:0;max-width:100%;scrollbar-width:none;touch-action:pan-x;overscroll-behavior-x:contain}' +
-      '.tools::-webkit-scrollbar{display:none}' +
-      '.tools>*{flex-shrink:0}' +
-      '.tools #tbHistBtn,.tools #tbCfgBtn{display:none!important}' +
-      '#tbMoreBtn{position:sticky;right:0;margin-left:auto;z-index:15;font-size:18px!important;font-weight:900;min-width:34px;background:var(--card);box-shadow:-10px 0 10px -4px var(--card)}' +
-      '#tbMorePop{position:fixed;z-index:800;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.25);padding:6px;min-width:210px;max-width:92vw;overflow-y:auto}' +
-      '#tbMorePop button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;color:inherit;font:inherit;font-size:13px;font-weight:700;text-align:left;padding:9px 10px;border-radius:8px;cursor:pointer}' +
-      '#tbMorePop button:hover{background:rgba(229,0,125,.12)}' +
-      '#tbMorePop i{font-style:normal;width:22px;display:inline-flex;justify-content:center;flex:none}' +
-      '#tbMorePop i svg{width:16px;height:16px}' +
-      '#tbMorePop hr{border:0;border-top:1px solid var(--line);margin:5px 2px}';
-    document.head.appendChild(tst);
-
-    function closeMore() { var p = $('tbMorePop'); if (p) p.parentNode.removeChild(p); }
-    function offScreen(tb, more) {
-      var box = tb.getBoundingClientRect(), lim = more.getBoundingClientRect().left;
-      return qsa('button', tb).filter(function (b) {
-        if (b === more || b.id === 'tbHistBtn' || b.id === 'tbCfgBtn' || b.closest('#tbSubRow')) return false;
-        var r = b.getBoundingClientRect();
-        return r.width > 0 && (r.right > lim + 1 || r.left < box.left - 1);
-      });
-    }
-    function label(b) { return b.getAttribute('data-tip') || b.getAttribute('title') || b.textContent.trim() || b.id; }
-    function openMore() {
-      if ($('tbMorePop')) { closeMore(); return; }
-      var tb = $('tools'), more = $('tbMoreBtn'); if (!tb || !more) return;
-      var pop = document.createElement('div'); pop.id = 'tbMorePop';
-      function add(icon, text, fn) {
-        var b = document.createElement('button'); b.type = 'button';
-        b.innerHTML = '<i></i><span></span>';
-        b.firstChild.innerHTML = icon; b.lastChild.textContent = text;
-        b.addEventListener('click', function () { closeMore(); setTimeout(fn, 0); });
-        pop.appendChild(b);
-      }
-      if ($('tbHistBtn')) add('🕘', L('History', 'হিস্টোরি'), function () { var x = $('tbHistBtn'); if (x) x.click(); });
-      if ($('tbCfgBtn')) add('⚙', L('Settings', 'সেটিংস'), function () { var x = $('tbCfgBtn'); if (x) x.click(); });
-      var rest = offScreen(tb, more);
-      if (rest.length && pop.childNodes.length) pop.appendChild(document.createElement('hr'));
-      rest.forEach(function (x) {
-        var svg = x.querySelector('svg'), own = '';
-        [].forEach.call(x.childNodes, function (n) { if (n.nodeType === 3) own += n.nodeValue; });
-        var icon = svg ? svg.outerHTML : esc(own.trim() || x.textContent.trim().slice(0, 3));
-        add(icon, label(x), function () {
-          /* bring the tool into view first, so its own menu opens on screen */
-          x.scrollIntoView({ block: 'nearest', inline: 'center' });
-          x.click();
-        });
-      });
-      if (!pop.childNodes.length) return;
-      document.body.appendChild(pop);
-      var r = more.getBoundingClientRect();
-      pop.style.top = (r.bottom + 6) + 'px';
-      pop.style.right = Math.max(6, window.innerWidth - r.right) + 'px';
-      pop.style.maxHeight = Math.max(140, window.innerHeight - r.bottom - 16) + 'px';
-    }
-    document.addEventListener('pointerdown', function (e) { if ($('tbMorePop') && !e.target.closest('#tbMorePop,#tbMoreBtn')) closeMore(); }, true);
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMore(); });
-    window.addEventListener('resize', closeMore);
-
-    function keepMore() {
-      var tb = $('tools'); if (!tb) return;
-      var m = $('tbMoreBtn');
-      if (!tb.querySelector('button:not(#tbMoreBtn)')) { if (m) m.parentNode.removeChild(m); return; }
-      if (!m) {
-        m = document.createElement('button'); m.type = 'button'; m.className = 'btn'; m.id = 'tbMoreBtn'; m.textContent = '⋮';
-        m.title = L('More — History, Settings, other tools', 'আরও — হিস্টোরি, সেটিংস, বাকি টুল');
-        m.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openMore(); });
-      }
-      /* stays the last item (the open sub-menu row is positioned, so it does not count) */
-      var last = tb.lastElementChild; if (last && last.id === 'tbSubRow') last = last.previousElementSibling;
-      if (last !== m) tb.appendChild(m);
-    }
-
-    /* mouse: wheel and drag scroll the bar (touch swipes natively) */
-    var drag = null, dragged = false;
-    function wire(tb) {
-      if (tb.__scsScroll) return; tb.__scsScroll = 1;
-      tb.addEventListener('wheel', function (e) {
-        if (e.target.closest('#tbSubRow,select,input') || tb.scrollWidth <= tb.clientWidth) return;
-        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { tb.scrollLeft += e.deltaY; e.preventDefault(); }
-      }, { passive: false });
-      tb.addEventListener('pointerdown', function (e) {
-        dragged = false;
-        if (e.pointerType !== 'mouse' || e.button !== 0 || e.target.closest('select,input,#tbSubRow')) return;
-        drag = { x: e.clientX, s: tb.scrollLeft };
-      });
-      window.addEventListener('pointermove', function (e) {
-        if (!drag) return;
-        if (!(e.buttons & 1)) { drag = null; return; }
-        var dx = e.clientX - drag.x;
-        if (Math.abs(dx) > 6) dragged = true;
-        if (dragged) tb.scrollLeft = drag.s - dx;
-      });
-      window.addEventListener('pointerup', function () { drag = null; });
-      tb.addEventListener('click', function (e) { if (dragged) { dragged = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
-      new MutationObserver(keepMore).observe(tb, { childList: true });
-    }
-
-    var _renderToolsM = renderTools;
-    renderTools = function () {
-      closeMore();
-      var r = _renderToolsM.apply(this, arguments);
-      var tb = $('tools'); if (tb) { wire(tb); keepMore(); }
-      return r;
-    };
-    if ($('tools')) { wire($('tools')); keepMore(); }
-
-    /* the sub-menu row of a tool has to follow the scroll position of the bar */
-    var _popMenuS = popMenu;
-    popMenu = function (anchor, items) {
-      var r = _popMenuS.apply(this, arguments);
-      var row = $('tbSubRow'), tb = anchor && anchor.closest ? anchor.closest('#tools') : null;
-      if (!row || !tb) return r;
-      var ar = anchor.getBoundingClientRect(), tr = tb.getBoundingClientRect();
-      row.style.left = '0px'; row.style.right = 'auto'; row.style.width = 'auto'; row.style.maxWidth = tr.width + 'px';
-      var w = Math.min(row.scrollWidth + 4, tr.width), left = Math.max(0, Math.min(ar.left - tr.left, tr.width - w));
-      row.style.left = (left + tb.scrollLeft) + 'px';
-      row.style.maxWidth = (tr.width - left) + 'px';
-      return r;
-    };
-  })();
+  /* 7) Toolbar ⋮ menu + swipe: in assets/scs-doclist.js (shared with Quotation / Workspace) */
 
   /* ---------------------------------------------------------------
    *  8) Measurement: in a "(ft-in)" column plain numbers get the marks by themselves
@@ -10519,7 +10390,7 @@ function hideCols(root) {
   };
 
   /* compact document list + title editing (shared with Quotation / Workspace) */
-  setTimeout(function () { var dl = document.createElement('script'); dl.src = '../../assets/scs-doclist.js?v=54'; document.head.appendChild(dl); }, 0);
+  setTimeout(function () { var dl = document.createElement('script'); dl.src = '../../assets/scs-doclist.js?v=57'; document.head.appendChild(dl); }, 0);
 
   /* day · month name · year pickers (same file the other Projects pages use) */
   if (!window.__scsDP) { var dp = document.createElement('script'); dp.src = '../../assets/scs-datepick.js'; document.head.appendChild(dp); }
