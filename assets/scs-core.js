@@ -1502,7 +1502,7 @@
       return SCS.loadAdminPin(appKey).then(function () {
         readyResolve(me);
         mountInHeader(appKey, role, opts);
-        try { navWatch(appKey); } catch (e) {}
+        try { if (opts.navWatch !== false) navWatch(appKey); } catch (e) {}
         try { syncToGear(); } catch (e) {}
         try { libWatch(); SCS.libList().catch(function () {}); } catch (e) {}   // লাইব্রেরি পিকার: সবার জন্য (তালিকা আগেই আনা)
         SCS.startNotifications();
@@ -2150,6 +2150,8 @@
     'requisition': { get: function () { return state.isAuthenticated === false ? null : state.currentTab; }, set: function (v) { switchTab(v); } },
     'leave': { get: function () { return state.view; }, set: function (v) { if (v !== 'approver') setView(v); } },
     'worker-attendance': { get: function () { return S.screen === 'app' ? S.tab : null; }, set: function (v) { if (v !== 'admin' && S.screen === 'app') { S.tab = v; render(); } } },
+
+    'product-purchase': { get: function () { return window.SCSPP.place(); }, ready: function () { return !!window.SCSPP && window.SCSPP.ready(); }, set: function (p) { if (window.SCSPP) window.SCSPP.restore(p); }, once: true },
 
     /* Quotation, Workspace: খোলা ডকুমেন্ট (দেখা/এডিট), ফোল্ডার, আর পাতার কোথায় ছিলাম */
     'quotation': null, 'workspace': null,

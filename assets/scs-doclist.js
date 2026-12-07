@@ -697,3 +697,24 @@
     };
   })();
 })();
+
+/* v63: an element's own bar (duplicate / delete / lock) while its text or a cell is being typed in.
+   Leaving the editor redraws the element, so the button vanished under the pointer and the click
+   (and the delete question) was lost. Keep the focus on press; finish typing on click, then act. */
+(function () {
+  if (window.__scsElBar) return;
+  window.__scsElBar = 1;
+  function barBtn(e) { return e.target && e.target.closest ? e.target.closest('.el .elbar button[data-act]') : null; }
+  window.addEventListener('pointerdown', function (e) { if (barBtn(e)) e.preventDefault(); }, true);
+  window.addEventListener('click', function (e) {
+    var b = barBtn(e); if (!b) return;
+    var a = document.activeElement;
+    if (!a || a === document.body || !(a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return;
+    var node = b.closest('.el'), id = node && node.getAttribute('data-id'), act = b.getAttribute('data-act');
+    a.blur();
+    if (document.contains(b)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    var nb = document.querySelector('.el[data-id="' + id + '"] .elbar button[data-act="' + act + '"]');
+    if (nb) nb.click();
+  }, true);
+})();
