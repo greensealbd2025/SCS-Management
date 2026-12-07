@@ -1,0 +1,643 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>SCS Management</title>
+<meta name="description" content="Swarup Construction Solution — management apps" />
+<meta name="theme-color" content="#ffffff" />
+<link rel="icon" type="image/png" href="assets/icon-192.png" />
+<link rel="apple-touch-icon" href="assets/icon-192.png" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="assets/portal.css" />
+</head>
+<body>
+<div class="bg-art" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span><span class="dots"></span><span class="glow"></span><span class="ring r1"></span><span class="ring r2"></span><img data-scs-logo alt="" /></div>
+
+<header class="top">
+  <div class="in">
+    <a class="logo" href="./"><span class="mk"><img data-scs-logo alt="SCS" /></span><span><b>SCS Management</b><small>Swarup Construction Solution</small></span></a>
+    <div class="act" id="topAct"></div>
+  </div>
+</header>
+
+<div id="vLoading"><div class="spin" style="margin-top:120px"></div></div>
+
+<!-- not configured -->
+<section id="vSetup" class="auth one hidden">
+  <div class="card form">
+    <h2 class="h1" data-i="Setup pending|সেটআপ বাকি আছে"></h2>
+    <p class="sub" data-ih="Open <code>assets/config.js</code>, add your Supabase <b>URL</b> and <b>anon public key</b>, then deploy again.|ফাইল <code>assets/config.js</code> খুলে আপনার Supabase প্রজেক্টের <b>URL</b> ও <b>anon public key</b> বসিয়ে আবার ডিপ্লয় করুন।"></p>
+  </div>
+</section>
+
+<!-- login / signup / forgot -->
+<section id="vAuth" class="auth hidden">
+  <div class="hero">
+    <div class="big"><img data-scs-logo alt="SCS" /></div>
+    <h1>SCS <span>Management</span></h1>
+    <p data-i="One account for every SCS app.|এক অ্যাকাউন্টে সব SCS অ্যাপ।"></p>
+    <div class="apps-mini" id="heroApps"></div>
+    <button type="button" class="btn g" id="instBtn" style="margin-top:14px;background:rgba(255,255,255,.92);color:#be185d;border:1px solid #fbcfe8;font-weight:800" data-i="📲 Install the app on this device|📲 এই ডিভাইসে অ্যাপ ইনস্টল করুন"></button>
+  </div>
+  <div class="card form">
+    <div class="tabs" id="authTabs">
+      <button type="button" data-t="login" class="on" data-i="Log in|লগইন"></button>
+      <button type="button" data-t="signup" data-i="Create account|অ্যাকাউন্ট খুলুন"></button>
+    </div>
+    <div id="authMsg"></div>
+
+    <form id="fLogin" autocomplete="on">
+      <div class="field"><label class="l" for="liEmail" data-i="Email or mobile number|ইমেইল বা মোবাইল নম্বর"></label><input class="in-f" id="liEmail" autocomplete="username" placeholder="you@example.com / 01XXXXXXXXX" required /></div>
+      <div class="field"><label class="l" for="liPass" data-i="Password|পাসওয়ার্ড"></label><input class="in-f" id="liPass" type="password" autocomplete="current-password" required /></div>
+      <button class="btn p w" type="submit" data-i="Log in|লগইন করুন"></button>
+      <div class="center" style="margin-top:14px;display:flex;justify-content:center;gap:18px;flex-wrap:wrap">
+        <button type="button" class="link" id="toSmsLogin" data-i="Log in with a code (SMS / email)|কোড দিয়ে লগইন (SMS / ইমেইল)"></button>
+        <button type="button" class="link" id="toForgot" data-i="Forgot password?|পাসওয়ার্ড ভুলে গেছেন?"></button>
+      </div>
+    </form>
+
+    <!-- login with SMS code -->
+    <form id="fSmsLogin" class="hidden">
+      <h2 class="h2" data-i="Log in with a code|কোড দিয়ে লগইন"></h2>
+      <div class="field"><label class="l" for="slPhone" data-i="Mobile number (SMS) or email on your account|অ্যাকাউন্টের মোবাইল নম্বর (SMS) বা ইমেইল"></label>
+        <div style="display:flex;gap:8px"><input class="in-f" id="slPhone" placeholder="01XXXXXXXXX / you@example.com" /><button class="btn g" type="button" id="slSend" style="flex:none" data-i="Send code|কোড পাঠান"></button></div></div>
+      <div class="field"><label class="l" for="slCode" data-i="6-digit code|৬ সংখ্যার কোড"></label><input class="in-f otp" id="slCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" /></div>
+      <button class="btn p w" type="submit" data-i="Log in|লগইন করুন"></button>
+      <div class="center" style="margin-top:14px"><button type="button" class="link" data-back data-i="← Back to log in|← লগইনে ফিরুন"></button></div>
+    </form>
+
+    <form id="fSignup" class="hidden" autocomplete="on">
+      <div class="field"><label class="l" for="suName"><span data-i="Full name|পূর্ণ নাম"></span> <span class="req">*</span></label><input class="in-f" id="suName" autocomplete="name" required /></div>
+      <div class="field"><label class="l" for="suPhone"><span data-i="Mobile number|মোবাইল নম্বর"></span> <span class="req">*</span></label><input class="in-f" id="suPhone" inputmode="tel" autocomplete="tel" placeholder="01XXXXXXXXX" required /></div>
+      <div class="field"><label class="l" for="suEmail"><span data-i="Email (optional — you can add it later)|ইমেইল (ঐচ্ছিক — পরে যোগ করা যায়)"></span></label><input class="in-f" id="suEmail" type="email" autocomplete="email" placeholder="you@example.com" /></div>
+      <div class="row2">
+        <div class="field"><label class="l" for="suPass" data-i="Password (min 8)|পাসওয়ার্ড (৮+ অক্ষর)"></label><input class="in-f" id="suPass" type="password" minlength="8" autocomplete="new-password" required /></div>
+        <div class="field"><label class="l" for="suPass2" data-i="Confirm password|আবার দিন"></label><input class="in-f" id="suPass2" type="password" minlength="8" autocomplete="new-password" required /></div>
+      </div>
+      <div class="field" id="suChBox"><label class="l" data-i="Verify my account by|অ্যাকাউন্ট যাচাই করবো"></label>
+        <div class="tabs" id="suTabs" style="margin:0">
+          <button type="button" data-ch="sms" class="on" data-i="📱 Mobile SMS code|📱 মোবাইল SMS কোড"></button>
+          <button type="button" data-ch="email" data-i="✉️ Email code|✉️ ইমেইল কোড"></button>
+        </div></div>
+      <div class="field hidden" id="suCodeBox"><label class="l" for="suCode" id="suCodeLbl" data-i="6-digit code|৬ সংখ্যার কোড"></label><input class="in-f otp" id="suCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" />
+        <div class="small" id="suCodeInfo" style="margin-top:6px"></div></div>
+      <button class="btn p w" type="submit" id="suBtn" data-i="Send verification code|যাচাইয়ের কোড পাঠান"></button>
+      <p class="small center" style="margin:12px 0 0" data-i="We send a 6-digit code to your mobile or email. After you log in you will add your photo; the admin then approves your account.|আপনার মোবাইল বা ইমেইলে ৬ সংখ্যার কোড যাবে। লগইনের পর প্রোফাইল ছবি দেবেন, তারপর অ্যাডমিন অনুমোদন দেবেন।"></p>
+    </form>
+
+    <!-- forgot: step 1 -->
+    <form id="fForgot" class="hidden">
+      <h2 class="h2" data-i="Reset password|পাসওয়ার্ড রিসেট"></h2>
+      <div class="tabs" id="fgTabs" style="margin-bottom:14px">
+        <button type="button" data-m="sms" class="on" data-i="By mobile SMS|মোবাইল SMS এ"></button>
+        <button type="button" data-m="email" data-i="By email|ইমেইলে"></button>
+      </div>
+      <div class="field hidden" id="fgEmailBox"><label class="l" for="fgEmail" data-i="Your account email|আপনার অ্যাকাউন্টের ইমেইল"></label><input class="in-f" id="fgEmail" type="email" autocomplete="email" /></div>
+      <div class="field" id="fgPhoneBox"><label class="l" for="fgPhone" data-i="Mobile number on your account|অ্যাকাউন্টের মোবাইল নম্বর"></label><input class="in-f" id="fgPhone" inputmode="tel" placeholder="01XXXXXXXXX" /></div>
+      <button class="btn p w" type="submit" data-i="Send reset code|রিসেট কোড পাঠান"></button>
+      <div class="center" style="margin-top:14px"><button type="button" class="link" data-back data-i="← Back to log in|← লগইনে ফিরুন"></button></div>
+    </form>
+
+    <!-- forgot: step 2 -->
+    <form id="fCode" class="hidden">
+      <h2 class="h2" data-i="Enter the code|কোড দিন"></h2>
+      <p class="small" id="codeInfo" style="margin-top:-4px"></p>
+      <div class="field"><label class="l" for="cdCode" data-i="6-digit code|৬ সংখ্যার কোড"></label><input class="in-f otp" id="cdCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required /></div>
+      <div class="row2">
+        <div class="field"><label class="l" for="cdPass" data-i="New password|নতুন পাসওয়ার্ড"></label><input class="in-f" id="cdPass" type="password" minlength="8" autocomplete="new-password" required /></div>
+        <div class="field"><label class="l" for="cdPass2" data-i="Confirm|আবার দিন"></label><input class="in-f" id="cdPass2" type="password" minlength="8" autocomplete="new-password" required /></div>
+      </div>
+      <button class="btn p w" type="submit" data-i="Save new password|নতুন পাসওয়ার্ড সেভ করুন"></button>
+      <div class="center" style="margin-top:14px;display:flex;justify-content:center;gap:16px">
+        <button type="button" class="link" id="resend" data-i="Send again|আবার পাঠান"></button>
+        <button type="button" class="link" data-back data-i="← Back to log in|← লগইনে ফিরুন"></button>
+      </div>
+    </form>
+  </div>
+</section>
+
+<!-- set new password (from reset email link) -->
+<section id="vReset" class="auth one hidden">
+  <div class="card form">
+    <h2 class="h1" data-i="Set a new password|নতুন পাসওয়ার্ড দিন"></h2>
+    <div id="resetMsg"></div>
+    <form id="fReset">
+      <div class="field"><label class="l" for="rpPass" data-i="New password|নতুন পাসওয়ার্ড"></label><input class="in-f" id="rpPass" type="password" minlength="8" autocomplete="new-password" required /></div>
+      <div class="field"><label class="l" for="rpPass2" data-i="Confirm|আবার দিন"></label><input class="in-f" id="rpPass2" type="password" minlength="8" autocomplete="new-password" required /></div>
+      <button class="btn p w" type="submit" data-i="Save password|পাসওয়ার্ড সেভ করুন"></button>
+    </form>
+  </div>
+</section>
+
+<!-- pending / disabled -->
+<section id="vPending" class="auth one hidden">
+  <div class="card form center">
+    <div style="font-size:46px">⏳</div>
+    <h2 class="h1" id="pendTitle"></h2>
+    <p class="sub" id="pendText"></p>
+    <p class="small" id="pendWho"></p>
+    <div id="pendPush" class="hidden" style="margin-top:12px;padding:12px;border-radius:14px;background:#fdf2f8;border:1px solid #fbcfe8;font-size:13.5px;line-height:1.6">
+      <span data-i="🔔 Get a notification on this phone/computer as soon as your account is approved.|🔔 অ্যাকাউন্ট অনুমোদন হলেই এই ফোন/কম্পিউটারে নোটিফিকেশন পেতে চালু করুন।"></span>
+      <div style="margin-top:8px"><button class="btn p" type="button" id="pendPushBtn" data-i="Turn on notifications|নোটিফিকেশন চালু করুন"></button></div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap">
+      <a class="btn g" href="profile.html" data-i="My profile|আমার প্রোফাইল"></a>
+      <button class="btn g" type="button" onclick="location.reload()" data-i="Refresh|রিফ্রেশ"></button>
+      <button class="btn p" type="button" data-logout data-i="Log out|লগআউট"></button>
+    </div>
+  </div>
+</section>
+
+<!-- dashboard -->
+<main id="vHome" class="wrap hidden">
+  <div class="hero-band">
+    <div class="welcome">
+      <img class="av-l" id="hAvatar" alt="" />
+      <div class="grow"><div class="small" id="hDate"></div><h1 class="h1" id="hello"></h1></div>
+      <div class="bdclock" id="bdClock" title="Bangladesh time"><b data-ck="t"></b><span data-ck="d"></span></div>
+    </div>
+    <div class="stats" id="hStats"></div>
+  </div>
+  <div class="apphead"><b data-i="Your apps|আপনার অ্যাপ"></b>
+    <div id="tileSize"><button type="button" class="tsz-btn" data-tsz title="App size"><span aria-hidden="true">⤢</span><span data-tsz-v>100%</span></button></div></div>
+  <div class="grid" id="appGrid"></div>
+</main>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="assets/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="assets/scs-core.js"></script>
+<script>
+/* হোমের ব্যাকগ্রাউন্ড: Admin Console > Branding থেকে বাছাই
+ *  space = রাতের মহাকাশ · solar = হালকা সৌরজগৎ · classic = প্রথমের রঙিন আলো (সবচেয়ে হালকা) · auto = কম্পিউটারে মহাকাশ, ফোনে classic */
+(function () {
+  var bg = 'auto'; try { bg = localStorage.getItem('scsb_bg') || 'auto'; } catch (e) {}
+  var phone = /Android|iPhone|iPod|Mobile/i.test(navigator.userAgent) || (!!window.matchMedia && matchMedia('(pointer: coarse)').matches && innerWidth < 820);
+  if (bg === 'auto') bg = phone ? 'classic' : 'space';
+  window.SCS_BG = bg;
+  if (bg !== 'space' && bg !== 'solar') return;
+  var s = document.createElement('script'); s.src = 'assets/' + bg + '-bg.js?v=17'; s.defer = true; document.head.appendChild(s);
+})();
+</script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var T = SCS.t, esc = SCS.esc;
+  var VIEWS = ['vLoading', 'vSetup', 'vAuth', 'vReset', 'vPending', 'vHome'];
+  function show(v) { VIEWS.forEach(function (x) { $(x).classList.toggle('hidden', x !== v); }); }
+  function msg(el, text, type) { $(el).innerHTML = text ? '<div class="msg ' + (type || 'info') + '">' + esc(text) + '</div>' : ''; }
+  var tt = null;
+  function toast(t) { var e = $('toast'); e.textContent = t; e.classList.remove('hidden'); clearTimeout(tt); tt = setTimeout(function () { e.classList.add('hidden'); }, 3200); }
+  var next = new URLSearchParams(location.search).get('next');
+  if (next && !/^\/[^/]/.test(next)) next = null;
+
+  SCS.applyI18n(); SCS.applyLogo();
+  // 📲 লগইনের আগেই অ্যাপ ইনস্টল (ইনস্টল করা থাকলে বাটন দেখায় না)
+  if ($('instBtn')) { if (SCS.installed()) $('instBtn').classList.add('hidden'); $('instBtn').onclick = function () { SCS.installApp().then(function (ok) { if (ok) $('instBtn').classList.add('hidden'); }); }; }
+  function langSwitch() {
+    return '<div class="seg"><button type="button" data-lang="en" class="' + (SCS.lang === 'en' ? 'on' : '') + '">EN</button><button type="button" data-lang="bn" class="' + (SCS.lang === 'bn' ? 'on' : '') + '">বাং</button></div>';
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('.seg [data-lang]');
+    if (b) { SCS.setLang(b.getAttribute('data-lang')); $('topAct').innerHTML = langSwitch(); }
+  });
+
+  if (!SCS.configured) { $('topAct').innerHTML = langSwitch(); show('vSetup'); return; }
+  var sb = SCS.sb, recovering = false;
+  SCS.loadBranding();
+
+  /* ---------- auth forms ---------- */
+  var FORMS = { login: 'fLogin', sms: 'fSmsLogin', signup: 'fSignup', forgot: 'fForgot', code: 'fCode' };
+  function authTab(t) {
+    document.querySelectorAll('#authTabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.t === t); });
+    $('authTabs').classList.toggle('hidden', t === 'forgot' || t === 'code' || t === 'sms');
+    Object.keys(FORMS).forEach(function (k) { $(FORMS[k]).classList.toggle('hidden', k !== t); });
+    msg('authMsg', '');
+  }
+  document.querySelectorAll('#authTabs button').forEach(function (b) { b.onclick = function () { authTab(b.dataset.t); }; });
+  $('toForgot').onclick = function () { var v = $('liEmail').value.trim(); if (/@/.test(v)) $('fgEmail').value = v; else if (v) $('fgPhone').value = v; authTab('forgot'); };
+  $('toSmsLogin').onclick = function () { var v = $('liEmail').value.trim(); if (v) $('slPhone').value = v; authTab('sms'); };
+  // কোন পদ্ধতিতে কোড পাঠানো যায় (SMS / ইমেইল) — সার্ভার জানায়
+  var CH = { sms: true, email: false };
+  if (SCS.configured) SCS.callFn('password-reset', { action: 'channels' }, { anon: true }).then(function (r) {
+    CH = r || CH;
+    if (!CH.sms && CH.email) { su.ch = 'email'; paintSuTabs(); }
+  }).catch(function () {});
+  /** মোবাইল বা ইমেইল দেখে কোন চ্যানেল */
+  function idBody(v) { v = String(v || '').trim(); return /@/.test(v) ? { channel: 'email', email: v } : { channel: 'sms', phone: v }; }
+  document.querySelectorAll('[data-back]').forEach(function (b) { b.onclick = function () { authTab('login'); }; });
+  function busy(form, on) { form.querySelectorAll('button').forEach(function (b) { b.disabled = on; }); }
+  function isPhone(v) { return /^(\+?88)?01[3-9]\d{8}$/.test(String(v || '').replace(/[\s-]/g, '')); }
+  function sms(body) { return SCS.callFn('password-reset', body, { anon: true }); }
+
+  /* ---------- login: email or mobile + password ---------- */
+  $('fLogin').onsubmit = function (e) {
+    e.preventDefault(); var f = e.target; busy(f, true); msg('authMsg', '');
+    var id = $('liEmail').value.trim(), pass = $('liPass').value;
+    var p;
+    if (isPhone(id)) {
+      p = sms({ action: 'loginPassword', phone: id, password: pass }).then(function (r) { return sb.auth.setSession(r.session); })
+        .then(function (r) { if (r && r.error) throw r.error; });
+    } else {
+      p = sb.auth.signInWithPassword({ email: id, password: pass }).then(function (r) {
+        if (r.error) throw new Error(/Invalid login/i.test(r.error.message) ? T('Wrong email or password.', 'ইমেইল বা পাসওয়ার্ড ভুল।') : /confirm/i.test(r.error.message) ? T('Email not confirmed yet. Log in with your mobile number, or ask the admin.', 'ইমেইল কনফার্ম হয়নি। মোবাইল নম্বর দিয়ে লগইন করুন বা অ্যাডমিনকে জানান।') : r.error.message);
+      });
+    }
+    p.then(function () { busy(f, false); route(); }).catch(function (er) { busy(f, false); msg('authMsg', SCS.err(er), 'bad'); });
+  };
+
+  /* ---------- login with SMS code ---------- */
+  $('slSend').onclick = function () {
+    var ph = $('slPhone').value.trim();
+    if (!isPhone(ph) && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(ph)) { msg('authMsg', T('Enter your mobile number (01XXXXXXXXX) or email.', 'মোবাইল নম্বর (01XXXXXXXXX) বা ইমেইল দিন।'), 'bad'); return; }
+    $('slSend').disabled = true; msg('authMsg', '');
+    sms(Object.assign({ action: 'send', purpose: 'login' }, idBody(ph))).then(function (r) {
+      msg('authMsg', T('Code sent to ', 'কোড পাঠানো হয়েছে: ') + r.to, 'ok'); $('slCode').focus();
+    }).catch(function (er) { msg('authMsg', SCS.err(er), 'bad'); }).then(function () { setTimeout(function () { $('slSend').disabled = false; }, 30000); });
+  };
+  $('fSmsLogin').onsubmit = function (e) {
+    e.preventDefault(); var f = e.target; busy(f, true); msg('authMsg', '');
+    sms(Object.assign({ action: 'login', code: $('slCode').value.replace(/\D/g, '') }, idBody($('slPhone').value))).then(function (r) {
+      return sb.auth.verifyOtp({ token_hash: r.token_hash, type: 'magiclink' });
+    }).then(function (r) { if (r && r.error) throw r.error; busy(f, false); route(); })
+      .catch(function (er) { busy(f, false); msg('authMsg', SCS.err(er), 'bad'); });
+  };
+
+  /* ---------- sign up: mobile SMS code (no email needed) ---------- */
+  var su = { codeSent: false, ch: 'sms' };
+  function paintSuTabs() {
+    document.querySelectorAll('#suTabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.ch === su.ch); });
+    su.codeSent = false; $('suCodeBox').classList.add('hidden');
+    $('suBtn').textContent = su.ch === 'email' ? T('Send code to my email', 'ইমেইলে কোড পাঠান') : T('Send code to my mobile', 'মোবাইলে কোড পাঠান');
+  }
+  document.querySelectorAll('#suTabs button').forEach(function (b) { b.onclick = function () { su.ch = b.dataset.ch; paintSuTabs(); msg('authMsg', ''); }; });
+  function suSendBody(d) { return su.ch === 'email' ? { action: 'send', purpose: 'signup', channel: 'email', email: d.email } : { action: 'send', purpose: 'signup', channel: 'sms', phone: d.phone }; }
+  function suData() {
+    return { full_name: $('suName').value.trim(), phone: $('suPhone').value.replace(/[\s-]/g, ''), email: $('suEmail').value.trim(), password: $('suPass').value };
+  }
+  function emailSignup(d, f) {
+    if (!d.email) { busy(f, false); msg('authMsg', T('SMS codes are not set up yet, so an email is needed for now. Enter your email, or ask the admin to set up SMS.', 'SMS কোড এখনো সেট হয়নি, তাই আপাতত ইমেইল লাগবে। ইমেইল দিন, অথবা অ্যাডমিনকে SMS সেট করতে বলুন।'), 'bad'); return Promise.resolve(); }
+    return sb.auth.signUp({ email: d.email, password: d.password, options: { data: { full_name: d.full_name, phone: d.phone }, emailRedirectTo: SCS.siteUrl() } }).then(function (r) {
+      busy(f, false);
+      if (r.error) { msg('authMsg', /registered/i.test(r.error.message) ? T('An account with this email already exists — log in.', 'এই ইমেইলে আগেই অ্যাকাউন্ট আছে — লগইন করুন।') : /rate limit/i.test(r.error.message) ? T('Email limit reached. Ask the admin to set up the SMS gateway, or try again after an hour.', 'ইমেইলের লিমিট শেষ। অ্যাডমিনকে SMS গেটওয়ে সেট করতে বলুন, অথবা ১ ঘণ্টা পর চেষ্টা করুন।') : r.error.message, 'bad'); return; }
+      if (r.data && r.data.session) { route(); return; }
+      authTab('login'); $('liEmail').value = d.email;
+      msg('authMsg', T('Account created! Click the confirmation link we emailed you, then log in.', 'অ্যাকাউন্ট তৈরি হয়েছে! ইমেইলে পাঠানো কনফার্মেশন লিংকে ক্লিক করুন, তারপর লগইন করুন।'), 'ok');
+    });
+  }
+  $('fSignup').onsubmit = function (e) {
+    e.preventDefault(); var f = e.target, d = suData();
+    if (d.password !== $('suPass2').value) { msg('authMsg', T('The two passwords do not match.', 'দুটি পাসওয়ার্ড মিলছে না।'), 'bad'); return; }
+    if (!isPhone(d.phone)) { msg('authMsg', T('Enter a valid mobile number (01XXXXXXXXX).', 'সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)।'), 'bad'); return; }
+    busy(f, true); msg('authMsg', '');
+    if (!su.codeSent) {
+      if (su.ch === 'email' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) { busy(f, false); msg('authMsg', T('Enter a valid email.', 'সঠিক ইমেইল দিন।'), 'bad'); return; }
+      sms(suSendBody(d)).then(function (r) {
+        busy(f, false); su.codeSent = true;
+        $('suCodeBox').classList.remove('hidden');
+        $('suCodeInfo').innerHTML = esc(T('Code sent to ', 'কোড পাঠানো হয়েছে: ') + r.to) + ' · <button type="button" class="link" id="suResend">' + T('Send again', 'আবার পাঠান') + '</button>';
+        $('suBtn').textContent = T('Create account', 'অ্যাকাউন্ট খুলুন');
+        $('suCode').focus();
+      }).catch(function (er) {
+        // বেছে নেওয়া পদ্ধতি সেট না থাকলে: অন্যটা চালু থাকলে সেটা বলি, নইলে Supabase ইমেইল দিয়ে অ্যাকাউন্ট
+        if (/not set up|turned off/i.test(er.message) && ((su.ch === 'sms' && CH.email) || (su.ch === 'email' && CH.sms))) {
+          busy(f, false); msg('authMsg', su.ch === 'sms' ? T('SMS is not set up yet — choose "Email code".', 'SMS এখনো সেট হয়নি — "ইমেইল কোড" বেছে নিন।') : T('Email is not set up yet — choose "Mobile SMS code".', 'ইমেইল এখনো সেট হয়নি — "মোবাইল SMS কোড" বেছে নিন।'), 'bad'); return;
+        }
+        if (/not set up|turned off|function not found|Server error 404/i.test(er.message)) { msg('authMsg', T('Codes are not set up yet — creating the account with email instead…', 'কোড পাঠানো এখনো সেট হয়নি — ইমেইল দিয়ে অ্যাকাউন্ট তৈরি হচ্ছে…'), 'info'); emailSignup(d, f); return; }
+        busy(f, false); msg('authMsg', SCS.err(er), 'bad');
+      });
+      return;
+    }
+    sms({ action: 'signup', channel: su.ch, phone: d.phone, code: $('suCode').value.replace(/\D/g, ''), email: d.email, password: d.password, full_name: d.full_name }).then(function (r) {
+      // ইমেইল না দিলে সার্ভার মোবাইল দিয়ে ভেতরের একটা ঠিকানা বানায় — সেটা দিয়েই লগইন
+      return sb.auth.signInWithPassword({ email: (r && r.email) || d.email, password: d.password });
+    }).then(function (r) {
+      busy(f, false);
+      if (r.error) throw r.error;
+      route();
+    }).catch(function (er) { busy(f, false); msg('authMsg', SCS.err(er), 'bad'); });
+  };
+  document.addEventListener('click', function (e) {
+    if (e.target.id !== 'suResend') return;
+    var d = suData();
+    sms(suSendBody(d)).then(function (r) { toast(T('Code sent again', 'কোড আবার পাঠানো হয়েছে')); }).catch(function (er) { msg('authMsg', SCS.err(er), 'bad'); });
+  });
+  $('suPhone').addEventListener('input', function () { if (su.ch === 'sms') paintSuTabs(); });
+  $('suEmail').addEventListener('input', function () { if (su.ch === 'email') paintSuTabs(); });
+  paintSuTabs();
+
+  /* ---------- forgot password (email code / link, or mobile SMS code) ---------- */
+  var fg = { mode: 'sms', email: '', phone: '', via: 'fn' };
+  document.querySelectorAll('#fgTabs button').forEach(function (b) {
+    b.onclick = function () {
+      fg.mode = b.dataset.m;
+      document.querySelectorAll('#fgTabs button').forEach(function (x) { x.classList.toggle('on', x === b); });
+      $('fgEmailBox').classList.toggle('hidden', fg.mode !== 'email');
+      $('fgPhoneBox').classList.toggle('hidden', fg.mode !== 'sms');
+      msg('authMsg', '');
+    };
+  });
+  function sendCode() {
+    if (fg.mode === 'email') {
+      fg.via = 'fn';
+      return sms({ action: 'send', purpose: 'reset', channel: 'email', email: fg.email }).then(function (r) {
+        return T('We emailed a 6-digit code to ', '৬ সংখ্যার কোড ইমেইলে পাঠানো হয়েছে: ') + r.to;
+      }, function (er) {
+        if (!/not set up|function not found|Server error 404/i.test(er.message)) throw er;
+        // SMTP সেট না থাকলে Supabase এর নিজের ইমেইল
+        fg.via = 'supabase';
+        return sb.auth.resetPasswordForEmail(fg.email, { redirectTo: SCS.siteUrl() }).then(function (r) {
+          if (r.error) throw r.error;
+          return T('We emailed a 6-digit code to ', '৬ সংখ্যার কোড পাঠানো হয়েছে: ') + fg.email + T('. (You can also just click the link in that email.)', '। (ইমেইলের লিংকে ক্লিক করেও রিসেট করা যায়।)');
+        });
+      });
+    }
+    return sms({ action: 'send', purpose: 'reset', phone: fg.phone }).then(function (r) {
+      return T('We sent a 6-digit code by SMS to ', '৬ সংখ্যার কোড SMS এ পাঠানো হয়েছে: ') + r.to;
+    });
+  }
+  $('fForgot').onsubmit = function (e) {
+    e.preventDefault(); var f = e.target;
+    fg.email = $('fgEmail').value.trim(); fg.phone = $('fgPhone').value.trim();
+    if (fg.mode === 'email' && !fg.email) { msg('authMsg', T('Enter your email.', 'ইমেইল দিন।'), 'bad'); return; }
+    if (fg.mode === 'sms' && !fg.phone) { msg('authMsg', T('Enter your mobile number.', 'মোবাইল নম্বর দিন।'), 'bad'); return; }
+    busy(f, true); msg('authMsg', '');
+    sendCode().then(function (info) {
+      busy(f, false); authTab('code'); $('codeInfo').textContent = info; $('cdCode').focus();
+    }).catch(function (er) { busy(f, false); msg('authMsg', SCS.err(er), 'bad'); });
+  };
+  $('resend').onclick = function () {
+    msg('authMsg', '');
+    sendCode().then(function (info) { $('codeInfo').textContent = info; toast(T('Code sent again', 'কোড আবার পাঠানো হয়েছে')); }).catch(function (er) { msg('authMsg', SCS.err(er), 'bad'); });
+  };
+  $('fCode').onsubmit = function (e) {
+    e.preventDefault(); var f = e.target;
+    var code = $('cdCode').value.replace(/\D/g, ''), pass = $('cdPass').value;
+    if (pass !== $('cdPass2').value) { msg('authMsg', T('The two passwords do not match.', 'দুটি পাসওয়ার্ড মিলছে না।'), 'bad'); return; }
+    busy(f, true); msg('authMsg', '');
+    var p;
+    if (fg.mode === 'email' && fg.via === 'fn') {
+      p = sms({ action: 'verify', channel: 'email', email: fg.email, code: code, password: pass }).then(function (r) {
+        return sb.auth.signInWithPassword({ email: r.email, password: pass });
+      }).then(function (r) { if (r && r.error) throw r.error; });
+    } else if (fg.mode === 'email') {
+      p = sb.auth.verifyOtp({ email: fg.email, token: code, type: 'recovery' }).then(function (r) {
+        if (r.error) throw new Error(/expired|invalid/i.test(r.error.message) ? T('Wrong or expired code.', 'কোড ভুল বা মেয়াদ শেষ।') : r.error.message);
+        return sb.auth.updateUser({ password: pass });
+      }).then(function (r) { if (r.error) throw r.error; });
+    } else {
+      p = sms({ action: 'verify', phone: fg.phone, code: code, password: pass }).then(function (r) {
+        return sb.auth.signInWithPassword({ email: r.email, password: pass });
+      });
+    }
+    p.then(function () {
+      busy(f, false); toast(T('Password changed', 'পাসওয়ার্ড বদলানো হয়েছে')); route();
+    }).catch(function (er) { busy(f, false); msg('authMsg', SCS.err(er), 'bad'); });
+  };
+
+  $('fReset').onsubmit = function (e) {
+    e.preventDefault();
+    if ($('rpPass').value !== $('rpPass2').value) { msg('resetMsg', T('The two passwords do not match.', 'দুটি পাসওয়ার্ড মিলছে না।'), 'bad'); return; }
+    sb.auth.updateUser({ password: $('rpPass').value }).then(function (r) {
+      if (r.error) { msg('resetMsg', r.error.message, 'bad'); return; }
+      recovering = false; toast(T('Password changed', 'পাসওয়ার্ড বদলানো হয়েছে')); history.replaceState(null, '', '/'); route();
+    });
+  };
+
+  document.addEventListener('click', function (e) { if (e.target.closest('[data-logout]')) SCS.signOut(); });
+
+  /* ---------- top bar ---------- */
+  function topBar(me) {
+    $('topAct').innerHTML = '';
+    if (!me) { $('topAct').innerHTML = langSwitch(); return; }
+    SCS.portalHeader(me, $('topAct'));
+    if (me.active) $('topAct').insertBefore(musicBtn(), $('topAct').firstChild);
+  }
+
+  /* ---------- 🎵 জাতীয় সংগীত: হোম পেজ থেকে বাজে; বাজার সময় অ্যাপ খুললে হোমের ভেতরেই খোলে, তাই থামে না ---------- */
+  // গানের ইঞ্জিন scs-core.js এ (SCS.music) — হোম, অ্যাপ সব জায়গায় একই; থামালে যেখানে ছিল মনে থাকে
+  window.SCS_HOME_MUSIC = true;
+  var M = SCS.music;
+  function playing() { return M.playing(); }
+  function paintMusic() {
+    document.querySelectorAll('[data-music]').forEach(function (b) {
+      b.classList.toggle('on', playing());
+      b.title = playing() ? T('Stop the national anthem', 'জাতীয় সংগীত বন্ধ করুন') : T('Play the national anthem', 'জাতীয় সংগীত বাজান');
+      b.innerHTML = playing()
+        ? '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>'
+        : '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 17.5V6.2a1 1 0 0 1 .78-.98l9-2A1 1 0 0 1 20 4.2v11.3a3 3 0 1 1-2-2.83V8.1l-7 1.56v7.84a3 3 0 1 1-2-2.83z"/></svg>';
+    });
+  }
+  // উপরের বাটন: চাপলে থামে (যেখানে ছিল মনে থাকে), আবার চাপলে সেখান থেকেই
+  function toggleMusic() { M.toggle(); }
+  M.onChange(paintMusic);
+  // হোমের ভেতরে অ্যাপ খোলা থাকলে নিচে বামে ছোট 🎵 বাটন
+  M.addMini(function () { var sh = $('appShell'); return !!sh && !sh.classList.contains('hidden'); });
+  // পাতা নতুন করে খুললেও গান যেখানে ছিল সেখান থেকে চলতে থাকে
+  M.resume();
+  function musicBtn() {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'scs-ui scs-gear'; b.setAttribute('data-music', '1');
+    b.style.fontSize = '17px'; b.onclick = toggleMusic;
+    setTimeout(paintMusic, 0);
+    return b;
+  }
+  // অ্যাপ খোলা: গান বাজলে হোমের ভেতরে পুরো স্ক্রিনে (গান চলতে থাকে), না বাজলে সাধারণভাবে
+  function openShell(url, noPush) {
+    var sh = $('appShell');
+    if (!sh) {
+      sh = document.createElement('div'); sh.id = 'appShell';
+      sh.innerHTML = '<iframe id="shellFrame" title="app" allow="camera; microphone; geolocation; clipboard-write; fullscreen"></iframe>';
+      document.body.appendChild(sh);
+      var css = document.createElement('style');
+      css.textContent = '#appShell{position:fixed;inset:0;z-index:2147483000;background:var(--bg)}#appShell.hidden{display:none}#appShell iframe{border:0;width:100%;height:100%;display:block}';
+      document.head.appendChild(css);
+      // অ্যাপের নিজের হোম বাটনে ফ্রেমের ভেতরে হোম পেজ খুললে: ফ্রেম বন্ধ করে আসল হোমে (গান চলতে থাকে)
+      $('shellFrame').addEventListener('load', function () {
+        try {
+          var p = this.contentWindow.location.pathname, home = location.pathname.replace(/index\.html$/, '');
+          if (p === home || p === home + 'index.html') { if (location.hash === '#app') history.back(); else closeShell(); }
+        } catch (e) {}
+      });
+    }
+    $('shellFrame').src = url;
+    sh.classList.remove('hidden'); document.documentElement.style.overflow = 'hidden';
+    M.paint();
+    if (!noPush) history.pushState({ shell: url }, '', location.pathname + location.search + '#app');
+  }
+  function closeShell() {
+    var sh = $('appShell'); if (!sh || sh.classList.contains('hidden')) return;
+    sh.classList.add('hidden'); $('shellFrame').src = 'about:blank'; document.documentElement.style.overflow = '';
+    M.paint();
+  }
+  window.SCS_SHELL = { close: function () { if (location.hash === '#app') history.back(); else closeShell(); }, playing: playing };
+  window.addEventListener('popstate', function () { if (location.hash !== '#app') closeShell(); });
+  // পাতা রিফ্রেশ: যে অ্যাপ খোলা ছিল সেটাই আবার খোলে (গান যেখানে ছিল সেখান থেকে)
+  function reopenShell() {
+    var st = history.state;
+    if (location.hash === '#app' && st && st.shell && M.live()) openShell(st.shell, true);
+    else if (location.hash === '#app') history.replaceState(null, '', location.pathname + location.search);
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('a[href]'); if (!a || !M.live() || a.target === '_blank' || e.ctrlKey || e.metaKey) return;
+    if (!/\/apps\//.test(a.href) || a.origin !== location.origin) return;   // যেকোনো অ্যাপের লিংক (টাইল, উপরের ছোট আইকন…)
+    var href = a.getAttribute('href'); if (!href || href === '#') return;
+    e.preventDefault(); openShell(a.href);
+  });
+
+  /* ---------- 🕘 বাংলাদেশ সময় (লাইভ) ---------- */
+  function tickClock() {
+    var el = $('bdClock'); if (!el || el.offsetParent === null) return;
+    var now = new Date(), bn = SCS.lang === 'bn', loc = bn ? 'bn-BD' : 'en-GB';
+    el.querySelector('[data-ck=t]').textContent = new Intl.DateTimeFormat(bn ? 'bn-BD' : 'en-US', { timeZone: 'Asia/Dhaka', hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true }).format(now);
+    el.querySelector('[data-ck=d]').textContent = new Intl.DateTimeFormat(loc, { timeZone: 'Asia/Dhaka', weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' }).format(now);
+  }
+  setInterval(tickClock, 1000);
+
+  /* ---------- অ্যাপের আকার: ৫০%–১৮০%, যতটুকু চান ততটুকু, মসৃণভাবে (এই ডিভাইসে মনে থাকে; ⚙ থেকেও) ---------- */
+  var KMIN = 0.5, KMAX = 1.8;
+  function getK() {
+    var k = NaN;
+    try {
+      k = parseFloat(localStorage.getItem('scs_tile_k'));
+      if (isNaN(k)) k = ({ s: 0.8, m: 1, l: 1.28 })[localStorage.getItem('scs_tile')];   // আগের ছোট/মাঝারি/বড়
+    } catch (e) {}
+    return isNaN(k) || !k ? 1 : Math.min(KMAX, Math.max(KMIN, k));
+  }
+  function tileSize(k, noSave) {
+    k = k == null ? getK() : Math.round(Math.min(KMAX, Math.max(KMIN, k)) * 100) / 100;
+    if (!noSave) { try { localStorage.setItem('scs_tile_k', String(k)); } catch (e) {} }
+    var g = $('appGrid'); if (g) { g.style.setProperty('--k', k); g.classList.toggle('big', k >= 1.25); }
+    var pc = Math.round(k * 100) + '%';
+    document.querySelectorAll('[data-tsz-v]').forEach(function (s) { s.textContent = pc; });
+    var pop = $('tszPop'); if (pop) { var r = pop.querySelector('input'); if (document.activeElement !== r) r.value = k; pop.querySelector('[data-pc]').textContent = pc; }
+    return k;
+  }
+  function closeTsz() { var p = $('tszPop'); if (p) p.remove(); }
+  function openTsz() {
+    if ($('tszPop')) { closeTsz(); return; }
+    var p = document.createElement('div'); p.id = 'tszPop'; p.className = 'tsz-pop';
+    p.innerHTML = '<div class="r"><button type="button" data-st="-1" aria-label="smaller">−</button>' +
+      '<input type="range" min="' + KMIN + '" max="' + KMAX + '" step="0.01" aria-label="App size">' +
+      '<button type="button" data-st="1" aria-label="bigger">+</button></div>' +
+      '<div class="v"><span>' + T('App size', 'অ্যাপের আকার') + ': <b data-pc></b></span><a data-reset>' + T('Reset', 'আগের মতো') + '</a></div>';
+    $('tileSize').appendChild(p);
+    var r = p.querySelector('input'), g = $('appGrid');
+    r.addEventListener('input', function () { g && g.classList.add('dragging'); tileSize(Number(r.value)); });
+    r.addEventListener('change', function () { g && g.classList.remove('dragging'); });
+    // − / + : একবার চাপলে ৫%, চেপে ধরে রাখলে ধীরে ধীরে বাড়তে/কমতে থাকে
+    p.querySelectorAll('[data-st]').forEach(function (b) {
+      var iv = null, to = null, dir = Number(b.getAttribute('data-st'));
+      var step = function (d) { tileSize(getK() + dir * d); };
+      var stop = function () { clearTimeout(to); clearInterval(iv); iv = to = null; g && g.classList.remove('dragging'); };
+      b.addEventListener('pointerdown', function (e) { e.preventDefault(); step(0.05); to = setTimeout(function () { g && g.classList.add('dragging'); iv = setInterval(function () { step(0.01); }, 30); }, 350); });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { b.addEventListener(ev, stop); });
+    });
+    p.querySelector('[data-reset]').onclick = function () { tileSize(1); };
+    tileSize(null, true);
+  }
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('[data-tsz]')) { openTsz(); return; }
+    if ($('tszPop') && !e.target.closest('#tszPop')) closeTsz();
+  });
+  SCS.gearExtras = SCS.gearExtras || [];
+  SCS.gearExtras.push({ icon: '🔠', label: function () { return T('App size: ', 'অ্যাপের আকার: ') + Math.round(getK() * 100) + '%'; },
+    show: function () { return !!$('appGrid') && !$('vHome').classList.contains('hidden'); },
+    run: function () { setTimeout(function () { $('tileSize').scrollIntoView({ block: 'center', behavior: 'smooth' }); if (!$('tszPop')) openTsz(); }, 50); } });
+
+  /* ---------- home ---------- */
+  function renderHome(me) {
+    setTimeout(function () { tileSize(); tickClock(); }, 0);
+    var h = Number(SCS.fmt(new Date(), 'HH'));
+    var greet = h < 12 ? T('Good morning', 'শুভ সকাল') : h < 17 ? T('Good afternoon', 'শুভ অপরাহ্ন') : T('Good evening', 'শুভ সন্ধ্যা');
+    $('hello').textContent = greet + ', ' + me.name.split(' ')[0];
+    $('hDate').textContent = new Intl.DateTimeFormat(SCS.lang === 'bn' ? 'bn-BD' : 'en-GB', { timeZone: 'Asia/Dhaka', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+    $('hAvatar').src = me.photo || SCS.logo;
+    var nApps = me.apps.filter(function (a) { return SCS.roleFor(me, a.key); }).length;
+    var nAdmin = me.apps.filter(function (a) { return SCS.roleFor(me, a.key) === 'admin'; }).length;
+    $('hStats').innerHTML = '<span>🧩 ' + nApps + ' ' + T('apps', 'টি অ্যাপ') + '</span>' +
+      (nAdmin ? '<span>🔐 ' + T('Admin in ', 'অ্যাডমিন: ') + nAdmin + '</span>' : '') +
+      (me.profile.employee_id ? '<span>🪪 ' + esc(me.profile.employee_id) + '</span>' : '') +
+      (me.isSuper ? '<span>★ Super Admin</span>' : '');
+    // যার যে অ্যাপের অনুমতি আছে শুধু সেগুলোই দেখায় (ক্রম = Admin Console এ সাজানো ক্রম)
+    var apps = me.apps.filter(function (a) { return SCS.roleFor(me, a.key); });
+    $('appGrid').innerHTML = apps.map(function (a) {
+      var role = SCS.roleFor(me, a.key);
+      var nm = SCS.lang === 'bn' && a.name_bn ? a.name_bn : a.name;
+      var ext = /^https?:/i.test(a.path || '');
+      return '<a class="card app' + (role ? '' : ' off') + '" style="--c:' + esc(a.color || '#e91e63') + '" href="' + (role ? esc(SCS.url(a.path)) : '#') + '"' + (ext ? ' target="_blank" rel="noopener"' : '') + '>' +
+        '<div class="ic' + (SCS.isIconImg(a.icon) ? ' img' : '') + '">' + SCS.iconHtml(a) + '</div>' +
+        '<div class="nm"><h3>' + esc(nm) + '</h3><p>' + esc(a.description || '') + '</p></div>' +
+        '<div class="ft">' + (role ? '<span class="badge ' + role + '">' + role + '</span><span class="go">→</span>' : '<span class="badge">🔒 ' + T('No access', 'অ্যাক্সেস নেই') + '</span>') + '</div></a>';
+    }).join('') || '<div class="empty">' + T('No app access yet. Ask the admin to give you access.', 'এখনো কোনো অ্যাপের অনুমতি নেই। অ্যাডমিনের কাছে অনুমতি চান।') + '</div>';
+  }
+
+  /* ---------- router ---------- */
+  function route() {
+    if (recovering) { show('vReset'); return; }
+    show('vLoading');
+    SCS.loadMe().then(function (me) {
+      topBar(me);
+      if (!me) {
+        sb.from('apps').select('icon').eq('active', true).order('sort_order').then(function (r) {
+          $('heroApps').innerHTML = ((r && r.data) || []).map(function (a) { return '<span' + (SCS.isIconImg(a.icon) ? ' style="padding:0;overflow:hidden"' : '') + '>' + SCS.iconHtml(a) + '</span>'; }).join('');
+        });
+        show('vAuth'); return;
+      }
+      if (me.profile.status === 'disabled') {
+        $('pendTitle').textContent = T('Account disabled', 'অ্যাকাউন্ট বন্ধ');
+        $('pendText').textContent = T('Your account has been disabled by the admin.', 'আপনার অ্যাকাউন্টটি অ্যাডমিন বন্ধ করে রেখেছেন।');
+        $('pendWho').textContent = me.email; show('vPending'); return;
+      }
+      if (!me.complete || me.profile.must_change_pw) { location.replace(SCS.url('/profile.html') + (next ? '?next=' + encodeURIComponent(next) : '')); return; }
+      if (!me.active) {
+        $('pendTitle').textContent = T('Waiting for approval', 'অনুমোদনের অপেক্ষায়');
+        $('pendText').textContent = T('Your account is ready. When the admin approves it and gives app access, your apps will appear here.', 'আপনার অ্যাকাউন্ট তৈরি হয়েছে। অ্যাডমিন অনুমোদন দিয়ে অ্যাপের অ্যাক্সেস দিলে এখানে অ্যাপগুলো দেখতে পাবেন।');
+        $('pendWho').textContent = me.email; show('vPending');
+        // অনুমোদন হলে নোটিফিকেশন (পুশ) + এই পেজ খোলা থাকলে নিজে থেকেই হোমে চলে যায়
+        var pp = $('pendPush');
+        function paintPush() {
+          var ok = SCS.push && SCS.push.supported();
+          pp.classList.toggle('hidden', !ok);
+          if (!ok) return;
+          SCS.push.isOn().then(function (on) {
+            $('pendPushBtn').disabled = !!on;
+            $('pendPushBtn').textContent = on ? T('✅ Notifications are on', '✅ নোটিফিকেশন চালু আছে') : T('Turn on notifications', 'নোটিফিকেশন চালু করুন');
+          }).catch(function () {});
+        }
+        $('pendPushBtn').onclick = function () { SCS.push.enable().then(paintPush).catch(function (er) { alert(SCS.err(er)); }); };
+        paintPush();
+        clearInterval(window.__pendIv);
+        window.__pendIv = setInterval(function () {
+          if (document.hidden) return;
+          sb.from('profiles').select('status').eq('id', me.id).maybeSingle().then(function (r) {
+            if (r && r.data && r.data.status === 'active') { clearInterval(window.__pendIv); location.reload(); }
+          });
+        }, 20000);
+        return;
+      }
+      if (next) {
+        var key = (next.match(/^\/apps\/([^/]+)/) || [])[1];
+        if (!key || SCS.roleFor(me, key)) { location.replace(next); return; }
+      }
+      renderHome(me); show('vHome'); reopenShell();
+    }).catch(function (e) { topBar(null); show('vAuth'); msg('authMsg', SCS.err(e), 'bad'); });
+  }
+
+  sb.auth.onAuthStateChange(function (ev) {
+    if (ev === 'PASSWORD_RECOVERY') { recovering = true; show('vReset'); }
+  });
+  if (/type=recovery/.test(location.hash)) recovering = true;
+  var hashErr = /error_description=([^&]+)/.exec(location.hash);
+  route();
+  if (hashErr) { setTimeout(function () { msg('authMsg', decodeURIComponent(hashErr[1].replace(/\+/g, ' ')) + T(' — ask for a new code below.', ' — নিচে থেকে নতুন কোড নিন।'), 'bad'); authTab('forgot'); }, 400); history.replaceState(null, '', '/'); }
+})();
+</script>
+</body>
+</html>

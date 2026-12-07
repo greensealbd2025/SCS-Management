@@ -1,0 +1,21 @@
+/* SCS Product Purchase — ui.css (SCS Projects এর ডিজাইন) এর বাইরে যেটুকু লাগে */
+.pp-led th,.pp-led td{white-space:nowrap}
+.pp-led td.w{white-space:normal;min-width:150px;word-break:break-word}
+.pp-sub{display:block;font-size:10px;font-weight:600;color:#64748b}
+.dark .pp-sub{color:#94a3b8}
+.from-slate-600{--tw-gradient-from:#475569;--tw-gradient-stops:var(--tw-gradient-via-stops,var(--tw-gradient-position),var(--tw-gradient-from) var(--tw-gradient-from-position),var(--tw-gradient-to) var(--tw-gradient-to-position))}
+#print-area{display:none}
+@media print{
+  @page{size:A4 landscape;margin:8mm}
+  body.pp-printing>*:not(#print-area){display:none!important}
+  body.pp-printing #print-area{display:block;color:#000;background:#fff}
+  #print-area .ph{text-align:center;border-bottom:2px solid #db2777;padding-bottom:6px;margin-bottom:8px}
+  #print-area .ph h1{margin:0;font-size:17px;font-weight:900}
+  #print-area .ph p{margin:2px 0 0;font-size:11px}
+  #print-area table{width:100%;border-collapse:collapse;font-size:10px}
+  #print-area th,#print-area td{border:1px solid #777;padding:3px 5px;color:#000!important;text-align:center}
+  #print-area th{background:#fce7f3;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #print-area tr{break-inside:avoid;page-break-inside:avoid}
+  #print-area thead{display:table-header-group}
+  #print-area .pp-sub{color:#444}
+}
