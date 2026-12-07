@@ -2,22 +2,12 @@
  *  SCS Daily Expense — পেজ অ্যাডাপ্টার
  *  - পিন লগইন স্ক্রিন নেই: SCS অ্যাকাউন্ট দিয়ে সরাসরি অ্যাপ
  *  - লগআউট = SCS থেকে লগআউট
- *  - অ্যাপের নিজের "Settings" (অ্যাক্টিভিটি লগ) উপরে আলাদা না রেখে SCS সেটিংস মেনুর ভেতরে
+ *  - অ্যাক্টিভিটি লগ শুধু SCS ⚙ মেনুতে — অ্যাপের নিজের দ্বিতীয় লগ বোতাম লুকানো
  * ===================================================================== */
 (function () {
   var st = document.createElement('style');
   st.textContent = 'button[onclick="openSettings()"]{display:none!important}';
   document.head.appendChild(st);
-
-  if (window.SCS) {
-    SCS.gearExtras = SCS.gearExtras || [];
-    SCS.gearExtras.push({
-      icon: '📋',
-      label: function () { return SCS.lang === 'bn' ? 'খরচের সেটিংস ও লগ' : 'Expense settings & log'; },
-      show: function () { return typeof window.openSettings === 'function' && window.S && !!S.token; },
-      run: function () { window.openSettings(); }
-    });
-  }
 
   // ভাউচার যার, শুধু সে বানাবে: নতুন খরচের পাতায় নিজের নাম নিজে থেকে বাছা, তালিকায় শুধু নিজে (Admin সবাইকে দেখে)
   var myId = function () { return window.SCS && SCS.me && SCS.me.profile ? String(SCS.me.profile.employee_id || '') : String(window.SCS_EMP_ID || ''); };
@@ -333,6 +323,7 @@
   function apply() {
     if (window.__scsV34 || typeof window.openSubmit !== 'function') return;
     window.__scsV34 = true;
+    (function w(n) { if (window.S && S.token && window.SCS && SCS.me) syncSupers(); else if (n < 40) setTimeout(function () { w(n + 1); }, 500); })(0);   /* v66: সুপার অ্যাডমিনের তালিকা অ্যাপ খুললেই সেভ হয় */
     /* v38: অ্যাপ্রুভারের সিগনেচার আপলোড — বড় ছবিও নিজে থেকে ছোট হয় */
     window.uploadSign = function (inp, i) { var f = inp.files[0]; if (!f) return; var rd = new FileReader(); rd.onload = function () { window.scsApprFile(i, rd.result); }; rd.readAsDataURL(f); };
     /* v43: সাবমিট করা খরচ মোছা = অ্যাডমিন পিন বাধ্যতামূলক */

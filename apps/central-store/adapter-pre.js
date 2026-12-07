@@ -34,6 +34,6 @@
       try { new MutationObserver(function () { if (!t) t = setTimeout(run, 60); }).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
     });
   })();
-  // টপবারে দ্বিতীয় "গিয়ার" (Activity Log) -> SCS গিয়ার মেনুর ভেতরে
-  if (window.SCS && SCS.absorbButton) SCS.absorbButton('header [data-act="go"][data-v="logs"]', '📜', function () { return SCS.lang === 'bn' ? 'অ্যাক্টিভিটি লগ' : 'Activity log'; });
+  // v66: অ্যাক্টিভিটি লগ শুধু SCS ⚙ মেনুতে — অ্যাপের নিজের দ্বিতীয় লগ বোতাম লুকানো
+  var hs = document.createElement('style'); hs.textContent = 'header [data-act="go"][data-v="logs"]{display:none!important}'; (document.head || document.documentElement).appendChild(hs);
 })();

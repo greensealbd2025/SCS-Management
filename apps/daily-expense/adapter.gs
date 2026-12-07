@@ -68,6 +68,7 @@ function scsExpRekeys_() {
     }
     SCS_GAS.rekeyCol(APP.SH_VOU, 'EmpID', from, to);
     SCS_GAS.rekeyCol(APP.SH_ITEM, 'EmpID', from, to);
+    SCS_GAS.rekeyCol('SCS_Signs', 'EmpID', from, to);
     if (typeof _TBL === 'object') Object.keys(_TBL).forEach(function (k) { delete _TBL[k]; });   // পড়া টেবিলের ক্যাশ মোছা
   });
 }
@@ -256,8 +257,21 @@ function scsSignOf_(empId) {
   var r = scsSignRows_().filter(function (x) { return str_(x[0]).toLowerCase() === k; })[0];
   return r ? String(r[1] || '') : '';
 }
+/* v66: সুপার অ্যাডমিনের নিজের ভাউচারে "Prepared By" সই — সই যে চাবিতেই সেভ থাকুক (অ্যাকাউন্ট / নতুন ID / পুরনো ID) */
+function scsNameKey_(s) { return str_(s).toLowerCase().replace(/[\s.]+/g, ''); }
+function scsSignFor_(empId, empName) {
+  var s = scsSignOf_(empId); if (s) return s;
+  var k = str_(empId).toLowerCase(), emps = readTable_(APP.SH_EMP), nm = scsNameKey_(empName);
+  if (!nm) emps.forEach(function (e) { if (str_(e.EmpID).toLowerCase() === k) nm = scsNameKey_(e.Name); });
+  var sp = scsSupers_().filter(function (x) { return (k && str_(x.empId).toLowerCase() === k) || (nm && scsNameKey_(x.name) === nm); })[0];
+  if (!sp) return '';
+  var keys = [sp.key, 'uid:' + sp.uid, sp.empId];
+  emps.forEach(function (e) { if (scsNameKey_(e.Name) === scsNameKey_(sp.name)) keys.push(str_(e.EmpID)); });
+  for (var i = 0; i < keys.length; i++) if (keys[i] && (s = scsSignOf_(keys[i]))) return s;
+  return '';
+}
 function scsCanSign_(empId) { return SCS_GAS.isAdmin() || scsExpMine_(empId); }
-function scsSignGet(token, empId) { need_(token); return scsCanSign_(empId) ? scsSignOf_(empId) : (scsSignOf_(empId) ? 'set' : ''); }
+function scsSignGet(token, empId) { need_(token); var s = scsSignFor_(empId); return scsCanSign_(empId) ? s : (s ? 'set' : ''); }
 function scsSignList(token) {
   need_(token);
   var mine = scsSignRows_(), map = {};
@@ -281,7 +295,7 @@ function scsSignSave(token, empId, data) {
 }
 var __scsSubmitSign = submitVoucher;
 submitVoucher = function (token, voucherId, pin, sign) {
-  var v = findVoucher_(voucherId), saved = v ? scsSignOf_(v.EmpID) : '';
+  var v = findVoucher_(voucherId), saved = v ? scsSignFor_(v.EmpID, v.EmpName) : '';
   if (saved) sign = saved;                       // সেট করা সিগনেচারই বসে
   return __scsSubmitSign.call(this, token, voucherId, pin, sign);
 };
@@ -384,7 +398,7 @@ function scsFillSign_(v, cache) {
   /* v52: সেট করা (নতুন) সিগনেচার থাকলে ভাউচারে আগের সেভ হওয়া পুরনো সইয়ের বদলে সবসময় এটাই বসে; সেট না থাকলে পুরনোটাই থাকে */
   if (!v || (v.status !== 'Submitted' && v.status !== 'Approved')) return v;
   var k = str_(v.empId).toLowerCase();
-  if (!(k in cache)) cache[k] = scsSignOf_(v.empId);
+  if (!(k in cache)) cache[k] = scsSignFor_(v.empId, v.empName);
   if (cache[k]) v.userSign = cache[k];
   return v;
 }

@@ -38,7 +38,7 @@
   (function () {
     if (window.__scsDP) return;
     var s = document.createElement('script');
-    s.src = (SCS.base || '/') + 'assets/scs-datepick.js?v=202612072330';
+    s.src = (SCS.base || '/') + 'assets/scs-datepick.js?v=202612080100';
     (document.head || document.documentElement).appendChild(s);
   })();
   /** '/admin.html' -> সাইটের base অনুযায়ী ঠিক ঠিকানা (GitHub Pages: '/repo/admin.html') */

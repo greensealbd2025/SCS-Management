@@ -7,9 +7,10 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612072330"></script>
-<script src="adapter-pre.js?v=202612061056"></script>
-<script src="../../assets/gas/host.js?v=202612072330" data-app="chemical-order" data-server="adapter.gs"></script>
+<script src="../../assets/scs-core.js?v=202612080100"></script>
+
+<script src="adapter-pre.js?v=202612072018"></script>
+<script src="../../assets/gas/host.js?v=202612080100" data-app="chemical-order" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
@@ -1480,7 +1481,7 @@ function lineHtml(l, i, n) {
     '<div class="flex-1 min-w-0"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">' + esc(l.label) + '</div><textarea rows="' + (String(l.text).indexOf('\n') > -1 ? 2 : 1) + '" class="inp sl-text">' + esc(l.text) + '</textarea></div>' +
     '<div class="flex flex-col gap-1"><button type="button" data-act="lineUp" data-i="' + i + '" ' + (i === 0 ? 'disabled' : '') + ' class="p-1 rounded-lg ' + K.ghost + ' disabled:opacity-30 cursor-pointer">' + ic('left', 'w-3 h-3 rotate-90') + '</button><button type="button" data-act="lineDown" data-i="' + i + '" ' + (i === n - 1 ? 'disabled' : '') + ' class="p-1 rounded-lg ' + K.ghost + ' disabled:opacity-30 cursor-pointer">' + ic('right', 'w-3 h-3 rotate-90') + '</button></div></div>';
 }
-var ADM_TABS = [['sms', '💬', 'SMS Setup', 'এসএমএস সেটআপ'], ['orders', '🗑', 'Delete Order', 'অর্ডার ডিলিট'], ['products', '🧪', 'Product List', 'প্রোডাক্ট লিস্ট'], ['sellers', '👤', 'Order By', 'অর্ডার বাই'], ['sync', '🔁', 'Destination Sync', 'ডেস্টিনেশন সিঙ্ক'], ['pdf', '📄', 'PDF & Letterhead', 'পিডিএফ ও লেটারহেড'], ['backup', '💾', 'Backup & Restore', 'ব্যাকআপ ও রিস্টোর'], ['pin', '🔐', 'Security PIN', 'নিরাপত্তা পিন']];
+var ADM_TABS = [['sms', '💬', 'SMS Setup', 'এসএমএস সেটআপ'], ['orders', '🗑', 'Delete Order', 'অর্ডার ডিলিট'], ['products', '🧪', 'Product List', 'প্রোডাক্ট লিস্ট'], ['sellers', '👤', 'Order By', 'অর্ডার বাই'], ['sync', '🔁', 'Destination Sync', 'ডেস্টিনেশন সিঙ্ক'], ['pdf', '📄', 'PDF & Letterhead', 'পিডিএফ ও লেটারহেড'], ['backup', '💾', 'Backup & Restore', 'ব্যাকআপ ও রিস্টোর']];
 ADM_TABS = ADM_TABS.filter(function (x) { return !/^(sellers|sync|backup|pin)$/.test(x[0]); }); /* scs36 */
 function renderAdmin() {
   var tabs = '<div class="flex items-center gap-1 mb-3"><button type="button" data-act="admLeft" class="p-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 shrink-0 cursor-pointer">' + ic('left', 'w-4 h-4') + '</button>' +
@@ -1906,5 +1907,5 @@ if (ses) { S.role = ses.role || 'user'; bootstrap(); }
 })();
 </script>
 <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202612061056"></script></body>
+<script src="adapter.js?v=202612072018"></script></body>
 </html>

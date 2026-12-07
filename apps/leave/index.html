@@ -7,10 +7,10 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612072330"></script>
+<script src="../../assets/scs-core.js?v=202612080100"></script>
 
-<script src="adapter-pre.js?v=202612061727"></script>
-<script src="../../assets/gas/host.js?v=202612072330" data-app="leave" data-server="adapter.gs"></script>
+<script src="adapter-pre.js?v=202612072018"></script>
+<script src="../../assets/gas/host.js?v=202612080100" data-app="leave" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -1357,7 +1357,7 @@ renderApprover=function(){var t=state.approverTab;setOn('tabApps',t==='applicati
   if(t==='employees')renderEmployeeTable();
   if(t==='settings'&&(!G.innerHTML||!G.contains(document.activeElement)))renderGlobalConfig();};
 var _rgc=renderGlobalConfig;
-renderGlobalConfig=function(){_rgc();document.getElementById('managerGlobal').insertAdjacentHTML('beforeend','<div style="border-top:1px solid var(--bd);margin-top:16px;padding-top:12px"><b>Change Admin PIN (4–8 digits)</b><div class="grid2" style="margin-top:8px"><input id="pOld" class="field" type="password" inputmode="numeric" maxlength="8" placeholder="Current PIN" /><input id="pNew" class="field" type="password" inputmode="numeric" maxlength="8" placeholder="New PIN (4–8 digits)" /><input id="pNew2" class="field" type="password" inputmode="numeric" maxlength="8" placeholder="Confirm new PIN" /></div><div style="margin-top:8px"><button class="btn p" onclick="changePin()">Update Admin PIN</button></div></div>');};
+renderGlobalConfig=function(){_rgc();};
 async function changePin(){var o=pOld.value.trim(),n=pNew.value.trim();if(n!==pNew2.value.trim())return showToast('PINs do not match');if(!/^\d{4,8}$/.test(n))return showToast('Admin PIN must be 4 to 8 digits');
   var r=await runWithLoader('Updating PIN...',function(){return callServer('changeAdminPin',[o,n]);});if(!r||!r.ok)return showToast((r&&r.error)||'Failed');state.adminLen=r.adminPinLen||n.length;pOld.value=pNew.value=pNew2.value='';showToast('Admin PIN updated');}
 var editAppId='';
@@ -1854,5 +1854,5 @@ renderAll();
 
     </script>
   <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202612061727"></script></body>
+<script src="adapter.js?v=202612072018"></script></body>
 </html>

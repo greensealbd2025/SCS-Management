@@ -7,9 +7,10 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612072330"></script>
-<script src="adapter-pre.js?v=202612051516"></script>
-<script src="../../assets/gas/host.js?v=202612072330" data-app="collection" data-server="adapter.gs"></script>
+<script src="../../assets/scs-core.js?v=202612080100"></script>
+
+<script src="adapter-pre.js?v=202612072018"></script>
+<script src="../../assets/gas/host.js?v=202612080100" data-app="collection" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
@@ -777,7 +778,7 @@ function header() {
     '<div class="bg-white text-slate-900 px-2 py-0.5 rounded-lg shadow-xs flex items-center gap-1.5 border border-pink-200"><img data-logo="1" alt="SCS Logo" class="pj-tlogo" src="' + esc(logoSrc()) + '"><span class="font-extrabold text-xs sm:text-sm tracking-tight whitespace-nowrap text-slate-900 font-sans">SCS Collection</span></div>' +
     '<div class="hidden md:flex items-baseline gap-2 text-[10px]"><span class="font-bold text-white">' + esc(C.company) + '</span><span class="italic text-pink-200">' + esc(C.tagline) + '</span></div></div>' +
     '<div class="flex items-center gap-1"><span class="hidden sm:inline text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-white/15 border border-white/25">' + (isAdmin() ? 'ADMIN' : 'USER') + '</span><button type="button" data-a="sync" title="Sync" class="' + HB2 + '">' + ic('sync', 'w-3.5 h-3.5' + (S.syncing ? ' animate-spin' : '')) + '<span class="hidden sm:inline">Sync</span></button>' +
-    '<button type="button" data-a="nav" data-v="settings" title="' + L('Settings · Activity Log', 'সেটিংস · অ্যাক্টিভিটি লগ') + '" aria-label="Settings" class="flex items-center gap-0.5 p-1 rounded-lg active:scale-95 transition-all border cursor-pointer ' + (S.view === 'settings' ? 'bg-white text-pink-600 border-white' : 'bg-white/15 hover:bg-white/25 border-white/25 text-white') + '">' + ic('gear', 'w-3.5 h-3.5') + '</button>' +
+    '<button type="button" data-a="nav" data-v="settings" title="' + L('Settings', 'সেটিংস') + '" aria-label="Settings" class="flex items-center gap-0.5 p-1 rounded-lg active:scale-95 transition-all border cursor-pointer ' + (S.view === 'settings' ? 'bg-white text-pink-600 border-white' : 'bg-white/15 hover:bg-white/25 border-white/25 text-white') + '">' + ic('gear', 'w-3.5 h-3.5') + '</button>' +
     '<button type="button" data-a="lang" class="' + HB2 + '">' + ic('globe', 'w-3.5 h-3.5') + '<span class="font-bold">' + (S.lang === 'bn' ? 'EN' : 'বাং') + '</span></button>' +
     '<button type="button" data-a="theme" title="Dark Mode" class="p-1 rounded-lg bg-white/15 hover:bg-white/25 active:scale-95 transition-all border border-white/25 cursor-pointer text-white">' + ic(S.theme === 'dark' ? 'sun' : 'moon', 'w-3.5 h-3.5') + '</button>' +
     '<button type="button" data-a="logout" title="Logout" class="p-1 rounded-lg bg-rose-700/80 hover:bg-rose-800 active:scale-95 transition-all border border-rose-500/40 cursor-pointer text-white">' + ic('out', 'w-3.5 h-3.5') + '</button></div></div></header></div>';
@@ -1172,18 +1173,18 @@ var tabBar = function (key, list) { return '<div class="flex items-center gap-1 
 var subBar = function (key, list) { return '<div class="flex items-center gap-1 mb-3 flex-wrap">' + list.map(function (t) { return '<button type="button" data-a="tab" data-k="' + key + '" data-v="' + t[0] + '" class="flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ' + (S[key] === t[0] ? 'bg-slate-900 text-white dark:bg-pink-600' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700') + '">' + ic(t[3], 'w-3.5 h-3.5') + L(t[1], t[2]) + '</button>'; }).join('') + '</div>'; };
 var btnSel = function (a, v, on, t) { return '<button type="button" data-a="' + a + '" data-v="' + v + '" class="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer active:scale-95 transition-all ' + (on ? 'bg-pink-600 text-white shadow-xs' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700') + '">' + t + '</button>'; };
 function settingsView() {
-  if (['gen', 'log'].indexOf(S.setTab) < 0) S.setTab = 'gen';
+  if (['gen'].indexOf(S.setTab) < 0) S.setTab = 'gen';
   var body;
   if (S.setTab === 'log') {
     body = hdBox(L('Activity Log', 'অ্যাক্টিভিটি লগ'), L('Every add, edit, delete, import, restore and reset — view only', 'প্রতিটি যোগ, এডিট, ডিলিট, ইম্পোর্ট, রিস্টোর ও রিসেট — শুধু দেখা যাবে'), 'refresh') + '<div id="logbox">' + logTable() + '</div>';
     if (!S.logCache) setTimeout(fetchLog, 0);
   } else {
-    body = hdBox(L('General Settings', 'সাধারণ সেটিংস'), L('Language and theme — company, PINs, backup etc. are inside Admin', 'ভাষা ও থিম — কোম্পানি, পিন, ব্যাকআপ ইত্যাদি Admin-এ আছে'), 'gear') +
+    body = hdBox(L('General Settings', 'সাধারণ সেটিংস'), L('Language and theme', 'ভাষা ও থিম'), 'gear') +
       '<div class="' + CARD + '"><div class="text-xs font-bold mb-2">' + L('Language', 'ভাষা') + '</div><div class="flex gap-2">' + btnSel('setlang', 'bn', S.lang === 'bn', 'বাংলা') + btnSel('setlang', 'en', S.lang === 'en', 'English') + '</div></div>' +
       '<div class="' + CARD + '"><div class="text-xs font-bold mb-2">' + L('Theme', 'থিম') + '</div><div class="flex gap-2">' + btnSel('settheme', 'light', S.theme !== 'dark', L('Light', 'লাইট')) + btnSel('settheme', 'dark', S.theme === 'dark', L('Dark', 'ডার্ক')) + '</div></div>' +
       (C.sheetUrl ? '<div class="' + CARD + '"><div class="text-xs font-bold mb-1">' + L('Database (Google Sheet)', 'ডাটাবেজ (গুগল শিট)') + '</div><p class="text-[11px] text-slate-500 mb-2">' + L('All entries are stored in this Google Sheet. Do not rename its tabs.', 'সব এন্ট্রি এই গুগল শিটে থাকে। শিটের ট্যাবের নাম বদলাবেন না।') + '</p><a href="' + esc(C.sheetUrl) + '" target="_blank" class="' + BTN_S + ' w-fit">' + ic('sheet', 'w-3.5 h-3.5') + '<span>' + L('Open Google Sheet', 'গুগল শিট খুলুন') + '</span></a></div>' : '');
   }
-  return tabBar('setTab', [['gen', 'General Settings', 'সাধারণ সেটিংস', 'sliders'], ['log', 'Activity Log', 'অ্যাক্টিভিটি লগ', 'refresh']]) + body;
+  return tabBar('setTab', [['gen', 'General Settings', 'সাধারণ সেটিংস', 'sliders']]) + body;
 }
 var ACTS = { add: ['Added', 'যোগ', 'bg-emerald-100 text-emerald-700 border-emerald-200'], edit: ['Edited', 'এডিট', 'bg-amber-100 text-amber-700 border-amber-200'], 'delete': ['Deleted', 'ডিলিট', 'bg-rose-100 text-rose-700 border-rose-200'], import: ['Import', 'ইম্পোর্ট', 'bg-violet-100 text-violet-700 border-violet-200'], restore: ['Restore', 'রিস্টোর', 'bg-blue-100 text-blue-700 border-blue-200'], reset: ['Reset', 'রিসেট', 'bg-rose-100 text-rose-700 border-rose-200'], settings: ['Settings', 'সেটিংস', 'bg-sky-100 text-sky-700 border-sky-200'] };
 var ldate = function (s) { var d = new Date(s); return isNaN(d) ? esc(s) : dstr(d) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
@@ -1197,8 +1198,8 @@ function logTable() {
 /* ---------- অ্যাডমিন ---------- */
 var AB_OPTS = [['m5', 'Every 5 minutes', 'প্রতি ৫ মিনিটে'], ['m10', 'Every 10 minutes', 'প্রতি ১০ মিনিটে'], ['m15', 'Every 15 minutes', 'প্রতি ১৫ মিনিটে'], ['m30', 'Every 30 minutes', 'প্রতি ৩০ মিনিটে'], ['h1', 'Every hour', 'প্রতি ঘণ্টায়'], ['h2', 'Every 2 hours', 'প্রতি ২ ঘণ্টায়'], ['h4', 'Every 4 hours', 'প্রতি ৪ ঘণ্টায়'], ['h6', 'Every 6 hours', 'প্রতি ৬ ঘণ্টায়'], ['h12', 'Every 12 hours', 'প্রতি ১২ ঘণ্টায়'], ['d1', 'Once a day', 'দিনে একবার']];
 function adminView() {
-  var tabs = [['brand', 'Company & Logo', 'কোম্পানি ও লোগো', 'img'], ['print', 'Print & Signature', 'প্রিন্ট ও সিগনেচার', 'print'], ['imp', 'Import Old Data', 'পুরনো ডাটা ইম্পোর্ট', 'up'], ['sec', 'Security & Privacy', 'সিকিউরিটি ও প্রাইভেসি', 'shield']];
-  if (!tabs.some(function (t) { return t[0] === S.atab; })) S.atab = 'brand';
+  var tabs = [['print', 'Print & Signature', 'প্রিন্ট ও সিগনেচার', 'print']];
+  if (!tabs.some(function (t) { return t[0] === S.atab; })) S.atab = 'print';
   var body = '';
   if (S.atab === 'brand') {
     body = '<div class="' + CARD + '"><div class="text-xs font-bold mb-1">' + L('Company name, tagline & currency', 'কোম্পানির নাম, ট্যাগলাইন ও মুদ্রা') + '</div><p class="text-[11px] text-slate-500 mb-2">' + L('Shown in the header, login screen, reports and print.', 'হেডার, লগইন স্ক্রিন, রিপোর্ট ও প্রিন্টে দেখানো হবে।') + '</p><div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-2"><input id="s-co" value="' + esc(C.company) + '" placeholder="' + L('Company name', 'কোম্পানির নাম') + '" class="' + INP + '"><input id="s-tag" value="' + esc(C.tagline) + '" placeholder="' + L('Tagline', 'ট্যাগলাইন') + '" class="' + INP + '"><input id="s-cur" maxlength="4" value="' + esc(C.currency) + '" placeholder="৳" class="' + INP + '"></div>' +
@@ -1225,7 +1226,7 @@ function adminView() {
     else body += '<div class="' + CARD + '"><div class="text-xs font-bold mb-1">' + L('Change Admin PIN (4–8 digits)', 'অ্যাডমিন পিন পরিবর্তন (৪–৮ সংখ্যা)') + '</div><p class="text-[11px] text-slate-500 mb-2">' + L('Opens the Admin section and is the password for every sensitive action (backup, restore, reset, settings).', 'অ্যাডমিন সেকশন খোলে এবং প্রতিটি সংবেদনশীল কাজের (ব্যাকআপ, রিস্টোর, রিসেট, সেটিংস) পাসওয়ার্ড।') + '</p><div class="grid grid-cols-1 sm:grid-cols-4 gap-2">' + pw('p0', L('Current admin PIN', 'বর্তমান অ্যাডমিন পিন')) + pw('p1', L('New PIN (4–8)', 'নতুন পিন (৪–৮)')) + pw('p2', L('Confirm new PIN', 'নতুন পিন নিশ্চিত করুন')) + '<button type="button" data-a="chpin" class="px-4 py-2 rounded-xl bg-pink-600 text-white text-xs font-bold cursor-pointer active:scale-95">' + L('Change PIN', 'পিন পরিবর্তন') + '</button></div></div>' +
       '<div class="' + CARD + '"><div class="text-xs font-bold mb-1">' + L('Change User PIN (4–8 digits)', 'ইউজার পিন পরিবর্তন (৪–৮ সংখ্যা)') + '</div><p class="text-[11px] text-slate-500 mb-2">' + L('The PIN users log in with; also used for edit / delete. Needs the admin PIN to change.', 'ইউজার যে পিনে লগইন করে; এডিট / ডিলিটেও লাগে। বদলাতে অ্যাডমিন পিন লাগবে।') + '</p><div class="grid grid-cols-1 sm:grid-cols-4 gap-2">' + pw('up0', L('Admin PIN', 'অ্যাডমিন পিন')) + pw('up1', L('New user PIN', 'নতুন ইউজার পিন')) + pw('up2', L('Confirm new user PIN', 'নতুন ইউজার পিন নিশ্চিত করুন')) + '<button type="button" data-a="chupin" class="px-4 py-2 rounded-xl bg-pink-600 text-white text-xs font-bold cursor-pointer active:scale-95">' + L('Change User PIN', 'ইউজার পিন পরিবর্তন') + '</button></div></div>';
   }
-  return '<div class="space-y-2">' + hdBox(L('Admin Control & System Settings', 'অ্যাডমিন কন্ট্রোল ও সিস্টেম সেটিংস'), L('Company & logo, print, backup / restore / reset, security & privacy', 'কোম্পানি ও লোগো, প্রিন্ট, ব্যাকআপ / রিস্টোর / রিসেট, সিকিউরিটি ও প্রাইভেসি'), 'shield', '<div class="flex items-center gap-2"><button type="button" data-a="alock" class="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer">' + ic('lock', 'w-3.5 h-3.5') + '<span>' + L('Lock Admin', 'অ্যাডমিন লক') + '</span></button><button type="button" data-a="sync" class="' + BTN_P + '"><span>Sync Data</span></button></div>') +
+  return '<div class="space-y-2">' + hdBox(L('Admin Control & System Settings', 'অ্যাডমিন কন্ট্রোল ও সিস্টেম সেটিংস'), L('Print & signature setup', 'প্রিন্ট ও সিগনেচার সেটআপ'), 'shield', '<div class="flex items-center gap-2"><button type="button" data-a="alock" class="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer">' + ic('lock', 'w-3.5 h-3.5') + '<span>' + L('Lock Admin', 'অ্যাডমিন লক') + '</span></button><button type="button" data-a="sync" class="' + BTN_P + '"><span>Sync Data</span></button></div>') +
     tabBar('atab', tabs) + '<div>' + body + '</div></div>';
 }
 function bkTab() {
@@ -2311,5 +2312,5 @@ init();
 })();
     </script>
   <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202612051516"></script></body>
+<script src="adapter.js?v=202612072018"></script></body>
 </html>

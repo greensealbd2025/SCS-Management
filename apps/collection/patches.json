@@ -397,5 +397,12 @@
     },
   {"find":"function adminGate(go) {","replace":"function adminGate(go) {\n  if (!isAdmin() \u0026\u0026 window.SCS \u0026\u0026 SCS.role === \u0027admin\u0027 \u0026\u0026 SCS.adminPin) return srv(\u0027verifyAdmin\u0027, SCS.adminPin).then(function (ok) { if (ok) { S.role = \u0027admin\u0027; ss(\u0027role\u0027, \u0027admin\u0027); render(); go(); } });","in":"html"},
   {"find":"[\u0027data\u0027, \u0027Backup, Restore \u0026 Reset\u0027, \u0027ব্যাকআপ, রিস্টোর ও রিসেট\u0027, \u0027db\u0027], ","replace":"","in":"html"},
-  {"in":"html","find":"!isAdmin() \u0026\u0026 window.SCS \u0026\u0026 SCS.role === \u0027admin\u0027 \u0026\u0026 SCS.adminPin","replace":"!isAdmin() \u0026\u0026 window.SCS \u0026\u0026 SCS.superDirect \u0026\u0026 SCS.superDirect()"}
+  {"in":"html","find":"!isAdmin() \u0026\u0026 window.SCS \u0026\u0026 SCS.role === \u0027admin\u0027 \u0026\u0026 SCS.adminPin","replace":"!isAdmin() \u0026\u0026 window.SCS \u0026\u0026 SCS.superDirect \u0026\u0026 SCS.superDirect()"},
+  {"rx":"var tabs = \\[\\[\u0027brand\u0027, \u0027Company \u0026 Logo\u0027.*?\u0027shield\u0027\\]\\];","replace":"var tabs = [[\u0027print\u0027, \u0027Print \u0026 Signature\u0027, \u0027প্রিন্ট ও সিগনেচার\u0027, \u0027print\u0027]];","in":"html"},
+  {"find":"if (!tabs.some(function (t) { return t[0] === S.atab; })) S.atab = \u0027brand\u0027;","replace":"if (!tabs.some(function (t) { return t[0] === S.atab; })) S.atab = \u0027print\u0027;","in":"html"},
+  {"rx":"L\\(\u0027Company \u0026 logo, print, backup / restore / reset, security \u0026 privacy\u0027, \u0027[^\u0027]*\u0027\\)","replace":"L(\u0027Print \u0026 signature setup\u0027, \u0027প্রিন্ট ও সিগনেচার সেটআপ\u0027)","in":"html"},
+  {"rx":"L\\(\u0027Language and theme — company, PINs, backup etc\\. are inside Admin\u0027, \u0027[^\u0027]*\u0027\\)","replace":"L(\u0027Language and theme\u0027, \u0027ভাষা ও থিম\u0027)","in":"html"},
+  {"find":"if ([\u0027gen\u0027, \u0027log\u0027].indexOf(S.setTab) \u003c 0) S.setTab = \u0027gen\u0027;","replace":"if ([\u0027gen\u0027].indexOf(S.setTab) \u003c 0) S.setTab = \u0027gen\u0027;","in":"html"},
+  {"find":", [\u0027log\u0027, \u0027Activity Log\u0027, \u0027অ্যাক্টিভিটি লগ\u0027, \u0027refresh\u0027]]) + body;","replace":"]) + body;","in":"html"},
+  {"find":"title=\"\u0027 + L(\u0027Settings · Activity Log\u0027, \u0027সেটিংস · অ্যাক্টিভিটি লগ\u0027) + \u0027\"","replace":"title=\"\u0027 + L(\u0027Settings\u0027, \u0027সেটিংস\u0027) + \u0027\"","in":"html"}
 ]

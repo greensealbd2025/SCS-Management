@@ -1618,7 +1618,7 @@ var ADMIN_GROUPS = [
   { id: 'products', en: 'Products', bn: 'প্রোডাক্ট', icon: 'package', subs: [['list', 'Product List', 'প্রোডাক্ট তালিকা'], ['catunit', 'Categories & Units', 'ক্যাটাগরি ও ইউনিট']] },
   { id: 'equipment', en: 'Equipment', bn: 'ইকুইপমেন্ট', icon: 'wrench', subs: [] },
   { id: 'users', en: 'Users & PIN', bn: 'ইউজার ও পিন', icon: 'users', subs: [] },
-  { id: 'records', en: 'Records', bn: 'রেকর্ড', icon: 'archive-restore', subs: [['logs', 'Activity Log', 'অ্যাক্টিভিটি লগ'], ['deleted', 'Deleted Records', 'ডিলিটেড রেকর্ড']] },
+  { id: 'records', en: 'Records', bn: 'রেকর্ড', icon: 'archive-restore', subs: [['deleted', 'Deleted Records', 'ডিলিটেড রেকর্ড']] },
   
   { id: 'settings', en: 'Settings', bn: 'সেটিংস', icon: 'sliders-horizontal', subs: [['store', 'Store, Logo & Drive', 'স্টোর, লোগো ও ড্রাইভ'], ['system', 'System Info', 'সিস্টেম তথ্য']] }
 ];

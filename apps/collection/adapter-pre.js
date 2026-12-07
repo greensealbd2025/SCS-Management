@@ -6,7 +6,7 @@
   } catch (e) {}
   if (!window.SCS || !SCS.absorbButton) return;
   SCS.absorbButton('header [data-a="nav"][title*="Settings"], header [data-a="nav"][title*="সেটিংস"]', '💰',
-    function () { return SCS.lang === 'bn' ? 'কালেকশন সেটিংস ও লগ' : 'Collection settings & log'; });
+    function () { return SCS.lang === 'bn' ? 'কালেকশন সেটিংস' : 'Collection settings'; });
 })();
 /* v29: প্রজেক্টের কোনো কালেকশন না এলে চুপ থাকে না — অ্যাপ খুললেই কারণ দেখায় */
 (function () {

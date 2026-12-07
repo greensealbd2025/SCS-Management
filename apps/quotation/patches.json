@@ -88,5 +88,6 @@
         "find":  ".sigs .ds{font-size:.92em}",
         "replace":  ".sigs .ds{font-size:.92em}.sigs\u003e.sg:last-child:not(:first-child){flex:0 0 auto!important;min-width:150px!important;max-width:48%!important}",
         "in":  "html"
-    }
+    },
+  {"rx":"h \\+= \u0027\u003cdiv class=\"card\"\u003e\u003ch3\u003e\u0027 \\+ esc\\(t\\(\u0027admSec\u0027\\)\\) \\+ \u0027\u003c/h3\u003e\u0027.*?data-ad=\"pinUser\"\u003e\u0027 \\+ esc\\(t\\(\u0027changePin\u0027\\)\\) \\+ \u0027\u003c/button\u003e\u003c/div\u003e\u003c/div\u003e\u0027;","replace":"","in":"html"}
 ]

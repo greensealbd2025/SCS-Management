@@ -418,5 +418,5 @@
   setTimeout(function () { var dl = document.createElement('script'); dl.src = '../../assets/scs-doclist.js?v=202612072200'; document.head.appendChild(dl); }, 0);
 
   /* day · month name · year pickers (same file the other Projects pages use) */
-  if (!window.__scsDP) { var dp = document.createElement('script'); dp.src = '../../assets/scs-datepick.js?v=202612072330'; document.head.appendChild(dp); }
+  if (!window.__scsDP) { var dp = document.createElement('script'); dp.src = '../../assets/scs-datepick.js?v=202612080100'; document.head.appendChild(dp); }
 })();

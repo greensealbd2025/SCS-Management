@@ -7,10 +7,10 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612072330"></script>
+<script src="../../assets/scs-core.js?v=202612080100"></script>
 
-<script src="adapter-pre.js?v=202612071244"></script>
-<script src="../../assets/gas/host.js?v=202612072330" data-app="quotation" data-server="adapter.gs"></script>
+<script src="adapter-pre.js?v=202612072018"></script>
+<script src="../../assets/gas/host.js?v=202612080100" data-app="quotation" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -2373,7 +2373,7 @@ function renderAdmin() {
   var c = S.cfg = S.cfg || {}, n = c.numbering, m = c.margins, sg = c.signatories, fo = c.folders || {};
   var inp = function (id, label, val, type, extra) { return '<label class="lab">' + esc(label) + '</label><input class="inp" id="' + id + '" type="' + (type || 'text') + '" value="' + esc(val) + '" ' + (extra || '') + '>'; };
   var h = '<div class="row" style="justify-content:space-between"><div class="h1">' + ic('lock') + ' ' + esc(t('admin')) + '</div><button class="btn pk" data-ad="save">' + ic('save') + esc(t('saveCfg')) + '</button></div><div class="admgrid" style="margin-top:12px">';
-  h += '<div class="card"><h3>' + esc(t('admSec')) + '</h3>' + inp('adNewAdmin', t('newAdminPin'), '', 'password', 'inputmode="numeric" maxlength="8"') + '<div class="btns"><button class="btn sm pk" data-ad="pinAdmin">' + esc(t('changePin')) + '</button></div>' + inp('adNewUser', t('newUserPin'), '', 'password', 'inputmode="numeric" maxlength="8"') + '<div class="btns"><button class="btn sm pk" data-ad="pinUser">' + esc(t('changePin')) + '</button></div></div>';
+  
   h += '<div class="card"><h3>' + esc(t('admNum')) + '</h3>' + inp('adPrefix', t('prefixLbl'), n.prefix) + '<div class="row"><div style="flex:1">' + inp('adPad', t('padLbl'), n.pad, 'number', 'min="1" max="8"') + '</div><div style="flex:1">' + inp('adStart', t('startSeq'), n.startSeq, 'number', 'min="1"') + '</div></div><label class="lab"><input type="checkbox" id="adYear" ' + (n.useYear ? 'checked' : '') + '> ' + esc(t('useYear')) + '</label><div class="muted" style="margin-top:8px">' + esc(t('nextNoIs')) + ': <b id="adNext">…</b></div></div>';
   h += '<div class="card"><h3>' + esc(t('admLay')) + '</h3>' + inp('adCompany', t('companyLbl'), c.company) + '<div class="row"><div style="flex:1">' + inp('adMt', t('mTop'), m.top, 'number', 'step="0.05" min="0.3"') + '</div><div style="flex:1">' + inp('adMb', t('mBot'), m.bottom, 'number', 'step="0.05" min="0.2"') + '</div><div style="flex:1">' + inp('adMs', t('mSide'), m.side, 'number', 'step="0.05" min="0.2"') + '</div></div><div class="row"><div style="flex:1">' + inp('adVat', t('vatDef'), c.vatRate, 'number', 'step="0.01"') + '</div><div style="flex:1">' + inp('adCur', t('curLbl'), c.currency) + '</div></div><div class="row"><div style="flex:1"><label class="lab">' + esc(t('fmtLbl')) + '</label><select class="inp" id="adFmt"><option value="bd"' + (c.numFmt === 'bd' ? ' selected' : '') + '>' + esc(t('fmtBd')) + '</option><option value="intl"' + (c.numFmt === 'intl' ? ' selected' : '') + '>' + esc(t('fmtIntl')) + '</option></select></div><div style="flex:1"><label class="lab">' + esc(t('decDef')) + '</label><select class="inp" id="adDec"><option value="2"' + (c.dec !== 0 ? ' selected' : '') + '>2</option><option value="0"' + (c.dec === 0 ? ' selected' : '') + '>0</option></select></div></div></div>';
   h += '<div class="card"><h3>' + esc(t('admSig')) + '</h3><label class="lab">' + esc(t('sigCount')) + '</label><select class="inp" id="adSgN">' + [1, 2, 3, 4].map(function (i) { return '<option' + (i === sg.count ? ' selected' : '') + '>' + i + '</option>'; }).join('') + '</select>';
@@ -9903,5 +9903,5 @@ window.SCSQ_VERSION = 'v7.0';
 })();
 </script>
 <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202612072200"></script></body>
+<script src="adapter.js?v=202612072018"></script></body>
 </html>
