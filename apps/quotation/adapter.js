@@ -342,3 +342,6 @@
   printExact = printPages; printDoc = printPages;
   if (typeof DO !== 'undefined') DO.tbPrint = printPages;
 })();
+
+/* compact document list + title editing (assets/scs-doclist.js) */
+(function () { var s = document.createElement('script'); s.src = '../../assets/scs-doclist.js?v=54'; document.body.appendChild(s); })();
