@@ -41,12 +41,12 @@
     ':is(#companiesBody,#archiveBody).scsc-body table.scsc{display:table!important;width:100%!important;table-layout:auto!important;margin-top:6px!important;border-collapse:collapse}' +
     ':is(#companiesBody,#archiveBody).scsc-body table.scsc th,:is(#companiesBody,#archiveBody).scsc-body table.scsc td{padding:3px 6px!important;vertical-align:middle!important;font-size:12.5px;line-height:1.35;max-width:none!important;text-align:left}' +
     ':is(#companiesBody,#archiveBody).scsc-body table.scsc .c-min{width:1%;white-space:nowrap}' +
-    ':is(#companiesBody,#archiveBody).scsc-body table.scsc td.c-title{white-space:normal!important;vertical-align:middle!important;word-break:break-word;overflow:visible!important;cursor:text}' +
+    ':is(#companiesBody,#archiveBody).scsc-body table.scsc td.c-title{white-space:normal!important;vertical-align:middle!important;word-break:break-word;overflow:visible!important}' +
     ':is(#companiesBody,#archiveBody).scsc-body table.scsc .c-title .tt{font-weight:700}' +
     ':is(#companiesBody,#archiveBody).scsc-body table.scsc .c-title .ph{opacity:.45;font-style:italic}' +
     ':is(#companiesBody,#archiveBody).scsc-body table.scsc .c-title .sub{display:inline;opacity:.55;font-size:11px;margin-left:6px}' +
-    ':is(#companiesBody,#archiveBody).scsc-body table.scsc .c-title .pen{opacity:.35;margin-left:5px;font-size:11px}' +
-    ':is(#companiesBody,#archiveBody).scsc-body table.scsc td.c-title:hover .pen{opacity:1;color:#e5007d}' +
+    ':is(#companiesBody,#archiveBody).scsc-body table.scsc .c-title .rn{display:inline-block;margin-right:7px;padding:0 6px;height:19px;line-height:17px;font:700 10.5px/17px inherit;border:1px solid var(--line);border-radius:6px;background:var(--card);color:#e5007d;cursor:pointer;vertical-align:1px;white-space:nowrap}' +
+    ':is(#companiesBody,#archiveBody).scsc-body table.scsc .c-title .rn:hover{background:#e5007d;color:#fff}' +
     ':is(#companiesBody,#archiveBody).scsc-body table.scsc .kindtag{padding:0 2px!important;margin-left:3px;border:0!important;background:none!important}' +
     ':is(#companiesBody,#archiveBody).scsc-body table.scsc .acts{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;max-width:none!important;gap:2px!important;margin:0!important;padding:0!important;justify-content:flex-end;width:max-content;margin-left:auto!important}' +
     ':is(#companiesBody,#archiveBody).scsc-body table.scsc .acts .btn{flex:0 0 auto!important;width:26px!important;height:26px!important;min-width:0!important;padding:0!important;justify-content:center;font-size:13px!important;overflow:hidden}' +
@@ -62,32 +62,50 @@
     ':is(#companiesBody,#archiveBody).scsc-body table.scsc .acts{justify-content:flex-start}}' +
     '#scsTitlePop{position:fixed;z-index:900;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.28);padding:8px;width:min(520px,94vw)}' +
     '#scsTitlePop textarea{width:100%;box-sizing:border-box;min-height:52px;resize:vertical;font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:inherit}' +
-    '#scsTitlePop .f{display:flex;justify-content:flex-end;gap:6px;margin-top:6px}';
+    '#scsTitlePop .f{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-top:6px}' +
+    '#scsTitlePop .st{margin-right:auto;font-size:12px;opacity:.65}' +
+    /* the pink top bar stays at the very top however far the list is scrolled */
+    'html,body{height:auto!important;min-height:100%}';
   document.head.appendChild(css);
 
-  /* ---------------- title box (list and toolbar use the same one) ---------------- */
-  function closePop() { var p = document.getElementById('scsTitlePop'); if (p) p.parentNode.removeChild(p); }
-  function askTitle(anchor, value, done) {
+  /* ---------------- title box (list and toolbar use the same one) ----------------
+     whatever is typed is saved by itself: while typing (after a short pause) and when
+     the box closes in any way. "Previous title" is the only way back. */
+  var popFlush = null;
+  function closePop() {
+    var p = document.getElementById('scsTitlePop'); if (!p) return;
+    var f = popFlush; popFlush = null; if (f) f();
+    p.parentNode.removeChild(p);
+  }
+  function askTitle(anchor, value, save) {
     closePop();
+    var clean = function (v) { return String(v || '').replace(/\s+/g, ' ').trim(); };
     var p = el('div'); p.id = 'scsTitlePop';
     var ta = el('textarea'); ta.value = value || ''; ta.maxLength = 300; ta.placeholder = tx('Write the title…', 'টাইটেল লিখুন…');
-    var f = el('div', 'f'), no = el('button', 'btn sm', tx('Cancel', 'বাতিল')), ok = el('button', 'btn sm pk', tx('Save title', 'টাইটেল সেভ'));
-    no.type = ok.type = 'button'; f.appendChild(no); f.appendChild(ok); p.appendChild(ta); p.appendChild(f);
+    var f = el('div', 'f'), state = el('span', 'st'), back = el('button', 'btn sm', tx('Previous title', 'আগের টাইটেল')), ok = el('button', 'btn sm pk', tx('Done', 'ঠিক আছে'));
+    back.type = ok.type = 'button'; f.appendChild(state); f.appendChild(back); f.appendChild(ok); p.appendChild(ta); p.appendChild(f);
     document.body.appendChild(p);
     var r = anchor.getBoundingClientRect();
     p.style.left = Math.max(6, Math.min(r.left, window.innerWidth - p.offsetWidth - 6)) + 'px';
     p.style.top = Math.max(6, Math.min(r.bottom + 4, window.innerHeight - p.offsetHeight - 6)) + 'px';
-    var save = function () { var v = ta.value.replace(/\s+/g, ' ').trim(); closePop(); done(v); };
-    no.onclick = closePop; ok.onclick = save;
+    var last = clean(value), timer = null;
+    var flush = function () {
+      clearTimeout(timer);
+      var v = clean(ta.value); if (v === last) return;
+      last = v; save(v); state.textContent = '✓ ' + tx('Saved', 'সেভ হয়েছে');
+    };
+    popFlush = flush;
+    ta.addEventListener('input', function () { clearTimeout(timer); state.textContent = '…'; timer = setTimeout(flush, 900); });
+    back.onclick = function () { ta.value = value || ''; closePop(); };
+    ok.onclick = closePop;
     ta.addEventListener('keydown', function (e) {
       e.stopPropagation();
-      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); save(); }
-      if (e.key === 'Escape') closePop();
+      if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Escape') { e.preventDefault(); closePop(); }
     });
-    ta.focus(); ta.select();
+    ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
   }
   document.addEventListener('pointerdown', function (e) { var p = document.getElementById('scsTitlePop'); if (p && !p.contains(e.target)) closePop(); }, true);
-
+  window.addEventListener('pagehide', closePop);
   /* the "Subject: …" line written on the page itself (used when the own title is cleared) */
   function subjectOfDoc(doc) {
     var s = (doc.els || []).filter(function (o) { return o.type === 'text' && o.subj; })[0];
@@ -96,9 +114,12 @@
     return String(d.body.textContent || '').replace(/^\s*Subject\s*[:：\-–]?\s*/i, '').trim().toUpperCase();
   }
 
+  /* saves run one after another, so a later one never collides with an earlier one */
+  var queue = Promise.resolve();
   function saveTitle(id, title) {
-    var run = function () {
-      showLoad('…');
+    var r0 = rowOf(id), before = r0 && r0.subject;
+    if (r0) { r0.subject = title; redraw(); }
+    queue = queue.then(function () {
       return api('getQuotation', id).then(function (res) {
         var i = res.info, doc = JSON.parse(res.doc);
         if (title) doc.title = title; else delete doc.title;
@@ -108,30 +129,33 @@
         return api('saveQuotation', { id: id, no: i.no, doc: JSON.stringify(doc), meta: meta, status: i.status || 'Saved', role: S.admin ? 'admin' : 'user', adminPin: S.adminPin, cid: S.cid, base: i.updatedAt })
           .then(function (out) {
             var r = rowOf(id); if (r) { r.subject = subject; if (out && out.updatedAt) r.updatedAt = out.updatedAt; }
-            hideLoad(); redraw(); toast(tx('Title saved', 'টাইটেল সেভ হয়েছে'), 'ok', 2000);
+            redraw();
           });
-      }).catch(function (e) { hideLoad(); toast((e && e.message) || 'Failed', 'er', 4000); });
-    };
-    var row = rowOf(id);
-    if (row && row.status === 'Final') return askAdmin().then(function (p) { if (p) run(); });
-    return run();
+      });
+    }).catch(function (e) {
+      var r = rowOf(id); if (r) { r.subject = before; redraw(); }
+      toast(tx('Title not saved: ', 'টাইটেল সেভ হয়নি: ') + ((e && e.message) || ''), 'er', 5000);
+    });
+    return queue;
   }
 
-  function editFromList(id, anchor) {
+  function renameFromList(id, anchor) {
     var r = rowOf(id); if (!r) return;
-    askTitle(anchor, titleOf(r), function (v) {
-      if (v === titleOf(r)) return;
-      /* the document open in the editor is changed there, so the two never overwrite each other */
-      if (S.doc && S.doc.id === id && !S.ro) { setOpenTitle(v); r.subject = v; redraw(); return; }
-      saveTitle(id, v);
-    });
+    var open = function () {
+      askTitle(anchor, titleOf(r), function (v) {
+        /* the document open in the editor is changed there, so the two never overwrite each other */
+        if (S.doc && S.doc.id === id && !S.ro) { setOpenTitle(v); var row = rowOf(id); if (row) row.subject = v; redraw(); return; }
+        saveTitle(id, v);
+      });
+    };
+    if (r.status === 'Final') return askAdmin().then(function (p) { if (p) open(); });
+    open();
   }
   function setOpenTitle(v) {
     if (v) S.doc.title = v; else delete S.doc.title;
     commit();
-    if (typeof doSave === 'function') { var p = doSave(true); if (p && p.catch) p.catch(function () {}); }
+    if (typeof doSave === 'function') { var p = doSave(false); if (p && p.catch) p.catch(function () {}); }
   }
-
   /* own title wins over the "Subject:" line when the document is saved */
   if (typeof docMeta === 'function') {
     var _docMeta = docMeta;
@@ -156,7 +180,6 @@
         setOpenTitle(v);
         b.title = v ? tx('Title: ', 'টাইটেল: ') + v : tx('Document title', 'ডকুমেন্টের টাইটেল');
         b.setAttribute('data-tip', b.title);
-        toast(tx('Title saved', 'টাইটেল সেভ হয়েছে'), 'ok', 2000);
       });
     });
     anchor.parentNode.insertBefore(b, anchor.nextSibling);
@@ -189,15 +212,16 @@
 
   function titleCell(r, showWhere) {
     var td = el('td', 'c-title'), t = titleOf(r);
-    td.appendChild(el('span', t ? 'tt' : 'ph', t || tx('write title…', 'টাইটেল লিখুন…')));
-    td.appendChild(el('span', 'pen', '✎'));
+    var rn = el('button', 'rn', '✎ ' + tx('Rename', 'রিনেম')); rn.type = 'button';
+    rn.title = tx('Rename the title', 'টাইটেল রিনেম করুন');
+    rn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); renameFromList(r.id, rn); });
+    td.appendChild(rn);
+    td.appendChild(el('span', t ? 'tt' : 'ph', t || tx('(no title)', '(টাইটেল নেই)')));
     if (showWhere) {
       var w = [r.company, r.project].filter(function (v, i, a) { return v && a.indexOf(v) === i; }).join(' › ');
       if (w) td.appendChild(el('span', 'sub', w));
     }
     if (r.status && r.status !== 'Saved' && r.status !== 'Final') td.appendChild(el('span', 'sub', tx('Unfinished', 'অসম্পূর্ণ')));
-    td.title = tx('Click to edit the title', 'টাইটেল বদলাতে ক্লিক করুন');
-    td.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); editFromList(r.id, td); });
     return td;
   }
 
@@ -293,4 +317,151 @@
     watched.push(body);
     try { apply(body); mo.takeRecords(); } catch (e) { console.warn('doclist', e); }
   });
+
+  /* ---------------- menu bar: no gap above it ---------------- */
+  function stickNav() {
+    var n = document.querySelector('#app .nav') || document.querySelector('.nav'); if (!n) return;
+    var h = document.querySelector('header.top');
+    var v = h && getComputedStyle(h).display !== 'none' ? Math.floor(h.getBoundingClientRect().height) : 0;
+    n.style.setProperty('top', v + 'px', 'important');
+  }
+  stickNav();
+  window.addEventListener('resize', stickNav);
+  window.addEventListener('scroll', stickNav, { passive: true });
+  if (window.ResizeObserver && document.querySelector('header.top')) new ResizeObserver(stickNav).observe(document.querySelector('header.top'));
+  new MutationObserver(stickNav).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+
+  /* ---------------------------------------------------------------
+   *  Toolbar: nothing can get lost off the right edge
+   *     - the bar scrolls: finger swipe, mouse drag, mouse wheel
+   *     - a ⋮ button stays at the right corner: History, Settings
+   *       and every tool that does not fit on the screen
+   * ------------------------------------------------------------- */
+  (function () {
+    var tst = document.createElement('style');
+    tst.textContent =
+      '.tools{overflow-x:auto!important;overflow-y:hidden!important;flex-wrap:nowrap!important;min-width:0;max-width:100%;scrollbar-width:none;touch-action:pan-x;overscroll-behavior-x:contain}' +
+      '.tools::-webkit-scrollbar{display:none}' +
+      '.tools>*{flex-shrink:0}' +
+      '.tools #tbHistBtn,.tools #tbCfgBtn{display:none!important}' +
+      '#tbMoreBtn{position:sticky;right:0;margin-left:auto;z-index:15;font-size:18px!important;font-weight:900;min-width:34px;background:var(--card);box-shadow:-10px 0 10px -4px var(--card),9px 0 0 0 var(--card),14px 0 0 0 var(--card)}' +
+      '#tbMorePop{position:fixed;z-index:800;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.25);padding:6px;min-width:210px;max-width:92vw;overflow-y:auto}' +
+      '#tbMorePop button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;color:inherit;font:inherit;font-size:13px;font-weight:700;text-align:left;padding:9px 10px;border-radius:8px;cursor:pointer}' +
+      '#tbMorePop button:hover{background:rgba(229,0,125,.12)}' +
+      '#tbMorePop i{font-style:normal;width:22px;display:inline-flex;justify-content:center;flex:none}' +
+      '#tbMorePop i svg{width:16px;height:16px}' +
+      '#tbMorePop hr{border:0;border-top:1px solid var(--line);margin:5px 2px}';
+    document.head.appendChild(tst);
+
+    function closeMore() { var p = $('tbMorePop'); if (p) p.parentNode.removeChild(p); }
+    function offScreen(tb, more) {
+      var box = tb.getBoundingClientRect(), lim = more.getBoundingClientRect().left;
+      return qsa('button', tb).filter(function (b) {
+        if (b === more || b.id === 'tbHistBtn' || b.id === 'tbCfgBtn' || b.closest('#tbSubRow')) return false;
+        var r = b.getBoundingClientRect();
+        return r.width > 0 && (r.right > lim + 1 || r.left < box.left - 1);
+      });
+    }
+    function label(b) { return b.getAttribute('data-tip') || b.getAttribute('title') || b.textContent.trim() || b.id; }
+    function openMore() {
+      if ($('tbMorePop')) { closeMore(); return; }
+      var tb = $('tools'), more = $('tbMoreBtn'); if (!tb || !more) return;
+      var pop = document.createElement('div'); pop.id = 'tbMorePop';
+      function add(icon, text, fn) {
+        var b = document.createElement('button'); b.type = 'button';
+        b.innerHTML = '<i></i><span></span>';
+        b.firstChild.innerHTML = icon; b.lastChild.textContent = text;
+        b.addEventListener('click', function () { closeMore(); setTimeout(fn, 0); });
+        pop.appendChild(b);
+      }
+      if ($('tbHistBtn')) add('🕘', L('History', 'হিস্টোরি'), function () { var x = $('tbHistBtn'); if (x) x.click(); });
+      if ($('tbCfgBtn')) add('⚙', L('Settings', 'সেটিংস'), function () { var x = $('tbCfgBtn'); if (x) x.click(); });
+      var rest = offScreen(tb, more);
+      if (rest.length && pop.childNodes.length) pop.appendChild(document.createElement('hr'));
+      rest.forEach(function (x) {
+        var svg = x.querySelector('svg'), own = '';
+        [].forEach.call(x.childNodes, function (n) { if (n.nodeType === 3) own += n.nodeValue; });
+        var icon = svg ? svg.outerHTML : esc(own.trim() || x.textContent.trim().slice(0, 3));
+        add(icon, label(x), function () {
+          /* bring the tool into view first, so its own menu opens on screen */
+          x.scrollIntoView({ block: 'nearest', inline: 'center' });
+          x.click();
+        });
+      });
+      if (!pop.childNodes.length) return;
+      document.body.appendChild(pop);
+      var r = more.getBoundingClientRect();
+      pop.style.top = (r.bottom + 6) + 'px';
+      pop.style.right = Math.max(6, window.innerWidth - r.right) + 'px';
+      pop.style.maxHeight = Math.max(140, window.innerHeight - r.bottom - 16) + 'px';
+    }
+    document.addEventListener('pointerdown', function (e) { if ($('tbMorePop') && !e.target.closest('#tbMorePop,#tbMoreBtn')) closeMore(); }, true);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMore(); });
+    window.addEventListener('resize', closeMore);
+
+    function keepMore() {
+      var tb = $('tools'); if (!tb) return;
+      var m = $('tbMoreBtn');
+      if (!tb.querySelector('button:not(#tbMoreBtn)')) { if (m) m.parentNode.removeChild(m); return; }
+      if (!m) {
+        m = document.createElement('button'); m.type = 'button'; m.className = 'btn'; m.id = 'tbMoreBtn'; m.textContent = '⋮';
+        m.title = L('More — History, Settings, other tools', 'আরও — হিস্টোরি, সেটিংস, বাকি টুল');
+        m.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openMore(); });
+      }
+      /* stays the last item (the open sub-menu row is positioned, so it does not count) */
+      var last = tb.lastElementChild; if (last && last.id === 'tbSubRow') last = last.previousElementSibling;
+      if (last !== m) tb.appendChild(m);
+      m.style.display = 'none';
+      if ($('tbHistBtn') || $('tbCfgBtn') || tb.scrollWidth > tb.clientWidth + 1) m.style.display = '';
+    }
+
+    /* mouse: wheel and drag scroll the bar (touch swipes natively) */
+    var drag = null, dragged = false;
+    function wire(tb) {
+      if (tb.__scsScroll) return; tb.__scsScroll = 1;
+      tb.addEventListener('wheel', function (e) {
+        if (e.target.closest('#tbSubRow,select,input') || tb.scrollWidth <= tb.clientWidth) return;
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { tb.scrollLeft += e.deltaY; e.preventDefault(); }
+      }, { passive: false });
+      tb.addEventListener('pointerdown', function (e) {
+        dragged = false;
+        if (e.pointerType !== 'mouse' || e.button !== 0 || e.target.closest('select,input,#tbSubRow')) return;
+        drag = { x: e.clientX, s: tb.scrollLeft };
+      });
+      window.addEventListener('pointermove', function (e) {
+        if (!drag) return;
+        if (!(e.buttons & 1)) { drag = null; return; }
+        var dx = e.clientX - drag.x;
+        if (Math.abs(dx) > 6) dragged = true;
+        if (dragged) tb.scrollLeft = drag.s - dx;
+      });
+      window.addEventListener('pointerup', function () { drag = null; });
+      tb.addEventListener('click', function (e) { if (dragged) { dragged = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+      new MutationObserver(keepMore).observe(tb, { childList: true });
+      if (window.ResizeObserver) new ResizeObserver(keepMore).observe(tb);
+    }
+
+    var _renderToolsM = renderTools;
+    renderTools = function () {
+      closeMore();
+      var r = _renderToolsM.apply(this, arguments);
+      var tb = $('tools'); if (tb) { wire(tb); keepMore(); }
+      return r;
+    };
+    if ($('tools')) { wire($('tools')); keepMore(); }
+
+    /* the sub-menu row of a tool has to follow the scroll position of the bar */
+    var _popMenuS = popMenu;
+    popMenu = function (anchor, items) {
+      var r = _popMenuS.apply(this, arguments);
+      var row = $('tbSubRow'), tb = anchor && anchor.closest ? anchor.closest('#tools') : null;
+      if (!row || !tb) return r;
+      var ar = anchor.getBoundingClientRect(), tr = tb.getBoundingClientRect();
+      row.style.left = '0px'; row.style.right = 'auto'; row.style.width = 'auto'; row.style.maxWidth = tr.width + 'px';
+      var w = Math.min(row.scrollWidth + 4, tr.width), left = Math.max(0, Math.min(ar.left - tr.left, tr.width - w));
+      row.style.left = (left + tb.scrollLeft) + 'px';
+      row.style.maxWidth = (tr.width - left) + 'px';
+      return r;
+    };
+  })();
 })();
