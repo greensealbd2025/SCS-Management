@@ -1,10 +1,10 @@
 /* =====================================================================
  *  SCS compact document list — SCS Quotation, SCS Workspace, Bill & Measurement
- *  List:    # · number · full title · date · ⋮   (nothing else, no spare space)
- *  Actions: ⋮ at the end of each row, and a bar on top when a row is clicked
+ *  List:    # · number · full title · date   (nothing else, no spare space)
+ *  Actions: click a row: icons appear in the empty space beside the heading (name on hover)
  *  Sort:    date, serial, title A→Z / Z→A
- *  Title:   Rename in the ⋮ menu / top bar, or 📝 in the editor toolbar
- *  The app's own buttons are kept (hidden) and clicked by the menu, so they work as before.
+ *  Title:   Rename in that icon bar, or 📝 in the editor toolbar
+ *  The app's own buttons are kept (hidden) and clicked by the icons, so they work as before.
  * ===================================================================== */
 (function () {
   if (window.__scsDocList) return;
@@ -49,35 +49,28 @@
     ':is(#companiesBody,#archiveBody).scsc-body table.scsc .kindtag{padding:0 2px!important;margin-left:3px;border:0!important;background:none!important}' +
     ':is(#companiesBody,#archiveBody).scsc-body table.scsc tbody tr{cursor:pointer}' +
     ':is(#companiesBody,#archiveBody).scsc-body table.scsc tbody tr.scs-on,:is(#companiesBody,#archiveBody).scsc-body table.scsc tbody tr.scs-on>td{background:rgba(229,0,125,.13)!important}' +
-    /* the row's own buttons stay in the page (the menu clicks them) but are not shown */
-    ':is(#companiesBody,#archiveBody) table.scsc td.c-act .acts,:is(#companiesBody,#archiveBody) .scs-card .acts{display:none!important}' +
-    'button.scs-more{width:30px;height:28px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:900 17px/1 inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}' +
-    'button.scs-more:hover{background:#e5007d;color:#fff;border-color:#e5007d}' +
-    '.scs-card{position:relative}.scs-card>button.scs-more{position:absolute;top:6px;right:6px;z-index:2}' +
-    '#scsMenu{position:fixed;z-index:850;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.28);padding:5px;width:max-content;min-width:210px;max-width:92vw;overflow-y:auto}' +
-    '#scsMenu .hd{font-size:11.5px;font-weight:800;opacity:.65;padding:4px 10px 6px;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-    '#scsMenu button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;color:inherit;font:inherit;font-size:13px;font-weight:700;text-align:left;padding:7px 10px;border-radius:8px;cursor:pointer}' +
-    '#scsMenu button:hover{background:rgba(229,0,125,.12)}' +
-    '#scsMenu button i{font-style:normal;width:20px;text-align:center;flex:none}' +
-    '#scsMenu hr{border:0;border-top:1px solid var(--line);margin:4px 2px}' +
-    '#scsMenu .dn,#scsSel .dn{color:#dc2626}' +
-    '#scsSel{position:fixed;z-index:45;box-sizing:border-box;background:var(--card);color:var(--ink);border:2px solid #e5007d;border-radius:12px;box-shadow:0 10px 24px rgba(0,0,0,.22);padding:5px 6px}' +
-    '#scsSel .hd{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:800;padding:0 2px 4px}' +
-    '#scsSel .hd span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-    '#scsSel .hd button{border:0;background:none;color:inherit;font-size:15px;cursor:pointer;padding:0 4px}' +
-    '#scsSel .bs{display:flex;flex-wrap:wrap;gap:4px}' +
-    '#scsSel .bs button{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:inherit;font:inherit;font-size:12px;font-weight:700;padding:4px 9px;cursor:pointer;white-space:nowrap}' +
-    '#scsSel .bs button.dn{color:#dc2626}' +
-    '#scsSel .bs button:hover{background:rgba(229,0,125,.12)}' +
-    '#scsSel .bs i{font-style:normal}' +
-    '@media (max-width:720px){#scsSel .bs{display:grid;grid-template-columns:repeat(6,1fr)}#scsSel .bs button{flex-direction:column;justify-content:center;gap:1px;padding:3px 0;font-size:10px;min-width:0}}' +
+    /* the row's own buttons stay in the page (the icons click them) but are not shown */
+    ':is(#companiesBody,#archiveBody).scsc-body table.scsc td.c-act{display:none!important}' +
+    '#scsSel{position:fixed;z-index:45;box-sizing:border-box;display:flex;align-items:center;gap:6px;width:max-content;max-width:calc(100vw - 8px);background:var(--card);color:var(--ink);border:1.5px solid #e5007d;border-radius:11px;box-shadow:0 6px 18px rgba(0,0,0,.18);padding:3px 5px}' +
+    '#scsSel .hd{font-size:12px;font-weight:800;white-space:nowrap;padding:0 3px}' +
+    '#scsSel .bs{display:flex;flex-wrap:wrap;gap:2px}' +
+    '#scsSel button{position:relative;display:inline-flex;align-items:center;justify-content:center;width:31px;height:30px;padding:0;border:0;border-radius:8px;background:none;color:inherit;font:inherit;font-size:16px;line-height:1;cursor:pointer;flex:none}' +
+    '#scsSel button:hover{background:rgba(229,0,125,.14)}' +
+    '#scsSel button i{font-style:normal;display:flex}' +
+    '#scsSel button svg{width:19px;height:19px}' +
+    '#scsSel button>span{display:none}' +
+    '#scsSel button.dn:hover{background:rgba(220,38,38,.18)}' +
+    /* the name of an icon shows as soon as the mouse is on it */
+    '@media (hover:hover){#scsSel button:hover::after{content:attr(data-n);position:absolute;top:calc(100% + 7px);left:50%;transform:translateX(-50%);background:#111827;color:#fff;font-size:11.5px;font-weight:700;line-height:1;padding:6px 8px;border-radius:6px;white-space:nowrap;pointer-events:none;z-index:5}}' +
+    /* a phone has no mouse: the names stay under the icons */
+    '@media (max-width:720px){#scsSel .hd{display:none}#scsSel{align-items:flex-start}#scsSel .bs{display:grid;grid-template-columns:repeat(6,1fr);flex:1}#scsSel>div.bs button{width:auto;height:auto;flex-direction:column;gap:2px;padding:3px 0;min-width:0}#scsSel>div.bs button>span{display:block;font-size:9.5px;font-weight:700;white-space:nowrap}}' +
     '@media (max-width:720px){' +
     ':is(#companiesBody,#archiveBody).scsc-body table.scsc thead{display:none}' +
     ':is(#companiesBody,#archiveBody).scsc-body table.scsc,:is(#companiesBody,#archiveBody).scsc-body table.scsc tbody{display:block!important}' +
     ':is(#companiesBody,#archiveBody).scsc-body table.scsc tr{display:flex!important;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line);padding:3px 0}' +
     ':is(#companiesBody,#archiveBody).scsc-body table.scsc td{display:block!important;border:0!important;padding:1px 4px!important;width:auto!important}' +
     ':is(#companiesBody,#archiveBody).scsc-body table.scsc td.c-title{order:5;flex:1 1 100%}' +
-    ':is(#companiesBody,#archiveBody).scsc-body table.scsc td.c-act{order:4;margin-left:auto}' +
+    ':is(#companiesBody,#archiveBody).scsc-body table.scsc td.c-title .tt{cursor:pointer}' +
     ':is(#companiesBody,#archiveBody).scsc-body table.scsc tbody tr.scs-on>td{background:transparent!important}}' +
     '#scsTitlePop{position:fixed;z-index:900;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.28);padding:8px;width:min(520px,94vw)}' +
     '#scsTitlePop textarea{width:100%;box-sizing:border-box;min-height:52px;resize:vertical;font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:inherit}' +
@@ -267,7 +260,7 @@
       x.tr.appendChild(titleCell(x.r, showWhere));
       x.tr.appendChild(el('td', 'c-min c-date', x.r.date || ''));
       if (!act) act = el('td');
-      act.className = 'c-min c-act'; act.appendChild(moreButton(x.r.id)); x.tr.appendChild(act);
+      act.className = 'c-min c-act'; x.tr.appendChild(act);
     });
     var head = table.tHead && table.tHead.rows[0];
     if (head) {
@@ -275,7 +268,7 @@
       while (head.firstChild) head.removeChild(head.firstChild);
       var th = function (text, cls) { var h = el('th', cls || 'c-min', text); head.appendChild(h); return h; };
       if (hasCb) { if (allTh) head.appendChild(allTh); else th(''); }
-      th('#'); th(tx('No.', 'নং')); th(tx('Title', 'টাইটেল'), 'c-title'); th(tx('Date', 'তারিখ')); th('');
+      th('#'); th(tx('No.', 'নং')); th(tx('Title', 'টাইটেল'), 'c-title'); th(tx('Date', 'তারিখ'));
     }
     table.classList.add('scsc');
     order(tbody);
@@ -314,25 +307,10 @@
     [].forEach.call(body.querySelectorAll('table.list:not(.scsc)'), function (t) { if (compact(t, body)) done = true; });
     if (done || body.querySelector('table.scsc')) { body.classList.add('scsc-body'); toolbarRow(body); }
     else body.classList.remove('scsc-body');
-    cards(body);
     markRow();
   }
 
-  /* ---------------- ⋮ per row, and the bar for a clicked row ---------------- */
-  function moreButton(id) {
-    var b = el('button', 'scs-more', '⋮'); b.type = 'button';
-    b.title = tx('Options', 'অপশন'); b.setAttribute('data-scsmore', id);
-    return b;
-  }
-  /* tile and card layouts get the same ⋮ in their corner */
-  function cards(body) {
-    [].forEach.call(body.querySelectorAll('.qtile, .qc'), function (c) {
-      if (c.classList.contains('scs-card') || c.closest('.scsc-hide')) return;
-      var n = c.getAttribute('data-id') ? c : c.querySelector('[data-id]');
-      if (!n || !rowOf(n.getAttribute('data-id'))) return;
-      c.classList.add('scs-card'); c.appendChild(moreButton(n.getAttribute('data-id')));
-    });
-  }
+  /* ---------------- icon bar for the clicked row ---------------- */
   /* the app's own button does the work when the row has it (PIN checks stay as they are) */
   function run(act, id) {
     var body = document.getElementById(S.view === 'Archive' ? 'archiveBody' : 'companiesBody');
@@ -349,57 +327,46 @@
       try { dupQuote(id); } finally { r.company = c0; r.project = p0; }
     });
   }
+  /* drawn icons: clear at a small size, each with its own colour */
+  var ICONS = {
+    eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+    ren: '<path d="M3 8V6h10v2M8 6v12M6 18h4"/><path d="M16 4h4M18 4v16M16 20h4"/>',
+    tab: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"/>',
+    pdf: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M12 10v7M9 14l3 3 3-3"/>',
+    word: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M8.5 11l1.5 6 2-4 2 4 1.5-6"/>',
+    drive: '<path d="M7 18a4.5 4.5 0 01-.5-9A6 6 0 0118 10a4 4 0 01-.5 8"/><path d="M12 20v-8M9 15l3-3 3 3"/>',
+    dup: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/><path d="M14 11v6M11 14h6"/>',
+    copy: '<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path d="M12 11v6M9 14h6"/>',
+    move: '<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path d="M8 14h8M13 11l3 3-3 3"/>',
+    del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>'
+  };
+  function ico(name, color) { return '<svg viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICONS[name] + '</svg>'; }
   function actions(id) {
     var list = [
-      ['👁', tx('View', 'দেখুন'), function () { run('view', id); }],
-      ['✏️', tx('Edit', 'এডিট'), function () { run('edit', id); }],
-      ['🔤', tx('Rename', 'রিনেম'), function (a) { renameFromList(id, a); }]];
-    if (typeof openInNewTab === 'function') list.push(['📑', tx('New tab', 'নতুন ট্যাব'), function () { run('newtab', id); }]);
-    list.push(null, ['⬇️', tx('PDF', 'PDF ডাউনলোড'), function () { run('pdf', id); }]);
-    if (typeof downloadDocx === 'function') list.push(['📃', tx('Word', 'Word ডাউনলোড'), function () { openDoc(id, 'view', function () { setTimeout(function () { downloadDocx('editable'); }, 400); }); }]);
-    if (typeof uploadCurrentToTree === 'function') list.push(['☁️', tx('To Drive', 'ড্রাইভে আপলোড'), function () { run('up', id); }]);
-    list.push(null, ['📋', tx('Duplicate', 'ডুপ্লিকেট'), function () { run('dup', id); }]);
-    if (typeof dupQuote === 'function' && typeof pickGroupProject === 'function') list.push(['🗂️', tx('Copy to…', 'কপি…'), function () { copyTo(id); }]);
-    if (typeof moveModal === 'function') list.push(['📁', tx('Move…', 'মুভ…'), function () { run('move', id); }]);
-    list.push(null, ['🗑️', tx('Delete', 'ডিলিট'), function () { run('del', id); }, 'dn']);
+      [ico('eye', '#334155'), tx('View', 'দেখুন'), function () { run('view', id); }],
+      [ico('pen', '#ea580c'), tx('Edit', 'এডিট'), function () { run('edit', id); }],
+      [ico('ren', '#7c3aed'), tx('Rename', 'রিনেম'), function (a) { renameFromList(id, a); }]];
+    if (typeof openInNewTab === 'function') list.push([ico('tab', '#0284c7'), tx('New tab', 'নতুন ট্যাব'), function () { run('newtab', id); }]);
+    list.push(null, [ico('pdf', '#dc2626'), tx('PDF', 'PDF ডাউনলোড'), function () { run('pdf', id); }]);
+    if (typeof downloadDocx === 'function') list.push([ico('word', '#2563eb'), tx('Word', 'Word ডাউনলোড'), function () { openDoc(id, 'view', function () { setTimeout(function () { downloadDocx('editable'); }, 400); }); }]);
+    if (typeof uploadCurrentToTree === 'function') list.push([ico('drive', '#059669'), tx('To Drive', 'ড্রাইভে আপলোড'), function () { run('up', id); }]);
+    list.push(null, [ico('dup', '#0f766e'), tx('Duplicate', 'ডুপ্লিকেট'), function () { run('dup', id); }]);
+    if (typeof dupQuote === 'function' && typeof pickGroupProject === 'function') list.push([ico('copy', '#b45309'), tx('Copy to…', 'কপি…'), function () { copyTo(id); }]);
+    if (typeof moveModal === 'function') list.push([ico('move', '#a16207'), tx('Move…', 'মুভ…'), function () { run('move', id); }]);
+    list.push(null, [ico('del', '#dc2626'), tx('Delete', 'ডিলিট'), function () { run('del', id); }, 'dn']);
     return list;
   }
   function nameOf(r) { return (r.no || '') + (titleOf(r) ? ' — ' + titleOf(r) : ''); }
-  function actButton(a, anchor, before) {
+  function actButton(a) {
     var b = el('button', a[3] || ''); b.type = 'button';
     /* the site asks "Delete this?" when the row's real button is clicked; not here as well */
     if (a[3] === 'dn') b.setAttribute('data-scsdel', '1');
-    b.appendChild(el('i', '', a[0])); b.appendChild(el('span', '', a[1]));
-    b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); if (before) before(); a[2](anchor || b); });
+    b.setAttribute('data-n', a[1]); b.setAttribute('aria-label', a[1]);
+    var i = el('i'); i.innerHTML = a[0]; b.appendChild(i); b.appendChild(el('span', '', a[1]));
+    b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); a[2](b); });
     return b;
   }
-
-  var menuFor = null;
-  function closeMenu() { var m = document.getElementById('scsMenu'); if (m) m.parentNode.removeChild(m); menuFor = null; }
-  function openMenu(anchor, id) {
-    var same = menuFor === anchor; closeMenu();
-    var r = rowOf(id); if (same || !r) return;
-    var m = el('div'); m.id = 'scsMenu';
-    m.appendChild(el('div', 'hd', nameOf(r)));
-    actions(id).forEach(function (a) { m.appendChild(a ? actButton(a, anchor, closeMenu) : el('hr')); });
-    document.body.appendChild(m); menuFor = anchor;
-    /* below the button, above it when there is more room there; never off the screen */
-    var box = anchor.getBoundingClientRect(), h = m.offsetHeight;
-    var below = window.innerHeight - box.bottom - 8, above = box.top - 8;
-    var top = h <= below ? box.bottom + 4 : h <= above ? box.top - h - 4 : Math.max(6, (window.innerHeight - h) / 2);
-    m.style.top = top + 'px';
-    m.style.maxHeight = (window.innerHeight - 12) + 'px';
-    m.style.left = Math.max(6, Math.min(box.right - m.offsetWidth, window.innerWidth - m.offsetWidth - 6)) + 'px';
-  }
-  /* on window, in the capture phase: a ⋮ on a tile must not also open the document */
-  window.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('[data-scsmore]'); if (!b) return;
-    e.preventDefault(); e.stopImmediatePropagation();
-    openMenu(b, b.getAttribute('data-scsmore'));
-  }, true);
-  document.addEventListener('pointerdown', function (e) { if (menuFor && !e.target.closest('#scsMenu,[data-scsmore]')) closeMenu(); }, true);
-  window.addEventListener('scroll', function (e) { if (menuFor && !(e.target && e.target.id === 'scsMenu')) closeMenu(); }, true);
-  window.addEventListener('resize', closeMenu);
 
   var sel = null, selTimer = null;
   function selRow() {
@@ -415,37 +382,66 @@
     var b = document.getElementById('scsSel'); if (b) b.parentNode.removeChild(b);
     markRow();
   }
-  /* right under the pink menu bar, as wide as the list */
+  /* the widest empty stretch on the heading's line (between the name and the buttons) */
+  function gapBeside(body) {
+    var h = [].filter.call(body.querySelectorAll('.wscrumb, .h1'), function (x) { return x.getClientRects().length; })[0]; if (!h) return null;
+    var row = h.parentElement;
+    while (row.parentElement && row.parentElement !== body && row.parentElement.classList.contains('row')) row = row.parentElement;
+    var line = h.getBoundingClientRect(), range = document.createRange(); range.selectNodeContents(h);
+    var boxes = [range.getBoundingClientRect()];
+    [].forEach.call(row.querySelectorAll('button,input,select,a,span,.badge'), function (n) {
+      var r = n.getBoundingClientRect();
+      if (r.width && r.top < line.bottom && r.bottom > line.top) boxes.push(r);
+    });
+    boxes.sort(function (a, b) { return a.left - b.left; });
+    var end = boxes[0].right, best = { left: end, width: 0 };
+    var take = function (to) { if (to - end > best.width) best = { left: end, width: to - end }; };
+    boxes.forEach(function (r) { take(r.left); end = Math.max(end, r.right); });
+    take(row.getBoundingClientRect().right);
+    best.mid = (line.top + line.bottom) / 2;
+    return best;
+  }
+  /* beside the heading; under the pink menu bar when the heading is scrolled away or too narrow */
   function placeSel() {
     var bar = document.getElementById('scsSel'); if (!bar) return;
     var tr = selRow(); if (!tr || !rowOf(sel)) { clearSel(); return; }
     var nav = document.querySelector('#app .nav') || document.querySelector('.nav');
-    var top = nav && nav.getClientRects().length ? Math.max(0, nav.getBoundingClientRect().bottom) : 0;
+    var navB = nav && nav.getClientRects().length ? Math.max(0, nav.getBoundingClientRect().bottom) : 0;
+    var hd = bar.querySelector('.hd'), wide = window.innerWidth > 720;
+    hd.textContent = rowOf(sel).no || '';
+    bar.style.left = '0px'; bar.style.width = ''; hd.style.display = '';
+    var gap = wide && gapBeside(tr.closest('#companiesBody,#archiveBody'));
+    if (gap && bar.offsetWidth + 12 > gap.width) hd.style.display = 'none';
+    if (gap && bar.offsetWidth + 12 <= gap.width && gap.mid - bar.offsetHeight / 2 >= navB) {
+      bar.style.top = (gap.mid - bar.offsetHeight / 2) + 'px';
+      bar.style.left = (gap.left + (gap.width - bar.offsetWidth) / 2) + 'px';
+      return;
+    }
+    hd.style.display = '';
     var box = tr.closest('table').getBoundingClientRect();
-    bar.style.top = (top + 3) + 'px';
-    bar.style.left = Math.max(4, box.left) + 'px';
-    bar.style.width = Math.min(box.width, window.innerWidth - 8) + 'px';
-    var hd = bar.querySelector('.hd span'), name = nameOf(rowOf(sel));
-    if (hd.textContent !== name) hd.textContent = name;
+    if (!wide) bar.style.width = Math.min(box.width, window.innerWidth - 8) + 'px';
+    bar.style.top = (navB + 3) + 'px';
+    bar.style.left = Math.max(4, wide ? box.right - bar.offsetWidth : box.left) + 'px';
   }
   function select(id) {
-    clearSel(); closeMenu();
-    var r = rowOf(id); if (!r) return;
+    clearSel();
+    if (!rowOf(id)) return;
     sel = id; markRow();
     var bar = el('div'); bar.id = 'scsSel';
-    var hd = el('div', 'hd'), x = el('button', '', '✕'); x.type = 'button'; x.title = tx('Close', 'বন্ধ'); x.onclick = clearSel;
-    hd.appendChild(el('span', '', nameOf(r))); hd.appendChild(x); bar.appendChild(hd);
+    bar.appendChild(el('span', 'hd'));
     var bs = el('div', 'bs');
     actions(id).forEach(function (a) { if (a) bs.appendChild(actButton(a)); });
-    bar.appendChild(bs); document.body.appendChild(bar);
+    bar.appendChild(bs);
+    var x = el('button', '', '✕'); x.type = 'button'; x.setAttribute('data-n', tx('Close', 'বন্ধ')); x.setAttribute('aria-label', tx('Close', 'বন্ধ')); x.onclick = clearSel;
+    bar.appendChild(x); document.body.appendChild(bar);
     placeSel();
     /* the bar must not hide the row that was just clicked */
-    var tr = selRow(); if (tr) { var over = bar.getBoundingClientRect().bottom + 4 - tr.getBoundingClientRect().top; if (over > 0) window.scrollBy(0, -over); }
+    var tr = selRow(); if (tr) { var b = bar.getBoundingClientRect(), r = tr.getBoundingClientRect(); if (b.bottom > r.top && b.top < r.bottom) window.scrollBy(0, r.top - b.bottom - 4); }
     selTimer = setInterval(placeSel, 400);
   }
   window.addEventListener('scroll', placeSel, { passive: true });
   window.addEventListener('resize', placeSel);
-  document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; if (menuFor) closeMenu(); else if (sel && !document.getElementById('scsTitlePop')) clearSel(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && sel && !document.getElementById('scsTitlePop')) clearSel(); });
   ['companiesBody', 'archiveBody'].forEach(function (id) {
     var body = document.getElementById(id); if (!body) return;
     body.addEventListener('click', function (e) {
