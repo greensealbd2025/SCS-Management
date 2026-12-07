@@ -833,6 +833,8 @@ function addBillTab(o) {
   }).catch(function (e) { toast(L('Could not open: ', 'খোলা যায়নি: ') + e.message, 'error'); closeBillTab(id, true); });
 }
 /* editor toolbar: History / Settings -> show that view in the main list tab */
+/* v60: refresh returns to the same place (scs-core.js reads and restores through this) */
+window.SCS_PJ = { S: S, render: render, proj: proj, openBill: openBill, billWin: billWin, showBillTab: showBillTab, BT: function () { return BT; } };
 window.SCSBillGo = function (view) { if (!S.billOpen) return; showBillTab('btm'); var w = billWin('btm'); try { if (w && w.showView) w.showView(view || 'Archive'); } catch (e) {} };
 window.SCSBillTab = function (o) {
   if (!S.billOpen) return; o = o || {};

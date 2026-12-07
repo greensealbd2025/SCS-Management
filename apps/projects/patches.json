@@ -145,5 +145,10 @@
         "find":  "(or decimals). Area = Length",
         "replace":  "(typing 20.6 or 20-6 also gives feet-inch). Area = Length",
         "in":  "bill"
+    },
+    {
+        "find":  "window.SCSBillGo = function (view) {",
+        "replace":  "/* v60: refresh returns to the same place (scs-core.js reads and restores through this) */\nwindow.SCS_PJ = { S: S, render: render, proj: proj, openBill: openBill, billWin: billWin, showBillTab: showBillTab, BT: function () { return BT; } };\nwindow.SCSBillGo = function (view) {",
+        "in":  "app"
     }
 ]
