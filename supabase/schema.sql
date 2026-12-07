@@ -4689,3 +4689,356 @@ end $$;
 
 create or replace function public.scs_schema_version() returns int
 language sql immutable as $$ select 34; $$;
+
+-- =====================================================================
+--  v65: Activity Log থেকে সব অ্যাপের Undo / Restore / Redo + লগ ৩/৫/৭… দিনে নিজে থেকে মোছা
+--   * আগে শুধু "শিট" ভিত্তিক অ্যাপের লগ ফেরানো যেত; Product Purchase, Daily Visit, Leave, Attendance,
+--     Chemical Order, Monthly Report ইত্যাদির ডিলিট করা জিনিস ফেরানোর কোনো উপায় ছিল না
+--   * টেবিলের অ্যাপে ফেরাতে পারেন অ্যাপের Admin / Super Admin
+-- =====================================================================
+create or replace function public.gas_commit(p_app text, p_sheets jsonb, p_props jsonb, p_audit jsonb, p_via text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare s jsonb; p jsonb; a jsonb; cur bigint; out jsonb := '{}'::jsonb; v bigint; ch text[];
+  v_uid uuid := auth.uid(); v_email text; v_name text;
+begin
+  if not public.has_app(p_app) then
+    if p_via is null or not public.gas_can(p_app, true, p_via) then raise exception 'No access to this app'; end if;
+    p_props := '[]'::jsonb;
+  end if;
+  for s in select * from jsonb_array_elements(coalesce(p_sheets, '[]'::jsonb)) loop
+    select version into cur from public.gas_sheets where app_key = p_app and name = s ->> 'name' for update;
+    if coalesce(cur, 0) <> coalesce((s ->> 'base')::bigint, 0) then
+      raise exception 'SCS_CONFLICT %', s ->> 'name';
+    end if;
+    ch := null;
+    if jsonb_typeof(s -> 'chunks') = 'array' then
+      ch := array(select jsonb_array_elements_text(s -> 'chunks'));
+      if exists (select 1 from unnest(ch) as x(hh) where not exists (
+          select 1 from public.gas_chunks g where g.app_key = p_app and g.name = s ->> 'name' and g.h = x.hh)) then
+        raise exception 'SCS_CONFLICT % (missing part)', s ->> 'name';
+      end if;
+    end if;
+    if coalesce((s ->> 'deleted')::boolean, false) then
+      delete from public.gas_sheets where app_key = p_app and name = s ->> 'name';
+      delete from public.gas_chunks where app_key = p_app and name = s ->> 'name';
+      v := coalesce(cur, 0) + 1;
+    elsif cur is null then
+      insert into public.gas_sheets (app_key, name, idx, data, meta, version, updated_by, chunks)
+      values (p_app, s ->> 'name', coalesce((s ->> 'idx')::int, 0), case when ch is null then coalesce(s -> 'data', '[]'::jsonb) else '[]'::jsonb end,
+              coalesce(s -> 'meta', '{}'::jsonb), 1, v_uid, ch);
+      v := 1;
+    else
+      update public.gas_sheets set
+        data = case when ch is not null then '[]'::jsonb else coalesce(s -> 'data', data) end,
+        chunks = case when ch is not null then ch when s ? 'data' then null else chunks end,
+        meta = coalesce(s -> 'meta', meta), idx = coalesce((s ->> 'idx')::int, idx), version = version + 1, updated_at = now(), updated_by = v_uid
+      where app_key = p_app and name = s ->> 'name' returning version into v;
+    end if;
+    perform public.gas_chunks_gc(p_app, s ->> 'name');
+    insert into public.gas_versions (app_key, name, version, updated_at, updated_by) values (p_app, s ->> 'name', v, now(), v_uid)
+    on conflict (app_key, name) do update set version = excluded.version, updated_at = now(), updated_by = v_uid;
+    out := out || jsonb_build_object(s ->> 'name', v);
+  end loop;
+  for p in select * from jsonb_array_elements(coalesce(p_props, '[]'::jsonb)) loop
+    if (p ->> 'scope') <> 'script' and (p ->> 'scope') <> 'user:' || v_uid::text then continue; end if;
+    if p -> 'value' is null or jsonb_typeof(p -> 'value') = 'null' then
+      delete from public.gas_props where app_key = p_app and scope = p ->> 'scope' and key = p ->> 'key';
+    else
+      insert into public.gas_props (app_key, scope, key, value, updated_at, updated_by) values (p_app, p ->> 'scope', p ->> 'key', p ->> 'value', now(), v_uid)
+      on conflict (app_key, scope, key) do update set value = excluded.value, updated_at = now(), updated_by = v_uid;
+    end if;
+  end loop;
+  if jsonb_array_length(coalesce(p_props, '[]'::jsonb)) > 0 then
+    insert into public.gas_versions (app_key, name, version, updated_at, updated_by) values (p_app, '#props', 1, now(), v_uid)
+    on conflict (app_key, name) do update set version = public.gas_versions.version + 1, updated_at = now(), updated_by = v_uid;
+  end if;
+  if jsonb_array_length(coalesce(p_audit, '[]'::jsonb)) > 0 then
+    select email, coalesce(nullif(full_name, ''), email) into v_email, v_name from public.profiles where id = v_uid;
+    for a in select * from jsonb_array_elements(p_audit) limit 5000 loop
+      insert into public.audit_log (app_key, table_name, entity, record_ref, action, old_data, new_data, changed_fields, actor_id, actor_email, actor_name)
+      values (p_app, 'sheet:' || coalesce(a ->> 'sheet', ''), coalesce(a ->> 'entity', a ->> 'sheet'), left(coalesce(a ->> 'ref', ''), 200),
+              coalesce(a ->> 'action', 'Edit'), public.scs_mask_secrets(a -> 'before'), public.scs_mask_secrets(a -> 'after'),
+              case when jsonb_typeof(a -> 'fields') = 'array' then array(select jsonb_array_elements_text(a -> 'fields')) else null end,
+              v_uid, v_email, coalesce(v_name, 'System'));
+    end loop;
+  end if;
+  return out;
+end $$;
+revoke execute on function public.gas_commit(text, jsonb, jsonb, jsonb, text) from public, anon;
+
+-- লগে লুকানো (পিন/পাসওয়ার্ড/ছবি) মান ফেরানোর সময় আসল মান নষ্ট করবে না
+create or replace function public.scs_unmask(j jsonb, cur jsonb) returns jsonb
+language plpgsql immutable as $$
+declare o jsonb; k text; v jsonb; r jsonb; i int;
+begin
+  if j is null then return null; end if;
+  if jsonb_typeof(j) = 'string' and (j #>> '{}') in ('•••• (hidden)', '[image]') then return cur; end if;
+  if jsonb_typeof(j) = 'object' then
+    o := '{}'::jsonb;
+    for k, v in select * from jsonb_each(j) loop
+      r := public.scs_unmask(v, cur -> k);
+      if r is not null then o := o || jsonb_build_object(k, r); end if;
+    end loop;
+    return o;
+  end if;
+  if jsonb_typeof(j) = 'array' then
+    o := '[]'::jsonb; i := 0;
+    for v in select * from jsonb_array_elements(j) loop
+      o := o || jsonb_build_array(coalesce(public.scs_unmask(v, cur -> i), '""'::jsonb));
+      i := i + 1;
+    end loop;
+    return o;
+  end if;
+  return j;
+end $$;
+
+-- শিটের টুকরোর ভেতরে সবচেয়ে মিলে যাওয়া রো (চাবি এক হলেও ভুল রো যেন না বদলায়)
+create or replace function public.scs_row_match(p_rows jsonb, p_from int, p_key int, p_ref text, p_exp jsonb, out idx int, out score int)
+language plpgsql immutable as $$
+declare j int; r jsonb; s int; n int;
+begin
+  score := -1;
+  for j in p_from .. coalesce(jsonb_array_length(p_rows), 0) - 1 loop
+    r := p_rows -> j;
+    if p_ref !~ '^#' and not coalesce((r -> p_key ->> '$d') = p_ref or trim(r -> p_key #>> '{}') = p_ref, false) then continue; end if;
+    if p_exp is null then s := 0;
+    elsif r = p_exp then s := 1000000;
+    else
+      n := greatest(jsonb_array_length(r), jsonb_array_length(p_exp));
+      select count(*) into s from generate_series(0, n - 1) i where (r -> i) is not distinct from (p_exp -> i);
+      if p_ref ~ '^#' and s * 2 <= n then continue; end if;
+    end if;
+    if s > score then idx := j; score := s; end if;
+  end loop;
+end $$;
+
+-- টেবিলের অ্যাপ: ডিলিট ফেরানো = আবার ঢোকানো, এডিট ফেরানো = আগের মান, যোগ ফেরানো = সরানো
+create or replace function public.scs_audit_apply_table(p_id bigint, p_redo boolean) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare a public.audit_log; tbl text; cond text; src jsonb; cur jsonb; row_ jsonb; cols text; sets text; op text; uid uuid := auth.uid(); parent bigint;
+begin
+  select * into a from public.audit_log where id = p_id;
+  tbl := a.table_name;
+  if tbl not in ('chem_products', 'chem_sellers', 'chem_orders', 'chem_settings', 'att_employees', 'att_records', 'att_settings',
+      'mr_month_data', 'mr_settings', 'leave_employees', 'leave_applications', 'leave_settings', 'leave_signatures',
+      'visit_entries', 'purchase_companies', 'purchase_entries', 'sys_settings', 'apps', 'app_access', 'notif_rules', 'brand_assets')
+     or to_regclass('public.' || tbl) is null then
+    raise exception 'This kind of entry cannot be restored. / এই ধরনের লগ থেকে ফেরানো যায় না।';
+  end if;
+  if not (public.is_super_admin() or (a.app_key <> 'core' and public.has_app(a.app_key, 'admin'))) then
+    raise exception 'Only the app Admin or Super Admin can do this. / শুধু অ্যাপের Admin বা Super Admin পারবেন।';
+  end if;
+  op := case when a.action = 'Edit' then 'update' when (a.action = 'Delete') <> p_redo then 'insert' else 'delete' end;
+
+  src := coalesce(a.old_data, a.new_data);
+  select string_agg(format('t.%I::text = %L', att.attname, src ->> att.attname::text), ' and ') into cond
+    from pg_index i join pg_attribute att on att.attrelid = i.indrelid and att.attnum = any (i.indkey)
+   where i.indrelid = to_regclass('public.' || tbl) and i.indisprimary;
+  if cond is null then raise exception 'This table has no key. / ফেরানো যাচ্ছে না।'; end if;
+  execute format('select to_jsonb(t) from public.%I t where %s for update', tbl, cond) into cur;
+
+  perform set_config('scs.restoring', '1', true);   -- ফেরানোর কাজে নতুন করে Add/Edit লগ বা নোটিফিকেশন হবে না
+  if op = 'insert' then
+    if cur is not null then raise exception 'It is already there. / এটা আগেই আছে।'; end if;
+    row_ := public.scs_unmask(case when p_redo then coalesce(a.redo_data, a.new_data) else a.old_data end, '{}'::jsonb);
+    -- কোম্পানিসহ মোছা হলে আগে কোম্পানিটা ফেরে
+    if tbl = 'purchase_entries' and not exists (select 1 from public.purchase_companies where id::text = row_ ->> 'company_id') then
+      select id into parent from public.audit_log
+        where table_name = 'purchase_companies' and action = 'Delete' and undone_at is null and old_data ->> 'id' = row_ ->> 'company_id'
+        order by id desc limit 1;
+      if parent is null then raise exception 'Its company is deleted — restore the company first. / আগে কোম্পানিটা ফেরত আনুন।'; end if;
+      perform public.scs_audit_apply_table(parent, false);
+      perform set_config('scs.restoring', '1', true);
+    end if;
+    select string_agg(quote_ident(attname), ', ' order by attnum) into cols from pg_attribute
+     where attrelid = to_regclass('public.' || tbl) and attnum > 0 and not attisdropped and attgenerated = '' and row_ ? attname::text;
+    begin
+      execute format('insert into public.%I (%s)%s select %s from jsonb_populate_record(null::public.%I, $1)', tbl, cols,
+        case when exists (select 1 from pg_attribute where attrelid = to_regclass('public.' || tbl) and attidentity = 'a') then ' overriding system value' else '' end,
+        cols, tbl) using row_;
+    exception
+      when unique_violation then raise exception 'Another entry with the same name / number is already there. / একই নাম বা নম্বরের আরেকটা এন্ট্রি আছে।';
+      when foreign_key_violation then raise exception 'Something it belongs to was deleted — restore that first. / যার অংশ ছিল সেটা আগে ফেরত আনুন।';
+    end;
+  elsif op = 'update' then
+    if cur is null then raise exception 'The entry was deleted later — restore the delete first. / পরে মুছে ফেলা হয়েছে, আগে ডিলিটটা ফেরান।'; end if;
+    row_ := public.scs_unmask(case when p_redo then a.redo_data else a.old_data end, cur);
+    if row_ is null then raise exception 'Nothing saved to restore. / ফেরানোর মতো কিছু রাখা নেই।'; end if;
+    select string_agg(format('%I = s.%I', attname, attname), ', ') into sets from pg_attribute
+     where attrelid = to_regclass('public.' || tbl) and attnum > 0 and not attisdropped and attgenerated = '' and attidentity <> 'a'
+       and attname::text = any (coalesce(a.changed_fields, '{}'::text[])) and row_ ? attname::text;
+    if sets is null then raise exception 'Nothing to change. / বদলানোর কিছু নেই।'; end if;
+    if exists (select 1 from pg_attribute where attrelid = to_regclass('public.' || tbl) and attname = 'updated_at' and not attisdropped) then
+      sets := sets || ', updated_at = now()';
+    end if;
+    execute format('update public.%I t set %s from jsonb_populate_record(null::public.%I, $1) s where %s', tbl, sets, tbl, cond) using row_;
+  else
+    if cur is null then raise exception 'It is not there any more. / এটা আর নেই।'; end if;
+    begin
+      set constraints all immediate;
+      execute format('delete from public.%I t where %s', tbl, cond);
+    exception when foreign_key_violation then raise exception 'Other entries use it — remove those first. / এর ভেতরে অন্য এন্ট্রি আছে, আগে সেগুলো সরান।';
+    end;
+  end if;
+  perform set_config('scs.restoring', '0', true);
+
+  if p_redo then
+    update public.audit_log set undone_at = null, undone_by = null, redo_data = null where id = p_id;
+  else
+    update public.audit_log set undone_at = now(), undone_by = uid,
+      redo_data = case when a.action = 'Delete' then null else public.scs_mask_secrets(cur) end where id = p_id;
+  end if;
+  insert into public.audit_log (app_key, table_name, entity, record_ref, action, new_data, actor_id, actor_email, actor_name)
+  select a.app_key, tbl, a.entity, a.record_ref, 'Restore',
+         jsonb_build_object('note', case when p_redo then 'Redo of log #' else 'Undo of log #' end || p_id || ' (' || a.action || ')'),
+         uid, p.email, coalesce(nullif(p.full_name, ''), p.email) from public.profiles p where p.id = uid;
+  return jsonb_build_object('ok', true, 'table', tbl);
+end $$;
+revoke execute on function public.scs_audit_apply_table(bigint, boolean) from public, anon, authenticated;
+
+create or replace function public.scs_audit_apply_sheet(p_id bigint, p_redo boolean) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare a public.audit_log; sh text; k int; ref text; raw jsonb; expd jsonb; cur jsonb; uid uuid := auth.uid(); op text;
+  s public.gas_sheets; ch text[]; cd jsonb; best jsonb; ci int; fc int; fj int; bs int := -1; m record;
+  d jsonb; v bigint; h2 text; v_email text; v_name text; meta jsonb; same boolean := false; keyed boolean := false;
+begin
+  select * into a from public.audit_log where id = p_id;
+  if not (public.is_super_admin() or public.has_app(a.app_key, 'admin') or (a.actor_id = uid and public.has_app(a.app_key))) then
+    raise exception 'Only the app Admin or the person who made this change can do this. / শুধু অ্যাপের Admin বা যিনি পরিবর্তন করেছেন তিনি পারবেন।';
+  end if;
+  sh := substr(a.table_name, 7);
+  meta := case when a.action = 'Add' then a.new_data else a.old_data end;
+  if meta is null or not (meta ? '__key') then raise exception 'This is an older entry without the full row — it cannot be restored. / পুরনো লগ, পুরো রো রাখা নেই — ফেরানো যাবে না।'; end if;
+  k := (meta ->> '__key')::int;
+  ref := rtrim(coalesce(a.record_ref, ''), '′');
+  op := case when a.action = 'Edit' then 'update' when (a.action = 'Delete') <> p_redo then 'insert' else 'delete' end;
+  -- raw = যা বসবে, expd = এখন যে রো থাকার কথা
+  if op = 'insert' then
+    raw := case when p_redo then coalesce(a.redo_data, a.new_data -> '__row') else a.old_data -> '__row' end;
+  elsif op = 'update' then
+    raw := case when p_redo then a.redo_data else a.old_data -> '__row' end;
+    expd := case when p_redo then a.old_data -> '__row' else coalesce(a.new_data -> '__row', a.old_data -> '__row') end;
+  else
+    expd := meta -> '__row';
+  end if;
+  if op <> 'delete' and raw is null then raise exception 'The full row was not saved. / পুরো রো রাখা নেই।'; end if;
+  select * into s from public.gas_sheets where app_key = a.app_key and name = sh for update;
+  if s.app_key is null then raise exception 'Sheet not found: %', sh; end if;
+  ch := s.chunks;
+
+  if ch is null or cardinality(ch) = 0 then
+    d := s.data;
+    if op = 'insert' then
+      raw := public.scs_unmask(raw, '[]'::jsonb);
+      select * into m from public.scs_row_match(d, 1, k, ref, raw);
+      same := coalesce(m.score, -1) = 1000000; keyed := m.idx is not null;
+    else
+      select * into m from public.scs_row_match(d, 1, k, ref, expd);
+      fj := m.idx;
+    end if;
+  else
+    for ci in 1 .. cardinality(ch) loop
+      select data into cd from public.gas_chunks where app_key = a.app_key and name = sh and h = ch[ci];
+      if op = 'insert' then
+        select * into m from public.scs_row_match(cd, case when ci = 1 then 1 else 0 end, k, ref, public.scs_unmask(raw, '[]'::jsonb));
+        same := same or coalesce(m.score, -1) = 1000000; keyed := keyed or m.idx is not null;
+      else
+        select * into m from public.scs_row_match(cd, case when ci = 1 then 1 else 0 end, k, ref, expd);
+        if m.idx is not null and m.score > bs then fc := ci; fj := m.idx; bs := m.score; best := cd; end if;
+      end if;
+    end loop;
+    if op = 'insert' then raw := public.scs_unmask(raw, '[]'::jsonb); end if;
+  end if;
+
+  if op = 'insert' then
+    if same then raise exception 'This row is already there. / রো টা আগেই আছে।'; end if;
+    if keyed and ref !~ '^#' and not (meta ? '__dup') and coalesce(a.record_ref, '') not like '%′'
+       and not exists (select 1 from public.audit_log x where x.app_key = a.app_key and x.table_name = a.table_name and x.record_ref = ref || '′') then
+      raise exception 'A row with the same ID is already there. / একই আইডির রো আগেই আছে।';
+    end if;
+  elsif fj is null then
+    raise exception 'The row was not found (maybe deleted later). / রো পাওয়া যায়নি (পরে হয়তো মুছে গেছে)।';
+  end if;
+
+  if ch is null or cardinality(ch) = 0 then
+    if op = 'insert' then d := d || jsonb_build_array(raw);
+    elsif op = 'update' then cur := d -> fj; d := jsonb_set(d, array[fj::text], public.scs_unmask(raw, cur));
+    else cur := d -> fj; d := d - fj; end if;
+    update public.gas_sheets set data = d, version = version + 1, updated_at = now(), updated_by = uid
+      where app_key = a.app_key and name = sh returning version into v;
+  else
+    if op = 'insert' then
+      fc := cardinality(ch);
+      select data into cd from public.gas_chunks where app_key = a.app_key and name = sh and h = ch[fc];
+      cd := coalesce(cd, '[]'::jsonb) || jsonb_build_array(raw);
+    else
+      cd := best; cur := cd -> fj;
+      if op = 'update' then cd := jsonb_set(cd, array[fj::text], public.scs_unmask(raw, cur)); else cd := cd - fj; end if;
+    end if;
+    h2 := 'u' || substr(md5(random()::text || clock_timestamp()::text), 1, 15) || jsonb_array_length(cd)::text;
+    insert into public.gas_chunks (app_key, name, h, data) values (a.app_key, sh, h2, cd);
+    ch[fc] := h2;
+    update public.gas_sheets set chunks = ch, version = version + 1, updated_at = now(), updated_by = uid
+      where app_key = a.app_key and name = sh returning version into v;
+  end if;
+
+  insert into public.gas_versions (app_key, name, version, updated_at, updated_by) values (a.app_key, sh, v, now(), uid)
+  on conflict (app_key, name) do update set version = excluded.version, updated_at = now(), updated_by = uid;
+  if p_redo then
+    update public.audit_log set undone_at = null, undone_by = null, redo_data = null where id = p_id;
+  else
+    update public.audit_log set undone_at = now(), undone_by = uid, redo_data = case when a.action = 'Delete' then null else cur end where id = p_id;
+  end if;
+  select email, coalesce(nullif(full_name, ''), email) into v_email, v_name from public.profiles where id = uid;
+  insert into public.audit_log (app_key, table_name, entity, record_ref, action, new_data, actor_id, actor_email, actor_name)
+  values (a.app_key, a.table_name, a.entity, a.record_ref, 'Restore',
+          jsonb_build_object('note', case when p_redo then 'Redo of log #' else 'Undo of log #' end || p_id || ' (' || a.action || ')'), uid, v_email, coalesce(v_name, 'System'));
+  return jsonb_build_object('ok', true, 'sheet', sh);
+end $$;
+revoke execute on function public.scs_audit_apply_sheet(bigint, boolean) from public, anon, authenticated;
+
+create or replace function public.scs_audit_apply(p_id bigint, p_redo boolean) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare a public.audit_log; r jsonb; x record;
+begin
+  select * into a from public.audit_log where id = p_id for update;
+  if a.id is null then raise exception 'Log entry not found. / লগ পাওয়া যায়নি।'; end if;
+  if p_redo and a.undone_at is null then raise exception 'Nothing to redo. / রিডু করার কিছু নেই।'; end if;
+  if not p_redo and a.undone_at is not null then raise exception 'Already restored. / আগেই ফেরানো হয়েছে।'; end if;
+  if a.action not in ('Add', 'Edit', 'Delete') then raise exception 'This entry cannot be restored. / এই লগ থেকে ফেরানো যায় না।'; end if;
+  if a.table_name not like 'sheet:%' then return public.scs_audit_apply_table(p_id, p_redo); end if;
+  r := public.scs_audit_apply_sheet(p_id, p_redo);
+  -- একই কাজে একই আইডির যা যা মুছেছিল (যেমন কোটেশনের তালিকা + ভেতরের লেখা) সব একসাথে ফেরে / আবার মোছে
+  if a.action = 'Delete' and rtrim(coalesce(a.record_ref, ''), '′') !~ '^(#|$)' then
+    for x in select id from public.audit_log
+        where id <> a.id and app_key = a.app_key and action = 'Delete' and table_name like 'sheet:%' and actor_id is not distinct from a.actor_id
+          and rtrim(coalesce(record_ref, ''), '′') = rtrim(a.record_ref, '′') and at between a.at - interval '5 seconds' and a.at + interval '5 seconds'
+          and (undone_at is not null) = p_redo
+        order by id loop
+      begin perform public.scs_audit_apply_sheet(x.id, p_redo); exception when others then null; end;
+    end loop;
+  end if;
+  return r;
+end $$;
+revoke execute on function public.scs_audit_apply(bigint, boolean) from public, anon;
+grant execute on function public.scs_audit_apply(bigint, boolean) to authenticated;
+
+-- পুরনো লগ নিজে থেকে মোছা: cron (প্রতি ৬ ঘণ্টা) ছাড়াও অ্যাপ খুললে (cron বন্ধ থাকলেও কাজ হয়)
+create or replace function public.scs_audit_tick(p_force boolean default false) returns int
+language plpgsql security definer set search_path = public as $$
+declare last_ timestamptz;
+begin
+  if auth.uid() is null then return 0; end if;
+  select (value #>> '{}')::timestamptz into last_ from public.sys_settings where key = 'audit_last_clean';
+  if not (p_force and public.is_super_admin()) and last_ is not null and last_ > now() - interval '6 hours' then return 0; end if;
+  perform set_config('scs.restoring', '1', true);
+  insert into public.sys_settings (key, value) values ('audit_last_clean', to_jsonb(now()))
+  on conflict (key) do update set value = excluded.value;
+  perform set_config('scs.restoring', '0', true);
+  return public.scs_audit_retention_run();
+end $$;
+revoke execute on function public.scs_audit_tick(boolean) from public, anon;
+grant execute on function public.scs_audit_tick(boolean) to authenticated;
+
+create or replace function public.scs_schema_version() returns int
+language sql immutable as $$ select 35; $$;

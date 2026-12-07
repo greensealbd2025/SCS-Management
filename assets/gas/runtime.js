@@ -342,21 +342,36 @@ function auditFor(s) {
     }
     return { m: m, order: order };
   }
-  var a = mapOf(oldR), b = mapOf(newR);
+  // v65: যে রো হুবহু আগের মতোই আছে সেগুলো আগে বাদ — মাঝের রো ডিলিট করলে লগে ঠিক সেই রো টাই যায়
+  //      (চাবি একই রকম হলেও, যেমন এক কর্মচারীর অনেক রো — আগে ভুল রো "ডিলিট" ধরা হত)
+  var oldS = encRows(oldR).map(function (r) { return JSON.stringify(r); }), newS = encRows(newR).map(function (r) { return JSON.stringify(r); });
+  function bag(list) { var m = new Map(); for (var i = 1; i < list.length; i++) m.set(list[i], (m.get(list[i]) || 0) + 1); return m; }
+  function changed(rows, strs, other) {
+    var left = bag(other);
+    return rows.map(function (r, i) { if (!i) return r; var n = left.get(strs[i]) || 0; if (n > 0) { left.set(strs[i], n - 1); return []; } return r; });
+  }
+  var seen = {}, dup = {};
+  for (var q = 1; q < oldR.length; q++) { var kv = oldR[q] && oldR[q][keyIdx]; if (isEmpty(kv)) continue; var ks = String(kv); if (seen[ks]) dup[ks] = 1; seen[ks] = 1; }
+  var a = mapOf(changed(oldR, oldS, newS)), b = mapOf(changed(newR, newS, oldS));
   // ফেরানোর জন্য: পুরো রো (এনকোড করা) আর কোন কলাম চাবি — অ্যাক্টিভিটি লগ থেকে Undo / Restore
-  function keep(o, r) { var e = encRows([r])[0] || []; if (JSON.stringify(e).length < 120000) o.__row = e; o.__key = keyIdx; return o; }
+  function keep(o, r) { var e = encRows([r])[0] || []; if (JSON.stringify(e).length < 120000) o.__row = e; o.__key = keyIdx; if (dup[String(r[keyIdx])]) o.__dup = true; return o; }
   b.order.forEach(function (k) {
     var nr = b.m[k], or = a.m[k], no = rowObj(header, nr);
     if (!or) { out.push({ sheet: s.name, entity: s.name, ref: k, action: 'Add', before: null, after: keep(no, nr) }); return; }
     var oo = rowObj(header, or), fields = [];
     Object.keys(Object.assign({}, oo, no)).forEach(function (f) { if (JSON.stringify(oo[f]) !== JSON.stringify(no[f])) fields.push(f); });
-    if (fields.length) out.push({ sheet: s.name, entity: s.name, ref: k, action: 'Edit', before: keep(oo, or), after: no, fields: fields });
+    if (fields.length) out.push({ sheet: s.name, entity: s.name, ref: k, action: 'Edit', before: keep(oo, or), after: keep(no, nr), fields: fields });
   });
   a.order.forEach(function (k) { if (!b.m[k]) out.push({ sheet: s.name, entity: s.name, ref: k, action: 'Delete', before: keep(rowObj(header, a.m[k]), a.m[k]), after: null }); });
   if (out.length > 150) {
-    var n = out.length;
-    out = out.slice(0, 100);
-    out.push({ sheet: s.name, entity: s.name, ref: s.name, action: 'Edit', before: null, after: { note: (n - 100) + ' more row changes (bulk update)' } });
+    // ডিলিটের লগ কখনো বাদ যায় না (ফেরাতে লাগে); বাকিগুলো থেকে ছাঁটা
+    var dels = out.filter(function (x) { return x.action === 'Delete'; }), rest_ = out.filter(function (x) { return x.action !== 'Delete'; });
+    if (rest_.length > 100) {
+      var n = rest_.length;
+      rest_ = rest_.slice(0, 100);
+      rest_.push({ sheet: s.name, entity: s.name, ref: s.name, action: 'Edit', before: null, after: { note: (n - 100) + ' more row changes (bulk update)' } });
+    }
+    out = dels.concat(rest_);
   }
   return out;
 }

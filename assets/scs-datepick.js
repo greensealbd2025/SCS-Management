@@ -16,11 +16,13 @@
   function css() {
     if (document.getElementById('scsdpCss')) return;
     var s = document.createElement('style'); s.id = 'scsdpCss';
-    s.textContent = '.scsdp{display:inline-flex;gap:3px;align-items:center;vertical-align:middle;max-width:100%}.scsdp.full{display:flex;width:100%}' +
-      '.scsdp select{appearance:auto;min-width:0;cursor:pointer;font:inherit;color:inherit}' +
+    /* the three boxes share whatever room the form gives them; when it is too narrow they wrap, never spill out */
+    s.textContent = '.scsdp{display:inline-flex;flex-wrap:wrap;gap:3px;align-items:center;vertical-align:middle;max-width:100%;min-width:0}.scsdp.full{display:flex;width:100%}' +
+      '.scsdp select{appearance:auto;box-sizing:border-box;max-width:100%;cursor:pointer;font:inherit;color:inherit;padding-left:6px!important;padding-right:2px!important;margin:0}' +
       '.scsdp select option{color:#111;background:#fff}' +
       '.scsdp.plain select{padding:3px 4px;border:1px solid #cbd5e1;border-radius:6px;background:transparent}' +
-      '.scsdp select.d{flex:0 0 auto;width:4em}.scsdp select.m{flex:1 1 auto;width:auto;min-width:7.6em}.scsdp select.y{flex:0 0 auto;width:5.2em}' +
+      '.scsdp select.d{flex:1 1 3.5em;width:3.5em;min-width:3.5em}.scsdp select.m{flex:3 1 6.6em;width:6.6em;min-width:6.6em}.scsdp select.y{flex:1.4 1 4.6em;width:4.6em;min-width:4.6em}' +
+      '.scsdp:not(.full) select{flex-grow:0}' +
       '#scsdpop{position:fixed;z-index:2147483000;background:#fff;color:#111;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 12px 36px rgba(0,0,0,.28);padding:10px;font:13px/1.3 system-ui,sans-serif}' +
       '#scsdpop .r{display:flex;gap:4px;margin-bottom:8px}#scsdpop select{padding:5px 6px;border:1px solid #cbd5e1;border-radius:6px;font:inherit;background:#fff;color:#111}' +
       '#scsdpop button{padding:5px 10px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;color:#111;font:inherit;cursor:pointer}#scsdpop button.pk{background:#0ea5e9;border-color:#0ea5e9;color:#fff}';
@@ -79,6 +81,16 @@
     w.addEventListener('click', function (e) { e.stopPropagation(); });
     new MutationObserver(sync).observe(inp, { attributes: true, attributeFilter: ['disabled', 'readonly', 'value'] });
     sync();
+    if (wide) room(w);
+  }
+  /* সরু দুই-তিন কলামের ফর্মে দিন-মাস-বছর ভেঙে নিচে নামত — তখন তারিখের ঘরটা পুরো সারি নেয় */
+  function room(w) {
+    var box = w.parentNode, grid = box && box.parentNode;
+    if (!grid || grid.nodeType !== 1 || !window.getComputedStyle) return;
+    var g = getComputedStyle(grid);
+    if (g.display.indexOf('grid') < 0 || g.gridTemplateColumns.split(' ').length < 2) return;
+    var n = box.clientWidth;
+    if (n > 0 && n < 240) box.style.gridColumn = '1 / -1';
   }
   var PICK = 'input[type=date],input[type=month]';
   function scan(root) { if (!root.querySelectorAll) return; var l = root.querySelectorAll(PICK); for (var i = 0; i < l.length; i++) enhance(l[i]); }

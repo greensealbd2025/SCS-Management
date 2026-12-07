@@ -57,7 +57,7 @@
     opts = opts || {};
     var o = {}, n = {};
     // ফেরানোর জন্য রাখা পুরো রো (__row / __key) দেখানো হয় না
-    var strip = function (d) { if (!d || typeof d !== 'object' || Array.isArray(d)) return d; var c = {}; Object.keys(d).forEach(function (k) { if (k !== '__row' && k !== '__key') c[k] = d[k]; }); return c; };
+    var strip = function (d) { if (!d || typeof d !== 'object' || Array.isArray(d)) return d; var c = {}; Object.keys(d).forEach(function (k) { if (k !== '__row' && k !== '__key' && k !== '__dup') c[k] = d[k]; }); return c; };
     oldData = strip(oldData); newData = strip(newData);
     flatten(oldData, '', o, opts.users, 0);
     flatten(newData, '', n, opts.users, 0);

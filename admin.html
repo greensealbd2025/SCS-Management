@@ -321,7 +321,7 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var T = SCS.t, esc = SCS.esc, sb = SCS.sb;
-  var SCHEMA_NEED = 34;
+  var SCHEMA_NEED = 35;
   var st = { status: 'all', q: '', profiles: [], access: [], apps: [], pins: {}, me: null, keep: {}, flash: '' };
   var tt = null;
   function toast(t) { var e = $('toast'); e.textContent = t; e.classList.remove('hidden'); clearTimeout(tt); tt = setTimeout(function () { e.classList.add('hidden'); }, 3200); }
@@ -370,7 +370,7 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
   function aaOpen() {
     if (!$('aaPanel').classList.contains('hidden')) return;
     var draw = function () {
-      $('aaList').innerHTML = AA_APPS.map(function (a) { return '<button type="button" class="rs-card" data-aa="' + esc(a.key) + '"><b>' + esc(a.name) + '</b><span>' + (a.key === 'monthly-report' ? T('Loan, store, previous due, signatures and admin', 'লোন, স্টোর, প্রিভিয়াস ডিউ, সিগনেচার ও অ্যাডমিন') : a.key === 'daily-expense' ? T('Expense approval, voucher and signature setup', 'খরচ অ্যাপ্রুভ, ভাউচার ও সিগনেচার সেটআপ') : a.key === 'daily-report' ? T('Submitted visits: send back or delete', 'সাবমিট করা ভিজিট: ফেরত দেওয়া ও ডিলিট') : T('Admin panel and setup', 'অ্যাডমিন প্যানেল ও সেটআপ')) + '</span></button>'; }).join('');
+      $('aaList').innerHTML = AA_APPS.map(function (a) { return '<button type="button" class="rs-card" data-aa="' + esc(a.key) + '"><b>' + esc(a.name) + '</b><span>' + (a.key === 'monthly-report' ? T('Loan, store, previous due, signatures and admin', 'লোন, স্টোর, প্রিভিয়াস ডিউ, সিগনেচার ও অ্যাডমিন') : a.key === 'daily-expense' ? T('Expense approval, voucher and signature setup', 'খরচ অ্যাপ্রুভ, ভাউচার ও সিগনেচার সেটআপ') : a.key === 'daily-report' ? T('Submitted visits: send back or delete', 'সাবমিট করা ভিজিট: ফেরত দেওয়া ও ডিলিট') : a.key === 'product-purchase' ? T('Activity log: restore, undo, redo, delete', 'অ্যাক্টিভিটি লগ: ফেরত আনা, আনডু, রিডু, ডিলিট') : T('Admin panel and setup', 'অ্যাডমিন প্যানেল ও সেটআপ')) + '</span></button>'; }).join('');
       aaWarm();
     };
     if (AA_APPS) return draw();
@@ -382,8 +382,10 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
     $('aaList').classList.add('hidden'); $('aaPanel').classList.remove('hidden');
     $('aaName').textContent = a.name;
     $('aaGo').href = SCS.url('/apps/' + key + '/');
-    var subs = key === 'monthly-report' ? AA_MR : [];
-    sub = sub || (subs.length ? 'loan' : 'admin');
+    var noAdm = AA_NOADMIN.indexOf(key) >= 0;
+    var subs = key === 'monthly-report' ? AA_MR : noAdm ? [] : [['admin', 'Admin settings', 'অ্যাডমিন সেটিং']];
+    subs = subs.concat([['log', '🕘 Log · Undo / Redo', '🕘 লগ · আনডু / রিডু']]);
+    sub = sub || (noAdm ? 'log' : subs[0][0]);
     $('aaSubs').innerHTML = subs.map(function (s) { return '<button type="button" class="btn s ' + (s[0] === sub ? 'p' : 'g') + '" data-aasub="' + s[0] + '" data-aakey="' + key + '">' + T(s[1], s[2]) + '</button>'; }).join('') + (key === 'attendance' ? '<button type="button" class="btn s g" data-attwho>👥 ' + T('Who gives attendance', 'কে হাজিরা দেবে') + '</button>' : '') +
       '<button type="button" class="btn s g" data-aareload title="' + T('Load again', 'আবার লোড') + '">⟳</button>';
     aaCur = aaFrame(aaUrl(key, sub));
@@ -392,7 +394,8 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
   }
   /* v38: খোলা অ্যাডমিন ফ্রেম মনে রাখা (আবার খুললে সাথে সাথে), কার্ডে মাউস/আঙুল পড়লেই আগে থেকে লোড শুরু */
   var AAF = [], aaCur = null, AA_KEEP = 4;
-  function aaUrl(key, sub) { sub = sub || (key === 'monthly-report' ? 'loan' : 'admin'); return SCS.url('/apps/' + key + '/') + (sub === 'admin' || sub === 'loan' ? '?scs_embed=admin' : '?scs_setup=' + sub); }
+  var AA_NOADMIN = ['product-purchase'];   // আলাদা অ্যাডমিন অংশ নেই — পুরো অ্যাপ না এনে সরাসরি লগ
+  function aaUrl(key, sub) { sub = sub || (key === 'monthly-report' ? 'loan' : AA_NOADMIN.indexOf(key) >= 0 ? 'log' : 'admin'); if (sub === 'log') return SCS.url('/activity.html') + '?embed=1&admin=1&app=' + encodeURIComponent(key); return SCS.url('/apps/' + key + '/') + (sub === 'admin' || sub === 'loan' ? '?scs_embed=admin' : '?scs_setup=' + sub); }
   function aaFrame(url) {
     var f = AAF.filter(function (x) { return x.url === url; })[0];
     if (f) AAF.splice(AAF.indexOf(f), 1);

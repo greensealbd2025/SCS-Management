@@ -47,14 +47,14 @@
   <div class="card pad hidden" id="retBox" style="margin-bottom:12px">
     <b data-i="Auto clean-up (Super Admin)|স্বয়ংক্রিয় ছাঁটাই (Super Admin)"></b>
     <div class="toolbar" style="margin:8px 0 0;flex-wrap:wrap;align-items:center">
-      <span class="small" data-i="Keep at most|সর্বোচ্চ রাখবে"></span>
-      <input id="retDays" type="number" min="1" class="in-f" style="flex:none;width:80px" /> <span class="small" data-i="days|দিন"></span>
+      <span class="small" data-i="Keep logs for|লগ রাখবে"></span>
+      <select id="retDays" class="in-f" style="flex:none;min-width:110px"><option value="3" data-i="3 days|৩ দিন"></option><option value="5" data-i="5 days|৫ দিন"></option><option value="7" data-i="7 days|৭ দিন"></option><option value="15" data-i="15 days|১৫ দিন"></option><option value="30" data-i="30 days|৩০ দিন"></option><option value="90" data-i="90 days|৯০ দিন"></option><option value="365" data-i="1 year|১ বছর"></option></select>
       <input id="retApp" type="number" min="100" class="in-f" style="flex:none;width:90px" /> <span class="small" data-i="per app|প্রতি অ্যাপে"></span>
       <input id="retMax" type="number" min="500" class="in-f" style="flex:none;width:90px" /> <span class="small" data-i="in total|মোট"></span>
       <button class="btn p s" type="button" id="retSave" data-i="Save|সেভ"></button>
       <button class="btn g s" type="button" id="retNow" data-i="Delete older ones now|এখনই পুরনোগুলো মুছুন"></button>
     </div>
-    <p class="small" style="margin:6px 0 0" id="retInfo" data-i="The system trims old logs by itself every few hours, so the database never fills up. Only the Super Admin can delete logs, and only from here.|সিস্টেম নিজেই কয়েক ঘণ্টা পরপর পুরনো লগ মুছে ফেলে — তাই ডাটাবেস ভরে না, অ্যাপও ধীর হয় না। লগ হাতে মুছতে পারেন শুধু Super Admin, আর শুধু এখান থেকে।"></p>
+    <p class="small" style="margin:6px 0 0" id="retInfo" data-i="Older logs are deleted by themselves every few hours. A deleted entry can be restored only while its log is still here.|পুরনো লগ কয়েক ঘণ্টা পরপর নিজে থেকেই মুছে যায়। মুছে ফেলা কোনো এন্ট্রি ফেরানো যাবে শুধু ততদিন, যতদিন তার লগ থাকে।"></p>
   </div>
   <p class="small" id="info" style="margin:-4px 0 12px"></p>
   <div class="card" id="list"><div class="spin"></div></div>
@@ -122,12 +122,17 @@
 
   var APPNAME = {};
   var ACT_TXT = { Add: T('Add', 'নতুন'), Edit: T('Edit', 'এডিট'), Delete: T('Delete', 'ডিলিট'), Restore: T('Restored', 'ফেরানো') };
-  /* ফেরানো (Undo / Restore): ইঞ্জিনের অ্যাপের রো — যিনি মুছেছেন/বদলেছেন তিনি নিজে, অ্যাপের Admin বা Super Admin */
+  /* ফেরানো (Undo / Restore): শিটের অ্যাপে যিনি করেছেন / অ্যাপের Admin / Super Admin; টেবিলের অ্যাপে Admin / Super Admin */
+  var TABLES = ['chem_products', 'chem_sellers', 'chem_orders', 'chem_settings', 'att_employees', 'att_records', 'att_settings',
+    'mr_month_data', 'mr_settings', 'leave_employees', 'leave_applications', 'leave_settings', 'leave_signatures',
+    'visit_entries', 'purchase_companies', 'purchase_entries', 'sys_settings', 'apps', 'app_access', 'notif_rules', 'brand_assets'];
   function canUndo(h) {
-    if (!st.me || !/^sheet:/.test(h.table_name || '') || ['Add', 'Edit', 'Delete'].indexOf(h.action) < 0) return false;
+    if (!st.me || ['Add', 'Edit', 'Delete'].indexOf(h.action) < 0) return false;
+    var admin = st.me.isSuper || (h.app_key !== 'core' && SCS.roleFor(st.me, h.app_key) === 'admin');
+    if (!/^sheet:/.test(h.table_name || '')) return admin && TABLES.indexOf(h.table_name) >= 0;
     var meta = h.action === 'Add' ? h.new_data : h.old_data;
-    if (!meta || meta.__key === undefined || (h.action !== 'Add' && !meta.__row)) return false;
-    return st.me.isSuper || SCS.roleFor(st.me, h.app_key) === 'admin' || h.actor_id === st.me.id;
+    if (!meta || meta.__key === undefined || !meta.__row) return false;
+    return admin || h.actor_id === st.me.id;
   }
   function undoBtn(h) {
     if (h.undone_at) {
@@ -139,6 +144,7 @@
     var lab = h.action === 'Delete' ? '♻️ ' + T('Restore', 'ফেরত আনুন') : h.action === 'Edit' ? '↩ ' + T('Undo edit', 'আগের মতো করুন') : '↩ ' + T('Undo (remove)', 'আন্ডু (সরান)');
     return '<button type="button" class="btn g s" style="flex:none;white-space:nowrap" data-undo="' + h.id + '">' + lab + '</button>';
   }
+  function canDel() { return !!(st.me && st.me.isSuper && (!EMBED || ADMINV)); }
   function render() {
     $('moreBox').classList.toggle('hidden', st.done);
     $('info').textContent = st.items.length ? (st.items.length + (st.done ? '' : '+') + T(' changes · red = before, green = after', ' টি পরিবর্তন · লাল = আগে ছিল, সবুজ = পরে হয়েছে')) : '';
@@ -158,6 +164,9 @@
                                   : '<b>' + esc(who) + '</b> <b class="v">' + esc(verb) + '</b> <b>' + n + '</b> ' + esc(what) + ' ' + T('items at once', 'টি');
       var undoable = g.items.filter(function (x) { return !x.undone_at && canUndo(x); });
       var all = undoable.length ? '<button type="button" class="btn g s" style="flex:none;white-space:nowrap" data-undoall="' + undoable.map(function (x) { return x.id; }).join(',') + '">' + (h.action === 'Delete' ? '♻️ ' + T('Restore all', 'সব ফেরত আনুন') : '↩ ' + T('Undo all', 'সব আগের মতো')) + ' (' + undoable.length + ')</button>' : '';
+      var redoable = g.items.filter(function (x) { return x.undone_at && (x.action === 'Delete' || x.redo_data) && canUndo(x); });
+      if (redoable.length) all += '<button type="button" class="btn g s" style="flex:none;white-space:nowrap" data-redoall="' + redoable.map(function (x) { return x.id; }).join(',') + '">↪ ' + T('Redo all', 'সব রিডু') + ' (' + redoable.length + ')</button>';
+      if (canDel()) all += '<button type="button" class="del" data-delall="' + g.items.map(function (x) { return x.id; }).join(',') + '" title="' + T('Delete these log entries', 'এই লগগুলো মুছুন') + '">🗑</button>';
       return '<details class="evg"><summary class="ev"><div class="hd"><span class="act ' + esc(h.action) + '">' + esc(ACT_TXT[h.action] || h.action) + ' ×' + n + '</span>' +
         '<div class="grow"><div class="say">' + say + ($('fApp').value ? '' : '<span class="app">' + esc(APPNAME[h.app_key] || h.app_key) + '</span>') + '</div>' +
         '<div class="mini">🕘 ' + esc(SCS.fmt(g.items[n - 1].at, 'd MMM yyyy, HH:mm')) + ' · <span class="tg">' + T('tap to see each one', 'প্রতিটা দেখতে চাপুন') + '</span></div></div>' + all + '<span class="chev">▾</span></div></summary>' +
@@ -177,7 +186,7 @@
         '<div class="grow"><div class="say">' + say + ($('fApp').value ? '' : '<span class="app">' + esc(APPNAME[h.app_key] || h.app_key) + '</span>') + '</div>' +
         '<div class="mini">🕘 ' + esc(SCS.fmt(h.at, 'd MMM yyyy, HH:mm')) + (h.actor_email && SCS.realEmail(h.actor_email) ? ' · ' + esc(h.actor_email) : '') + '</div></div>' +
         undoBtn(h) +
-        (st.me && st.me.isSuper && (!EMBED || ADMINV) ? '<button type="button" class="del" data-del="' + h.id + '" title="' + T('Delete this log entry (Super Admin)', 'এই লগ মুছুন (Super Admin)') + '">🗑</button>' : '') + '</div>' +
+        (canDel() ? '<button type="button" class="del" data-del="' + h.id + '" title="' + T('Delete this log entry (Super Admin)', 'এই লগ মুছুন (Super Admin)') + '">🗑</button>' : '') + '</div>' +
         ActivityDiff.html(h.old_data, h.new_data, h.action, { users: st.users }) + '</div>';
   }
 
@@ -190,23 +199,71 @@
   $('fQ').addEventListener('input', function () { clearTimeout(st.timer); st.timer = setTimeout(reload, 350); });
   $('moreBtn').addEventListener('click', more);
   $('fDelBtn').addEventListener('click', function () { $('fAct').value = $('fAct').value === 'Delete' ? '' : 'Delete'; reload(); });
+  /* "সব ফেরত": পাতায় যতটা দেখা যাচ্ছে শুধু ততটা না — একই কাজের বাকিগুলোও (একই মানুষ, একই সময়) */
+  function sameJob(ids, redo) {
+    var items = st.items.filter(function (x) { return ids.indexOf(x.id) >= 0; });
+    if (!items.length) return Promise.resolve(ids);
+    var h = items[0], times = items.map(function (x) { return new Date(x.at).getTime(); });
+    var q = sb.from('audit_log').select('id,undone_at').eq('app_key', h.app_key).eq('table_name', h.table_name).eq('action', h.action)
+      .gte('at', new Date(Math.min.apply(null, times) - 2000).toISOString()).lte('at', new Date(Math.max.apply(null, times) + 2000).toISOString()).order('id').limit(5000);
+    if (h.actor_id) q = q.eq('actor_id', h.actor_id);
+    return SCS.q(q).then(function (rows) {
+      var out = ids.slice();
+      (rows || []).forEach(function (r) { if (!!r.undone_at === redo && out.indexOf(r.id) < 0) out.push(r.id); });
+      return out.sort(function (a, b) { return a - b; });
+    }).catch(function () { return ids.sort(function (a, b) { return a - b; }); });
+  }
+  /* একটা না হলে পরে আবার চেষ্টা (যেমন আগে কোম্পানি ফিরতে হয়) */
+  function runAll(ids, redo) {
+    var fn = redo ? 'scs_audit_redo' : 'scs_audit_undo', left = ids.slice(), last = null;
+    function pass() {
+      var fail = [], chain = Promise.resolve();
+      left.forEach(function (id1) {
+        chain = chain.then(function () {
+          return SCS.q(sb.rpc(fn, { p_id: id1 })).catch(function (er) {
+            if (!/Already restored|Nothing to redo/.test(String(er && er.message))) { fail.push(id1); last = er; }
+          });
+        });
+      });
+      return chain.then(function () {
+        var again = fail.length && fail.length < left.length;
+        left = fail;
+        return again ? pass() : { failed: left.length, error: last };
+      });
+    }
+    return pass();
+  }
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-diff-all]');
     if (b) { b.parentElement.querySelectorAll('tr.x').forEach(function (r) { r.classList.remove('hidden'); }); b.remove(); }
-    var ua = e.target.closest('[data-undoall]');
+    var ua = e.target.closest('[data-undoall],[data-redoall]');
     if (ua) {
       e.preventDefault(); e.stopPropagation();
-      var ids = ua.getAttribute('data-undoall').split(',').map(Number).sort(function (a, b) { return a - b; });
-      SCS.confirmBox(T('Restore', 'ফেরানো'), T('Bring back all ', 'একসাথে হওয়া সব ') + ids.length + T(' entries that were changed together?', 'টি এন্ট্রি আগের মতো / ফেরত আনবেন?'), T('Yes', 'হ্যাঁ')).then(function (ok) {
-        if (!ok) return;
-        ua.disabled = true;
-        var fails = 0, chain = Promise.resolve();
-        ids.forEach(function (id1) { chain = chain.then(function () { return SCS.q(sb.rpc('scs_audit_undo', { p_id: id1 })).catch(function () { fails++; }); }); });
-        chain.then(function () {
-          if (SCS.toast) SCS.toast(fails ? '⚠️ ' + (ids.length - fails) + '/' + ids.length + T(' restored', ' টি ফেরানো হয়েছে') : '✅ ' + T('Done. Open apps update by themselves.', 'হয়ে গেছে। খোলা অ্যাপ নিজে থেকেই আপডেট হবে।'));
-          reload();
+      var redo = ua.hasAttribute('data-redoall');
+      var ids = ua.getAttribute(redo ? 'data-redoall' : 'data-undoall').split(',').map(Number);
+      ua.disabled = true;
+      sameJob(ids, redo).then(function (all) {
+        return SCS.confirmBox(redo ? T('Redo', 'রিডু') : T('Restore', 'ফেরানো'),
+          redo ? T('Apply these changes again: ', 'এই পরিবর্তনগুলো আবার করবেন: ') + all.length : T('Bring back all ', 'একসাথে হওয়া সব ') + all.length + T(' entries that were changed together?', 'টি এন্ট্রি আগের মতো / ফেরত আনবেন?'),
+          T('Yes', 'হ্যাঁ')).then(function (ok) {
+          if (!ok) { ua.disabled = false; return; }
+          return runAll(all, redo).then(function (r) {
+            if (r.failed) alert((all.length - r.failed) + '/' + all.length + T(' done. Not done: ', ' টি হয়েছে। বাকিগুলো হয়নি: ') + SCS.err(r.error));
+            else if (SCS.toast) SCS.toast('✅ ' + T('Done. Open apps update by themselves.', 'হয়ে গেছে। খোলা অ্যাপ নিজে থেকেই আপডেট হবে।'));
+            reload();
+          });
         });
-      });
+      }).catch(function (er) { ua.disabled = false; alert(SCS.err(er)); });
+      return;
+    }
+    var da = e.target.closest('[data-delall]');
+    if (da) {
+      e.preventDefault(); e.stopPropagation();
+      var dids = da.getAttribute('data-delall').split(',').map(Number);
+      if (!confirm(T('Delete these log entries permanently: ', 'এই লগগুলো স্থায়ীভাবে মুছবেন: ') + dids.length + T('? After that they cannot be restored.', '? এরপর আর ফেরানো যাবে না।'))) return;
+      SCS.q(sb.from('audit_log').delete().in('id', dids)).then(function () {
+        st.items = st.items.filter(function (x) { return dids.indexOf(x.id) < 0; }); render();
+      }).catch(function (er) { alert(SCS.err(er)); });
       return;
     }
     var u = e.target.closest('[data-undo]');
@@ -238,7 +295,7 @@
     }
     var d = e.target.closest('[data-del]');
     if (d) {
-      if (!confirm(T('Delete this activity log entry permanently? This cannot be undone.', 'এই অ্যাক্টিভিটি লগটি স্থায়ীভাবে মুছবেন? আর ফেরত আনা যাবে না।'))) return;
+      if (!confirm(T('Delete this activity log entry permanently? This cannot be undone.', 'এই অ্যাক্টিভিটি লগটি স্থায়ীভাবে মুছবেন? এরপর এটা থেকে আর আনডু / ফেরানো যাবে না।'))) return;
       var id = Number(d.getAttribute('data-del'));
       SCS.q(sb.from('audit_log').delete().eq('id', id)).then(function () {
         st.items = st.items.filter(function (x) { return x.id !== id; }); render();
@@ -257,12 +314,17 @@
     if (me.isSuper && (!EMBED || ADMINV)) {
       $('retBox').classList.remove('hidden');
       SCS.q(sb.from('sys_settings').select('value').eq('key', 'audit_retention').maybeSingle()).then(function (r) {
-        var c = (r && r.value) || {}; $('retDays').value = c.days || 30; $('retApp').value = c.per_app || 500; $('retMax').value = c.max || 3000;
-      }).catch(function () { $('retDays').value = 30; $('retApp').value = 500; $('retMax').value = 3000; });
+        var c = (r && r.value) || {}; setDays(c.days || 30); $('retApp').value = c.per_app || 500; $('retMax').value = c.max || 3000;
+      }).catch(function () { setDays(30); $('retApp').value = 500; $('retMax').value = 3000; });
       sb.from('audit_log').select('id', { count: 'exact', head: true }).then(function (r) { if (r && r.count != null) $('retInfo').textContent = T('Logs stored now: ', 'এখন লগ আছে: ') + r.count + ' · ' + $('retInfo').textContent; });
+      function setDays(n) {
+        var s = $('retDays');
+        if (![].some.call(s.options, function (o) { return Number(o.value) === Number(n); })) s.add(new Option(n + T(' days', ' দিন'), n));
+        s.value = String(n);
+      }
       $('retSave').onclick = function () {
         var v = { on: true, days: Math.max(1, Number($('retDays').value) || 30), per_app: Math.max(100, Number($('retApp').value) || 500), max: Math.max(500, Number($('retMax').value) || 3000) };
-        SCS.q(sb.from('sys_settings').upsert({ key: 'audit_retention', value: v })).then(function () { if (SCS.toast) SCS.toast('✅ ' + T('Saved', 'সেভ হয়েছে')); }).catch(function (er) { alert(SCS.err(er)); });
+        SCS.q(sb.from('sys_settings').upsert({ key: 'audit_retention', value: v })).then(function () { if (SCS.toast) SCS.toast('✅ ' + T('Saved', 'সেভ হয়েছে')); return SCS.q(sb.rpc('scs_audit_tick', { p_force: true })).then(reload, function () {}); }).catch(function (er) { alert(SCS.err(er)); });
       };
       $('retNow').onclick = function () {
         var days = Math.max(1, Number($('retDays').value) || 30);

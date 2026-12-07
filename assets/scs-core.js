@@ -38,7 +38,7 @@
   (function () {
     if (window.__scsDP) return;
     var s = document.createElement('script');
-    s.src = (SCS.base || '/') + 'assets/scs-datepick.js?v=202612072200';
+    s.src = (SCS.base || '/') + 'assets/scs-datepick.js?v=202612072330';
     (document.head || document.documentElement).appendChild(s);
   })();
   /** '/admin.html' -> সাইটের base অনুযায়ী ঠিক ঠিকানা (GitHub Pages: '/repo/admin.html') */
@@ -229,6 +229,13 @@
     return sb.auth.getSession().then(function (r) { return r && r.data ? r.data.session : null; });
   };
 
+  function auditTick(me) {
+    try {
+      if (!me.active || Date.now() - Number(localStorage.getItem('scs_audit_tick') || 0) < 216e5) return;
+      localStorage.setItem('scs_audit_tick', Date.now());
+      setTimeout(function () { sb.rpc('scs_audit_tick').then(function () {}, function () {}); }, 8000);
+    } catch (e) {}
+  }
   SCS.loadMe = function () {
     if (!sb) return Promise.reject(new Error('Supabase is not configured (assets/config.js)'));
     return SCS.session().then(function (session) {
@@ -258,6 +265,7 @@
           session: session
         };
         SCS.me = me;
+        auditTick(me);
         return me;
       });
     });
@@ -1933,7 +1941,9 @@
   html.classList.add('scs-console-wait');
   if (setup) html.classList.add('scs-console-setup');
   var done = function () { html.classList.remove('scs-console-wait'); };
-  setTimeout(done, 30000);
+  if (setup) setTimeout(done, 30000);
+  /* v65: অ্যাডমিন অংশ খোলা না গেলে পুরো অ্যাপ দেখানো হয় না — শুধু একটা বার্তা */
+  var fail = function () { st.textContent += 'html.scs-console-wait::after{content:"\\26A0  The admin part did not open. Press the reload button above."!important;padding:0 16px}'; };
 
   var ADMIN = /^[^A-Za-zঀ-৿]*(admin|admin panel|অ্যাডমিন|এডমিন|অ্যাডমিন প্যানেল|প্রশাসক)[^A-Za-zঀ-৿]*$/i;
   function clean(e) { return (e.textContent || '').replace(/\s+/g, ' ').trim(); }
@@ -2008,7 +2018,7 @@
     var now = Date.now(), age = now - t0;
     if (admin && !opened) {
       if (ready() && ++found >= 2) { opened = openAdmin(); openedAt = now; }
-      if (!opened) { if (age > 45000) { done(); clearInterval(iv); } return; }
+      if (!opened) { if (age > 90000) { fail(); clearInterval(iv); } return; }
     }
     if (!setup && n % 3 === 0) hideChrome();
     if (setup) { if (!popAt && popupUp()) popAt = now; if ((popAt && now - popAt > 300 && age > 1200) || age > 8000) done(); }
@@ -2017,7 +2027,7 @@
       if (s === true ? w >= 250 : s === null ? w >= 700 : w >= 15000) { hideChrome(); done(); }
       if (s === false && w > 5000 && tries < 3) { tries++; opened = openAdmin(); openedAt = now; }   // অ্যাপ ড্যাশবোর্ডে ফিরে গেলে আবার খোলা
     }
-    if (age > 45000) { clearInterval(iv); done(); if (!setup) setInterval(hideChrome, 1000); }
+    if (age > (admin ? 110000 : 45000)) { clearInterval(iv); done(); if (!setup) setInterval(hideChrome, 1000); }
   }, 150);
 })();
 /* v43: Admin বাটন শুধু যাঁর অ্যাপের Admin অনুমতি আছে (বা Super Admin) তিনি দেখেন; অন্যদের কাছে লুকানো।
