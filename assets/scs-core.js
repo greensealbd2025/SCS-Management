@@ -34,6 +34,13 @@
     try { if (src) base = new URL(src.replace(/assets\/scs-core\.js.*$/, ''), location.href).pathname; } catch (e) {}
     SCS.base = base.charAt(base.length - 1) === '/' ? base : base + '/';
   })();
+  /* সব অ্যাপে তারিখ: ঘর = দিন · মাসের নাম · বছর, লেখা = 7 December 2026 (assets/scs-datepick.js) */
+  (function () {
+    if (window.__scsDP) return;
+    var s = document.createElement('script');
+    s.src = (SCS.base || '/') + 'assets/scs-datepick.js?v=202612072200';
+    (document.head || document.documentElement).appendChild(s);
+  })();
   /** '/admin.html' -> সাইটের base অনুযায়ী ঠিক ঠিকানা (GitHub Pages: '/repo/admin.html') */
   SCS.url = function (p) {
     p = p == null ? '/' : String(p);

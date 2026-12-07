@@ -45,6 +45,7 @@
     ':is(#companiesBody,#archiveBody).scsc-body table.scsc td.c-title{white-space:normal!important;vertical-align:middle!important;word-break:break-word;overflow:visible!important}' +
     ':is(#companiesBody,#archiveBody).scsc-body table.scsc .c-title .tt{font-weight:700}' +
     ':is(#companiesBody,#archiveBody).scsc-body table.scsc .c-title .ph{opacity:.45;font-style:italic}' +
+    ':is(#companiesBody,#archiveBody).scsc-body table.scsc .c-title .tt.auto{font-weight:600;opacity:.78}' +
     ':is(#companiesBody,#archiveBody).scsc-body table.scsc .c-title .sub{display:inline;opacity:.55;font-size:11px;margin-left:6px}' +
     ':is(#companiesBody,#archiveBody).scsc-body table.scsc .kindtag{padding:0 2px!important;margin-left:3px;border:0!important;background:none!important}' +
     ':is(#companiesBody,#archiveBody).scsc-body table.scsc tbody tr{cursor:pointer}' +
@@ -222,9 +223,71 @@
     rows.forEach(function (x, i) { tbody.appendChild(x.tr); var n = x.tr.querySelector('td.c-sl'); if (n) n.textContent = i + 1; });
   }
 
+  /* ---------------- no title written: show the important things inside the document ----------------
+     the list has no document body, so untitled rows are read one by one and the result is remembered */
+  var AUTO = {};
+  try { AUTO = JSON.parse(localStorage.getItem('scs_doclist_auto') || '{}') || {}; } catch (e) {}
+  var plain = function (html) { var d = new DOMParser().parseFromString(String(html == null ? '' : html).replace(/<(br|\/div|\/p|\/li)[^>]*>/gi, '$&\n'), 'text/html'); return String(d.body.textContent || ''); };
+  var tidy = function (s) { return String(s || '').replace(/\s+/g, ' ').replace(/^[\s:：\-–•*.,]+|[\s:：\-–,]+$/g, '').trim(); };
+  var DULL = /^(to\b|date\b|ref\b|dear\b|sir\b|madam\b|subject\b|sub\b|attn\b|attention\b|thank|sincerely|yours|best regards|regards|we |with reference|reference\b|the (managing|manager|director|engineer|chairman)|managing director|swarup construction|prepared by|checked by|approved by|received by|page \d|in word|total\b|grand total|note\b|terms)/i;
+  var HEADWORD = /^(s\.?l\.?|serial|description( of .*)?|particulars?|item( name)?|name|qty|quantity|unit|rate|amount|total|size|sizes?|remarks?|no\.?|nos|length|width|height|area|sft|cft|rft|taka|tk|location|work|details)( *\(.*\))?$/i;
+  var useful = function (s) { return s.length > 3 && s.length < 160 && /[A-Za-zঀ-৿]{3}/.test(s) && !DULL.test(s) && !/…|\.{4,}/.test(s) && !/^=/.test(s); };
+  function importantOf(doc) {
+    var tagged = [], head = [], items = [], lines = [];
+    (doc.els || []).forEach(function (o) {
+      if (!o) return;
+      if (o.type === 'header') (o.fields || []).forEach(function (f) {
+        var v = tidy(plain(f.v));
+        if (/project|subject|work|client|company|to|name|att/i.test(String(f.k) + ' ' + String(f.l)) && useful(v)) head.push(v);
+      });
+      else if (o.type === 'text') {
+        var raw = String(o.html || ''), m, rx = /<span[^>]*data-tag="(\w+)"[^>]*>([\s\S]*?)<\/span>/g;
+        while ((m = rx.exec(raw))) { var tv = tidy(plain(m[2])); if (tv) tagged.push(tv); }
+        plain(raw).split('\n').forEach(function (l) {
+          var s = tidy(l.replace(/^\s*(Subject|Sub|Project( Name)?)\s*[:：\-–]/i, ''));
+          if (useful(s)) lines.push(s);
+        });
+      } else if (o.type === 'table' && o.t && o.t.rows) o.t.rows.forEach(function (row) {
+        var best = '';
+        (row.cells || []).forEach(function (c) { var s = c && c.t != null && String(c.t).charAt(0) !== '=' ? tidy(plain(c.t)) : ''; if (s.length > best.length && useful(s) && !HEADWORD.test(s)) best = s; });
+        if (best) items.push(best);
+      });
+    });
+    var out = [], seen = {};
+    tagged.concat(head.slice(0, 2), items.slice(0, 2), lines).forEach(function (s) {
+      var k = s.toLowerCase();
+      if (out.length < 3 && !seen[k]) { seen[k] = 1; out.push(s); }
+    });
+    var text = out.join(' · ');
+    return text.length > 150 ? text.slice(0, 148) + '…' : text;
+  }
+  var waiting = [], reading = false;
+  function readNext() {
+    if (reading) return;
+    var job = waiting.shift(); if (!job) return;
+    reading = true;
+    var done = function () { reading = false; setTimeout(readNext, 60); };
+    api('getQuotation', job.id).then(function (res) {
+      var text = importantOf(JSON.parse(res.doc));
+      AUTO[job.id] = [job.stamp, text];
+      var keys = Object.keys(AUTO); if (keys.length > 800) keys.slice(0, keys.length - 800).forEach(function (k) { delete AUTO[k]; });
+      try { localStorage.setItem('scs_doclist_auto', JSON.stringify(AUTO)); } catch (e) {}
+      [].forEach.call(document.querySelectorAll('[data-auto="' + job.id + '"]'), function (n) { if (text) n.textContent = text; });
+      done();
+    }).catch(done);
+  }
+  function autoTitle(r) {
+    var quick = [r.project, r.company, r.attn || r.contact].filter(function (v, i, a) { return v && a.indexOf(v) === i; }).join(' · ');
+    var stamp = String(r.updatedAt || ''), had = AUTO[r.id];
+    var span = el('span', 'tt auto', (had && had[1]) || quick || tx('(nothing written yet)', '(এখনো কিছু লেখা নেই)'));
+    span.setAttribute('data-auto', r.id);
+    if ((!had || had[0] !== stamp) && !waiting.some(function (j) { return j.id === r.id; })) { waiting.push({ id: r.id, stamp: stamp }); setTimeout(readNext, 150); }
+    return span;
+  }
+
   function titleCell(r, showWhere) {
     var td = el('td', 'c-title'), t = titleOf(r);
-    td.appendChild(el('span', t ? 'tt' : 'ph', t || tx('(no title)', '(টাইটেল নেই)')));
+    td.appendChild(t ? el('span', 'tt', t) : autoTitle(r));
     if (showWhere) {
       var w = [r.company, r.project].filter(function (v, i, a) { return v && a.indexOf(v) === i; }).join(' › ');
       if (w) td.appendChild(el('span', 'sub', w));
