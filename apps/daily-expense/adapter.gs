@@ -381,7 +381,8 @@ function scsTotalPickSave(token, a, b) {
 
 /* v38: ভাউচার যিনি সাবমিট করেছেন তাঁর সেট করা সিগনেচার — আগে সাবমিট হওয়া (সই ছাড়া) ভাউচারেও "Prepared By" তে বসে */
 function scsFillSign_(v, cache) {
-  if (!v || v.userSign || (v.status !== 'Submitted' && v.status !== 'Approved')) return v;
+  /* v52: সেট করা (নতুন) সিগনেচার থাকলে ভাউচারে আগের সেভ হওয়া পুরনো সইয়ের বদলে সবসময় এটাই বসে; সেট না থাকলে পুরনোটাই থাকে */
+  if (!v || (v.status !== 'Submitted' && v.status !== 'Approved')) return v;
   var k = str_(v.empId).toLowerCase();
   if (!(k in cache)) cache[k] = scsSignOf_(v.empId);
   if (cache[k]) v.userSign = cache[k];

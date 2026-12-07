@@ -4620,3 +4620,72 @@ select public.scs_audit_retention_run();
 
 create or replace function public.scs_schema_version() returns int
 language sql immutable as $$ select 33; $$;
+
+-- =====================================================================
+--  v61: SCS Product Purchase — কোম্পানি থেকে প্রোডাক্ট ক্রয়ের হিসাব
+--   * অ্যাপের সবাই দেখে, যোগ ও সংশোধন করে; ডিলিট শুধু অ্যাপের Admin / Super Admin
+-- =====================================================================
+insert into public.apps (key, name, name_bn, description, path, icon, color, sort_order) values
+  ('product-purchase', 'SCS Product Purchase', 'এসসিএস প্রোডাক্ট পারচেস', 'Product purchase, payment, return, due and advance of every supplier company', '/apps/product-purchase/', 'logo', '#db2777', 14)
+on conflict (key) do nothing;
+insert into public.app_pins (app_key) select key from public.apps on conflict (app_key) do nothing;
+
+create table if not exists public.purchase_companies (
+  id             uuid primary key default gen_random_uuid(),
+  name           text not null check (trim(name) <> ''),
+  address        text not null default '',
+  contact_person text not null default '',
+  mobile         text not null default '',
+  note           text not null default '',
+  created_at timestamptz default now(), created_by uuid,
+  updated_at timestamptz default now(), updated_by uuid
+);
+create unique index if not exists purchase_companies_name on public.purchase_companies (lower(trim(name)));
+
+create table if not exists public.purchase_entries (
+  id              uuid primary key default gen_random_uuid(),
+  company_id      uuid not null references public.purchase_companies (id) deferrable initially deferred,
+  purchase_date   date not null default ((now() at time zone 'Asia/Dhaka')::date),
+  product_name    text not null default '',          -- ফাঁকা = শুধু পেমেন্ট
+  qty             numeric not null default 0,
+  rate            numeric not null default 0,
+  amount          numeric not null default 0,
+  payment         numeric not null default 0,
+  return_qty      numeric not null default 0,
+  return_amount   numeric not null default 0,
+  payment_date    date,
+  payment_details text not null default '',
+  remark          text not null default '',
+  created_at timestamptz default now(), created_by uuid,
+  updated_at timestamptz default now(), updated_by uuid
+);
+create index if not exists purchase_entries_company on public.purchase_entries (company_id, purchase_date, created_at);
+
+do $$
+declare t text; e text; ref text;
+begin
+  foreach t in array array['purchase_companies', 'purchase_entries'] loop
+    e := case t when 'purchase_companies' then 'Company' else 'Purchase Entry' end;
+    ref := case t when 'purchase_companies' then 'name' else 'product_name' end;
+    execute format('drop trigger if exists aa_stamp on public.%I', t);
+    execute format('create trigger aa_stamp before insert or update on public.%I for each row execute function public.stamp_row()', t);
+    execute format('drop trigger if exists zz_audit on public.%I', t);
+    execute format('create trigger zz_audit after insert or update or delete on public.%I for each row execute function public.audit_trigger(''product-purchase'', %L, %L)', t, e, ref);
+    execute format('alter table public.%I enable row level security', t);
+    execute format('drop policy if exists scs_pp_read on public.%I', t);
+    execute format('drop policy if exists scs_pp_insert on public.%I', t);
+    execute format('drop policy if exists scs_pp_update on public.%I', t);
+    execute format('drop policy if exists scs_pp_delete on public.%I', t);
+    execute format('create policy scs_pp_read on public.%I for select to authenticated using (public.has_app(''product-purchase''))', t);
+    execute format('create policy scs_pp_insert on public.%I for insert to authenticated with check (public.has_app(''product-purchase''))', t);
+    execute format('create policy scs_pp_update on public.%I for update to authenticated using (public.has_app(''product-purchase'')) with check (public.has_app(''product-purchase''))', t);
+    execute format('create policy scs_pp_delete on public.%I for delete to authenticated using (public.has_app(''product-purchase'', ''admin''))', t);
+    if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+       and not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    end if;
+  end loop;
+end $$;
+
+create or replace function public.scs_schema_version() returns int
+language sql immutable as $$ select 34; $$;

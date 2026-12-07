@@ -19,3 +19,38 @@
   #print-area thead{display:table-header-group}
   #print-area .pp-sub{color:#444}
 }
+.pp-search{width:100%;max-width:340px}
+.pp-sel{max-width:220px}
+.pp-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:-6px;max-height:84px;overflow-y:auto}
+.pp-chips:empty{display:none}
+.pp-chip{padding:3px 9px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:11px;font-weight:700;cursor:pointer}
+.pp-chip.mine{border-color:#f9a8d4;background:#fdf2f8;color:#9d174d}
+.pp-chip:hover,.pp-chip.on{background:#db2777;border-color:#db2777;color:#fff}
+.dark .pp-chip{background:#1e293b;border-color:#334155;color:#e2e8f0}
+.dark .pp-chip.on,.dark .pp-chip:hover{background:#db2777;color:#fff}
+/* গ্রাফ: নীল = ক্রয়, কমলা = পেমেন্ট */
+:root{--pp-s1:#257de0;--pp-s2:#f47230;--pp-grid:#e2e8f0;--pp-ink:#64748b;--pp-track:#f1f5f9}
+.dark{--pp-s1:#338ced;--pp-s2:#e76624;--pp-grid:#334155;--pp-ink:#94a3b8;--pp-track:#1e293b}
+.pp-key{width:10px;height:10px;border-radius:3px;display:inline-block}
+.pp-chart i.s1,.pp-key.s1{background:var(--pp-s1)}
+.pp-chart i.s2,.pp-key.s2{background:var(--pp-s2)}
+.pp-chart{position:relative;height:200px;margin-top:14px;padding-left:38px}
+.pp-plot{position:absolute;left:38px;right:0;top:0;bottom:18px}
+.pp-gl{position:absolute;left:0;right:0;border-top:1px solid var(--pp-grid);height:0}
+.pp-gl span{position:absolute;right:100%;top:-8px;padding-right:6px;font-size:10px;color:var(--pp-ink);white-space:nowrap}
+.pp-cols{position:absolute;left:38px;right:0;top:0;bottom:0;display:flex;align-items:stretch;gap:2px}
+.pp-col{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;border-radius:4px}
+.pp-col:hover{background:rgba(148,163,184,.14)}
+.pp-bars{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:2px;min-height:0}
+.pp-bars i{display:block;flex:1;max-width:18px;border-radius:4px 4px 0 0}
+.pp-x{height:18px;line-height:18px;font-size:9.5px;color:var(--pp-ink);text-align:center;white-space:nowrap;overflow:visible}
+.pp-track{height:8px;border-radius:4px;background:var(--pp-track);overflow:hidden}
+.pp-track i{display:block;height:100%;border-radius:0 4px 4px 0;background:var(--pp-s1)}
+.pp-hb:hover .pp-track i{filter:brightness(1.15)}
+#pp-tip{position:fixed;z-index:60;display:none;pointer-events:none;background:#0f172a;color:#fff;font-size:11px;line-height:1.5;padding:6px 10px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.25);white-space:nowrap}
+@media print{#pp-tip{display:none!important}}
+/* edit/delete column stays visible on the right while the table scrolls */
+.pp-led .pp-stick{position:sticky;right:0;z-index:1;box-shadow:-6px 0 8px -6px rgba(15,23,42,.35)}
+.pp-led td.pp-stick{background:#fff}
+.dark .pp-led td.pp-stick{background:#0f172a}
+.pp-led th.pp-stick{background:#0f172a}

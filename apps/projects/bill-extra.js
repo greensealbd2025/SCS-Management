@@ -368,6 +368,21 @@
   }
   /* 7) Toolbar ⋮ menu + swipe: in assets/scs-doclist.js (shared with Quotation / Workspace) */
 
+  /* 7b) The grey "Sizes: feet-inch like …" note under the measurement table is not wanted:
+   *     take it out of new measurements, and out of saved ones when they are opened */
+  function dropSizeNote(d) {
+    if (d && d.els) d.els = d.els.filter(function (el) { return !(el && el.type === 'text' && JSON.stringify(el).indexOf('Sizes: feet-inch like') >= 0); });
+    return d;
+  }
+  if (typeof newDocument === 'function') {
+    var _newDocN = newDocument;
+    newDocument = function () { return dropSizeNote(_newDocN.apply(this, arguments)); };
+  }
+  if (typeof loadDoc === 'function') {
+    var _loadDocN = loadDoc;
+    loadDoc = function (d) { dropSizeNote(d); return _loadDocN.apply(this, arguments); };
+  }
+
   /* ---------------------------------------------------------------
    *  8) Measurement: in a "(ft-in)" column plain numbers get the marks by themselves
    *     20 -> 20'-0"      20-6, 20 6 or 20.6 -> 20'-6"      20.11 -> 20'-11"

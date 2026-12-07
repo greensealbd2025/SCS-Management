@@ -2,10 +2,10 @@
  *  SCS Product Purchase — কোন কোম্পানি থেকে কী প্রোডাক্ট কেনা হলো, কত দেওয়া হলো, কত বাকি / অগ্রিম
  *  (Apps Script থেকে বানানো না; সরাসরি Supabase এর purchase_companies, purchase_entries টেবিলে চলে)
  *  চেহারা SCS Projects অ্যাপের মতো (ui.css সেখানকার স্টাইল)।
- *  - Dashboard · Purchase (কোম্পানি → সেই কোম্পানির ক্রয় হিসাব)
+ *  - Dashboard (গ্রাফ সহ) · Purchase (কোম্পানি → সেই কোম্পানির ক্রয় হিসাব) · All Entries
  *  - হিসাব: ব্যালেন্স = আগের ব্যালেন্স + Amount − Return − Payment (তারিখের ক্রমে)
  *           ব্যালেন্স ধনাত্মক হলে DUE, ঋণাত্মক হলে ADVANCED PAYMENT
- *  - যোগ ও সংশোধন: অ্যাপের যেকোনো ইউজার (Edit Mode); ডিলিট: শুধু অ্যাপ Admin
+ *  - যোগ ও সংশোধন: অ্যাপের যেকোনো ইউজার; ডিলিট: শুধু অ্যাপ Admin (সারি, মার্ক করা অনেকগুলো, বা পুরো কোম্পানি)
  * ===================================================================== */
 (function () {
   'use strict';
@@ -34,8 +34,10 @@
   var blank0 = function (v) { return n(v) ? fmt(v) : ''; };
 
   var S = {
-    view: 'dash', cid: '', edit: false, gper: 'life', year: +today().slice(0, 4), month: +today().slice(5, 7),
-    day: today(), q: '', vm: 'card', sort: 'name', lq: '', theme: localStorage.getItem('scs_purchase_theme') || 'light'
+    view: 'dash', cid: '', gper: 'life', dper: 'month', year: +today().slice(0, 4), month: +today().slice(5, 7),
+    day: today(), tday: today(), q: '', vm: 'card', sort: 'name', lq: '',
+    hq: '', hco: '', hprod: '', htype: 'all', hmax: 200, marks: {},
+    theme: localStorage.getItem('scs_purchase_theme') || 'light'
   };
   try { S.vm = localStorage.getItem('scs_purchase_vm') || 'card'; } catch (e) {}
 
@@ -58,6 +60,7 @@
     wallet: '<path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V5"/><path d="M17 14h.01"/>',
     check: '<path d="M20 6 9 17l-5-5"/>', back: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
     alert: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>', trend: '<path d="M22 7 13.5 15.5l-5-5L2 17M16 7h6v6"/>',
+    list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
     box: '<path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="m3 8 9 5 9-5M12 13v8"/>'
   };
   var ic = function (k, cls) { return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="' + (cls || 'w-3.5 h-3.5') + '" aria-hidden="true">' + IC[k] + '</svg>'; };
@@ -102,9 +105,37 @@
     return { due: due, adv: adv, dueCos: cos };
   }
   var monthPre = function () { return S.year + '-' + pad(S.month); };
-  var inPeriod = function (e) { return S.gper !== 'month' || String(e.purchase_date).indexOf(monthPre()) === 0; };
-  var moName = function () { return (SCS.lang === 'bn' ? MB : MN)[S.month - 1] + ' ' + S.year; };
-  var periodLabel = function () { return S.gper === 'month' ? moName() : L('Lifetime', 'লাইফটাইম'); };
+  /* ড্যাশবোর্ডের ফিল্টার আলাদা (ডিফল্ট: এই মাস), বাকি পাতার ফিল্টার উপরের মেনুতে */
+  var per = function () { return S.view === 'dash' ? S.dper : S.gper; };
+  var perPre = function () { var p = per(); return p === 'day' ? S.day : p === 'month' ? monthPre() : p === 'year' ? String(S.year) : ''; };
+  var perStart = function () { var p = per(); return p === 'day' ? S.day : p === 'month' ? monthPre() + '-01' : p === 'year' ? S.year + '-01-01' : ''; };
+  var inPeriod = function (e) { return String(e.purchase_date).indexOf(perPre()) === 0; };
+  var mNames = function () { return SCS.lang === 'bn' ? MB : MN; };
+  var moName = function () { return mNames()[S.month - 1] + ' ' + S.year; };
+  var periodLabel = function () { var p = per(); return p === 'day' ? dmy(S.day) : p === 'month' ? moName() : p === 'year' ? L('Year ', 'বছর ') + S.year : L('Lifetime', 'লাইফটাইম'); };
+
+  /* ---------- সার্চ: যেকোনো লেখা — কোম্পানি, প্রোডাক্ট, তারিখ, টাকা, পরিমাণ, বিবরণ, মন্তব্য ---------- */
+  var words = function (q) { return String(q || '').trim().toLowerCase().split(/\s+/).filter(Boolean); };
+  var hit = function (hay, q) { return words(q).every(function (w) { return hay.indexOf(w) >= 0; }); };
+  var both = function (v) { return n(v) ? n(v) + ' ' + fmt(v) : ''; };
+  var dates = function (d) { if (!d) return ''; var m = +String(d).slice(5, 7) - 1; return d + ' ' + dmy(d) + ' ' + String(dmy(d)).replace(/\./g, '/') + ' ' + String(dmy(d)).replace(/\./g, '-') + ' ' + String(d).slice(8, 10) + '-' + String(MN[m]).slice(0, 3) + '-' + String(d).slice(0, 4) + ' ' + MN[m] + ' ' + MB[m]; };
+  var coText = function (c) { return c ? [c.name, c.address, c.contact_person, c.mobile, c.note].join(' ').toLowerCase() : ''; };
+  var enText = function (e) {
+    var kind = e.product_name || n(e.amount) ? 'purchase ক্রয়' : 'payment পেমেন্ট';
+    if (n(e.return_amount) || n(e.return_qty)) kind += ' return ফেরত';
+    return [coText(company(e.company_id)), e.product_name, dates(e.purchase_date), dates(e.payment_date), both(e.qty), both(e.rate), both(e.amount), both(e.payment), both(e.return_qty), both(e.return_amount), e.payment_details, e.remark, kind].join(' ').toLowerCase();
+  };
+  /** আগে কেনা সব প্রোডাক্টের নাম — এই কোম্পানিরগুলো আগে; সাথে শেষ দর */
+  function products(cid) {
+    var m = {};
+    D.entries.slice().sort(order).forEach(function (e) {
+      var name = String(e.product_name || '').trim(); if (!name) return;
+      var k = name.toLowerCase(), x = m[k] || (m[k] = { name: name, rate: 0, mine: false });
+      if (e.company_id === cid) { x.mine = true; x.rate = n(e.rate); x.name = name; }
+      else if (!x.mine) x.rate = n(e.rate);
+    });
+    return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return (b.mine - a.mine) || a.name.localeCompare(b.name); });
+  }
 
   /* ---------- ডাটা ---------- */
   function fetchAll(table, col) {
@@ -162,8 +193,6 @@
     var cid = e ? e.company_id : S.cid, c = company(cid); if (!c) return;
     e = e || { purchase_date: today() };
     if (e.id) payOnly = !String(e.product_name || '').trim() && !n(e.amount);
-    var seen = {}, rates = {};
-    D.entries.filter(function (x) { return x.product_name; }).sort(order).forEach(function (x) { if (x.company_id === cid) { seen[x.product_name] = 1; rates[x.product_name] = x.rate; } });
     var title = (e.id ? L('Edit', 'সংশোধন') : payOnly ? L('Add payment', 'পেমেন্ট যোগ') : L('Add purchase', 'ক্রয় এন্ট্রি')) + ' — ' + esc(c.name);
     var pay = fld(L('PAYMENT (৳)', 'পেমেন্ট (৳)'), num('payment', e.payment, payOnly ? 'autofocus' : '')) +
       fld(L('PAYMENT DATE', 'পেমেন্টের তারিখ'), inp('payment_date', e.payment_date || (payOnly ? e.purchase_date : ''), 'date')) +
@@ -174,7 +203,7 @@
     } else {
       body = fld(L('PURCHASE DATE *', 'ক্রয়ের তারিখ *'), inp('purchase_date', e.purchase_date, 'date', 'required')) +
         fld(L('PRODUCT NAME *', 'প্রোডাক্টের নাম *'), inp('product_name', e.product_name, 'text', 'required autofocus list="pp-prods"')) +
-        '<datalist id="pp-prods">' + Object.keys(seen).sort().map(function (p) { return '<option value="' + esc(p) + '" data-rate="' + n(rates[p]) + '">'; }).join('') + '</datalist>' +
+        '<datalist id="pp-prods">' + products(cid).map(function (p) { return '<option value="' + esc(p.name) + '" data-rate="' + p.rate + '">'; }).join('') + '</datalist><div id="pp-chips" class="col-span-2 pp-chips"></div>' +
         fld(L('QTY', 'পরিমাণ'), num('qty', e.qty)) +
         fld(L('RATE (৳)', 'দর (৳)'), num('rate', e.rate)) +
         fld(L('AMOUNT (৳)', 'টাকা (৳)'), num('amount', e.amount), 'col-span-2') +
@@ -187,6 +216,7 @@
     modal(title, '<form id="enform" data-id="' + esc(e.id || '') + '" data-cid="' + esc(cid) + '" data-pay="' + (payOnly ? 1 : '') + '" class="grid grid-cols-2 gap-3">' + body +
       '<div id="pp-prev" class="col-span-2 text-xs font-bold rounded-xl px-3 py-2 bg-slate-100 dark:bg-slate-800"></div><div class="col-span-2">' + formButtons(!e.id) + '</div></form>', true);
     preview();
+    chips(e.product_name);
   }
   /** সেভ করলে এই কোম্পানির ব্যালেন্স কত হবে — লেখার সাথে সাথে */
   function preview() {
@@ -248,18 +278,6 @@
     }).catch(fail).then(function () { saving = false; });
   }
 
-  /* ---------- ডিলিট (শুধু অ্যাপ Admin) ---------- */
-  function remove(table, id, title, text, after) {
-    if (SCS.role !== 'admin') return SCS.toast(L('Only the app Admin can delete.', 'শুধু অ্যাপের Admin ডিলিট করতে পারেন।'));
-    SCS.askAdminPin().then(function (ok) {
-      if (!ok) return;
-      return SCS.confirmBox(title, text, L('Yes, delete', 'হ্যাঁ, ডিলিট করুন'), true).then(function (yes) {
-        if (!yes) return;
-        return SCS.q(sb.from(table).delete().eq('id', id)).then(function () { SCS.toast(L('Deleted', 'ডিলিট হয়েছে')); if (after) after(); return refresh(); });
-      });
-    }).catch(fail);
-  }
-
   /* ---------- হেডার ও মেনু ---------- */
   function header() {
     return '<header class="no-print sticky top-0 z-40 w-full bg-pink-600 text-white shadow-md"><div class="w-full px-2 sm:px-3 lg:px-4 h-10 flex items-center justify-between gap-2"><div class="flex items-center gap-2">' +
@@ -270,24 +288,34 @@
       '<button type="button" data-a="theme" title="Dark Mode" class="p-1 rounded-lg bg-white/15 hover:bg-white/25 active:scale-95 transition-all border border-white/25 cursor-pointer text-white">' + ic(S.theme === 'dark' ? 'sun' : 'moon') + '</button>' +
       '<button type="button" data-a="logout" title="Logout" class="p-1 rounded-lg bg-rose-700/80 hover:bg-rose-800 active:scale-95 transition-all border border-rose-500/40 cursor-pointer text-white">' + ic('out') + '</button></div></div></header>';
   }
-  function nav() {
-    var v = S.view, mopts = '', yopts = '', y;
-    (SCS.lang === 'bn' ? MB : MN).forEach(function (m, i) { mopts += '<option value="' + (i + 1) + '"' + (S.month === i + 1 ? ' selected' : '') + ' class="bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100">' + m + '</option>'; });
+  /** Day · Month · Year · Lifetime — দুই জায়গায় (মেনু আর ড্যাশবোর্ড) একই টুকরো */
+  function periodPicker(act, cur, list) {
+    var mopts = '', yopts = '', y;
+    mNames().forEach(function (m, i) { mopts += '<option value="' + (i + 1) + '"' + (S.month === i + 1 ? ' selected' : '') + ' class="bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100">' + m + '</option>'; });
     for (y = 2022; y <= 2035; y++) yopts += '<option value="' + y + '"' + (S.year === y ? ' selected' : '') + ' class="bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100">' + y + '</option>';
-    var ed = '<button type="button" data-a="editmode" title="Edit Mode" class="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold cursor-pointer active:scale-95 transition-all border ' + (S.edit ? 'bg-amber-500 text-white border-amber-600 shadow-xs' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-amber-50') + '">' + ic(S.edit ? 'edit' : 'lock', 'w-3 h-3') + '<span><span class="hidden sm:inline">' + L('Edit Mode', 'এডিট মোড') + ': </span>' + (S.edit ? 'ON' : 'OFF') + '</span></button>';
-    var sub = '';
+    var seg = '<div class="flex items-center gap-0.5 p-0.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xs">' + list.map(function (x) {
+      return '<button type="button" data-a="' + act + '" data-v="' + x[0] + '" class="px-1.5 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap cursor-pointer active:scale-95 ' + (cur === x[0] ? 'bg-pink-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700') + '">' + x[1] + '</button>';
+    }).join('') + '</div>';
+    if (cur === 'life') return seg;
+    var arrow = function (step, icn) { return '<button type="button" data-a="pstep" data-v="' + step + '" data-k="' + cur + '" class="p-0.5 hover:bg-slate-100 dark:hover:bg-slate-700 rounded text-slate-600 dark:text-slate-300">' + ic(icn) + '</button>'; };
+    var sel = 'bg-transparent text-[11px] font-bold text-slate-800 dark:text-slate-100 cursor-pointer';
+    var inner = cur === 'day' ? '<input type="date" data-f="pday" value="' + S.day + '" class="' + sel + '">'
+      : (cur === 'month' ? '<select data-f="month" class="' + sel + '">' + mopts + '</select>' : '') + '<select data-f="year" class="bg-transparent text-[11px] font-bold text-pink-600 dark:text-pink-400 cursor-pointer">' + yopts + '</select>';
+    return seg + '<div class="flex items-center gap-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 rounded-lg shadow-xs">' + arrow(-1, 'cl') + inner + arrow(1, 'cr') + '</div>';
+  }
+  function nav() {
+    var v = S.view, sub = '';
+    var btn = function (key, on, icn, label) { return '<button type="button" data-a="nav" data-v="' + key + '" class="' + (on ? NAV_ON : NAV_OFF) + '">' + ic(icn) + '<span>' + label + '</span></button>'; };
     if (v === 'purchase') {
       var vm = [['card', 'dash', 'Card'], ['list', 'box', 'List']].map(function (x) { return '<button type="button" data-a="vm" data-v="' + x[0] + '" title="' + x[2] + '" class="flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-bold cursor-pointer ' + (S.vm === x[0] ? 'bg-pink-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800') + '">' + ic(x[1], 'w-3 h-3') + '<span class="hidden sm:inline">' + x[2] + '</span></button>'; }).join('');
-      sub = '<div class="w-full border-t border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70"><div class="w-full px-2 sm:px-3 lg:px-4 py-1 flex items-center flex-wrap gap-x-3 gap-y-1"><div class="flex items-center gap-0.5 p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">' + vm + '</div><div class="relative flex items-center ml-auto"><span class="absolute left-1.5 text-slate-400 pointer-events-none">' + ic('search', 'w-3 h-3') + '</span><input data-f="q" data-scs-lib="no" value="' + esc(S.q) + '" placeholder="' + L('Search…', 'সার্চ…') + '" class="pj-search pl-5 pr-1.5 py-0.5 border border-slate-300 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 text-[11px]"></div></div></div>';
+      sub = '<div class="w-full border-t border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70"><div class="w-full px-2 sm:px-3 lg:px-4 py-1 flex items-center flex-wrap gap-x-3 gap-y-1"><div class="flex items-center gap-0.5 p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">' + vm + '</div><div class="relative flex items-center ml-auto flex-1 justify-end"><input type="search" data-f="q" data-scs-lib="no" value="' + esc(S.q) + '" placeholder="' + L('Search anything: company, product, date, amount…', 'যেকোনো কিছু সার্চ: কোম্পানি, প্রোডাক্ট, তারিখ, টাকা…') + '" class="pp-search px-2 py-1 border border-slate-300 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 text-[11px]"></div></div></div>';
     }
     return '<nav class="no-print w-full bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 transition-colors shadow-xs"><div class="w-full px-2 sm:px-3 lg:px-4"><div class="flex flex-row flex-wrap items-center justify-between gap-1.5 py-1"><div class="flex items-center flex-wrap gap-1.5">' +
-      '<button type="button" data-a="nav" data-v="dash" class="' + (v === 'dash' ? NAV_ON : NAV_OFF) + '">' + ic('dash') + '<span>' + L('Dashboard', 'ড্যাশবোর্ড') + '</span></button>' +
-      '<button type="button" data-a="nav" data-v="purchase" class="' + (v === 'purchase' || v === 'company' ? NAV_ON : NAV_OFF) + '">' + ic('cart') + '<span>' + L('Purchase', 'পারচেস') + '</span></button></div>' +
-      '<div class="flex items-center gap-1.5">' + ed + '<div class="flex items-center gap-0.5 p-0.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xs">' +
-      [['life', 'Lifetime', 'লাইফটাইম'], ['month', 'Monthly', 'মাসিক']].map(function (x) { return '<button type="button" data-a="gper" data-v="' + x[0] + '" class="px-1.5 py-0.5 rounded-md text-[11px] font-bold cursor-pointer active:scale-95 ' + (S.gper === x[0] ? 'bg-pink-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700') + '">' + L(x[1], x[2]) + '</button>'; }).join('') +
-      '</div><div class="' + (S.gper === 'life' ? 'pj-dim ' : '') + 'flex items-center gap-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 rounded-lg shadow-xs"><button type="button" data-a="mprev" class="p-0.5 hover:bg-slate-100 dark:hover:bg-slate-700 rounded text-slate-600 dark:text-slate-300">' + ic('cl') + '</button>' +
-      '<select data-f="month" class="bg-transparent text-[11px] font-bold text-slate-800 dark:text-slate-100 cursor-pointer">' + mopts + '</select><select data-f="year" class="bg-transparent text-[11px] font-bold text-pink-600 dark:text-pink-400 cursor-pointer border-l border-slate-200 dark:border-slate-700 pl-1">' + yopts + '</select>' +
-      '<button type="button" data-a="mnext" class="p-0.5 hover:bg-slate-100 dark:hover:bg-slate-700 rounded text-slate-600 dark:text-slate-300">' + ic('cr') + '</button></div></div></div></div>' + sub + '</nav>';
+      btn('dash', v === 'dash', 'dash', L('Dashboard', 'ড্যাশবোর্ড')) +
+      btn('purchase', v === 'purchase' || v === 'company', 'cart', L('Purchase', 'পারচেস')) +
+      btn('history', v === 'history', 'list', L('All Entries', 'সব এন্ট্রি')) + '</div>' +
+      (v === 'dash' ? '' : '<div class="flex items-center flex-wrap gap-1.5">' + periodPicker('gper', S.gper, [['day', L('Day', 'দিন')], ['month', L('Month', 'মাস')], ['year', L('Year', 'বছর')], ['life', L('Lifetime', 'লাইফটাইম')]]) + '</div>') +
+      '</div></div>' + sub + '</nav>';
   }
 
   /* ---------- ড্যাশবোর্ড ---------- */
@@ -331,48 +359,89 @@
     return table(thRow([['SL', 'w-10'], [L('Product', 'প্রোডাক্ট'), 'text-left'], [L('Qty', 'পরিমাণ'), 'text-right'], [L('Returned qty', 'ফেরত পরিমাণ'), 'text-right'], [L('Last rate', 'শেষ দর'), 'text-right'], [L('Net amount', 'নিট টাকা'), 'text-right'], [L('Last purchase', 'শেষ ক্রয়')]]), rows, foot, 7);
   }
 
+  /* ---------- গ্রাফ ---------- */
+  var short = function (v) { var a = Math.abs(n(v)), f = function (x) { return (Math.round(x * 10) / 10).toString(); }; return a >= 1e7 ? f(v / 1e7) + 'Cr' : a >= 1e5 ? f(v / 1e5) + 'L' : a >= 1e3 ? f(v / 1e3) + 'K' : f(v); };
+  var niceMax = function (v) { if (v <= 0) return 1; var p = Math.pow(10, Math.floor(Math.log(v) / Math.LN10)), m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p; };
+  /** ক্রয় বনাম পেমেন্ট: মাস → দিন ধরে, বছর → মাস ধরে, লাইফটাইম → বছর ধরে */
+  function trendData() {
+    var p = per(), list = [], i;
+    var bucket = function (key, label, tipLabel) { var s = sum(D.entries.filter(function (e) { return String(e.purchase_date).indexOf(key) === 0; })); list.push({ label: label, tip: tipLabel, a: s.amount, b: s.payment }); };
+    if (p === 'month') { var days = new Date(S.year, S.month, 0).getDate(); for (i = 1; i <= days; i++) bucket(monthPre() + '-' + pad(i), String(i), dmy(monthPre() + '-' + pad(i))); }
+    else if (p === 'year') { for (i = 1; i <= 12; i++) bucket(S.year + '-' + pad(i), mNames()[i - 1].slice(0, SCS.lang === 'bn' ? 5 : 3), mNames()[i - 1] + ' ' + S.year); }
+    else {
+      var ys = Object.keys(D.entries.reduce(function (o, e) { o[String(e.purchase_date).slice(0, 4)] = 1; return o; }, {})).sort();
+      if (!ys.length) ys = [String(S.year)];
+      ys.forEach(function (y) { bucket(y, y, y); });
+    }
+    return list;
+  }
+  function trendChart() {
+    var data = trendData(), top = niceMax(Math.max.apply(null, data.map(function (d) { return Math.max(d.a, d.b); }).concat([0])));
+    var has = data.some(function (d) { return d.a || d.b; });
+    var legend = '<div class="flex items-center gap-3 text-[11px] font-semibold text-slate-600 dark:text-slate-300"><span class="flex items-center gap-1"><i class="pp-key s1"></i>' + L('Purchase', 'ক্রয়') + '</span><span class="flex items-center gap-1"><i class="pp-key s2"></i>' + L('Payment', 'পেমেন্ট') + '</span></div>';
+    if (!has) return legend + '<div class="text-center text-xs text-slate-400 py-10">' + L('No purchase or payment in this period.', 'এই সময়ে কোনো ক্রয় বা পেমেন্ট নেই।') + '</div>';
+    var grid = [1, 0.5, 0].map(function (f) { return '<div class="pp-gl" style="bottom:' + (f * 100) + '%"><span>' + short(top * f) + '</span></div>'; }).join('');
+    var h = function (v) { return v > 0 ? Math.max(1, v / top * 100) : 0; };
+    var every = data.length > 16 ? 3 : 1;
+    var cols = data.map(function (d, i) { return '<div class="pp-col" data-tip="' + esc(d.tip + '|' + L('Purchase', 'ক্রয়') + ' ' + money(d.a) + '|' + L('Payment', 'পেমেন্ট') + ' ' + money(d.b)) + '"><div class="pp-bars"><i class="s1" style="height:' + h(d.a) + '%"></i><i class="s2" style="height:' + h(d.b) + '%"></i></div><span class="pp-x">' + (i % every === 0 ? esc(d.label) : '') + '</span></div>'; }).join('');
+    return legend + '<div class="pp-chart"><div class="pp-plot">' + grid + '</div><div class="pp-cols">' + cols + '</div></div>';
+  }
+  /** লম্বা বার: বেশি বাকি / বেশি কেনা */
+  function barList(list, empty) {
+    list = list.filter(function (x) { return x.v > 0; }).sort(function (a, b) { return b.v - a.v; }).slice(0, 6);
+    if (!list.length) return '<div class="text-center text-xs text-slate-400 py-8">' + empty + '</div>';
+    var top = list[0].v;
+    return '<div class="space-y-2">' + list.map(function (x) {
+      return '<div ' + (x.act || '') + ' class="' + (x.act ? 'cursor-pointer ' : '') + 'pp-hb" data-tip="' + esc(x.name + '|' + money(x.v)) + '"><div class="flex items-center justify-between gap-2 text-[11px] mb-0.5"><span class="font-bold truncate">' + esc(x.name) + '</span><span class="font-mono whitespace-nowrap">' + money(x.v) + '</span></div><div class="pp-track"><i style="width:' + Math.max(1.5, x.v / top * 100) + '%"></i></div></div>';
+    }).join('') + '</div>';
+  }
+
   function dashView() {
-    var day = D.entries.filter(function (e) { return e.purchase_date === S.day; });
-    var dayPay = D.entries.filter(function (e) { return (e.payment_date || e.purchase_date) === S.day && n(e.payment); });
-    var t = sum(day), paid = sum(dayPay).payment, all = sum(D.entries), B = balances();
-    var m = sum(D.entries.filter(function (e) { return String(e.purchase_date).indexOf(monthPre()) === 0; }));
+    var day = D.entries.filter(function (e) { return e.purchase_date === S.tday; });
+    var dayPay = D.entries.filter(function (e) { return (e.payment_date || e.purchase_date) === S.tday && n(e.payment); });
+    var t = sum(day), paid = sum(dayPay).payment, B = balances();
+    var list = D.entries.filter(inPeriod), s = sum(list);
     var buys = day.filter(function (e) { return e.product_name; });
     var cosToday = Object.keys(day.reduce(function (o, e) { o[e.company_id] = 1; return o; }, {})).length;
     var prods = Object.keys(buys.reduce(function (o, e) { o[e.product_name.toLowerCase()] = 1; return o; }, {})).length;
     var cos = D.companies.slice().sort(function (a, b) { return balanceOf(b.id) - balanceOf(a.id) || a.name.localeCompare(b.name); });
-    return '<div class="space-y-3"><div class="no-print flex flex-row items-center justify-between gap-2 pb-1 border-b border-slate-200 dark:border-slate-800"><div><h1 class="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100 flex items-center gap-2"><span>' + L('Dashboard Summary', 'ড্যাশবোর্ড সামারি') + '</span><span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-pink-100 text-pink-700 dark:bg-pink-950 dark:text-pink-300">' + moName() + '</span></h1></div><div class="flex items-center gap-2"><button type="button" data-a="printdash" class="' + BTN_S + '">' + ic('print') + '<span>Print</span></button><button type="button" data-a="nav" data-v="purchase" class="' + BTN_P + '"><span>' + L('View Purchase', 'পারচেস দেখুন') + '</span>' + ic('arrow') + '</button></div></div>' +
-      '<div class="rounded-3xl p-3 md:p-4 bg-slate-900 bg-gradient-to-br from-slate-900 via-slate-850 to-slate-900 text-white shadow-xl border border-slate-700/60"><div class="flex flex-col md:flex-row md:items-center justify-between gap-2 pb-2 border-b border-slate-700/70"><div class="flex items-center gap-2.5"><div class="w-3 h-3 rounded-full bg-emerald-400 animate-pulse"></div><div><h2 class="text-base sm:text-lg font-black tracking-tight flex items-center gap-2"><span>' + L("Today's Live Purchase", 'আজকের লাইভ পারচেস') + '</span><span class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">LIVE</span></h2><p class="text-xs text-slate-400">' + L("Real-time view of the day's purchases, payments and returns", 'দিনের ক্রয়, পেমেন্ট ও ফেরতের রিয়েল-টাইম হিসাব') + '</p></div></div>' +
-      '<div class="flex items-center gap-2 bg-slate-800/90 border border-slate-700 px-3 py-1.5 rounded-2xl">' + ic('cal', 'w-3.5 h-3.5 text-pink-400') + '<span class="text-xs text-slate-400 font-semibold">' + L('Date:', 'তারিখ:') + '</span><input type="date" data-f="day" value="' + S.day + '" class="bg-transparent text-xs font-bold text-white focus:outline-hidden cursor-pointer" style="color-scheme:dark"></div></div>' +
+    var byProd = {};
+    list.forEach(function (e) { var k = String(e.product_name || '').trim(); if (!k) return; var x = byProd[k.toLowerCase()] || (byProd[k.toLowerCase()] = { name: k, v: 0 }); x.v += n(e.amount) - n(e.return_amount); });
+    var recent = D.entries.slice().sort(function (a, b) { return String(b.created_at).localeCompare(String(a.created_at)); }).slice(0, 8);
+    var head = '<div class="no-print flex flex-row items-center justify-between flex-wrap gap-2 pb-1 border-b border-slate-200 dark:border-slate-800"><h1 class="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100 flex items-center gap-2"><span>' + L('Dashboard Summary', 'ড্যাশবোর্ড সামারি') + '</span></h1><div class="flex items-center gap-2"><button type="button" data-a="printdash" class="' + BTN_S + '">' + ic('print') + '<span>Print</span></button><button type="button" data-a="nav" data-v="purchase" class="' + BTN_P + '"><span>' + L('View Purchase', 'পারচেস দেখুন') + '</span>' + ic('arrow') + '</button></div></div>';
+    var todayBox = '<div class="rounded-3xl p-3 md:p-4 bg-slate-900 bg-gradient-to-br from-slate-900 via-slate-850 to-slate-900 text-white shadow-xl border border-slate-700/60"><div class="flex flex-col md:flex-row md:items-center justify-between gap-2 pb-2 border-b border-slate-700/70"><div class="flex items-center gap-2.5"><div class="w-3 h-3 rounded-full bg-emerald-400 animate-pulse"></div><div><h2 class="text-base sm:text-lg font-black tracking-tight flex items-center gap-2"><span>' + (S.tday === today() ? L('Today', 'আজ') : dmy(S.tday)) + '</span><span class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">LIVE</span></h2><p class="text-xs text-slate-400">' + L("The day's purchases, payments and returns", 'দিনের ক্রয়, পেমেন্ট ও ফেরত') + '</p></div></div>' +
+      '<div class="flex items-center gap-2 bg-slate-800/90 border border-slate-700 px-3 py-1.5 rounded-2xl">' + ic('cal', 'w-3.5 h-3.5 text-pink-400') + '<span class="text-xs text-slate-400 font-semibold">' + L('Date:', 'তারিখ:') + '</span><input type="date" data-f="tday" value="' + S.tday + '" class="bg-transparent text-xs font-bold text-white focus:outline-hidden cursor-pointer" style="color-scheme:dark"></div></div>' +
       '<div class="grid grid-cols-3 gap-2 sm:gap-2.5 mt-2.5">' +
-      tile(L("Today's Purchase", 'আজকের ক্রয়'), money(t.amount), buys.length + ' ' + L('Entries', 'এন্ট্রি'), 'text-blue-400') +
-      tile(L("Today's Quantity", 'আজকের পরিমাণ'), fmt(t.qty), prods + ' ' + L('Products', 'প্রোডাক্ট'), 'text-sky-400') +
-      tile(L("Today's Payment", 'আজকের পেমেন্ট'), money(paid), dayPay.length + ' ' + L('payments', 'টি পেমেন্ট'), 'text-emerald-400') +
-      tile(L("Today's Return", 'আজকের ফেরত'), money(t.ret), L('Qty ', 'পরিমাণ ') + fmt(t.retQty), 'text-amber-400') +
-      tile(L("Today's Companies", 'আজকের কোম্পানি'), String(cosToday), L('Had an entry', 'যাদের এন্ট্রি আছে'), 'text-violet-400') +
-      tile(L('Current Total Due', 'এখন মোট বাকি'), money(B.due), B.dueCos + ' ' + L('companies', 'টি কোম্পানি'), 'text-rose-400') + '</div></div>' +
-      '<div><div class="text-xs font-extrabold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">' + L('All Companies — Lifetime', 'সকল কোম্পানি — সর্বমোট') + '</div><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">' +
-      stat(L('Companies', 'কোম্পানি'), String(D.companies.length), all.count + ' ' + L('Entries', 'এন্ট্রি'), 'from-blue-600 to-cyan-600', 'build', true) +
-      stat(L('Total Purchase', 'মোট ক্রয়'), money(all.amount), L('Qty ', 'পরিমাণ ') + fmt(all.qty), 'from-violet-600 to-purple-600', 'cart', true) +
-      stat(L('Total Payment', 'মোট পেমেন্ট'), money(all.payment), L('Paid so far', 'এ পর্যন্ত দেওয়া'), 'from-emerald-600 to-teal-600', 'wallet', true) +
-      stat(L('Total Return', 'মোট ফেরত'), money(all.ret), L('Qty ', 'পরিমাণ ') + fmt(all.retQty), 'from-orange-600 to-amber-600', 'back', true) +
+      tile(L('Purchase', 'ক্রয়'), money(t.amount), buys.length + ' ' + L('Entries', 'এন্ট্রি'), 'text-blue-400') +
+      tile(L('Quantity', 'পরিমাণ'), fmt(t.qty), prods + ' ' + L('Products', 'প্রোডাক্ট'), 'text-sky-400') +
+      tile(L('Payment', 'পেমেন্ট'), money(paid), dayPay.length + ' ' + L('payments', 'টি পেমেন্ট'), 'text-emerald-400') +
+      tile(L('Return', 'ফেরত'), money(t.ret), L('Qty ', 'পরিমাণ ') + fmt(t.retQty), 'text-amber-400') +
+      tile(L('Companies', 'কোম্পানি'), String(cosToday), L('Had an entry', 'যাদের এন্ট্রি আছে'), 'text-violet-400') +
+      tile(L('Total due now', 'এখন মোট বাকি'), money(B.due), B.dueCos + ' ' + L('companies', 'টি কোম্পানি'), 'text-rose-400') + '</div></div>';
+    var filterBar = '<div class="no-print ' + CARD + ' rounded-xl px-3 py-1.5 shadow-xs flex items-center flex-wrap gap-2"><div class="w-1.5 h-1.5 rounded-full bg-pink-600"></div><h2 class="text-sm font-bold mr-auto">' + L('REPORT', 'রিপোর্ট') + ' — ' + esc(periodLabel()) + '</h2>' + periodPicker('dper', S.dper, [['month', L('Month', 'মাস')], ['year', L('Year', 'বছর')], ['life', L('Lifetime', 'লাইফটাইম')]]) + '</div>';
+    var cards = '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">' +
+      stat(L('Purchase', 'ক্রয়'), money(s.amount), L('Qty ', 'পরিমাণ ') + fmt(s.qty), 'from-violet-600 to-purple-600', 'cart', true) +
+      stat(L('Payment', 'পেমেন্ট'), money(s.payment), s.count + ' ' + L('Entries', 'এন্ট্রি'), 'from-emerald-600 to-teal-600', 'wallet', true) +
+      stat(L('Return', 'ফেরত'), money(s.ret), L('Qty ', 'পরিমাণ ') + fmt(s.retQty), 'from-orange-600 to-amber-600', 'back', true) +
       stat(L('Total Due', 'মোট বাকি'), money(B.due), B.dueCos ? B.dueCos + ' ' + L('companies have due', 'টি কোম্পানির বাকি') : L('No due 🎉', 'কোনো বাকি নেই 🎉'), 'from-rose-600 to-pink-600', 'alert', true) +
-      stat(L('Advanced Payment', 'অগ্রিম পেমেন্ট'), money(B.adv), L('Paid in advance', 'আগাম দেওয়া আছে'), 'from-blue-600 to-indigo-600', 'trend', true) + '</div></div>' +
-      '<div><div class="text-xs font-extrabold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">' + moName() + ' — ' + L('Monthly', 'মাসিক') + '</div><div class="grid grid-cols-2 lg:grid-cols-4 gap-4">' +
-      stat(L('Monthly Purchase', 'মাসিক ক্রয়'), money(m.amount), m.count + ' ' + L('Entries', 'এন্ট্রি'), 'from-violet-600 to-purple-600', 'cart') +
-      stat(L('Monthly Quantity', 'মাসিক পরিমাণ'), fmt(m.qty), L('Units purchased', 'কেনা পরিমাণ'), 'from-sky-600 to-blue-600', 'box') +
-      stat(L('Monthly Payment', 'মাসিক পেমেন্ট'), money(m.payment), L('Paid this month', 'এই মাসে দেওয়া'), 'from-emerald-600 to-teal-600', 'check') +
-      stat(L('Monthly Return', 'মাসিক ফেরত'), money(m.ret), L('Qty ', 'পরিমাণ ') + fmt(m.retQty), 'from-orange-600 to-amber-600', 'back') + '</div></div>' +
-      panel(pTitle(L('Company-wise Dashboard', 'কোম্পানি-ভিত্তিক ড্যাশবোর্ড')), companyTable(cos)) +
-      panel(pTitle(L('Product-wise Purchase', 'প্রোডাক্ট-ভিত্তিক ক্রয়')), productTable(D.entries.filter(inPeriod))) + '</div>';
+      stat(L('Advanced Payment', 'অগ্রিম পেমেন্ট'), money(B.adv), L('Paid in advance (now)', 'এখন আগাম দেওয়া'), 'from-blue-600 to-indigo-600', 'trend', true) +
+      stat(L('Companies', 'কোম্পানি'), String(D.companies.length), products('').length + ' ' + L('products', 'টি প্রোডাক্ট'), 'from-blue-600 to-cyan-600', 'build', true) + '</div>';
+    var charts = panel('<span>' + L('Purchase vs Payment', 'ক্রয় বনাম পেমেন্ট') + '</span><span class="' + PILL + '">' + esc(periodLabel()) + '</span>', trendChart()) +
+      '<div class="grid grid-cols-1 lg:grid-cols-2 gap-3">' +
+      panel('<span>' + L('Most due (now)', 'বেশি বাকি (এখন)') + '</span>', barList(D.companies.map(function (c) { return { name: c.name, v: dueOf(balanceOf(c.id)), act: 'data-a="openco" data-id="' + c.id + '"' }; }), L('No due 🎉', 'কোনো বাকি নেই 🎉'))) +
+      panel(pTitle(L('Most purchased products', 'বেশি কেনা প্রোডাক্ট')), barList(Object.keys(byProd).map(function (k) { return { name: byProd[k].name, v: byProd[k].v, act: 'data-a="goprod" data-v="' + esc(byProd[k].name) + '"' }; }), L('No purchase in this period.', 'এই সময়ে কোনো ক্রয় নেই।'))) + '</div>';
+    return '<div class="space-y-3">' + head + todayBox + filterBar + cards + charts +
+      panel(pTitle(L('Company-wise report', 'কোম্পানি-ভিত্তিক রিপোর্ট')), companyTable(cos)) +
+      panel(pTitle(L('Product-wise report', 'প্রোডাক্ট-ভিত্তিক রিপোর্ট')), productTable(list)) +
+      panel('<span>' + L('Latest entries', 'সর্বশেষ এন্ট্রি') + '</span><button type="button" data-a="nav" data-v="history" class="ml-auto text-[11px] font-bold text-pink-600 cursor-pointer">' + L('See all', 'সব দেখুন') + ' →</button>', entryTable(recent, false)) + '</div>';
   }
 
   /* ---------- Purchase: কোম্পানির তালিকা ---------- */
   function companyList() {
-    var q = S.q.trim().toLowerCase();
+    var q = S.q;
     var list = D.companies.filter(function (c) {
-      if (!q) return true;
-      if ([c.name, c.address, c.contact_person, c.mobile].join(' ').toLowerCase().indexOf(q) >= 0) return true;
-      return D.entries.some(function (e) { return e.company_id === c.id && String(e.product_name).toLowerCase().indexOf(q) >= 0; });
+      if (!words(q).length) return true;
+      return hit(coText(c), q) || D.entries.some(function (e) { return e.company_id === c.id && hit(enText(e), q); });
     });
     var az = function (a, b) { return a.name.localeCompare(b.name); };
     list.sort(S.sort === 'za' ? function (a, b) { return az(b, a); } : S.sort === 'due' ? function (a, b) { return balanceOf(b.id) - balanceOf(a.id) || az(a, b); } : az);
@@ -383,40 +452,50 @@
     var seen = {}; es.slice().sort(order).reverse().forEach(function (e) { if (e.product_name) seen[e.product_name] = 1; });
     var names = Object.keys(seen);
     return '<div data-a="openco" data-id="' + c.id + '" class="cursor-pointer rounded-2xl p-3.5 ' + CARD + ' shadow-md hover:shadow-xl hover:border-pink-300 transition-all"><div class="flex items-start justify-between gap-2 mb-2"><div class="flex items-center gap-2.5 min-w-0"><div class="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-sm">' + ic('build', 'w-5 h-5') + '</div><div class="min-w-0"><div class="font-black text-sm text-slate-900 dark:text-slate-100 truncate">' + esc(c.name) + '</div><div class="text-[11px] text-slate-500 truncate">' + esc([c.contact_person, c.mobile].filter(Boolean).join(' · ') || c.address || (es.length + L(' entries', 'টি এন্ট্রি'))) + '</div></div></div>' +
-      (S.edit ? '<div class="flex items-center gap-1 shrink-0"><button type="button" data-a="editco" data-id="' + c.id + '" title="' + L('Edit', 'সংশোধন') + '" class="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-pink-600 cursor-pointer">' + ic('edit') + '</button><button type="button" data-scsdel data-a="delco" data-id="' + c.id + '" title="' + L('Delete', 'ডিলিট') + '" class="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-rose-600 cursor-pointer">' + ic('trash') + '</button></div>' : '') +
+      ('<div class="flex items-center gap-1 shrink-0"><button type="button" data-a="editco" data-id="' + c.id + '" title="' + L('Edit', 'সংশোধন') + '" class="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-pink-600 cursor-pointer">' + ic('edit') + '</button><button type="button" data-scsdel data-a="delco" data-id="' + c.id + '" title="' + L('Delete', 'ডিলিট') + '" class="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-rose-600 cursor-pointer">' + ic('trash') + '</button></div>') +
       '</div><div class="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px]">' + [[L('Purchase', 'ক্রয়'), s.amount, 'text-blue-600'], [L('Payment', 'পেমেন্ট'), s.payment, 'text-emerald-600'], [L('Due', 'বাকি'), dueOf(b), 'text-rose-600'], [L('Advance', 'অগ্রিম'), advOf(b), 'text-purple-700']].map(function (x) { return '<div><div class="text-slate-500 font-semibold">' + x[0] + '</div><div class="text-sm font-black ' + x[2] + '">' + money(x[1]) + '</div></div>'; }).join('') + '</div><div class="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 truncate">' + (names.length ? esc(names.slice(0, 3).join(' · ')) + (names.length > 3 ? ' …' : '') : L('No purchase yet', 'এখনো কোনো ক্রয় নেই')) + '</div></div>';
   }
   function purchaseBody() {
-    var list = companyList();
-    if (!list.length) return '<div class="text-center text-slate-400 text-xs py-8">' + (D.companies.length ? L('Nothing matches the search.', 'সার্চে কিছু মেলেনি।') : L('No company yet. Press “Add Company”.', 'এখনো কোনো কোম্পানি নেই। “কোম্পানি যোগ করুন” চাপুন।')) + '</div>';
-    if (S.vm === 'list') return '<div class="' + CARD + ' rounded-xl p-2 shadow-xs">' + companyTable(list) + '</div>';
-    return '<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">' + list.map(companyCard).join('') + '</div>';
+    var list = companyList(), searching = !!words(S.q).length;
+    var cos = !list.length ? '<div class="text-center text-slate-400 text-xs py-8">' + (D.companies.length ? L('Nothing matches the search.', 'সার্চে কিছু মেলেনি।') : L('No company yet. Press “Add Company”.', 'এখনো কোনো কোম্পানি নেই। “কোম্পানি যোগ করুন” চাপুন।')) + '</div>'
+      : S.vm === 'list' ? '<div class="' + CARD + ' rounded-xl p-2 shadow-xs">' + companyTable(list) + '</div>'
+        : '<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">' + list.map(companyCard).join('') + '</div>';
+    if (!searching) return cos;
+    var found = D.entries.filter(function (e) { return inPeriod(e) && hit(enText(e), S.q); }).sort(order).reverse();
+    return cos + (found.length ? '<div class="mt-3">' + panel('<span>' + L('Matching entries', 'সার্চে পাওয়া এন্ট্রি') + '</span><span class="' + PILL + '">' + found.length + '</span>', entryTable(found.slice(0, 100), false)) + '</div>' : '');
   }
   function purchaseView() {
     return '<div class="space-y-2"><div class="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 ' + CARD + ' rounded-xl px-3 py-1.5 shadow-xs"><div class="flex items-center flex-wrap gap-2"><div class="w-1.5 h-1.5 rounded-full bg-pink-600"></div><h2 class="text-sm font-bold text-slate-800 dark:text-slate-100">' + L('PURCHASE — COMPANIES', 'পারচেস — কোম্পানি') + '</h2><span class="' + PILL + '">' + D.companies.length + '</span><span class="' + PILL + '">' + esc(periodLabel()) + '</span></div><div class="flex items-center flex-wrap gap-1.5"><select data-f="sort" title="' + L('Sort', 'সাজান') + '" class="p-1.5 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-xs font-semibold cursor-pointer">' +
       [['name', 'Sort: A → Z', 'সাজান: A → Z'], ['za', 'Sort: Z → A', 'সাজান: Z → A'], ['due', 'Sort: Most due', 'সাজান: বেশি বাকি']].map(function (o) { return '<option value="' + o[0] + '"' + (S.sort === o[0] ? ' selected' : '') + '>' + L(o[1], o[2]) + '</option>'; }).join('') +
-      '</select><button type="button" data-a="csvcos" class="' + BTN_S + '">' + ic('down') + '<span>CSV</span></button><button type="button" data-a="printcos" class="' + BTN_S + '">' + ic('print') + '<span>Print</span></button><button type="button" data-a="addco" class="' + BTN_P + '">' + ic('plus') + '<span>' + L('Add Company', 'কোম্পানি যোগ করুন') + '</span></button></div></div><div id="cobody">' + purchaseBody() + '</div></div>';
+      '</select><button type="button" data-a="csvcos" class="' + BTN_S + '">' + ic('down') + '<span>CSV</span></button><button type="button" data-a="printcos" class="' + BTN_S + '">' + ic('print') + '<span>Print</span></button><button type="button" data-a="manage" class="' + BTN_S + '">' + ic('edit') + '<span>' + L('Manage Companies', 'কোম্পানি ম্যানেজ') + '</span></button><button type="button" data-a="addco" class="' + BTN_P + '">' + ic('plus') + '<span>' + L('Add Company', 'কোম্পানি যোগ করুন') + '</span></button></div></div><div id="cobody">' + purchaseBody() + '</div></div>';
+  }
+  function manageModal() {
+    var rows = D.companies.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (c, i) {
+      var k = D.entries.filter(function (e) { return e.company_id === c.id; }).length;
+      return '<div class="flex items-center justify-between gap-2 py-1.5 border-b border-slate-100 dark:border-slate-800"><div class="min-w-0"><div class="text-xs font-bold truncate">' + (i + 1) + '. ' + esc(c.name) + '</div><div class="text-[11px] text-slate-500 truncate">' + k + ' ' + L('entries', 'টি এন্ট্রি') + '</div></div><div class="flex gap-1 shrink-0"><button type="button" data-a="editco" data-id="' + c.id + '" class="' + BTN_S + '">' + ic('edit') + '<span>Edit</span></button><button type="button" data-scsdel data-a="delco" data-id="' + c.id + '" class="' + BTN_S + ' text-rose-600">' + ic('trash') + '<span>Delete</span></button></div></div>';
+    }).join('') || '<p class="text-xs text-slate-400">' + L('No company', 'কোনো কোম্পানি নেই') + '</p>';
+    modal(L('Manage Companies', 'কোম্পানি ম্যানেজ'), rows, true);
   }
 
   /* ---------- এক কোম্পানির ক্রয় হিসাব ---------- */
   var COLS = ['SL', 'PURCHASE DATE', 'PRODUCT NAME', 'QTY', 'RATE', 'AMOUNT', 'PAYMENT', 'RETURN PRODUCT', 'DUE', 'ADVANCED PAYMENT', 'PAYMENT DATE', 'PAYMENT DETAILS', 'REMARK'];
-  /** দেখানোর সারি: মাসিক হলে আগের জের আলাদা; সার্চ শুধু সারি লুকায়, ব্যালেন্স বদলায় না */
+  /** দেখানোর সারি: দিন / মাস / বছর বাছলে আগের জের আলাদা; সার্চ শুধু সারি লুকায়, ব্যালেন্স বদলায় না */
   function ledgerRows(cid) {
-    var all = ledger(cid), open = 0, q = S.lq.trim().toLowerCase();
-    if (S.gper === 'month') all.forEach(function (x) { if (String(x.e.purchase_date).slice(0, 7) < monthPre()) open = x.bal; });
+    var all = ledger(cid), open = 0, start = perStart();
+    if (start) all.forEach(function (x) { if (String(x.e.purchase_date) < start) open = x.bal; });
     var rows = all.filter(function (x) { return inPeriod(x.e); });
-    var shown = !q ? rows : rows.filter(function (x) { var e = x.e; return [dmy(e.purchase_date), e.product_name, e.payment_details, e.remark, e.amount, e.payment].join(' ').toLowerCase().indexOf(q) >= 0; });
-    var closing = rows.length ? rows[rows.length - 1].bal : S.gper === 'month' ? open : 0;
+    var shown = !words(S.lq).length ? rows : rows.filter(function (x) { return hit(enText(x.e), S.lq); });
+    var closing = rows.length ? rows[rows.length - 1].bal : start ? open : 0;
     return { rows: shown, open: open, closing: closing, T: sum(shown.map(function (x) { return x.e; })) };
   }
   function ledgerTable(cid, edit) {
     var R = ledgerRows(cid), T = R.T, cols = COLS.length + (edit ? 1 : 0);
-    var head = thRow(COLS.map(function (c, i) { return [c, i === 2 || i === 11 || i === 12 ? 'text-left' : i === 8 ? 'text-rose-300' : i === 9 ? 'text-purple-200' : '']; }).concat(edit ? [[L('Action', 'অ্যাকশন')]] : []));
-    var opening = S.gper === 'month' && R.open ? '<tr class="bg-amber-50 dark:bg-amber-950/20 font-bold"><td class="' + TD + '" colspan="8">' + L('Previous balance', 'আগের জের') + '</td><td class="' + TDN + ' text-rose-600">' + fmt(dueOf(R.open)) + '</td><td class="' + TDN + ' text-purple-700 dark:text-purple-400">' + fmt(advOf(R.open)) + '</td><td class="' + TD + '" colspan="' + (cols - 10) + '"></td></tr>' : '';
+    var head = thRow(COLS.map(function (c, i) { return [c, i === 2 || i === 11 || i === 12 ? 'text-left' : i === 8 ? 'text-rose-300' : i === 9 ? 'text-purple-200' : '']; }).concat(edit ? [[L('Action', 'অ্যাকশন'), 'pp-stick']] : []));
+    var opening = R.open ? '<tr class="bg-amber-50 dark:bg-amber-950/20 font-bold"><td class="' + TD + '" colspan="8">' + L('Previous balance', 'আগের জের') + '</td><td class="' + TDN + ' text-rose-600">' + fmt(dueOf(R.open)) + '</td><td class="' + TDN + ' text-purple-700 dark:text-purple-400">' + fmt(advOf(R.open)) + '</td><td class="' + TD + '" colspan="' + (cols - 10) + '"></td></tr>' : '';
     var rows = R.rows.map(function (x) {
       var e = x.e, buy = !!(e.product_name || n(e.amount));
       return '<tr class="hover:bg-pink-50 dark:hover:bg-slate-800"><td class="' + TD + ' text-center">' + x.sl + '</td><td class="' + TD + ' text-center">' + dmy(e.purchase_date) + '</td><td class="' + TD + ' w font-bold">' + (buy ? esc(e.product_name) : '<span class="text-emerald-700 dark:text-emerald-400">' + L('Payment', 'পেমেন্ট') + '</span>') + '</td><td class="' + TDN + '">' + blank0(e.qty) + '</td><td class="' + TDN + '">' + blank0(e.rate) + '</td><td class="' + TDN + '">' + blank0(e.amount) + '</td><td class="' + TDN + ' text-emerald-700 dark:text-emerald-400">' + blank0(e.payment) + '</td><td class="' + TDN + '">' + blank0(e.return_amount) + (n(e.return_qty) ? '<span class="pp-sub">' + L('Qty ', 'পরিমাণ ') + fmt(e.return_qty) + '</span>' : '') + '</td><td class="' + TDN + ' text-rose-600 font-bold">' + fmt(dueOf(x.bal)) + '</td><td class="' + TDN + ' text-purple-700 dark:text-purple-400">' + blank0(advOf(x.bal)) + '</td><td class="' + TD + ' text-center">' + dmy(e.payment_date) + '</td><td class="' + TD + ' w">' + esc(e.payment_details) + '</td><td class="' + TD + ' w">' + esc(e.remark) + '</td>' +
-        (edit ? '<td class="' + TD + ' text-center"><button type="button" data-a="editen" data-id="' + e.id + '" title="' + L('Edit', 'সংশোধন') + '" class="p-1 rounded-lg text-slate-500 hover:text-pink-600 cursor-pointer">' + ic('edit') + '</button><button type="button" data-scsdel data-a="delen" data-id="' + e.id + '" title="' + L('Delete', 'ডিলিট') + '" class="p-1 rounded-lg text-rose-600 cursor-pointer">' + ic('trash') + '</button></td>' : '') + '</tr>';
+        (edit ? '<td class="' + TD + ' text-center pp-stick"><button type="button" data-a="editen" data-id="' + e.id + '" title="' + L('Edit', 'সংশোধন') + '" class="p-1 rounded-lg text-slate-500 hover:text-pink-600 cursor-pointer">' + ic('edit') + '</button><button type="button" data-scsdel data-a="delen" data-id="' + e.id + '" title="' + L('Delete', 'ডিলিট') + '" class="p-1 rounded-lg text-rose-600 cursor-pointer">' + ic('trash') + '</button></td>' : '') + '</tr>';
     }).join('');
     var foot = '<td colspan="3" class="' + TD + ' text-right uppercase tracking-wider">Grand Total =</td><td class="' + TDN + '">' + fmt(T.qty) + '</td><td class="' + TD + '"></td><td class="' + TDN + '">' + fmt(T.amount) + '</td><td class="' + TDN + '">' + fmt(T.payment) + '</td><td class="' + TDN + '">' + fmt(T.ret) + '</td><td class="' + TDN + ' text-rose-600">' + fmt(dueOf(R.closing)) + '</td><td class="' + TDN + ' text-purple-700 dark:text-purple-400">' + fmt(advOf(R.closing)) + '</td><td class="' + TD + '" colspan="' + (cols - 10) + '"></td>';
     return table(head, opening + rows || '', foot, cols, 'pp-led');
@@ -427,12 +506,70 @@
     var es = D.entries.filter(function (e) { return e.company_id === c.id; }), s = sum(es.filter(inPeriod)), b = balanceOf(c.id);
     var mini = function (label, val, color) { return '<div class="rounded-2xl px-3 py-2 ' + CARD + ' shadow-xs"><div class="text-[11px] font-bold uppercase text-slate-500">' + label + '</div><div class="text-base sm:text-lg font-black ' + color + '">' + val + '</div></div>'; };
     return '<div class="space-y-2"><div class="no-print flex items-center flex-wrap gap-2 px-3 py-2 rounded-xl border-2 border-amber-300 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-800"><button type="button" data-a="nav" data-v="purchase" class="flex items-center gap-1 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-pink-600 cursor-pointer">' + ic('cl') + L('All companies', 'সব কোম্পানি') + '</button><span class="text-slate-400">/</span><span class="flex items-center gap-1.5 text-sm font-black">' + ic('build', 'w-4 h-4 text-amber-600') + esc(c.name) + '</span><span class="text-[11px] text-slate-500">' + esc([c.address, c.contact_person, c.mobile].filter(Boolean).join(' · ')) + '</span>' +
-      '<div class="flex items-center flex-wrap gap-1.5 ml-auto">' + (S.edit ? '<button type="button" data-a="editco" data-id="' + c.id + '" class="' + BTN_S + '">' + ic('edit') + '<span>' + L('Edit company', 'কোম্পানি সংশোধন') + '</span></button>' : '') +
+      '<div class="flex items-center flex-wrap gap-1.5 ml-auto">' + '<button type="button" data-a="editco" data-id="' + c.id + '" class="' + BTN_S + '">' + ic('edit') + '<span>' + L('Edit company', 'কোম্পানি সংশোধন') + '</span></button><button type="button" data-scsdel data-a="delco" data-id="' + c.id + '" class="' + BTN_S + ' text-rose-600">' + ic('trash') + '<span>' + L('Delete company', 'কোম্পানি ডিলিট') + '</span></button>' +
       '<button type="button" data-a="csvled" class="' + BTN_S + '">' + ic('down') + '<span>CSV</span></button><button type="button" data-a="printled" class="' + BTN_S + '">' + ic('print') + '<span>Print</span></button><button type="button" data-a="addpay" class="' + BTN_S + '">' + ic('wallet') + '<span>' + L('Add Payment', 'পেমেন্ট যোগ') + '</span></button><button type="button" data-a="adden" class="' + BTN_P + '">' + ic('plus') + '<span>' + L('Add Purchase', 'ক্রয় এন্ট্রি') + '</span></button></div></div>' +
       '<div class="grid grid-cols-2 md:grid-cols-5 gap-2">' + mini(L('Purchase', 'ক্রয়'), money(s.amount), 'text-blue-600') + mini(L('Payment', 'পেমেন্ট'), money(s.payment), 'text-emerald-600') + mini(L('Return', 'ফেরত'), money(s.ret), 'text-orange-600') + mini(L('Due now', 'এখন বাকি'), money(dueOf(b)), 'text-rose-600') + mini(L('Advanced payment', 'অগ্রিম'), money(advOf(b)), 'text-purple-700') + '</div>' +
-      '<div class="' + CARD + ' rounded-xl p-2 shadow-xs"><div class="flex items-center flex-wrap gap-2 mb-2"><div class="w-1.5 h-1.5 rounded-full bg-pink-600"></div><h2 class="text-sm font-bold">' + L('PURCHASE DETAILS', 'ক্রয়ের বিবরণ') + '</h2><span class="' + PILL + '">' + esc(periodLabel()) + '</span><input data-f="lq" data-scs-lib="no" value="' + esc(S.lq) + '" placeholder="' + L('Search…', 'সার্চ…') + '" class="no-print ml-auto px-2 py-1 border border-slate-300 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 text-[11px]"></div><div id="ledbody">' + ledgerTable(c.id, S.edit) + '</div>' +
-      (S.edit ? '' : '<p class="no-print text-[11px] text-slate-400 mt-1.5">' + L('Turn on “Edit Mode” above to change or delete a row.', 'কোনো সারি বদলাতে বা মুছতে উপরের “Edit Mode” চালু করুন।') + '</p>') + '</div>' +
+      '<div class="' + CARD + ' rounded-xl p-2 shadow-xs"><div class="flex items-center flex-wrap gap-2 mb-2"><div class="w-1.5 h-1.5 rounded-full bg-pink-600"></div><h2 class="text-sm font-bold">' + L('PURCHASE DETAILS', 'ক্রয়ের বিবরণ') + '</h2><span class="' + PILL + '">' + esc(periodLabel()) + '</span><input data-f="lq" data-scs-lib="no" value="' + esc(S.lq) + '" placeholder="' + L('Search…', 'সার্চ…') + '" class="no-print ml-auto px-2 py-1 border border-slate-300 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 text-[11px]"></div><div id="ledbody">' + ledgerTable(c.id, true) + '</div></div>' +
       panel(pTitle(L('Product-wise summary', 'প্রোডাক্ট-ভিত্তিক সারাংশ')), productTable(es.filter(inPeriod))) + '</div>';
+  }
+
+  /* ---------- সব এন্ট্রি: ফিল্টার, সার্চ, মার্ক করে ডিলিট ---------- */
+  var kindOf = function (e) { return e.product_name || n(e.amount) ? 'purchase' : 'payment'; };
+  var actions = function (e) {
+    return '<button type="button" data-a="editen" data-id="' + e.id + '" title="' + L('Edit', 'সংশোধন') + '" class="p-1 rounded-lg text-amber-700 hover:bg-amber-100 cursor-pointer">' + ic('edit') + '</button><button type="button" data-scsdel data-a="delen" data-id="' + e.id + '" title="' + L('Delete', 'ডিলিট') + '" class="p-1 rounded-lg text-rose-600 hover:bg-rose-100 cursor-pointer">' + ic('trash') + '</button>';
+  };
+  function entryTable(list, marking, bare) {
+    var T = sum(list);
+    var allOn = list.length && list.every(function (e) { return S.marks[e.id]; });
+    var heads = (marking ? [['<input type="checkbox" data-f="markall"' + (allOn ? ' checked' : '') + ' class="w-4 h-4 cursor-pointer accent-rose-600">', 'w-8']] : []).concat([['SL', 'w-10'], [L('Date', 'তারিখ')], [L('Company', 'কোম্পানি'), 'text-left'], [L('Product', 'প্রোডাক্ট'), 'text-left'], [L('Qty', 'পরিমাণ'), 'text-right'], [L('Rate', 'দর'), 'text-right'], [L('Amount', 'টাকা'), 'text-right'], [L('Payment', 'পেমেন্ট'), 'text-right'], [L('Return', 'ফেরত'), 'text-right'], [L('Details / Remark', 'বিবরণ / মন্তব্য'), 'text-left']]).concat(bare ? [] : [[L('Action', 'অ্যাকশন'), 'pp-stick']]);
+    var rows = list.map(function (e, i) {
+      var c = company(e.company_id) || {};
+      return '<tr class="' + (marking && S.marks[e.id] ? 'bg-rose-50 dark:bg-rose-950/30' : 'hover:bg-pink-50 dark:hover:bg-slate-800') + '">' + (marking ? '<td class="' + TD + ' text-center"><input type="checkbox" data-f="mark" data-id="' + e.id + '"' + (S.marks[e.id] ? ' checked' : '') + ' class="w-4 h-4 cursor-pointer accent-rose-600"></td>' : '') +
+        '<td class="' + TD + ' text-center">' + (i + 1) + '</td><td class="' + TD + ' text-center">' + dmy(e.purchase_date) + '</td><td class="' + TD + ' w"><button type="button" data-a="openco" data-id="' + e.company_id + '" class="font-bold text-pink-700 dark:text-pink-300 cursor-pointer text-left">' + esc(c.name) + '</button></td><td class="' + TD + ' w font-bold">' + (kindOf(e) === 'purchase' ? esc(e.product_name) : '<span class="text-emerald-700 dark:text-emerald-400">' + L('Payment', 'পেমেন্ট') + '</span>') + '</td><td class="' + TDN + '">' + blank0(e.qty) + '</td><td class="' + TDN + '">' + blank0(e.rate) + '</td><td class="' + TDN + '">' + blank0(e.amount) + '</td><td class="' + TDN + ' text-emerald-700 dark:text-emerald-400">' + blank0(e.payment) + '</td><td class="' + TDN + '">' + blank0(e.return_amount) + (n(e.return_qty) ? '<span class="pp-sub">' + L('Qty ', 'পরিমাণ ') + fmt(e.return_qty) + '</span>' : '') + '</td><td class="' + TD + ' w">' + esc([e.payment_details, e.remark].filter(Boolean).join(' · ')) + '</td>' + (bare ? '' : '<td class="' + TD + ' text-center pp-stick">' + actions(e) + '</td>') + '</tr>';
+    }).join('');
+    var foot = list.length ? '<td colspan="' + (marking ? 5 : 4) + '" class="' + TD + ' text-right uppercase tracking-wider">Total =</td><td class="' + TDN + '">' + fmt(T.qty) + '</td><td class="' + TD + '"></td><td class="' + TDN + '">' + fmt(T.amount) + '</td><td class="' + TDN + '">' + fmt(T.payment) + '</td><td class="' + TDN + '">' + fmt(T.ret) + '</td><td class="' + TD + '" colspan="' + (bare ? 1 : 2) + '"></td>' : '';
+    return table(thRow(heads), rows, foot, heads.length, 'pp-led');
+  }
+  function historyList() {
+    return D.entries.filter(function (e) {
+      if (!inPeriod(e)) return false;
+      if (S.hco && e.company_id !== S.hco) return false;
+      if (S.hprod && String(e.product_name || '').trim().toLowerCase() !== S.hprod.toLowerCase()) return false;
+      if (S.htype === 'return' && !(n(e.return_amount) || n(e.return_qty))) return false;
+      if (S.htype === 'payment' && !n(e.payment)) return false;
+      if (S.htype === 'purchase' && kindOf(e) !== 'purchase') return false;
+      return !words(S.hq).length || hit(enText(e), S.hq);
+    }).sort(order).reverse();
+  }
+  var marked = function (list) { return list.filter(function (e) { return S.marks[e.id]; }); };
+  function historyBody() {
+    var list = historyList(), k = marked(list).length;
+    return '<div class="flex items-center justify-between flex-wrap gap-2 mb-2"><span class="text-[11px] text-slate-500">' + list.length + ' ' + L('entries (newest first)', 'টি এন্ট্রি (নতুন আগে)') + '</span><button type="button" data-scsdel data-a="delmarked" ' + (k ? '' : 'disabled') + ' class="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50">' + ic('trash') + '<span>' + L('Delete marked', 'মার্ক করা ডিলিট') + ' (' + k + ')</span></button></div>' +
+      entryTable(list.slice(0, S.hmax), true) + (list.length > S.hmax ? '<div class="text-center mt-2"><button type="button" data-a="more" class="' + BTN_S + '" style="display:inline-flex">' + L('Show more', 'আরও দেখান') + ' (' + (list.length - S.hmax) + ')</button></div>' : '');
+  }
+  function historyView() {
+    var sel = 'p-1.5 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-xs font-semibold cursor-pointer pp-sel';
+    var opt = function (v, label, cur) { return '<option value="' + esc(v) + '"' + (cur === v ? ' selected' : '') + '>' + esc(label) + '</option>'; };
+    var cos = opt('', L('All companies', 'সব কোম্পানি'), S.hco) + D.companies.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (c) { return opt(c.id, c.name, S.hco); }).join('');
+    var prs = opt('', L('All products', 'সব প্রোডাক্ট'), S.hprod) + products('').map(function (p) { return opt(p.name, p.name, S.hprod); }).join('');
+    var types = [['all', L('All types', 'সব ধরন')], ['purchase', L('Purchase', 'ক্রয়')], ['payment', L('Payment', 'পেমেন্ট')], ['return', L('Return', 'ফেরত')]].map(function (x) { return opt(x[0], x[1], S.htype); }).join('');
+    return '<div class="space-y-2"><div class="no-print ' + CARD + ' rounded-xl px-3 py-2 shadow-xs space-y-2"><div class="flex items-center flex-wrap gap-2"><div class="w-1.5 h-1.5 rounded-full bg-pink-600"></div><h2 class="text-sm font-bold">' + L('ALL ENTRIES', 'সব এন্ট্রি') + '</h2><span class="' + PILL + '">' + esc(periodLabel()) + '</span><div class="ml-auto flex items-center gap-1.5"><button type="button" data-a="csvhis" class="' + BTN_S + '">' + ic('down') + '<span>CSV</span></button><button type="button" data-a="printhis" class="' + BTN_S + '">' + ic('print') + '<span>Print</span></button></div></div>' +
+      '<div class="flex items-center flex-wrap gap-1.5"><select data-f="hco" class="' + sel + '">' + cos + '</select><select data-f="hprod" class="' + sel + '">' + prs + '</select><select data-f="htype" class="' + sel + '">' + types + '</select><button type="button" data-a="hclear" class="' + BTN_S + '">' + L('Clear filter', 'ফিল্টার মুছুন') + '</button></div>' +
+      '<input type="search" data-f="hq" data-scs-lib="no" value="' + esc(S.hq) + '" placeholder="' + L('Search anything: company, product, date, amount, bank, remark…', 'যেকোনো কিছু সার্চ: কোম্পানি, প্রোডাক্ট, তারিখ, টাকা, ব্যাংক, মন্তব্য…') + '" class="' + INP + '"></div>' +
+      '<div class="' + CARD + ' rounded-xl p-2 shadow-xs" id="hisbody">' + historyBody() + '</div></div>';
+  }
+  function csvHistory() {
+    var lines = [['SL', 'Date', 'Company', 'Product', 'Qty', 'Rate', 'Amount', 'Payment', 'Return Qty', 'Return Amount', 'Payment Date', 'Payment Details', 'Remark']];
+    historyList().forEach(function (e, i) { lines.push([i + 1, dmy(e.purchase_date), (company(e.company_id) || {}).name, e.product_name || 'Payment', n(e.qty), n(e.rate), n(e.amount), n(e.payment), n(e.return_qty), n(e.return_amount), dmy(e.payment_date), e.payment_details, e.remark]); });
+    download('SCS-Purchase entries ' + periodLabel(), lines);
+  }
+  function deleteMarked() {
+    var ids = marked(historyList()).map(function (e) { return e.id; });
+    if (!ids.length) return;
+    guarded(L('Delete ' + ids.length + ' marked entries?', 'মার্ক করা ' + ids.length + 'টি এন্ট্রি ডিলিট করবেন?'), L('This cannot be undone.', 'এটা আর ফেরানো যাবে না।'), function () {
+      var step = function (i) { return i >= ids.length ? Promise.resolve() : SCS.q(sb.from(TE).delete().in('id', ids.slice(i, i + 100))).then(function () { return step(i + 100); }); };
+      return step(0).then(function () { S.marks = {}; });
+    });
   }
 
   /* ---------- প্রিন্ট ও CSV ---------- */
@@ -454,7 +591,7 @@
   function csvLedger() {
     var c = company(S.cid), R = ledgerRows(S.cid);
     var lines = [COLS.slice(0, 7).concat(['RETURN QTY', 'RETURN AMOUNT'], COLS.slice(8))];
-    if (S.gper === 'month' && R.open) lines.push(['', '', 'Previous balance', '', '', '', '', '', '', dueOf(R.open), advOf(R.open), '', '', '']);
+    if (R.open) lines.push(['', '', 'Previous balance', '', '', '', '', '', '', dueOf(R.open), advOf(R.open), '', '', '']);
     R.rows.forEach(function (x) { var e = x.e; lines.push([x.sl, dmy(e.purchase_date), e.product_name || 'Payment', n(e.qty), n(e.rate), n(e.amount), n(e.payment), n(e.return_qty), n(e.return_amount), dueOf(x.bal), advOf(x.bal), dmy(e.payment_date), e.payment_details, e.remark]); });
     lines.push(['', '', 'GRAND TOTAL', R.T.qty, '', R.T.amount, R.T.payment, R.T.retQty, R.T.ret, dueOf(R.closing), advOf(R.closing), '', '', '']);
     download('SCS-Purchase ' + c.name + ' ' + periodLabel(), lines);
@@ -469,81 +606,144 @@
   function render() {
     document.documentElement.classList.toggle('dark', S.theme === 'dark');
     if (!$('hdr')) $('root').innerHTML = '<div class="min-h-screen flex flex-col bg-slate-100/70 text-slate-900 dark:bg-slate-950 dark:text-slate-100"><div id="hdr" class="no-print">' + header() + '</div><div id="nav" class="no-print"></div><main class="flex-1 w-full px-2 sm:px-3 lg:px-4 py-3 overflow-x-hidden" id="body"></main></div>';
-    var a = document.activeElement, f = a && a.getAttribute && a.getAttribute('data-f'), pos = f ? a.selectionStart : null;
+    var a = document.activeElement, f = a && a.getAttribute && a.getAttribute('data-f'), pos = null;
+    if (/^(q|lq|hq)$/.test(f || '')) pos = a.selectionStart;
     $('nav').innerHTML = nav();
     var body = $('body');
+    hideTip();
     if (!D.ready) {
       body.innerHTML = '<div class="text-center text-slate-400 text-sm py-10">' + (loadError ? '⚠️ ' + esc(loadError) + '<div class="mt-3 flex justify-center"><button type="button" data-a="retry" class="' + BTN_P + '">' + L('Try again', 'আবার চেষ্টা করুন') + '</button></div>' : L('Loading…', 'লোড হচ্ছে…')) + '</div>';
       return;
     }
-    body.innerHTML = S.view === 'purchase' ? purchaseView() : S.view === 'company' ? companyView() : dashView();
+    body.innerHTML = S.view === 'purchase' ? purchaseView() : S.view === 'company' ? companyView() : S.view === 'history' ? historyView() : dashView();
     /* অন্য কারো পরিবর্তনে নতুন করে আঁকলেও সার্চ ঘরে লেখা চলতে থাকে */
-    if (f === 'q' || f === 'lq') { var el = document.querySelector('[data-f="' + f + '"]'); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) {} } }
+    if (pos !== null) { var el = document.querySelector('[data-f="' + f + '"]'); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) {} } }
   }
-  function go(view, cid) { S.view = view; S.cid = cid || ''; S.lq = ''; render(); window.scrollTo(0, 0); }
+  function go(view, cid) { S.view = view; S.cid = cid || ''; S.lq = ''; S.marks = {}; closeModal(); render(); window.scrollTo(0, 0); }
+
+  /* ---------- গ্রাফে মাউস / আঙুল রাখলে সংখ্যা ---------- */
+  function hideTip() { var t = $('pp-tip'); if (t) t.style.display = 'none'; }
+  function tip(ev) {
+    var el = ev.target.closest && ev.target.closest('[data-tip]');
+    var t = $('pp-tip');
+    if (!el) return hideTip();
+    if (!t) { t = document.createElement('div'); t.id = 'pp-tip'; document.body.appendChild(t); }
+    t.innerHTML = el.getAttribute('data-tip').split('|').map(function (x, i) { return i ? '<div>' + esc(x) + '</div>' : '<b>' + esc(x) + '</b>'; }).join('');
+    t.style.display = 'block';
+    t.style.left = Math.max(6, Math.min(ev.clientX + 12, window.innerWidth - t.offsetWidth - 8)) + 'px';
+    t.style.top = Math.max(6, ev.clientY - t.offsetHeight - 10) + 'px';
+  }
+
+  /* ---------- ডিলিটের আগে: অ্যাডমিন যাচাই + নিশ্চিতকরণ ---------- */
+  function guarded(title, text, job) {
+    if (SCS.role !== 'admin') return alert(L('Only the app Admin can delete. Ask the Admin.', 'শুধু অ্যাপের Admin ডিলিট করতে পারেন। Admin কে বলুন।'));
+    SCS.askAdminPin().then(function (ok) {
+      if (!ok) return;
+      return SCS.confirmBox(title, text, L('Yes, delete', 'হ্যাঁ, ডিলিট করুন'), true).then(function (yes) {
+        if (!yes) return;
+        return job().then(function () { SCS.toast(L('Deleted', 'ডিলিট হয়েছে')); closeModal(); return refresh(); });
+      });
+    }).catch(function (e) { fail(e); refresh(); });
+  }
 
   /* ---------- ইভেন্ট ---------- */
-  function stepMonth(step) { var d = new Date(Date.UTC(S.year, S.month - 1 + step, 1)); S.year = d.getUTCFullYear(); S.month = d.getUTCMonth() + 1; S.gper = 'month'; render(); }
+  function step(kind, by) {
+    if (kind === 'day') { var d = new Date(S.day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + by); S.day = d.toISOString().slice(0, 10); }
+    else if (kind === 'month') { var m = new Date(Date.UTC(S.year, S.month - 1 + by, 1)); S.year = m.getUTCFullYear(); S.month = m.getUTCMonth() + 1; }
+    else S.year += by;
+    render();
+  }
   function click(ev) {
     var b = ev.target.closest && ev.target.closest('[data-a]'); if (!b) return;
     var a = b.getAttribute('data-a'), v = b.getAttribute('data-v'), id = b.getAttribute('data-id');
     if (a === 'nav') return go(v);
     if (a === 'openco') return go('company', id);
+    if (a === 'goprod') { S.gper = S.dper; S.hprod = v; S.hco = ''; S.htype = 'all'; S.hq = ''; return go('history'); }
     if (a === 'mclose') return closeModal();
     if (a === 'lang') { SCS.setLang(SCS.lang === 'bn' ? 'en' : 'bn'); return location.reload(); }
     if (a === 'theme') { S.theme = S.theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('scs_purchase_theme', S.theme); $('hdr').innerHTML = header(); return render(); }
     if (a === 'logout') return SCS.signOut();
     if (a === 'retry') return refresh();
-    if (a === 'editmode') { S.edit = !S.edit; return render(); }
-    if (a === 'gper') { S.gper = v; return render(); }
-    if (a === 'mprev') return stepMonth(-1);
-    if (a === 'mnext') return stepMonth(1);
+    if (a === 'gper') { S.gper = v; S.marks = {}; return render(); }
+    if (a === 'dper') { S.dper = v; return render(); }
+    if (a === 'pstep') return step(b.getAttribute('data-k'), +v);
     if (a === 'vm') { S.vm = v; try { localStorage.setItem('scs_purchase_vm', v); } catch (e) {} return render(); }
     if (a === 'addco') return companyForm();
     if (a === 'editco') return companyForm(company(id));
+    if (a === 'manage') return manageModal();
     if (a === 'delco') {
       var c = company(id); if (!c) return;
       var count = D.entries.filter(function (e) { return e.company_id === id; }).length;
-      if (count) return alert(L('This company has ' + count + ' entries. Delete those entries first, then the company.', 'এই কোম্পানিতে ' + count + 'টি এন্ট্রি আছে। আগে এন্ট্রিগুলো ডিলিট করুন, তারপর কোম্পানি।'));
-      return remove(TC, id, L('Delete this company?', 'কোম্পানিটা ডিলিট করবেন?'), c.name, function () { if (S.cid === id) { S.view = 'purchase'; S.cid = ''; } });
+      return guarded(L('Delete this company?', 'কোম্পানিটা ডিলিট করবেন?'), c.name + (count ? ' — ' + L('its ' + count + ' entries will be deleted too. This cannot be undone.', 'এর ' + count + 'টি এন্ট্রিও মুছে যাবে। আর ফেরানো যাবে না।') : ''), function () {
+        return SCS.q(sb.from(TE).delete().eq('company_id', id)).then(function () { return SCS.q(sb.from(TC).delete().eq('id', id)); }).then(function () { if (S.cid === id) { S.view = 'purchase'; S.cid = ''; } if (S.hco === id) S.hco = ''; });
+      });
     }
     if (a === 'adden') return entryForm(null, false);
     if (a === 'addpay') return entryForm(null, true);
+    if (a === 'pickprod') {
+      var f = $('enform'); if (!f) return;
+      f.elements.product_name.value = v;
+      if (b.getAttribute('data-rate') !== '0') f.elements.rate.value = b.getAttribute('data-rate');
+      autoCalc(f.elements.rate); chips(v); f.elements.qty.focus(); return;
+    }
     var en = D.entries.filter(function (e) { return e.id === id; })[0];
     if (a === 'editen') return en && entryForm(en);
-    if (a === 'delen') return en && remove(TE, id, L('Delete this entry?', 'এন্ট্রিটা ডিলিট করবেন?'), dmy(en.purchase_date) + ' · ' + (en.product_name || L('Payment', 'পেমেন্ট')) + ' · ' + money(n(en.amount) || n(en.payment)));
+    if (a === 'delen') return en && guarded(L('Delete this entry?', 'এন্ট্রিটা ডিলিট করবেন?'), ((company(en.company_id) || {}).name || '') + ' · ' + dmy(en.purchase_date) + ' · ' + (en.product_name || L('Payment', 'পেমেন্ট')) + ' · ' + money(n(en.amount) || n(en.payment)), function () { return SCS.q(sb.from(TE).delete().eq('id', en.id)); });
+    if (a === 'delmarked') return deleteMarked();
+    if (a === 'more') { S.hmax += 200; $('hisbody').innerHTML = historyBody(); return; }
+    if (a === 'hclear') { S.hco = ''; S.hprod = ''; S.htype = 'all'; S.hq = ''; S.marks = {}; S.gper = 'life'; return render(); }
     if (a === 'csvled') return csvLedger();
     if (a === 'csvcos') return csvCompanies();
+    if (a === 'csvhis') return csvHistory();
     if (a === 'printled') { var co = company(S.cid); return printOut(L('Product Purchase Details', 'প্রোডাক্ট ক্রয়ের বিবরণ') + ' — ' + co.name, periodLabel(), ledgerTable(S.cid, false)); }
+    if (a === 'printhis') return printOut(L('Product Purchase — Entries', 'প্রোডাক্ট ক্রয় — এন্ট্রি'), periodLabel(), entryTable(historyList(), false, true));
     if (a === 'printcos') return printOut(L('Product Purchase — Company Summary', 'প্রোডাক্ট ক্রয় — কোম্পানি সামারি'), periodLabel(), companyTable(companyList()));
     if (a === 'printdash') return printOut(L('Product Purchase — Dashboard', 'প্রোডাক্ট ক্রয় — ড্যাশবোর্ড'), periodLabel(), companyTable(D.companies) + '<br>' + productTable(D.entries.filter(inPeriod)));
   }
+  /** প্রোডাক্টের নামের নিচে আগে কেনা নামগুলো — চাপলেই বসে */
+  function chips(typed) {
+    var box = $('pp-chips'), f = $('enform'); if (!box || !f) return;
+    var q = String(typed || '').trim().toLowerCase(), all = products(f.getAttribute('data-cid'));
+    var exact = all.some(function (p) { return p.name.toLowerCase() === q; });
+    var list = all.filter(function (p) { return !q || exact || p.name.toLowerCase().indexOf(q) >= 0; });
+    box.innerHTML = !all.length ? '' : list.length ? '<span class="text-[10px] font-semibold text-slate-400">' + L('Bought before:', 'আগে কেনা:') + '</span>' + list.slice(0, 30).map(function (p) {
+      return '<button type="button" data-a="pickprod" data-v="' + esc(p.name) + '" data-rate="' + p.rate + '" class="pp-chip' + (p.name.toLowerCase() === q ? ' on' : '') + (p.mine ? ' mine' : '') + '">' + esc(p.name) + '</button>';
+    }).join('') : '<span class="text-[10px] font-semibold text-emerald-600">' + L('New product — it will be suggested next time.', 'নতুন প্রোডাক্ট — পরের বার সাজেশনে আসবে।') + '</span>';
+  }
+  var refreshList = function () { var h = $('hisbody'); if (h) h.innerHTML = historyBody(); };
   function input(ev) {
     var el = ev.target, f = el.getAttribute && el.getAttribute('data-f');
     if (f === 'q') { S.q = el.value; var cb = $('cobody'); if (cb) cb.innerHTML = purchaseBody(); return; }
-    if (f === 'lq') { S.lq = el.value; var lb = $('ledbody'); if (lb) lb.innerHTML = ledgerTable(S.cid, S.edit); return; }
-    if (el.form && el.form.id === 'enform') autoCalc(el);
+    if (f === 'lq') { S.lq = el.value; var lb = $('ledbody'); if (lb) lb.innerHTML = ledgerTable(S.cid, true); return; }
+    if (f === 'hq') { S.hq = el.value; S.marks = {}; return refreshList(); }
+    if (el.form && el.form.id === 'enform') { if (el.name === 'product_name') chips(el.value); autoCalc(el); }
   }
   function change(ev) {
-    var el = ev.target, f = el.getAttribute && el.getAttribute('data-f'); if (!f || f === 'q' || f === 'lq') return;
-    if (f === 'month') { S.month = +el.value; S.gper = 'month'; }
-    else if (f === 'year') { S.year = +el.value; S.gper = 'month'; }
-    else if (f === 'day') S.day = el.value || today();
+    var el = ev.target, f = el.getAttribute && el.getAttribute('data-f'); if (!f || /^(q|lq|hq)$/.test(f)) return;
+    if (f === 'mark') { S.marks[el.getAttribute('data-id')] = el.checked; return refreshList(); }
+    if (f === 'markall') { historyList().slice(0, S.hmax).forEach(function (e) { S.marks[e.id] = el.checked; }); return refreshList(); }
+    if (f === 'month') S.month = +el.value;
+    else if (f === 'year') S.year = +el.value;
+    else if (f === 'pday') S.day = el.value || today();
+    else if (f === 'tday') S.tday = el.value || today();
     else if (f === 'sort') S.sort = el.value;
+    else if (f === 'hco' || f === 'hprod' || f === 'htype') { S[f] = el.value; S.marks = {}; }
     el.blur(); render();
   }
 
   /* ---------- রিফ্রেশে আগের জায়গা (scs-core.js এখান থেকে পড়ে) ---------- */
+  var KEEP = ['view', 'cid', 'gper', 'dper', 'year', 'month', 'day', 'hco', 'hprod', 'htype', 'hq'];
   window.SCSPP = {
-    place: function () { return D.ready ? { view: S.view, cid: S.cid, gper: S.gper, year: S.year, month: S.month, edit: S.edit } : null; },
+    place: function () { if (!D.ready) return null; var p = {}; KEEP.forEach(function (k) { p[k] = S[k]; }); return p; },
     ready: function () { return D.ready; },
-    restore: function (p) { S.gper = p.gper || 'life'; S.year = p.year || S.year; S.month = p.month || S.month; S.edit = !!p.edit; S.view = p.view; S.cid = p.cid || ''; render(); }
+    restore: function (p) { KEEP.forEach(function (k) { if (p[k] !== undefined) S[k] = p[k]; }); render(); }
   };
 
   /* ---------- চালু ---------- */
   function start(me) {
     ME = me; sb = SCS.sb;
-    if (EMBED) { S.view = 'purchase'; S.edit = true; }
+    if (EMBED) S.view = 'purchase';
+    document.addEventListener('mousemove', tip);
     document.addEventListener('click', click);
     document.addEventListener('input', input);
     document.addEventListener('change', change);
