@@ -652,17 +652,23 @@
       var box = $('pp-log'); if (!box || cid !== S.cid) return;
       var rows = (list || []).map(function (x) {
         var o = x.new_data || x.old_data || {};
-        var act = x.action === 'Add' ? [L('Added', 'যোগ'), 'text-emerald-700'] : x.action === 'Delete' ? [L('Deleted', 'ডিলিট'), 'text-rose-600'] : [L('Edited', 'এডিট'), 'text-amber-700'];
-        return '<tr><td class="' + TD + ' whitespace-nowrap">' + esc(SCS.fmt(x.at, 'd MMM yyyy, HH:mm')) + '</td><td class="' + TD + ' text-center font-bold ' + act[1] + '">' + act[0] + '</td><td class="' + TD + '">' + dmy(o.purchase_date) + ' · ' + recLine(o) + '</td><td class="' + TDN + '">' + recMoney(o) + '</td><td class="' + TD + '">' + esc(x.actor_name || x.actor_email || '') + '</td></tr>';
+        var act = x.action === 'Add' ? [L('Added', 'যোগ'), 'text-emerald-700'] : x.action === 'Delete' ? [L('Deleted', 'ডিলিট'), 'text-rose-600'] : x.action === 'Restore' ? [L('Restored', 'ফেরানো'), 'text-sky-700'] : [L('Edited', 'এডিট'), 'text-amber-700'];
+        var admin = SCS.role === 'admin', btn = '';
+        var rb = function (a, id, label) { return '<button type="button" data-a="' + a + '" data-id="' + id + '" class="' + BTN_S + '">' + label + '</button>'; };
+        if (admin && x.action !== 'Restore') {
+          if (!x.undone_at) btn = rb('lundo', x.id, x.action === 'Delete' ? '♻️ ' + L('Restore', 'ফেরত আনুন') : '↩ ' + L('Undo', 'আনডু'));
+          else if (x.action === 'Delete' || x.redo_data) btn = rb('lredo', x.id, '↪ ' + L('Redo', 'রিডু'));
+        }
+        return '<tr><td class="' + TD + ' whitespace-nowrap">' + esc(SCS.fmt(x.at, 'd MMM yyyy, HH:mm')) + '</td><td class="' + TD + ' text-center font-bold ' + act[1] + '">' + act[0] + '</td><td class="' + TD + '">' + dmy(o.purchase_date) + ' · ' + recLine(o) + '</td><td class="' + TDN + '">' + recMoney(o) + '</td><td class="' + TD + '">' + esc(x.actor_name || x.actor_email || '') + '</td><td class="' + TD + ' text-center whitespace-nowrap">' + btn + '</td></tr>';
       }).join('');
       box.className = '';
-      box.innerHTML = table(thRow([[L('When', 'কখন'), 'text-left'], [L('Action', 'কাজ')], [L('Entry', 'এন্ট্রি'), 'text-left'], [L('Amount', 'টাকা'), 'text-right'], [L('By', 'কে'), 'text-left']]), rows, '', 5);
+      box.innerHTML = table(thRow([[L('When', 'কখন'), 'text-left'], [L('Action', 'কাজ')], [L('Entry', 'এন্ট্রি'), 'text-left'], [L('Amount', 'টাকা'), 'text-right'], [L('By', 'কে'), 'text-left'], [L('Restore', 'ফেরানো')]]), rows, '', 6);
     }).catch(function (e) { var box = $('pp-log'); if (box) box.textContent = '⚠️ ' + SCS.err(e); });
   }
   function hhDelete() {
     var ids = marked(hhList()).map(function (e) { return e.id; });
     if (!ids.length) return;
-    guarded(L('Delete ' + ids.length + ' marked entries?', 'মার্ক করা ' + ids.length + 'টি এন্ট্রি ডিলিট করবেন?'), L('This cannot be undone.', 'এটা আর ফেরানো যাবে না।'), function () {
+    guarded(L('Delete ' + ids.length + ' marked entries?', 'মার্ক করা ' + ids.length + 'টি এন্ট্রি ডিলিট করবেন?'), L('You can restore it from the Activity Log.', 'অ্যাক্টিভিটি লগ থেকে ফেরত আনা যাবে।'), function () {
       var step = function (i) { return i >= ids.length ? Promise.resolve() : SCS.q(sb.from(TE).delete().in('id', ids.slice(i, i + 100))).then(function () { return step(i + 100); }); };
       return step(0).then(function () { S.marks = {}; });
     }, true);
@@ -728,7 +734,7 @@
   function deleteMarked() {
     var ids = marked(historyList()).map(function (e) { return e.id; });
     if (!ids.length) return;
-    guarded(L('Delete ' + ids.length + ' marked entries?', 'মার্ক করা ' + ids.length + 'টি এন্ট্রি ডিলিট করবেন?'), L('This cannot be undone.', 'এটা আর ফেরানো যাবে না।'), function () {
+    guarded(L('Delete ' + ids.length + ' marked entries?', 'মার্ক করা ' + ids.length + 'টি এন্ট্রি ডিলিট করবেন?'), L('You can restore it from the Activity Log.', 'অ্যাক্টিভিটি লগ থেকে ফেরত আনা যাবে।'), function () {
       var step = function (i) { return i >= ids.length ? Promise.resolve() : SCS.q(sb.from(TE).delete().in('id', ids.slice(i, i + 100))).then(function () { return step(i + 100); }); };
       return step(0).then(function () { S.marks = {}; });
     });
@@ -839,13 +845,20 @@
     if (a === 'delco') {
       var c = company(id); if (!c) return;
       var count = D.entries.filter(function (e) { return e.company_id === id; }).length;
-      return guarded(L('Delete this company?', 'কোম্পানিটা ডিলিট করবেন?'), c.name + (count ? ' — ' + L('its ' + count + ' entries will be deleted too. This cannot be undone.', 'এর ' + count + 'টি এন্ট্রিও মুছে যাবে। আর ফেরানো যাবে না।') : ''), function () {
+      return guarded(L('Delete this company?', 'কোম্পানিটা ডিলিট করবেন?'), c.name + (count ? ' — ' + L('its ' + count + ' entries will be deleted too. You can restore them from the Activity Log.', 'এর ' + count + 'টি এন্ট্রিও মুছে যাবে। অ্যাক্টিভিটি লগ থেকে ফেরত আনা যাবে।') : ''), function () {
         return SCS.q(sb.from(TE).delete().eq('company_id', id)).then(function () { return SCS.q(sb.from(TC).delete().eq('id', id)); }).then(function () { if (S.cid === id) { S.view = 'purchase'; S.cid = ''; } if (S.hco === id) S.hco = ''; });
       });
     }
     if (a === 'addE') { S.back = false; return entChooser(); }
     if (a === 'ent') return entryForm(null, v);
     if (a === 'hist') { S.back = false; return openHist(); }
+    if (a === 'lundo' || a === 'lredo') {
+      var lid = Number(b.getAttribute('data-id')), redo = a === 'lredo';
+      return SCS.confirmBox(redo ? L('Redo', 'রিডু') : L('Restore', 'ফেরানো'), redo ? L('Apply this change again?', 'এই পরিবর্তনটা আবার করবেন?') : L('Bring this back as it was?', 'আগের মতো ফিরিয়ে আনবেন?'), L('Yes', 'হ্যাঁ')).then(function (yes) {
+        if (!yes) return;
+        return SCS.q(sb.rpc(redo ? 'scs_audit_redo' : 'scs_audit_undo', { p_id: lid })).then(function () { SCS.toast('✅ ' + L('Done', 'হয়ে গেছে')); return refresh().then(function () { histModal(); }); }).catch(function (e) { alert(SCS.err(e)); });
+      });
+    }
     if (a === 'hhtab') { S.hh.tab = v; return histModal(); }
     if (a === 'hhper') { S.hh.per = v; S.marks = {}; return histModal(); }
     if (a === 'hhstep') {
