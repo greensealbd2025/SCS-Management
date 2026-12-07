@@ -605,4 +605,4 @@
 })();
 
 /* compact document list + title editing (assets/scs-doclist.js) */
-(function () { var s = document.createElement('script'); s.src = '../../assets/scs-doclist.js?v=58'; document.body.appendChild(s); })();
+(function () { var s = document.createElement('script'); s.src = '../../assets/scs-doclist.js?v=59'; document.body.appendChild(s); })();
