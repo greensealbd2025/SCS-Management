@@ -1002,25 +1002,29 @@ function numberParts_(cfg, year, seq, month, kind) {
 
 var NO_RE_ = /^[A-Za-z0-9]+?(\d{4})(\d{2})-(\d+)$/;
 
-/** Next serial = smallest unused number (deleted bills free their number; no gaps, no duplicates). */
-function nextSeq_(cfg) {
+/** Next serial = smallest unused number. Bills and measurements are counted separately. */
+function isMeas_(kind) { return String(kind || '') === 'meas'; }
+function ownNo_(cfg, no, kind) {
+  var pre = numberParts_(cfg, 2000, 1, 1, isMeas_(kind) ? 'meas' : 'bill').replace(/\d{6}-\d+$/, '');
+  return String(no).indexOf(pre) === 0 && /^\d{6}-\d+$/.test(String(no).slice(pre.length));
+}
+function nextSeq_(cfg, kind) {
   var sh = ensureSheet_(getHome_(), Q.SH_INDEX, Q.INDEX_HEAD);
-  var last = sh.getLastRow(), used = {};
+  var last = sh.getLastRow(), used = {}, meas = isMeas_(kind);
   if (last >= 2) {
-    sh.getRange(2, 2, last - 1, 1).getValues().forEach(function (r) {
-      var m = String(r[0]).match(NO_RE_);
-      if (m) used[Number(m[3]) || 0] = true;
+    sh.getRange(2, 1, last - 1, Q.INDEX_HEAD.length).getValues().forEach(function (r) {
+      var m = String(r[1]).match(NO_RE_);
+      if (m && isMeas_(r[22]) === meas) used[Number(m[3]) || 0] = true;
     });
   }
-  var k = Math.max(1, Number((cfg.numbering || {}).startSeq || 1));
+  var k = meas ? 1 : Math.max(1, Number((cfg.numbering || {}).startSeq || 1));
   while (used[k]) k++;
   return k;
 }
-
 function peekNextNo(kind) {
   var cfg = readConfig_();
   var year = new Date().getFullYear();
-  return numberParts_(cfg, year, nextSeq_(cfg), null, kind === 'meas' ? 'meas' : 'bill');
+  return numberParts_(cfg, year, nextSeq_(cfg, kind), null, kind === 'meas' ? 'meas' : 'bill');
 }
 
 /* ---------------------------------------------------------------------
@@ -1089,9 +1093,9 @@ function saveQuotation(payload) {
           var lastN = ix.getLastRow();
           if (lastN >= 2) { var nos0 = ix.getRange(2, 2, lastN - 1, 1).getValues(); for (var q = 0; q < nos0.length; q++) if (String(nos0[q][0]) === pn) { taken = true; break; } }
         }
-        if (pm && !taken) { no = pn; year = Number(pm[1]); seq = Number(pm[3]); assigned = true; }
+        if (pm && !taken && ownNo_(cfg, pn, meta.kind || cur[22])) { no = pn; year = Number(pm[1]); seq = Number(pm[3]); assigned = true; }
         else if (status !== 'Import') {   // an imported file gets its number when it is filed (saved) or when Ref No is used
-          year = new Date().getFullYear(); seq = nextSeq_(cfg); no = numberParts_(cfg, year, seq); assigned = true;
+          year = new Date().getFullYear(); seq = nextSeq_(cfg, meta.kind || cur[22]); no = numberParts_(cfg, year, seq, null, meta.kind || cur[22]); assigned = true;
         }
       }
     } else if (status === 'Import') {
@@ -1105,9 +1109,9 @@ function saveQuotation(payload) {
         for (var i = 0; i < nos.length; i++) if (String(nos[i][0]) === no) { dup = true; break; }
       }
       var m = no.match(NO_RE_);
-      if (!no || dup || !m) {
-        seq = nextSeq_(cfg);
-        no = numberParts_(cfg, year, seq);
+      if (!no || dup || !m || !ownNo_(cfg, no, meta.kind)) {
+        seq = nextSeq_(cfg, meta.kind);
+        no = numberParts_(cfg, year, seq, null, meta.kind);
       } else {
         seq = Number(m[3]); year = Number(m[1]);
       }
@@ -1588,7 +1592,7 @@ function fileImports(idsJson, company, project) {
     var cfg = readConfig_(), ix = ensureSheet_(getHome_(), Q.SH_INDEX, Q.INDEX_HEAD), last = ix.getLastRow(), out = [];
     if (last < 2) return out;
     var rows = ix.getRange(2, 1, last - 1, Q.INDEX_HEAD.length).getValues(), pos = {}, used = {};
-    rows.forEach(function (r, i) { pos[String(r[0])] = i; var m = String(r[1]).match(NO_RE_); if (m) used[Number(m[3]) || 0] = true; });
+    rows.forEach(function (r, i) { pos[String(r[0])] = i; var m = String(r[1]).match(NO_RE_); if (m && !isMeas_(r[22])) used[Number(m[3]) || 0] = true; });
     var k = Math.max(1, Number((cfg.numbering || {}).startSeq || 1)), year = new Date().getFullYear(), now = new Date().toISOString(), touched = 0;
     ids.forEach(function (id) {
       var i = pos[String(id)]; if (i == null) return;

@@ -9453,7 +9453,7 @@ function hideCols(root) {
     sec('2. ……'); item('(i)'); item('(ii)', '−');
     rows.push({ h: 28, cells: merged('GRAND TOTAL (Sft) =', 7, { a: 'r', b: 1 }).concat([C0('=AUTORUNOP()', { n: 1, b: 1 })]) });
     var tbl = { id: uid('e'), type: 'table', x: doc.m.s, y: 0, w: w, z: 2, fs: 12, t: { cols: cols, rows: rows, hr: 1, dec: 2, nb: 0 } };
-    var note = mkTextEl(doc, w, '<span style="color:#64748b">Sizes: feet-inch like 20\'-6" or 0\'-10" (or decimals). Area = Length × Width × Nos × Qty. <b>Op</b> column: + add, − less (deduct), × multiply, ÷ divide — applied top to bottom in the Grand Total. Any cell can also hold a formula, e.g. =H3+H4, =H5-H6, =H3*2, =H4/2.</span>', 10, 'l');
+    var note = mkTextEl(doc, w, '<span style="color:#64748b">Sizes: feet-inch like 20\'-6" or 0\'-10" (typing 20.6 or 20-6 also gives feet-inch). Area = Length × Width × Nos × Qty. <b>Op</b> column: + add, − less (deduct), × multiply, ÷ divide — applied top to bottom in the Grand Total. Any cell can also hold a formula, e.g. =H3+H4, =H5-H6, =H3*2, =H4/2.</span>', 10, 'l');
     note.scsHint = 1;
     var sig = mkSigEl(doc, w);
     doc.els = [title, sub, hdr, tbl, note, sig];
@@ -10018,6 +10018,8 @@ function hideCols(root) {
       /* 1) toasts never catch clicks */
       '.toast,#toastHost{pointer-events:none!important}' +
       /* 2) footer: aligned layout */
+      /* the last signature column ends exactly at the right edge (no empty strip after it) */
+      '.sigs>.sg:last-child:not(:first-child){flex:0 0 auto;min-width:150px;max-width:48%}' +
       '.sigs.rowl{align-items:flex-start}' +
       '.sigs.rowl .sg{flex:1;min-width:0;text-align:left}' +
       '.sigs.rowl .st{font-weight:700;min-height:1.4em}' +
@@ -10354,6 +10356,168 @@ function hideCols(root) {
       return r;
     };
   }
+  /* ---------------------------------------------------------------
+   *  7) Toolbar: nothing can get lost off the right edge
+   *     - the bar scrolls: finger swipe, mouse drag, mouse wheel
+   *     - a ⋮ button stays at the right corner: History, Settings
+   *       and every tool that does not fit on the screen
+   * ------------------------------------------------------------- */
+  (function () {
+    var tst = document.createElement('style');
+    tst.textContent =
+      '.tools{overflow-x:auto!important;overflow-y:hidden!important;flex-wrap:nowrap!important;min-width:0;max-width:100%;scrollbar-width:none;touch-action:pan-x;overscroll-behavior-x:contain}' +
+      '.tools::-webkit-scrollbar{display:none}' +
+      '.tools>*{flex-shrink:0}' +
+      '.tools #tbHistBtn,.tools #tbCfgBtn{display:none!important}' +
+      '#tbMoreBtn{position:sticky;right:0;margin-left:auto;z-index:15;font-size:18px!important;font-weight:900;min-width:34px;background:var(--card);box-shadow:-10px 0 10px -4px var(--card)}' +
+      '#tbMorePop{position:fixed;z-index:800;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.25);padding:6px;min-width:210px;max-width:92vw;overflow-y:auto}' +
+      '#tbMorePop button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;color:inherit;font:inherit;font-size:13px;font-weight:700;text-align:left;padding:9px 10px;border-radius:8px;cursor:pointer}' +
+      '#tbMorePop button:hover{background:rgba(229,0,125,.12)}' +
+      '#tbMorePop i{font-style:normal;width:22px;display:inline-flex;justify-content:center;flex:none}' +
+      '#tbMorePop i svg{width:16px;height:16px}' +
+      '#tbMorePop hr{border:0;border-top:1px solid var(--line);margin:5px 2px}';
+    document.head.appendChild(tst);
+
+    function closeMore() { var p = $('tbMorePop'); if (p) p.parentNode.removeChild(p); }
+    function offScreen(tb, more) {
+      var box = tb.getBoundingClientRect(), lim = more.getBoundingClientRect().left;
+      return qsa('button', tb).filter(function (b) {
+        if (b === more || b.id === 'tbHistBtn' || b.id === 'tbCfgBtn' || b.closest('#tbSubRow')) return false;
+        var r = b.getBoundingClientRect();
+        return r.width > 0 && (r.right > lim + 1 || r.left < box.left - 1);
+      });
+    }
+    function label(b) { return b.getAttribute('data-tip') || b.getAttribute('title') || b.textContent.trim() || b.id; }
+    function openMore() {
+      if ($('tbMorePop')) { closeMore(); return; }
+      var tb = $('tools'), more = $('tbMoreBtn'); if (!tb || !more) return;
+      var pop = document.createElement('div'); pop.id = 'tbMorePop';
+      function add(icon, text, fn) {
+        var b = document.createElement('button'); b.type = 'button';
+        b.innerHTML = '<i></i><span></span>';
+        b.firstChild.innerHTML = icon; b.lastChild.textContent = text;
+        b.addEventListener('click', function () { closeMore(); setTimeout(fn, 0); });
+        pop.appendChild(b);
+      }
+      if ($('tbHistBtn')) add('🕘', L('History', 'হিস্টোরি'), function () { var x = $('tbHistBtn'); if (x) x.click(); });
+      if ($('tbCfgBtn')) add('⚙', L('Settings', 'সেটিংস'), function () { var x = $('tbCfgBtn'); if (x) x.click(); });
+      var rest = offScreen(tb, more);
+      if (rest.length && pop.childNodes.length) pop.appendChild(document.createElement('hr'));
+      rest.forEach(function (x) {
+        var svg = x.querySelector('svg'), own = '';
+        [].forEach.call(x.childNodes, function (n) { if (n.nodeType === 3) own += n.nodeValue; });
+        var icon = svg ? svg.outerHTML : esc(own.trim() || x.textContent.trim().slice(0, 3));
+        add(icon, label(x), function () {
+          /* bring the tool into view first, so its own menu opens on screen */
+          x.scrollIntoView({ block: 'nearest', inline: 'center' });
+          x.click();
+        });
+      });
+      if (!pop.childNodes.length) return;
+      document.body.appendChild(pop);
+      var r = more.getBoundingClientRect();
+      pop.style.top = (r.bottom + 6) + 'px';
+      pop.style.right = Math.max(6, window.innerWidth - r.right) + 'px';
+      pop.style.maxHeight = Math.max(140, window.innerHeight - r.bottom - 16) + 'px';
+    }
+    document.addEventListener('pointerdown', function (e) { if ($('tbMorePop') && !e.target.closest('#tbMorePop,#tbMoreBtn')) closeMore(); }, true);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMore(); });
+    window.addEventListener('resize', closeMore);
+
+    function keepMore() {
+      var tb = $('tools'); if (!tb) return;
+      var m = $('tbMoreBtn');
+      if (!tb.querySelector('button:not(#tbMoreBtn)')) { if (m) m.parentNode.removeChild(m); return; }
+      if (!m) {
+        m = document.createElement('button'); m.type = 'button'; m.className = 'btn'; m.id = 'tbMoreBtn'; m.textContent = '⋮';
+        m.title = L('More — History, Settings, other tools', 'আরও — হিস্টোরি, সেটিংস, বাকি টুল');
+        m.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openMore(); });
+      }
+      /* stays the last item (the open sub-menu row is positioned, so it does not count) */
+      var last = tb.lastElementChild; if (last && last.id === 'tbSubRow') last = last.previousElementSibling;
+      if (last !== m) tb.appendChild(m);
+    }
+
+    /* mouse: wheel and drag scroll the bar (touch swipes natively) */
+    var drag = null, dragged = false;
+    function wire(tb) {
+      if (tb.__scsScroll) return; tb.__scsScroll = 1;
+      tb.addEventListener('wheel', function (e) {
+        if (e.target.closest('#tbSubRow,select,input') || tb.scrollWidth <= tb.clientWidth) return;
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { tb.scrollLeft += e.deltaY; e.preventDefault(); }
+      }, { passive: false });
+      tb.addEventListener('pointerdown', function (e) {
+        dragged = false;
+        if (e.pointerType !== 'mouse' || e.button !== 0 || e.target.closest('select,input,#tbSubRow')) return;
+        drag = { x: e.clientX, s: tb.scrollLeft };
+      });
+      window.addEventListener('pointermove', function (e) {
+        if (!drag) return;
+        if (!(e.buttons & 1)) { drag = null; return; }
+        var dx = e.clientX - drag.x;
+        if (Math.abs(dx) > 6) dragged = true;
+        if (dragged) tb.scrollLeft = drag.s - dx;
+      });
+      window.addEventListener('pointerup', function () { drag = null; });
+      tb.addEventListener('click', function (e) { if (dragged) { dragged = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+      new MutationObserver(keepMore).observe(tb, { childList: true });
+    }
+
+    var _renderToolsM = renderTools;
+    renderTools = function () {
+      closeMore();
+      var r = _renderToolsM.apply(this, arguments);
+      var tb = $('tools'); if (tb) { wire(tb); keepMore(); }
+      return r;
+    };
+    if ($('tools')) { wire($('tools')); keepMore(); }
+
+    /* the sub-menu row of a tool has to follow the scroll position of the bar */
+    var _popMenuS = popMenu;
+    popMenu = function (anchor, items) {
+      var r = _popMenuS.apply(this, arguments);
+      var row = $('tbSubRow'), tb = anchor && anchor.closest ? anchor.closest('#tools') : null;
+      if (!row || !tb) return r;
+      var ar = anchor.getBoundingClientRect(), tr = tb.getBoundingClientRect();
+      row.style.left = '0px'; row.style.right = 'auto'; row.style.width = 'auto'; row.style.maxWidth = tr.width + 'px';
+      var w = Math.min(row.scrollWidth + 4, tr.width), left = Math.max(0, Math.min(ar.left - tr.left, tr.width - w));
+      row.style.left = (left + tb.scrollLeft) + 'px';
+      row.style.maxWidth = (tr.width - left) + 'px';
+      return r;
+    };
+  })();
+
+  /* ---------------------------------------------------------------
+   *  8) Measurement: in a "(ft-in)" column plain numbers get the marks by themselves
+   *     20 -> 20'-0"      20-6, 20 6 or 20.6 -> 20'-6"      20.11 -> 20'-11"
+   *     (after the dot = inches; 12 or more, like 20.75, is not inches and stays as typed)
+   * ------------------------------------------------------------- */
+  function ftInText(raw) {
+    var s = normDigits(raw).replace(/ /g, ' ').trim(), m;
+    if ((m = s.match(/^(\d+)$/))) return m[1] + '\'-0"';
+    if ((m = s.match(/^(\d+)\s*(?:-|\s)\s*(\d+(?:\.\d+)?)$/)) && parseFloat(m[2]) < 12) return m[1] + '\'-' + m[2] + '"';
+    if ((m = s.match(/^(\d+)\.(\d{1,2})$/)) && Number(m[2]) < 12) return m[1] + '\'-' + Number(m[2]) + '"';
+    return null;
+  }
+  function isFtInCol(T, r, c) {
+    for (var i = 0; i < r; i++) {
+      var h = T.rows[i] && T.rows[i].cells[c];
+      if (h && !h.m && /ft\s*['’]?\s*[-–\/]?\s*in|feet\s*[-–\/]?\s*inch|ফুট\s*[-–\/]?\s*ইঞ্চি/i.test(String(h.t).replace(/\s+/g, ' '))) return true;
+    }
+    return false;
+  }
+  var _commitEditF = commitEdit;
+  commitEdit = function (td) {
+    if (td && td.classList.contains('ed') && S.editing) {
+      var el = findEl(S.editing.id);
+      if (el && el.t && isFtInCol(el.t, S.editing.r, S.editing.c)) {
+        var v = ftInText(td.innerText);
+        if (v) td.textContent = v;
+      }
+    }
+    return _commitEditF.apply(this, arguments);
+  };
+
   /* day · month name · year pickers (same file the other Projects pages use) */
   if (!window.__scsDP) { var dp = document.createElement('script'); dp.src = '../../assets/scs-datepick.js'; document.head.appendChild(dp); }
 })();

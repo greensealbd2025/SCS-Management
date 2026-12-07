@@ -83,5 +83,10 @@
         "in":  "html",
         "find":  "var clip = S.elClip; if (!clip) {",
         "replace":  "var clip = S.elClip; try { var __sh = JSON.parse(localStorage.getItem(\u0027scs_elclip_shared\u0027) || \u0027null\u0027); if (__sh \u0026\u0026 __sh.els \u0026\u0026 __sh.els.length \u0026\u0026 (!clip || (__sh.t || 0) \u003e (clip.t || 0))) clip = __sh; } catch (e) {} if (!clip) {"
+    },
+    {
+        "find":  ".sigs .ds{font-size:.92em}",
+        "replace":  ".sigs .ds{font-size:.92em}.sigs\u003e.sg:last-child:not(:first-child){flex:0 0 auto!important;min-width:150px!important;max-width:48%!important}",
+        "in":  "html"
     }
 ]
