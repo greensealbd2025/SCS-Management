@@ -400,7 +400,7 @@
   };
 
   /* compact document list + title editing (shared with Quotation / Workspace) */
-  setTimeout(function () { var dl = document.createElement('script'); dl.src = '../../assets/scs-doclist.js?v=57'; document.head.appendChild(dl); }, 0);
+  setTimeout(function () { var dl = document.createElement('script'); dl.src = '../../assets/scs-doclist.js?v=58'; document.head.appendChild(dl); }, 0);
 
   /* day · month name · year pickers (same file the other Projects pages use) */
   if (!window.__scsDP) { var dp = document.createElement('script'); dp.src = '../../assets/scs-datepick.js'; document.head.appendChild(dp); }
