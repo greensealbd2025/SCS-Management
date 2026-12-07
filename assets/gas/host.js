@@ -228,7 +228,18 @@
 
   function profilesForEngine() {
     // এমপ্লয়ি অটো-সিঙ্ক: সক্রিয় এমপ্লয়ি প্রোফাইল (নাম, মোবাইল, ছবি, ID, পদবি)
-    return SCS.q(SCS.sb.rpc('scs_app_employees', { p_app: APP })).catch(function () { return []; });
+    var base = SCS.q(SCS.sb.rpc('scs_app_employees', { p_app: APP })).catch(function () { return []; });
+    if (APP !== 'leave') return base;
+    // v47: Leave এ অ্যাপ্রুভার = সব Super Admin — Employee ID না থাকলেও তালিকায় যোগ (ছুটির কর্মী তালিকায় ID ছাড়া কেউ ঢোকে না)
+    return Promise.all([base, SCS.q(SCS.sb.rpc('scs_leave_supers')).catch(function () { return []; })]).then(function (r) {
+      var list = (r[0] || []).slice(), at = {};
+      list.forEach(function (e, i) { if (e.user_id) at[e.user_id] = i; });
+      (r[1] || []).forEach(function (s) {
+        if (at[s.user_id] !== undefined) { list[at[s.user_id]].is_super = true; return; }
+        list.push({ user_id: s.user_id, employee_id: s.employee_id || '', full_name: s.full_name, phone: '', email: '', photo_url: '', designation: '', department: '', app_role: 'admin', is_super: true, is_employee: false });
+      });
+      return list;
+    });
   }
   // v21: এমপ্লয়ির ডাটা সরানো/মেলানোর তালিকা (চাকরি ছাড়লে পুরনো ID আর্কাইভে, পুরনো নাম/ID অ্যাকাউন্টের সাথে মার্জ)
   function rekeysForEngine() {
