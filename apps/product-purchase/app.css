@@ -49,8 +49,12 @@
 .pp-hb:hover .pp-track i{filter:brightness(1.15)}
 #pp-tip{position:fixed;z-index:60;display:none;pointer-events:none;background:#0f172a;color:#fff;font-size:11px;line-height:1.5;padding:6px 10px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.25);white-space:nowrap}
 @media print{#pp-tip{display:none!important}}
-/* edit/delete column stays visible on the right while the table scrolls */
-.pp-led .pp-stick{position:sticky;right:0;z-index:1;box-shadow:-6px 0 8px -6px rgba(15,23,42,.35)}
-.pp-led td.pp-stick{background:#fff}
-.dark .pp-led td.pp-stick{background:#0f172a}
-.pp-led th.pp-stick{background:#0f172a}
+/* in words under every table */
+.pp-words{margin-top:6px;padding:6px 10px;border:1px dashed #cbd5e1;border-radius:10px;font-size:11px;line-height:1.7;color:#334155}
+.dark .pp-words{border-color:#334155;color:#cbd5e1}
+/* three-dot menu */
+.pp-dots{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;border:1px solid #e2e8f0;color:#64748b;cursor:pointer}
+.pp-dots:hover{color:#db2777;border-color:#f9a8d4;background:#fdf2f8}
+.dark .pp-dots{border-color:#334155;color:#94a3b8}
+.dark .pp-dots:hover{background:#1e293b}
+@media print{#print-area .pp-words{border:0;padding:4px 0;color:#000;font-size:10px}}
