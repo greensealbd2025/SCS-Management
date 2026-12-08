@@ -372,7 +372,9 @@ function auditFor(s) {
     Object.keys(Object.assign({}, oo, no)).forEach(function (f) { if (JSON.stringify(oo[f]) !== JSON.stringify(no[f])) fields.push(f); });
     if (fields.length) out.push({ sheet: s.name, entity: s.name, ref: k, action: 'Edit', before: keep(oo, or), after: keep(no, nr), fields: fields });
   });
-  a.order.forEach(function (k) { if (!b.m[k]) out.push({ sheet: s.name, entity: s.name, ref: k, action: 'Delete', before: keep(rowObj(header, a.m[k]), a.m[k]), after: null }); });
+  // v75: Trash এর জন্য পুরো রো (আকার যাই হোক); ডকুমেন্টের লেখা ছোট হলে বাড়তি টুকরো 'ডিলিট' নয়
+  var still = {}; for (var z = 1; z < newR.length; z++) if (newR[z] && !isEmpty(newR[z][keyIdx])) still[String(newR[z][keyIdx])] = 1;
+  a.order.forEach(function (k) { if (b.m[k]) return; out.push({ sheet: s.name, entity: s.name, ref: k, action: 'Delete', before: keep(rowObj(header, a.m[k]), a.m[k]), after: null }); var d = out[out.length - 1]; if (s.name === 'Q_Data' && still[String(a.m[k][keyIdx])]) d.moved = true; else d.full = encRows([a.m[k]])[0] || []; });
   if (out.length > 150) {
     // ডিলিটের লগ কখনো বাদ যায় না (ফেরাতে লাগে); বাকিগুলো থেকে ছাঁটা
     var dels = out.filter(function (x) { return x.action === 'Delete'; }), rest_ = out.filter(function (x) { return x.action !== 'Delete'; });

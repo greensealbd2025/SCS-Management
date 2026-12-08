@@ -1,0 +1,183 @@
+/* =====================================================================
+ *  SCS — Trash (v75): ডিলিট হওয়া সব কিছু
+ *  Admin Console > Trash : ফেরত আনা / চিরতরে মোছা (Super Admin + অ্যাডমিন পিন)
+ *  অ্যাডমিন পিন চাওয়ার পপআপ (Activity Log ও এটা ব্যবহার করে)
+ * ===================================================================== */
+(function () {
+  'use strict';
+  if (window.SCSTrash || !window.SCS) return;
+  var T = SCS.t, esc = SCS.esc, sb = SCS.sb;
+  var PINS = {};   // app -> সঠিক পিন (পাতা খোলা থাকা পর্যন্ত)
+
+  var css = document.createElement('style');
+  css.textContent =
+    '.trpin{position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px}' +
+    '.trpin>div{background:#fff;color:#0f172a;border-radius:18px;padding:20px;width:100%;max-width:320px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.3)}' +
+    '.trpin h3{margin:4px 0}.trpin p{margin:0 0 10px;font-size:13px;color:#475569}.trpin input{width:100%;box-sizing:border-box;font-size:22px;text-align:center;letter-spacing:6px;padding:8px;border:1px solid #cbd5e1;border-radius:10px}' +
+    '.trpin .er{color:#be123c;font-size:12.5px;min-height:18px;margin:4px 0}.trpin .bt{display:flex;gap:8px}.trpin button{flex:1;border:0;border-radius:10px;padding:10px;font-weight:700;cursor:pointer;background:#f1f5f9;color:#0f172a}.trpin button.o{background:#e91e63;color:#fff}' +
+    '#trashBody .tr-top{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}#trashBody .tr-top .in-f{flex:1;min-width:150px;max-width:260px}' +
+    '#trashBody .tr-row{display:flex;gap:10px;align-items:flex-start;padding:11px 4px;border-bottom:1px solid rgba(148,163,184,.3)}#trashBody .tr-row input{margin-top:4px;width:18px;height:18px;flex:none}' +
+    '#trashBody .tr-main{flex:1;min-width:0;word-break:break-word}#trashBody .tr-main b{font-size:14.5px}#trashBody .tr-main small{display:block;color:#475569;font-size:12px;margin-top:2px}' +
+    '#trashBody .tr-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}';
+  document.head.appendChild(css);
+
+  /** অ্যাডমিন পিন -> Promise<পিন | null>। appKey তে পিন না থাকলে (যেমন core) যেকোনো অ্যাপের পিন */
+  function askPin(appKey, appName) {
+    if (PINS[appKey]) return Promise.resolve(PINS[appKey]);
+    return SCS.q(sb.from('app_pins').select('app_key,pin')).then(function (rows) {
+      var mine = (rows || []).filter(function (r) { return r.app_key === appKey; });
+      var ok = (mine.length ? mine : rows || []).map(function (r) { return String(r.pin); });
+      return new Promise(function (res) {
+        var d = document.createElement('div'); d.className = 'trpin';
+        d.innerHTML = '<div><div style="font-size:28px">🔐</div><h3>' + T('Admin PIN', 'অ্যাডমিন পিন') + '</h3><p>' + esc(mine.length ? (appName || appKey) : T('Any app\'s admin PIN', 'যেকোনো অ্যাপের অ্যাডমিন পিন')) + '</p>' +
+          '<input type="password" inputmode="numeric" autocomplete="off" maxlength="12"><div class="er"></div><div class="bt"><button type="button" class="c">' + T('Cancel', 'বাতিল') + '</button><button type="button" class="o">' + T('OK', 'ঠিক আছে') + '</button></div></div>';
+        document.body.appendChild(d);
+        var inp = d.querySelector('input');
+        var done = function (v) { d.remove(); res(v); };
+        var go = function () { if (ok.indexOf(inp.value) >= 0) { PINS[appKey] = inp.value; done(inp.value); } else { d.querySelector('.er').textContent = T('Wrong PIN', 'ভুল পিন'); inp.value = ''; inp.focus(); } };
+        d.querySelector('.o').onclick = go;
+        d.querySelector('.c').onclick = function () { done(null); };
+        inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); if (e.key === 'Escape') done(null); });
+        setTimeout(function () { inp.focus(); }, 30);
+      });
+    });
+  }
+
+  /* ---------------- Trash পাতা ---------------- */
+  var box, st = { rows: [], app: '', q: '', sel: {}, names: {}, more: false, busy: false };
+  var COLS = 'id,at,app_key,kind,table_name,entity,record_ref,info,actor_name,batch';
+  var PAGE = 400;
+
+  function toast(m) { if (SCS.toast) SCS.toast(m); else alert(m); }
+  function appName(k) { return k === 'core' ? T('System', 'সিস্টেম') : st.names[k] || k; }
+
+  function load(add) {
+    if (!add) { st.rows = []; st.sel = {}; }
+    var q = sb.from('scs_trash').select(COLS).is('restored_at', null).order('id', { ascending: false }).range(st.rows.length, st.rows.length + PAGE - 1);
+    if (st.app) q = q.eq('app_key', st.app);
+    return SCS.q(q).then(function (rows) { st.rows = st.rows.concat(rows || []); st.more = (rows || []).length === PAGE; draw(); })
+      .catch(function (e) { box.querySelector('#trList').innerHTML = '<div class="empty">' + esc(SCS.err(e)) + '<br>' + T('Run supabase/schema.sql first.', 'আগে supabase/schema.sql চালান।') + '</div>'; });
+  }
+  /* একই কাজে মোছা জিনিস এক সারিতে (যেমন একটা ডকুমেন্টের তালিকা + ভেতরের লেখা) */
+  function groups() {
+    var out = [], map = {};
+    st.rows.forEach(function (r) {
+      var k = r.app_key + '|' + r.batch + '|' + (r.kind === 'row' ? String(r.record_ref || '').replace(/′/g, '') : '');
+      if (!map[k]) out.push(map[k] = { key: k, items: [] });
+      map[k].items.push(r);
+    });
+    return out;
+  }
+  function describe(r) {
+    var o = r.info || {};
+    return Object.keys(o).filter(function (k) {
+      var v = o[k];
+      return !/^__|^id$|_id$|^created|^updated|_by$|^doc|^body$|json|photo|image/i.test(k) && v !== null && v !== '' && typeof v !== 'object' && !/^•|^\[|^[0-9a-f-]{30,}$/i.test(String(v));
+    }).slice(0, 5).map(function (k) { return k + ': ' + String(o[k]).slice(0, 60); }).join(' · ');
+  }
+  function lead(g) {
+    var best = g.items[0], score = -1;
+    g.items.forEach(function (r) { var s = describe(r).length - (/data/i.test(r.table_name) ? 500 : 0); if (s > score) { best = r; score = s; } });
+    return best;
+  }
+  function shown() {
+    var q = st.q.toLowerCase().trim();
+    return groups().filter(function (g) {
+      if (!q) return true;
+      return g.items.some(function (r) { return (describe(r) + ' ' + r.record_ref + ' ' + r.entity + ' ' + r.actor_name + ' ' + appName(r.app_key)).toLowerCase().indexOf(q) >= 0; });
+    });
+  }
+  function draw() {
+    var list = shown(), el = box.querySelector('#trList'), n = Object.keys(st.sel).length;
+    box.querySelector('#trRes').textContent = '♻️ ' + T('Restore', 'ফেরত আনুন') + (n ? ' (' + n + ')' : '');
+    box.querySelector('#trDel').textContent = '🗑 ' + T('Delete for ever', 'চিরতরে মুছুন') + (n ? ' (' + n + ')' : '');
+    box.querySelector('#trRes').disabled = box.querySelector('#trDel').disabled = !n || st.busy;
+    box.querySelector('#trMore').style.display = st.more ? '' : 'none';
+    if (!list.length) { el.innerHTML = '<div class="empty">' + T('Trash is empty.', 'Trash ফাঁকা।') + '</div>'; return; }
+    el.innerHTML = list.map(function (g) {
+      var r = lead(g), d = describe(r), name = r.record_ref && !/^[0-9a-f-]{30,}$|^[a-z]?[a-z0-9]{10,}$|^#/i.test(r.record_ref) ? r.record_ref : '';
+      var what = String(r.entity || '').replace(/^Q_(Index|Data)$/, 'Document').replace(/_/g, ' ');
+      return '<div class="tr-row"><input type="checkbox" data-trk="' + esc(g.key) + '"' + (st.sel[g.key] ? ' checked' : '') + ' aria-label="Select">' +
+        '<div class="tr-main"><b>' + esc(what) + (name ? ' — ' + esc(name) : '') + '</b>' + (g.items.length > 1 ? ' <span class="badge">×' + g.items.length + '</span>' : '') +
+        (d ? '<small>' + esc(d) + '</small>' : '') +
+        '<small>' + esc(appName(r.app_key)) + ' · 🕘 ' + esc(SCS.fmt(r.at, 'd MMM yyyy, HH:mm')) + ' · ' + T('deleted by ', 'মুছেছেন ') + esc(r.actor_name || T('System', 'সিস্টেম')) + '</small></div>' +
+        '<div class="tr-acts"><button type="button" class="btn g s" data-trres="' + esc(g.key) + '">♻️ ' + T('Restore', 'ফেরত') + '</button><button type="button" class="btn g s" data-scsdel data-trdel="' + esc(g.key) + '" title="' + T('Delete for ever', 'চিরতরে মুছুন') + '">🗑</button></div></div>';
+    }).join('');
+  }
+
+  /* চিরতরে মোছার পর জড়িত ফাইলও স্টোরেজ থেকে */
+  function removeFiles(purged) {
+    var priv = [], pub = [];
+    (purged || []).forEach(function (p) {
+      if (p.table === 'brand_assets' && p.data && p.data.path) pub.push(p.data.path);
+      else if (p.table === 'profile_documents' && p.data && p.data.path) priv.push(p.data.path);
+      else if (/^sheet:/.test(p.table)) (JSON.stringify(p.data).match(/(?:workspace|quotation|submit-workorder|projects)\/pdf\/[\w.-]+\.pdf/g) || []).forEach(function (x) { priv.push(x); });
+    });
+    var rm = function (bucket, paths) { return paths.length ? sb.storage.from(bucket).remove(paths).catch(function () {}) : Promise.resolve(); };
+    return Promise.all([rm('scs-files', priv), rm('scs-public', pub)]);
+  }
+
+  /* বাছাই করা সারিগুলো: অ্যাপ ধরে পিন নিয়ে কাজ */
+  function run(keys, forever) {
+    if (st.busy) return;
+    var byApp = {}, count = 0;
+    groups().forEach(function (g) { if (keys.indexOf(g.key) >= 0) { count++; g.items.forEach(function (r) { (byApp[r.app_key] = byApp[r.app_key] || []).push(r.id); }); } });
+    if (!count) return;
+    var ok = !forever ? Promise.resolve(true) : SCS.confirmBox(T('Delete for ever?', 'চিরতরে মুছবেন?'), T(count + ' item(s) can never be brought back.', count + 'টি জিনিস আর কখনো ফেরত আনা যাবে না।'), T('Delete for ever', 'চিরতরে মুছুন'), true);
+    ok.then(function (yes) {
+      if (!yes) return;
+      var apps = Object.keys(byApp), pins = {};
+      var getPins = apps.reduce(function (p, a) { return p.then(function (go) { return go && askPin(a, appName(a)).then(function (pin) { pins[a] = pin; return !!pin; }); }); }, Promise.resolve(true));
+      return getPins.then(function (go) {
+        if (!go) return;
+        st.busy = true; draw();
+        var done = 0, failed = [];
+        return apps.reduce(function (p, a) {
+          return p.then(function () {
+            return SCS.q(sb.rpc(forever ? 'scs_trash_purge' : 'scs_trash_restore', { p_ids: byApp[a], p_pin: pins[a] })).then(function (x) {
+              if (forever) { done += (x || []).length; return removeFiles(x); }
+              done += (x && x.restored) || 0; failed = failed.concat((x && x.failed) || []);
+            });
+          });
+        }, Promise.resolve()).then(function () {
+          toast(forever ? '🗑 ' + T('Deleted for ever', 'চিরতরে মুছে গেছে') : '♻️ ' + done + T(' restored', 'টি ফেরত এসেছে'));
+          if (failed.length) alert(T('Could not restore ', 'ফেরানো যায়নি ') + failed.length + ':\n' + failed.slice(0, 8).map(function (f) { return '• ' + (f.ref || f.id) + ' — ' + f.error; }).join('\n'));
+        });
+      }).catch(function (e) { PINS = {}; alert(SCS.err(e)); }).then(function () { st.busy = false; return load(); });
+    });
+  }
+
+  function mount(el) {
+    if (box) return load();
+    box = el;
+    box.innerHTML = '<div class="tr-top"><select class="in-f" id="trApp"><option value="">' + T('All apps', 'সব অ্যাপ') + '</option></select>' +
+      '<input class="in-f" id="trQ" placeholder="' + T('Search…', 'খুঁজুন…') + '">' +
+      '<button type="button" class="btn g s" id="trAll">' + T('Select all', 'সব বাছুন') + '</button><button type="button" class="btn p s" id="trRes"></button><button type="button" class="btn g s" data-scsdel id="trDel"></button><button type="button" class="btn g s" id="trRef">↻</button></div>' +
+      '<div id="trList"><div class="spin"></div></div><div style="text-align:center;margin-top:10px"><button type="button" class="btn g s" id="trMore">' + T('Load more', 'আরও দেখুন') + '</button></div>';
+    SCS.q(sb.from('apps').select('key,name').order('sort_order')).then(function (a) {
+      a.forEach(function (x) { st.names[x.key] = x.name; });
+      box.querySelector('#trApp').innerHTML += a.map(function (x) { return '<option value="' + esc(x.key) + '">' + esc(x.name) + '</option>'; }).join('') + '<option value="core">' + T('System', 'সিস্টেম') + '</option>';
+      draw();
+    }).catch(function () {});
+    box.addEventListener('change', function (e) {
+      if (e.target.id === 'trApp') { st.app = e.target.value; load(); return; }
+      var k = e.target.getAttribute('data-trk'); if (!k) return;
+      if (e.target.checked) st.sel[k] = 1; else delete st.sel[k];
+      draw();
+    });
+    box.querySelector('#trQ').addEventListener('input', function () { st.q = this.value; st.sel = {}; draw(); });
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.id === 'trRef') return load();
+      if (b.id === 'trMore') return load(true);
+      if (b.id === 'trAll') { var all = shown(), every = all.every(function (g) { return st.sel[g.key]; }); st.sel = {}; if (!every) all.forEach(function (g) { st.sel[g.key] = 1; }); return draw(); }
+      if (b.id === 'trRes') return run(Object.keys(st.sel), false);
+      if (b.id === 'trDel') return run(Object.keys(st.sel), true);
+      if (b.hasAttribute('data-trres')) return run([b.getAttribute('data-trres')], false);
+      if (b.hasAttribute('data-trdel')) return run([b.getAttribute('data-trdel')], true);
+    });
+    return load();
+  }
+
+  window.SCSTrash = { mount: mount, askPin: askPin };
+})();

@@ -234,7 +234,7 @@
     if (del) {
       var doc = st.docs.filter(function (x) { return x.id === del.getAttribute('data-del'); })[0];
       if (!confirm(T('Remove this document?', 'এই ডকুমেন্টটি মুছবেন?'))) return;
-      SCS.q(sb.from('profile_documents').delete().eq('id', doc.id)).then(function () { return SCS.removeFile(doc.path).catch(function () {}); })
+      SCS.q(sb.from('profile_documents').delete().eq('id', doc.id))
         .then(function () { st.docs = st.docs.filter(function (x) { return x.id !== doc.id; }); render(); toast(T('Removed', 'মুছে ফেলা হয়েছে')); })
         .catch(function (er) { toast(SCS.err(er)); });
       return;
@@ -279,7 +279,7 @@
       var path = 'profiles/' + st.me.id + '/' + kind + '-' + Date.now() + '.' + ext;
       return SCS.upload(path, b, isImg ? 'image/jpeg' : 'application/pdf').then(function () {
         var old = (kind === 'nid_front' || kind === 'nid_back') ? st.docs.filter(function (d) { return d.kind === kind; }) : [];
-        return Promise.all(old.map(function (d) { return SCS.q(sb.from('profile_documents').delete().eq('id', d.id)).then(function () { return SCS.removeFile(d.path).catch(function () {}); }); }))
+        return Promise.all(old.map(function (d) { return SCS.q(sb.from('profile_documents').delete().eq('id', d.id)); }))
           .then(function () { return SCS.q(sb.from('profile_documents').insert({ user_id: st.me.id, kind: kind, title: title, path: path, mime: isImg ? 'image/jpeg' : 'application/pdf', size: b.size }).select().single()); });
       });
     }).then(function (row) {

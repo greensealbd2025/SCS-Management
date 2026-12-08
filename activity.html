@@ -65,6 +65,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="assets/scs-core.js"></script>
 <script src="assets/activity-diff.js"></script>
+<script src="assets/scs-trash.js?v=202612081700"></script>
 <script>
 (function () {
   'use strict';
@@ -128,6 +129,7 @@
     'visit_entries', 'purchase_companies', 'purchase_entries', 'sys_settings', 'apps', 'app_access', 'notif_rules', 'brand_assets'];
   function canUndo(h) {
     if (!st.me || ['Add', 'Edit', 'Delete'].indexOf(h.action) < 0) return false;
+    if (!st.me.isSuper && Date.now() - new Date(h.at).getTime() > 86400000) return false;   // v75: ১ দিনের পরে শুধু Super Admin
     var admin = st.me.isSuper || (h.app_key !== 'core' && SCS.roleFor(st.me, h.app_key) === 'admin');
     if (!/^sheet:/.test(h.table_name || '')) return admin && TABLES.indexOf(h.table_name) >= 0;
     var meta = h.action === 'Add' ? h.new_data : h.old_data;
@@ -189,6 +191,19 @@
         (canDel() ? '<button type="button" class="del" data-del="' + h.id + '" title="' + T('Delete this log entry (Super Admin)', 'এই লগ মুছুন (Super Admin)') + '">🗑</button>' : '') + '</div>' +
         ActivityDiff.html(h.old_data, h.new_data, h.action, { users: st.users }) + '</div>';
   }
+
+  /* v75: অ্যাডমিন হিসেবে আন্ডু / রিডু / রিস্টোর / মোছার আগে অ্যাডমিন পিন (সাধারণ ইউজারের নিজের আন্ডুতে লাগে না) */
+  var pinOk = {};
+  window.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-undo],[data-redo],[data-del],[data-undoall],[data-redoall],[data-delall]');
+    if (!b || !st.me || !window.SCSTrash) return;
+    var id = Number(String(b.getAttribute('data-undo') || b.getAttribute('data-redo') || b.getAttribute('data-del') || b.getAttribute('data-undoall') || b.getAttribute('data-redoall') || b.getAttribute('data-delall')).split(',')[0]);
+    var h = st.items.filter(function (x) { return x.id === id; })[0]; if (!h) return;
+    var admin = st.me.isSuper || (h.app_key !== 'core' && SCS.roleFor(st.me, h.app_key) === 'admin');
+    if (!admin || pinOk[h.app_key]) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    SCSTrash.askPin(h.app_key, APPNAME[h.app_key]).then(function (pin) { if (pin) { pinOk[h.app_key] = 1; b.click(); } });
+  }, true);
 
   ['fApp', 'fAct', 'fEnt', 'fFrom', 'fTo'].forEach(function (id) {
     $(id).addEventListener('change', function () {

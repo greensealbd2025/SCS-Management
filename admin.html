@@ -102,6 +102,7 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
     <button type="button" data-tab="notif"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span data-i="Notifications & Log|নোটিফিকেশন ও লগ"></span></button>
     <button type="button" data-tab="backup"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9Z"/></svg><span data-i="Master Backup|মাস্টার ব্যাকআপ"></span></button>
     <button type="button" data-tab="tools"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/></svg><span data-i="Activity Log|অ্যাক্টিভিটি লগ"></span></button>
+    <button type="button" data-tab="trash"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg><span data-i="Trash|ট্র্যাশ (মোছা জিনিস)"></span></button>
   </div>
   </aside>
   <div class="adm-main">
@@ -302,6 +303,11 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
     </div>
   </section>
 
+  <!-- TRASH -->
+  <section id="tTrash" class="hidden">
+    <div class="card pad sec" style="max-width:1100px" id="trashBody"></div>
+  </section>
+
   <!-- TOOLS -->
   <!-- অ্যাক্টিভিটি লগ — একটাই জায়গা: সব অ্যাপ + ইউজার ও সিস্টেম; মুছে ফেলা জিনিস ফেরানো; পুরনো লগ মোছা -->
   <section id="tTools" class="hidden">
@@ -317,12 +323,13 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
 <script src="assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="assets/scs-core.js"></script>
+<script src="assets/scs-trash.js?v=202612081700"></script>
 <script>
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var T = SCS.t, esc = SCS.esc, sb = SCS.sb;
-  var SCHEMA_NEED = 40;
+  var SCHEMA_NEED = 41;
   var st = { status: 'all', q: '', profiles: [], access: [], apps: [], pins: {}, me: null, keep: {}, flash: '' };
   var tt = null;
   function toast(t) { var e = $('toast'); e.textContent = t; e.classList.remove('hidden'); clearTimeout(tt); tt = setTimeout(function () { e.classList.add('hidden'); }, 3200); }
@@ -331,7 +338,7 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
   SCS.loadBranding();
 
   /* ---------- tabs ---------- */
-  var TABS = { approve: 'tApprove', report: 'tReport', users: 'tUsers', emp: 'tEmp', apps: 'tApps', brand: 'tBrand', sms: 'tSms', notif: 'tNotif', backup: 'tBackup', tools: 'tTools' };
+  var TABS = { approve: 'tApprove', report: 'tReport', users: 'tUsers', emp: 'tEmp', apps: 'tApps', brand: 'tBrand', sms: 'tSms', notif: 'tNotif', backup: 'tBackup', tools: 'tTools', trash: 'tTrash' };
   function tab(k) {
     Object.keys(TABS).forEach(function (x) { $(TABS[x]).classList.toggle('hidden', x !== k); });
     document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === k); });
@@ -344,6 +351,7 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
     if (k === 'notif') loadNotif();
     if (k === 'backup') loadBackup();
     if (k === 'emp') empOpen();
+    if (k === 'trash') SCS.loadMe().then(function (me) { if (me && me.isSuper) SCSTrash.mount($('trashBody')); });
     if (k === 'tools' && !$('actFrame').getAttribute('src')) $('actFrame').setAttribute('src', SCS.url('/activity.html') + '?embed=1&admin=1');
   }
   document.querySelectorAll('#tabs button').forEach(function (b) { b.onclick = function () { tab(b.dataset.tab); }; });
@@ -359,7 +367,8 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
       sms: T('Message and email connections.', 'SMS ও ইমেইল সংযোগ।'),
       notif: T('Who gets which notification.', 'কে কোন নোটিফিকেশন পাবে।'),
       backup: T('Back up, restore and reset data.', 'ডাটার ব্যাকআপ, রিস্টোর ও রিসেট।'),
-      tools: T('Who changed what, and restoring deleted items.', 'কে কী বদলেছে, ডিলিট হওয়া জিনিস ফেরানো।')
+      tools: T('Who changed what; undo and redo.', 'কে কী বদলেছে; আন্ডু ও রিডু।'),
+      trash: T('Everything deleted: restore it, or delete it for ever.', 'ডিলিট হওয়া সব কিছু: ফেরত আনুন, বা চিরতরে মুছুন।')
     };
     var b = document.querySelector('#tabs button[data-tab="' + k + '"] span[data-i]');
     if (document.getElementById('admTitle')) { $('admTitle').textContent = b ? b.textContent : ''; $('admSub').textContent = S2[k] || ''; }
@@ -1459,10 +1468,9 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
     var c = e.target.closest('[data-bacopy]');
     if (c) { var u = c.getAttribute('data-bacopy'); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { toast(T('Link copied', 'লিংক কপি হয়েছে')); }, function () { prompt('Copy:', u); }); return; }
     var d = e.target.closest('[data-badel]'); if (!d) return;
-    SCS.confirmBox(T('Remove from the library?', 'লাইব্রেরি থেকে সরাবেন?'), T('Apps that already use this image will no longer show it.', 'যেসব অ্যাপ এই ছবি ব্যবহার করছে সেখানে আর দেখাবে না।'), T('Remove', 'সরান'), true).then(function (ok) {
+    SCS.confirmBox(T('Remove from the library?', 'লাইব্রেরি থেকে সরাবেন?'), T('It goes to Trash and can be restored from there.', 'এটা Trash এ যাবে, সেখান থেকে ফেরত আনা যাবে।'), T('Remove', 'সরান'), true).then(function (ok) {
       if (!ok) return;
       SCS.q(sb.from('brand_assets').delete().eq('id', d.getAttribute('data-badel')))
-        .then(function () { return SCS.q(sb.storage.from('scs-public').remove([d.getAttribute('data-bapath')])).catch(function () {}); })
         .then(function () { toast(T('Removed', 'সরানো হয়েছে')); loadLib(); }).catch(function (er) { toast(SCS.err(er)); });
     });
   });
