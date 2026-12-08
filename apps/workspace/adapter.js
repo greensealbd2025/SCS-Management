@@ -264,10 +264,11 @@
     var p = idb('readonly', function (s) { return s.get(key); }).then(function (hit) {
       if (!hit || !hit.d) return fetchPad(k, key);
       // রাখা প্যাড পুরনো হলে পরে একবার মিলিয়ে নেওয়া (ফাইল বদলালে নতুনটা বসে)
-      if (Date.now() - (hit.t || 0) > 12 * 3600e3) setTimeout(function () {
+      var lib = key.indexOf('/scs-public/brand/') >= 0;   // Asset Configure  library pad: may be replaced any time
+      if (lib || Date.now() - (hit.t || 0) > 12 * 3600e3) setTimeout(function () {
         if (keyFor(k) !== key) return;
         fetchPad(k, key).then(function (d) { if (d && d !== hit.d) return use(key, d).then(function () { scheduleRender(30); }); }).catch(function () {});
-      }, 25000);
+      }, lib ? 4000 : 25000);
       return hit.d;
     }).then(function (d) { return use(key, d); }).catch(function () { MEM[key] = { fail: Date.now() }; return null; });
     MEM[key] = { p: p };

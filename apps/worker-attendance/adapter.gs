@@ -82,3 +82,13 @@ getUiConfig = function () {
   try { if (r && r.success && !r.musicUrl && !r.musicFile) r.musicUrl = scsAnthemUrl_(); } catch (e) {}
   return r;
 };
+
+/* Asset Configure: লাইব্রেরির লোগো লিংক হিসেবে রাখা — Replace করলে নিজে থেকে বদলায় */
+var __scsSaveLogo = saveLogo;
+saveLogo = function (t, dataUrl, name) {
+  if (!/^https:\/\/\S+\/scs-public\/brand\/\S+$/.test(String(dataUrl || ''))) return __scsSaveLogo.apply(this, arguments);
+  if (!auth_(t)) return NOAUTH;
+  setProp_('logo_file_id', String(dataUrl));
+  log_('Settings', 'Admin', 'Logo changed', name || '', '', 'লাইব্রেরির লোগো');
+  return { success: true, logo: logoDataUrl_() };
+};

@@ -200,7 +200,7 @@
   function fromDevice(done) { var i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = function () { var f = i.files[0]; if (!f) return; var rd = new FileReader(); rd.onload = function () { procSig(rd.result, done); }; rd.readAsDataURL(f); }; i.click(); }
   function fromLibrary(done) {
     if (!window.SCS || !SCS.pickAsset) return toast(T('Documents library is not available here.', 'এখানে ডকুমেন্টস লাইব্রেরি পাওয়া যাচ্ছে না।'), 'error');
-    SCS.pickAsset('signature').then(function (a) { if (a) procSig(a.url, done); }).catch(function (e) { toast((e && e.message) || 'Failed', 'error'); });
+    SCS.pickAsset('signature').then(function (a) { if (a) procSig(a.url, function (u) { SCS.linkImage(a.url, u, { w: 420, h: 170, max: SIG_MAX, clear: 1 }); done(u); }); }).catch(function (e) { toast((e && e.message) || 'Failed', 'error'); });
   }
   function drawPad(done) {
     var p = popup(T('Draw the signature', 'সিগনেচার আঁকুন'), '<canvas width="360" height="140" style="width:100%;border:2px dashed #cbd5e1;border-radius:12px;touch-action:none;background:#fff"></canvas><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:9px"><button type="button" data-c style="' + BT + '">' + T('Clear', 'মুছুন') + '</button><button type="button" data-s style="' + BTP + '">' + T('Save', 'সেভ করুন') + '</button></div>');
@@ -298,7 +298,7 @@
   /* ভাউচার সেটিং এর দুই অ্যাপ্রুভার: ডকুমেন্টস থেকে বাছাই আর বড় ছবি নিজে থেকে ছোট */
   function setAppr(i, u) { if (!S.admin.ap || !S.admin.ap[i]) return; S.admin.ap[i].sign = u; render(); toast(T('Added — press Save.', 'বসেছে — এবার Save চাপুন।'), 'success'); }
   window.scsApprPick = function (i) { fromLibrary(function (u) { setAppr(i, u); }); };
-  window.scsApprFile = function (i, src) { procSig(src, function (u) { setAppr(i, u); }); };
+  window.scsApprFile = function (i, src, file) { procSig(src, function (u) { var a = file && window.SCS && SCS.assetOf && SCS.assetOf(file); if (a) SCS.linkImage(a, u, { w: 420, h: 170, max: SIG_MAX, clear: 1 }); setAppr(i, u); }); };
 
   /* ---------- নিজের সিগনেচার (⚙ মেনু) ---------- */
   window.scsMySigns = function () {
@@ -325,7 +325,15 @@
     window.__scsV34 = true;
     (function w(n) { if (window.S && S.token && window.SCS && SCS.me) syncSupers(); else if (n < 40) setTimeout(function () { w(n + 1); }, 500); })(0);   /* v66: সুপার অ্যাডমিনের তালিকা অ্যাপ খুললেই সেভ হয় */
     /* v38: অ্যাপ্রুভারের সিগনেচার আপলোড — বড় ছবিও নিজে থেকে ছোট হয় */
-    window.uploadSign = function (inp, i) { var f = inp.files[0]; if (!f) return; var rd = new FileReader(); rd.onload = function () { window.scsApprFile(i, rd.result); }; rd.readAsDataURL(f); };
+    window.uploadSign = function (inp, i) { var f = inp.files[0]; if (!f) return; var rd = new FileReader(); rd.onload = function () { window.scsApprFile(i, rd.result, f); }; rd.readAsDataURL(f); };
+    /* Asset Configure: লাইব্রেরি থেকে বাছা লোগো ছোট করে বসানো আর মনে রাখা */
+    var pickLogo = window.uploadLogo;
+    if (pickLogo) window.uploadLogo = function (inp) {
+      var f = inp.files && inp.files[0], a = f && window.SCS && SCS.assetOf && SCS.assetOf(f);
+      if (!a) return pickLogo.apply(this, arguments);
+      var spec = { w: 300, h: 120, max: 42000 };
+      SCS.assetCopy(a, spec).then(function (d) { SCS.linkImage(a, d, spec); saveSet({ logo: d }); }).catch(function (e) { toast((e && e.message) || 'Failed', 'error'); });
+    };
     /* v43: সাবমিট করা খরচ মোছা = অ্যাডমিন পিন বাধ্যতামূলক */
     window.pinDeleteVoucher = function (id) {
       var v = findV(id) || { id: id, total: 0 };

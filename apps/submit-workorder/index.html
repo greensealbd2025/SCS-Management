@@ -7,10 +7,10 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612081005"></script>
+<script src="../../assets/scs-core.js?v=202612081400"></script>
 
-<script src="adapter-pre.js?v=202612081005"></script>
-<script src="../../assets/gas/host.js?v=202612081005" data-app="submit-workorder" data-server="adapter.gs"></script>
+<script src="adapter-pre.js?v=202612081039"></script>
+<script src="../../assets/gas/host.js?v=202612081400" data-app="submit-workorder" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -482,7 +482,7 @@ body.fsmode #vBuilder{height:100vh!important;height:100dvh!important}
 <!-- ============ APP ============ -->
 <main id="app" class="hide">
   <nav class="nav">
-    <button class="pill on" data-view="Companies"><svg class="i" viewBox="0 0 24 24"><path d="M3 21V8l9-5 9 5v13M9 21v-6h6v6"/></svg><span data-i="navCo">Workspace</span></button>
+    <button class="pill on" data-view="Companies"><svg class="i" viewBox="0 0 24 24"><path d="M3 21V8l9-5 9 5v13M9 21v-6h6v6"/></svg><span data-i="navCo">Workorder</span></button>
     <button class="pill" data-view="NewQ"><svg class="i" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span data-i="navBuilder">New Document</span></button>
     <button class="pill hide" id="pillCur" data-view="Builder"><svg class="i" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span id="pillCurT"></span></button>
     <button class="pill" data-view="Import"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg><span>Import</span></button>
@@ -2531,8 +2531,8 @@ function init() {
  *  left element bar / table templates / Drive tree upload / admin extras
  * =================================================================== */
 function L(en, bn) { return S.lang === 'bn' ? bn : en; }
-Object.assign(TX.en, { navCo: 'Workspace', navArchive: 'History', archive: 'History', fontSize: 'Size', addLine: '+ Line' });
-Object.assign(TX.bn, { navCo: 'ওয়ার্কস্পেস', navArchive: 'হিস্ট্রি', archive: 'হিস্ট্রি', fontSize: 'সাইজ', addLine: '+ লাইন' });
+Object.assign(TX.en, { navCo: 'Workorder', navArchive: 'History', archive: 'History', fontSize: 'Size', addLine: '+ Line' });
+Object.assign(TX.bn, { navCo: 'ওয়ার্কঅর্ডার', navArchive: 'হিস্ট্রি', archive: 'হিস্ট্রি', fontSize: 'সাইজ', addLine: '+ লাইন' });
 
 function sigItem(i) {
   var g = clone(((S.cfg.signatories || {}).list || [])[i] || { name: '', designation: '', img: '' });
@@ -10007,7 +10007,7 @@ renderCompanies = function () {
   var key = (CV.co || '') + '|' + (CV.pj || '');
   if (key !== WS.last) { WS.last = key; SELQ = {}; if (CV.co) CV.rq = ''; }
   var b = $('companiesBody'); if (!b) return;
-  if (!CV.co && COV.view === 'all') { renderAllView(); b.setAttribute('data-lvl', 'list'); var h0 = b.querySelector('.h1'); if (h0) h0.textContent = L('Workspace — all documents', 'ওয়ার্কস্পেস — সব ডকুমেন্ট'); wsAfter(); return; }
+  if (!CV.co && COV.view === 'all') { renderAllView(); b.setAttribute('data-lvl', 'list'); var h0 = b.querySelector('.h1'); if (h0) h0.textContent = L('Workorder — all documents', 'ওয়ার্কঅর্ডার — সব ডকুমেন্ট'); wsAfter(); return; }
   var tree = wsTree(), h = '';
   if (!CV.co) {
     var q = (CV.q || '').toLowerCase().trim();
@@ -10018,7 +10018,7 @@ renderCompanies = function () {
     mains.sort(function (a, b) { if (COV.sort === 'most') return b.rows.length - a.rows.length || a.name.localeCompare(b.name); var c = a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }); return COV.sort === 'za' ? -c : c; });
     WS.mains = mains.map(function (g) { return g.name; });
     var total = (S.list || []).filter(isDone).length;
-    h += '<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><div class="h1">' + esc(L('Workspace', 'ওয়ার্কস্পেস')) + ' <span class="badge f qcount" style="margin-left:10px">' + total + '</span></div><div class="wsacts">' +
+    h += '<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><div class="h1">' + esc(L('Workorder', 'ওয়ার্কঅর্ডার')) + ' <span class="badge f qcount" style="margin-left:10px">' + total + '</span></div><div class="wsacts">' +
       '<button class="btn pk" data-co-act="ws:newMain">' + ic('plus') + esc(L('New Folder', 'নতুন ফোল্ডার')) + '</button>' +
       '<button class="btn" data-co-act="manage" title="' + esc(L('Manage folders (rename / delete)', 'ফোল্ডার ম্যানেজ (নাম বদল / ডিলিট)')) + '" style="font-size:16px">⚙</button>' +
       '<button class="btn" data-co-act="upAll">' + ic('cloud') + esc(L('Upload all to Drive', 'সব ড্রাইভে আপলোড')) + '</button></div></div>';
@@ -10039,7 +10039,7 @@ renderCompanies = function () {
     var g = tree[CV.co] || { name: CV.co, paths: {}, rows: [] };
     CV.pj = wsNorm(CV.pj || '');
     var segs = wsSplit(CV.pj);
-    var crumbs = '<button data-co-act="ws:crumb:-1">' + esc(L('Workspace', 'ওয়ার্কস্পেস')) + '</button><span class="sep">›</span><button data-co-act="ws:crumb:0">📁 ' + esc(wsFolderLabel(CV.co)) + '</button>' +
+    var crumbs = '<button data-co-act="ws:crumb:-1">' + esc(L('Workorder', 'ওয়ার্কঅর্ডার')) + '</button><span class="sep">›</span><button data-co-act="ws:crumb:0">📁 ' + esc(wsFolderLabel(CV.co)) + '</button>' +
       segs.map(function (s, i) { return '<span class="sep">›</span><button data-co-act="ws:crumb:' + (i + 1) + '">' + esc(s) + '</button>'; }).join('');
     var here = segs.length ? segs[segs.length - 1] : wsFolderLabel(CV.co);
     var isMain = !segs.length, noFolder = CV.co === '(NO COMPANY)';
@@ -10172,7 +10172,7 @@ function wsAccListDraw() {
   var box = $('wsAccList'); if (!box) return;
   var names = Object.keys(wsTree()).filter(function (n) { return n !== '(NO COMPANY)'; }).sort();
   WS.mains = names;
-  box.innerHTML = names.length ? names.map(function (n, i) { return '<div class="row" style="gap:8px;margin:4px 0;align-items:center"><b style="flex:1;text-transform:uppercase">📁 ' + esc(n) + '</b>' + wsAccBtn(n, i).replace('data-co-act="ws:acc:', 'data-wsad="acc:') + '</div>'; }).join('') : '<div class="muted">' + esc(L('No folder yet — create folders in the Workspace menu.', 'এখনো কোনো ফোল্ডার নেই — ওয়ার্কস্পেস মেনুতে ফোল্ডার তৈরি করুন।')) + '</div>';
+  box.innerHTML = names.length ? names.map(function (n, i) { return '<div class="row" style="gap:8px;margin:4px 0;align-items:center"><b style="flex:1;text-transform:uppercase">📁 ' + esc(n) + '</b>' + wsAccBtn(n, i).replace('data-co-act="ws:acc:', 'data-wsad="acc:') + '</div>'; }).join('') : '<div class="muted">' + esc(L('No folder yet — create folders in the Workorder menu.', 'এখনো কোনো ফোল্ডার নেই — ওয়ার্কঅর্ডার মেনুতে ফোল্ডার তৈরি করুন।')) + '</div>';
 }
 var _admTabsWS = admTabs;
 admTabs = function () { try { wsAdminCards(); } catch (e) {} return _admTabsWS.apply(this, arguments); };
@@ -10314,7 +10314,7 @@ pickGroupProject = function (title, cb) {
     '<div class="foot" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><button class="btn sm" data-pk="newf">' + ic('plus') + esc(L('New folder here', 'এখানে নতুন ফোল্ডার')) + '</button><div style="display:flex;gap:6px"><button class="btn" data-pk="cancel">' + esc(t('cancel')) + '</button><button class="btn pk" data-pk="here" id="pkHere">✔ ' + esc(isMove ? L('Move here', 'এখানে সরান') : L('Select this folder', 'এই ফোল্ডার বাছুন')) + '</button></div></div>', { wide: true });
   var extra = {};   // folders created in this picker (saved only when used)
   var draw = function () {
-    var tree = wsTree(), h = '', crumb = '<button data-pk="c:-1">' + esc(L('Workspace', 'ওয়ার্কস্পেস')) + '</button>';
+    var tree = wsTree(), h = '', crumb = '<button data-pk="c:-1">' + esc(L('Workorder', 'ওয়ার্কঅর্ডার')) + '</button>';
     if (!at.co) {
       var names = Object.keys(tree).filter(function (n) { return n !== '(NO COMPANY)'; }).concat(Object.keys(extra).filter(function (n) { return !tree[n]; })).sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); });
       h = names.map(function (n) { var g = tree[n]; return '<button data-pk="o:' + esc(n) + '">' + ic('folder') + '<span style="flex:1;text-transform:uppercase">' + esc(n) + '</span><span class="muted">' + (g ? wsChildren(g, '').length : 0) + ' ›</span></button>'; }).join('');
@@ -10359,5 +10359,5 @@ pickGroupProject = function (title, cb) {
 
 </script>
 <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202612081005"></script></body>
+<script src="adapter.js?v=202612081400"></script></body>
 </html>

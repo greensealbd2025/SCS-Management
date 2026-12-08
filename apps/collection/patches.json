@@ -404,5 +404,8 @@
   {"rx":"L\\(\u0027Language and theme — company, PINs, backup etc\\. are inside Admin\u0027, \u0027[^\u0027]*\u0027\\)","replace":"L(\u0027Language and theme\u0027, \u0027ভাষা ও থিম\u0027)","in":"html"},
   {"find":"if ([\u0027gen\u0027, \u0027log\u0027].indexOf(S.setTab) \u003c 0) S.setTab = \u0027gen\u0027;","replace":"if ([\u0027gen\u0027].indexOf(S.setTab) \u003c 0) S.setTab = \u0027gen\u0027;","in":"html"},
   {"find":", [\u0027log\u0027, \u0027Activity Log\u0027, \u0027অ্যাক্টিভিটি লগ\u0027, \u0027refresh\u0027]]) + body;","replace":"]) + body;","in":"html"},
-  {"find":"title=\"\u0027 + L(\u0027Settings · Activity Log\u0027, \u0027সেটিংস · অ্যাক্টিভিটি লগ\u0027) + \u0027\"","replace":"title=\"\u0027 + L(\u0027Settings\u0027, \u0027সেটিংস\u0027) + \u0027\"","in":"html"}
+  {"find":"title=\"\u0027 + L(\u0027Settings · Activity Log\u0027, \u0027সেটিংস · অ্যাক্টিভিটি লগ\u0027) + \u0027\"","replace":"title=\"\u0027 + L(\u0027Settings\u0027, \u0027সেটিংস\u0027) + \u0027\"","in":"html"},
+  {"replace":"imgFit(sr2.result, 120, 30000, function (u) { var a = (window.SCS\u0026\u0026SCS.assetOf\u0026\u0026SCS.assetOf(sf)); if (a) SCS.linkImage(a, u, { w: 480, h: 120, max: 30000 }); var si","in":"html","find":"imgFit(sr2.result, 120, 30000, function (u) { var si"},
+  {"replace":"window.SCS_LOGO_ASSET = (window.SCS\u0026\u0026SCS.assetOf\u0026\u0026SCS.assetOf(fl)) || \u0027\u0027; var fr = new FileReader(); fr.onload = function () { logoFit(fr.result); };","in":"html","find":"var fr = new FileReader(); fr.onload = function () { logoFit(fr.result); };"},
+  {"replace":"if (window.SCS_LOGO_ASSET) SCS.linkImage(window.SCS_LOGO_ASSET, out, { w: 660, h: 220, max: 45000 }); var hd = $(\u0027#logodata\u0027); if (hd) hd.value = out;","in":"html","find":"var hd = $(\u0027#logodata\u0027); if (hd) hd.value = out;"}
 ]

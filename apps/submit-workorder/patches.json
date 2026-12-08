@@ -169,5 +169,11 @@
     {"replace":"k: \u0027qno\u0027, l: \u0027\u0027, v: \u0027\u0027, s: \u0027l\u0027, b: 1 }); commit();","in":"html","find":"k: \u0027qno\u0027, l: \u0027Ref No:\u0027, v: \u0027\u0027, s: \u0027l\u0027, b: 1 }); commit();"},
     {"replace":"{ k: \u0027qno\u0027, l: \u0027\u0027, v: \u0027\u0027, s: \u0027l\u0027, b: 1, on: 1 }","in":"html","find":"{ k: \u0027qno\u0027, l: \u0027Ref No:\u0027, v: \u0027\u0027, s: \u0027l\u0027, b: 1, on: 1 }"},
     {"replace":"SCS Submit Workorder","all":true,"in":"html","find":"SCS Workspace"},
-    {"replace":"noPad: \u0027No letterhead yet. Add it from Admin -\u003e Letterhead (pad).\u0027","in":"html","find":"noPad: \u0027Letterhead not found. Create the Pad.html file in Apps Script.\u0027"}
+    {"replace":"noPad: \u0027No letterhead yet. Add it from Admin -\u003e Letterhead (pad).\u0027","in":"html","find":"noPad: \u0027Letterhead not found. Create the Pad.html file in Apps Script.\u0027"},
+    {"replace":"<span data-i=\"navCo\">Workorder</span>","in":"html","find":"<span data-i=\"navCo\">Workspace</span>"},
+    {"replace":"navCo: 'Workorder'","all":true,"in":"html","find":"navCo: 'Workspace'"},
+    {"replace":"navCo: 'ওয়ার্কঅর্ডার'","all":true,"in":"html","find":"navCo: 'ওয়ার্কস্পেস'"},
+    {"replace":"L('Workorder', 'ওয়ার্কঅর্ডার')","all":true,"in":"html","find":"L('Workspace', 'ওয়ার্কস্পেস')"},
+    {"replace":"L('Workorder — all documents', 'ওয়ার্কঅর্ডার — সব ডকুমেন্ট')","in":"html","find":"L('Workspace — all documents', 'ওয়ার্কস্পেস — সব ডকুমেন্ট')"},
+    {"replace":"create folders in the Workorder menu.', 'এখনো কোনো ফোল্ডার নেই — ওয়ার্কঅর্ডার মেনুতে","in":"html","find":"create folders in the Workspace menu.', 'এখনো কোনো ফোল্ডার নেই — ওয়ার্কস্পেস মেনুতে"}
 ]

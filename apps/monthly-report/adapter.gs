@@ -309,3 +309,13 @@ getManualAppState = function () {
   try { scsRenameDeep_(r, scsNameMap_(), 0); } catch (e) { Logger.log('rename state: ' + e); }
   return r;
 };
+/* Asset Configure: লাইব্রেরির লোগো লিংক হিসেবে রাখা — Replace করলে নিজে থেকে বদলায় */
+var __scsSaveLogoData = saveLogoDataUrl;
+saveLogoDataUrl = function (dataUrl, fileName) {
+  var u = String(dataUrl || '');
+  if (!/^https:\/\/\S+\/scs-public\/brand\/\S+$/.test(u)) return __scsSaveLogoData.apply(this, arguments);
+  var blob = DriveApp.getFileById(u).getBlob();
+  writeSetting_('logo_file_id', u);
+  safeLog_([{ user: 'Admin', action: 'Settings', report: 'Admin', item: 'Logo changed', details: String(fileName || '') }]);
+  return { dataUrl: 'data:' + blob.getContentType() + ';base64,' + Utilities.base64Encode(blob.getBytes()), fileId: u };
+};

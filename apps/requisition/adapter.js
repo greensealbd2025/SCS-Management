@@ -189,7 +189,7 @@
       }
       box.querySelector('#scs-pad-file').onchange = function () {
         var f = this.files && this.files[0]; if (!f) return;
-        shrinkImage(f).then(save, function () { toast(T('Could not read the image', 'ছবিটা পড়া যায়নি'), 'error'); });
+        shrinkImage(f).then(function (d) { var a = window.SCS && SCS.assetOf && SCS.assetOf(f); if (a) SCS.linkImage(a, d, { w: 1700, h: 2400, max: 1800000, jpeg: 1 }); save(d); }, function () { toast(T('Could not read the image', 'ছবিটা পড়া যায়নি'), 'error'); });
       };
       box.querySelector('#scs-pad-del').onclick = function () { save(''); };
     };

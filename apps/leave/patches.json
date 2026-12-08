@@ -7,5 +7,7 @@
   {"in":"html","find":"if (window.SCS \u0026\u0026 SCS.role === \"admin\") state.approverUnlocked = true;","replace":"if (window.SCS \u0026\u0026 SCS.superDirect \u0026\u0026 SCS.superDirect()) state.approverUnlocked = true;"},
   {"in":"html","find":"if (window.SCS \u0026\u0026 SCS.role === \"admin\" \u0026\u0026 SCS.adminPin) {","replace":"if (window.SCS \u0026\u0026 SCS.superDirect \u0026\u0026 SCS.superDirect()) {"},
   {"in":"html","find":"if(window.SCS\u0026\u0026SCS.role===\u0027admin\u0027\u0026\u0026SCS.adminPin){if(/Delete","replace":"if(window.SCS\u0026\u0026SCS.superDirect \u0026\u0026 SCS.superDirect()){if(/Delete"},
-  {"rx":"renderGlobalConfig=function\\(\\)\\{_rgc\\(\\);document\\.getElementById\\(\u0027managerGlobal\u0027\\)\\.insertAdjacentHTML\\([^\\r\\n]*","replace":"renderGlobalConfig=function(){_rgc();};","in":"html"}
+  {"rx":"renderGlobalConfig=function\\(\\)\\{_rgc\\(\\);document\\.getElementById\\(\u0027managerGlobal\u0027\\)\\.insertAdjacentHTML\\([^\\r\\n]*","replace":"renderGlobalConfig=function(){_rgc();};","in":"html"},
+  {"replace":"var a=(window.SCS\u0026\u0026SCS.assetOf\u0026\u0026SCS.assetOf(f));if(a)SCS.linkImage(a,u,{w:160,h:160,max:45000});state.pendingLogo=u;applyLogo();","in":"html","find":"state.pendingLogo=u;applyLogo();"},
+  {"replace":"u=mk(k*0.6,\u0027image/jpeg\u0027);var a=(window.SCS\u0026\u0026SCS.assetOf\u0026\u0026SCS.assetOf(file));if(a)SCS.linkImage(a,u,{w:mw,h:mh,max:44000});cb(u);};im.src=fr.result;};fr.readAsDataURL(file);}","in":"html","find":"u=mk(k*0.6,\u0027image/jpeg\u0027);cb(u);};im.src=fr.result;};fr.readAsDataURL(file);}"}
 ]

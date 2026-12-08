@@ -375,3 +375,19 @@ submitOrder = function (payload) {
   var orig = self[fn]; if (typeof orig !== 'function') return;
   self[fn] = function () { var r = orig.apply(this, arguments); try { if (r && r.rows) r.byAdmin = scsByAdm_(); } catch (e) {} return r; };
 });
+/* Asset Configure: লাইব্রেরির লেটারহেড / সিলের লিংক যেমন আছে তেমন থাকে — Replace করলে নিজে থেকে বদলায় */
+function scsLibLink_(v) { v = String(v || '').trim(); return /^https:\/\/\S+\/scs-public\/brand\/\S+$/.test(v) ? v : ''; }
+var __scsDriveId = extractDriveId_;
+extractDriveId_ = function (v) { return scsLibLink_(v) || __scsDriveId.apply(this, arguments); };
+var __scsUploadLetterhead = uploadLetterhead;
+uploadLetterhead = function (b64, mime, name, kind, pin) {
+  var u = scsLibLink_(b64);
+  if (!u) return __scsUploadLetterhead.apply(this, arguments);
+  requireAdmin_(pin);
+  kind = kind === 'a4' ? 'a4' : 'letter';
+  var o = getJson_('PDF_OVERRIDE', {}), key = kind === 'a4' ? 'letterheadIdA4' : 'letterheadId', old = o[key] || '';
+  o[key] = u;
+  setJson_('PDF_OVERRIDE', o);
+  logHistory_('Settings', 'Letterhead ' + kind.toUpperCase(), 'Upload', { file: old }, { file: name || '' }, 'Admin');
+  return { ok: true, id: u, kind: kind };
+};

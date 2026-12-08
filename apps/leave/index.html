@@ -7,10 +7,10 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612080100"></script>
+<script src="../../assets/scs-core.js?v=202612081400"></script>
 
-<script src="adapter-pre.js?v=202612072018"></script>
-<script src="../../assets/gas/host.js?v=202612080100" data-app="leave" data-server="adapter.gs"></script>
+<script src="adapter-pre.js?v=202612081052"></script>
+<script src="../../assets/gas/host.js?v=202612081400" data-app="leave" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -1486,7 +1486,7 @@ state.logo='';state.pendingLogo=null;
 function applyLogo(){var l=state.logo||'';document.querySelectorAll('.logo i,.lbrand .sq').forEach(function(e){e.style.backgroundImage=l?'url("'+l+'")':'';e.classList.toggle('has',!!l);});var p=document.getElementById('logoPrev');if(p)p.style.backgroundImage=(state.pendingLogo||l)?'url("'+(state.pendingLogo||l)+'")':'';}
 var _rgc3=renderGlobalConfig;renderGlobalConfig=function(){_rgc3();document.getElementById('managerGlobal').insertAdjacentHTML('afterbegin','<div style="border-bottom:1px solid var(--bd);margin-bottom:16px;padding-bottom:12px"><b>Company Logo</b><div style="display:flex;align-items:center;gap:12px;margin-top:8px;flex-wrap:wrap"><div id="logoPrev" class="lprev"></div><input id="logoFile" type="file" accept="image/*" onchange="pickLogo(this)" /><button class="btn b" onclick="saveLogo()">Save Logo</button><button class="btn g" onclick="saveLogo(true)">Remove</button></div></div>');applyLogo();};
 function pickLogo(inp){var f=inp.files&&inp.files[0];if(!f)return;var fr=new FileReader();fr.onload=function(){var im=new Image();im.onload=function(){function mk(max,type){var k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);var x=c.getContext('2d');if(type==='image/jpeg'){x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);}x.drawImage(im,0,0,c.width,c.height);return c.toDataURL(type,0.85);}
-  var u=mk(160,'image/png');if(u.length>45000)u=mk(160,'image/jpeg');if(u.length>45000)u=mk(100,'image/jpeg');state.pendingLogo=u;applyLogo();};im.src=fr.result;};fr.readAsDataURL(f);}
+  var u=mk(160,'image/png');if(u.length>45000)u=mk(160,'image/jpeg');if(u.length>45000)u=mk(100,'image/jpeg');var a=(window.SCS&&SCS.assetOf&&SCS.assetOf(f));if(a)SCS.linkImage(a,u,{w:160,h:160,max:45000});state.pendingLogo=u;applyLogo();};im.src=fr.result;};fr.readAsDataURL(f);}
 async function saveLogo(remove){var d=remove?'':state.pendingLogo;if(!remove&&!d)return;var pin=await openPinModal('Admin PIN For Save');if(!pin)return;var r=await runWithLoader('Saving...',function(){return callServer('setLogo',[d,pin]);});if(!r||!r.ok)return showToast((r&&r.error)||'Failed');state.pendingLogo=null;updateStateFromServer(r);showToast('Logo saved');}
 /* ---- notifications: per-device read tracking + system alerts ---- */
 var READ={};try{JSON.parse(localStorage.getItem('scs_read')||'[]').forEach(function(i){READ[i]=1;});}catch(e){}
@@ -1649,7 +1649,7 @@ function pickSeal(inp){var f=inp.files&&inp.files[0];if(!f)return;toSigData(f,22
 function renderSigs(){var P=sigPeople(),th='<thead><tr><th>Name</th><th>Signature</th><th></th></tr></thead>';
   document.getElementById('managerSig').innerHTML=sealCard()+'<b>Approvers</b><div class="table-wrap" style="margin:8px 0 16px"><table>'+th+'<tbody>'+sigRows(P.apr,'apr:',function(x){return x;})+'</tbody></table></div><b>Applicants</b><div class="table-wrap" style="margin-top:8px"><table>'+th+'<tbody>'+sigRows(P.emp,'emp:',function(e){return e.name;},function(e){return e.employeeId+' · '+e.designation;})+'</tbody></table></div>';}
 function toSigData(file,mw,mh,cb){var fr=new FileReader();fr.onload=function(){var im=new Image();im.onload=function(){function mk(k,type){var c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));var x=c.getContext('2d');if(type==='image/jpeg'){x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);}x.drawImage(im,0,0,c.width,c.height);return c.toDataURL(type,0.85);}
-  var k=Math.min(1,mw/im.width,mh/im.height),u=mk(k,'image/png');if(u.length>44000)u=mk(k,'image/jpeg');if(u.length>44000)u=mk(k*0.6,'image/jpeg');cb(u);};im.src=fr.result;};fr.readAsDataURL(file);}
+  var k=Math.min(1,mw/im.width,mh/im.height),u=mk(k,'image/png');if(u.length>44000)u=mk(k,'image/jpeg');if(u.length>44000)u=mk(k*0.6,'image/jpeg');var a=(window.SCS&&SCS.assetOf&&SCS.assetOf(file));if(a)SCS.linkImage(a,u,{w:mw,h:mh,max:44000});cb(u);};im.src=fr.result;};fr.readAsDataURL(file);}
 function pickSig(inp){var f=inp.files&&inp.files[0];if(!f)return;var k=inp.dataset.key,w=inp.dataset.w;toSigData(f,w==='s'?320:140,w==='s'?120:70,function(u){state.sigPend[k]=state.sigPend[k]||{};state.sigPend[k][w]=u;renderSigs();});}
 async function saveSig(k){var p=state.sigPend[k];if(!p)return;var pin=await openPinModal('Admin PIN For Signature');if(!pin)return;var ok=true;
   for(var w in p){if(!p[w])continue;var r=await runWithLoader('Saving...',function(){return callServer('setSignature',[k,w,p[w],pin]);});if(!r||!r.ok){showToast((r&&r.error)||'Failed');ok=false;break;}SIG=r.sigs||SIG;try{localStorage.setItem('scs_sigs',JSON.stringify(SIG));}catch(e){}}
@@ -1854,5 +1854,5 @@ renderAll();
 
     </script>
   <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202612072018"></script></body>
+<script src="adapter.js?v=202612081400"></script></body>
 </html>

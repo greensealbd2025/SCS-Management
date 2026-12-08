@@ -7,10 +7,10 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612080100"></script>
+<script src="../../assets/scs-core.js?v=202612081400"></script>
 
-<script src="adapter-pre.js?v=202612072018"></script>
-<script src="../../assets/gas/host.js?v=202612080100" data-app="worker-attendance" data-server="adapter.gs"></script>
+<script src="adapter-pre.js?v=202612081052"></script>
+<script src="../../assets/gas/host.js?v=202612081400" data-app="worker-attendance" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -1398,7 +1398,7 @@ async function onFile(kind,f,el){
 if(kind=='restore'){try{const txt=await readFile(f);const p=JSON.parse(txt);if(!p||p.kind!=='worker-backup'||!p.data)throw new Error(B('এটি SCS Worker ব্যাকআপ ফাইল নয়','Not an SCS Worker backup file'));
 S.f.rs={name:f.name,txt,scope:p.scope,period:p.period||'',exportedAt:p.exportedAt,counts:{workers:(p.data.workers||[]).length,attendance:(p.data.attendance||[]).length,tx:(p.data.tx||[]).length,status:(p.data.status||[]).length}};S.f.rmode='merge';S.f.rpin=false;render()}
 catch(x){el.value='';toast(B('ফাইল পড়া যায়নি: ','Could not read file: ')+(x.message||x),1)}}
-else if(kind=='logo'){if(f.size>1.5e6)return toast(B('ছবি ১.৫ MB এর ছোট দিন','Image must be under 1.5 MB'),1);const u=await readFile(f,1);const r=await adm('saveLogo',u,f.name);if(r){S.cfg.logo=r.logo;render();toast(t('saved'))}}
+else if(kind=='logo'){const lib=(window.SCS&&SCS.assetOf&&SCS.assetOf(f))||'';if(!lib&&f.size>1.5e6)return toast(B('ছবি ১.৫ MB এর ছোট দিন','Image must be under 1.5 MB'),1);const u=lib||await readFile(f,1);const r=await adm('saveLogo',u,f.name);if(r){S.cfg.logo=r.logo;render();toast(t('saved'))}}
 else if(kind=='music'){if(f.size>15e6)return toast(B('ফাইল ১৫ MB এর ছোট দিন','File must be under 15 MB'),1);toast(t('saving'));const u=await readFile(f,1);const r=await adm('saveMusicFile',f.name,u.split(',')[1],f.type);if(r){S.cfg.musicFile=true;S.cfg.musicUrl='';if(S.aset){S.aset.musicFile=true;S.aset.musicUrl=''}render();toast(t('saved'))}}}
 
 function moveTo(id,to){const ids=S.ws.map(w=>w.id),from=ids.indexOf(id);if(from<0||to<0||to>=ids.length||from==to){render();return}

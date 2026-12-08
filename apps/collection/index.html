@@ -7,10 +7,10 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612080100"></script>
+<script src="../../assets/scs-core.js?v=202612081400"></script>
 
-<script src="adapter-pre.js?v=202612072018"></script>
-<script src="../../assets/gas/host.js?v=202612080100" data-app="collection" data-server="adapter.gs"></script>
+<script src="adapter-pre.js?v=202612081052"></script>
+<script src="../../assets/gas/host.js?v=202612081400" data-app="collection" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
@@ -536,7 +536,7 @@ function logoFit(src) {
       H = Math.round(H * 0.8); out = '';
     }
     if (!out) return toast(L('This image is too large. Please use a smaller PNG.', 'ছবিটি অনেক বড়। ছোট PNG দিন।'), 'error');
-    var hd = $('#logodata'); if (hd) hd.value = out; var lp = $('#logoprev'); if (lp) { lp.removeAttribute('data-fb'); lp.src = out; }
+    if (window.SCS_LOGO_ASSET) SCS.linkImage(window.SCS_LOGO_ASSET, out, { w: 660, h: 220, max: 45000 }); var hd = $('#logodata'); if (hd) hd.value = out; var lp = $('#logoprev'); if (lp) { lp.removeAttribute('data-fb'); lp.src = out; }
     var li = $('#logoinfo'); if (li) li.textContent = L('Logo ready — press Save', 'লোগো তৈরি — এখন সংরক্ষণ চাপুন');
     toast(L('Logo loaded. Press Save to keep it.', 'লোগো এসেছে। রাখতে সংরক্ষণ চাপুন।'));
   };
@@ -2231,8 +2231,8 @@ function onChange(ev) {
     var as = $('#mf [name=acct]'); if (as) { if (m === 'cash') as.value = 'cash'; else if (as.value === 'cash') as.value = ''; }
     return;
   }
-  if (t.getAttribute && t.getAttribute('data-sgfile') !== null) { var sf = t.files && t.files[0], sidx = t.getAttribute('data-sgfile'); if (!sf) return; var sr2 = new FileReader(); sr2.onload = function () { imgFit(sr2.result, 120, 30000, function (u) { var si = document.querySelector('[data-sgimg="' + sidx + '"]'), sp = document.querySelector('[data-sgprev="' + sidx + '"]'); if (si) si.value = u; if (sp) sp.src = u; toast(L('Signature image ready — press Save', 'সিগনেচারের ছবি তৈরি — সংরক্ষণ চাপুন')); }); }; sr2.readAsDataURL(sf); t.value = ''; return; }
-  if (t.id === 'logofile') { var fl = t.files && t.files[0]; if (!fl) return; var fr = new FileReader(); fr.onload = function () { logoFit(fr.result); }; fr.readAsDataURL(fl); t.value = ''; return; }
+  if (t.getAttribute && t.getAttribute('data-sgfile') !== null) { var sf = t.files && t.files[0], sidx = t.getAttribute('data-sgfile'); if (!sf) return; var sr2 = new FileReader(); sr2.onload = function () { imgFit(sr2.result, 120, 30000, function (u) { var a = (window.SCS&&SCS.assetOf&&SCS.assetOf(sf)); if (a) SCS.linkImage(a, u, { w: 480, h: 120, max: 30000 }); var si = document.querySelector('[data-sgimg="' + sidx + '"]'), sp = document.querySelector('[data-sgprev="' + sidx + '"]'); if (si) si.value = u; if (sp) sp.src = u; toast(L('Signature image ready — press Save', 'সিগনেচারের ছবি তৈরি — সংরক্ষণ চাপুন')); }); }; sr2.readAsDataURL(sf); t.value = ''; return; }
+  if (t.id === 'logofile') { var fl = t.files && t.files[0]; if (!fl) return; window.SCS_LOGO_ASSET = (window.SCS&&SCS.assetOf&&SCS.assetOf(fl)) || ''; var fr = new FileReader(); fr.onload = function () { logoFit(fr.result); }; fr.readAsDataURL(fl); t.value = ''; return; }
   if (t.id === 'logobgc') { var hb2 = $('#logobg'); if (hb2) hb2.value = t.value; document.documentElement.style.setProperty('--logo-bg', t.value); return; }
   if (f === 'acc') { S.acc = t.value; return render(); }
   if (t.id === 'opnm') { var mm = t.value; if (/^\d{4}-\d{2}$/.test(mm)) openModal(mm); return; }
@@ -2312,5 +2312,5 @@ init();
 })();
     </script>
   <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202612072018"></script></body>
+<script src="adapter.js?v=202612081400"></script></body>
 </html>

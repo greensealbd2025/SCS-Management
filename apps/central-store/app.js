@@ -2215,7 +2215,7 @@ ACT['set-rm'] = function (el) { setState()[el.getAttribute('data-k')].splice(Num
 ACT['set-save'] = function () {
   api('settingsSave', setState()).then(function (s) { applySettings(s); A.set = null; render(); toast(L('Settings saved.', 'সেটিংস সেভ হয়েছে।'), 'success'); }).catch(failToast);
 };
-CH['logo-file'] = function (el) {
+CH['logo-file'] = function (el) { var lf = el.files && el.files[0], la = lf && window.SCS && SCS.assetOf && SCS.assetOf(lf); if (la) { el.value = ''; return api('logoSave', { url: la }).then(function (s) { CACHE = {}; applySettings(s); render(); toast(L('Logo saved.', 'লোগো সেভ হয়েছে।'), 'success'); }).catch(failToast); }
   var f = el.files && el.files[0]; if (!f) return;
   el.value = '';
   if (f.size > 8 * 1024 * 1024) return toast(L('Picture is too large (max 8 MB).', 'ছবি অনেক বড় (সর্বোচ্চ ৮ MB)।'), 'error');

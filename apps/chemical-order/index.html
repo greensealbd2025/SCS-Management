@@ -7,10 +7,10 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612080100"></script>
+<script src="../../assets/scs-core.js?v=202612081400"></script>
 
-<script src="adapter-pre.js?v=202612072018"></script>
-<script src="../../assets/gas/host.js?v=202612080100" data-app="chemical-order" data-server="adapter.gs"></script>
+<script src="adapter-pre.js?v=202612081052"></script>
+<script src="../../assets/gas/host.js?v=202612081400" data-app="chemical-order" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
@@ -1606,7 +1606,7 @@ function readLetterhead(el) {
   var kind = el.id === 'lhIdA4File' ? 'a4' : 'letter';
   if (f.size > 8 * 1024 * 1024) { toast(t('Image too large (max 8 MB)', 'ইমেজ অনেক বড় (সর্বোচ্চ ৮ MB)'), 'error'); return; }
   var rd = new FileReader();
-  rd.onload = function () { var b64 = String(rd.result).split(',')[1]; adm(function () { return gs('uploadLetterhead', b64, f.type, f.name, kind, S.adminPin); }, t('Letterhead uploaded', 'লেটারহেড আপলোড হয়েছে'), function (r) { if (kind === 'a4') S.cfg.pdf.letterheadIdA4 = r.id; else S.cfg.pdf.letterheadId = r.id; renderAdmin(); }); };
+  rd.onload = function () { var b64 = (window.SCS&&SCS.assetOf&&SCS.assetOf(f)) || String(rd.result).split(',')[1]; adm(function () { return gs('uploadLetterhead', b64, f.type, f.name, kind, S.adminPin); }, t('Letterhead uploaded', 'লেটারহেড আপলোড হয়েছে'), function (r) { if (kind === 'a4') S.cfg.pdf.letterheadIdA4 = r.id; else S.cfg.pdf.letterheadId = r.id; renderAdmin(); }); };
   rd.readAsDataURL(f);
 }
 function entSaveBoot(r) {
@@ -1907,5 +1907,5 @@ if (ses) { S.role = ses.role || 'user'; bootstrap(); }
 })();
 </script>
 <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202612072018"></script></body>
+<script src="adapter.js?v=202612081400"></script></body>
 </html>
