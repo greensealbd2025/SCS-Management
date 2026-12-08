@@ -4,7 +4,9 @@
  *  চেহারা SCS Daily Expense অ্যাপের মতো (ui.css সেখানকার স্টাইল)।
  *  - যার যার অ্যাকাউন্ট; নাম, পদবি, ছবি নিজে থেকে বসে
  *  - সাবমিটের আগে (Draft) শুধু লেখক দেখেন — এই নিয়ম ডাটাবেসেই (RLS)
- *  - Dashboard · Add Visit · All Visit Reports · Cost Summary (অ্যাডমিন অংশ শুধু Admin Console এর ভেতরে)
+ *  - Dashboard · Add Visit · All Visit Reports · Cost Summary · Admin (এই অ্যাপের অ্যাডমিন অনুমতি থাকলে)
+ *  - সাবমিট করা ভিজিট ডিলিট / ফেরত: Super Admin সব জায়গায়; অ্যাপের Admin শুধু Admin অংশে
+ *  - সাধারণ ইউজার সাবমিট করা (বা ফেরত আসা) রিপোর্ট ডিলিট করতে পারে না
  *  - v71: যার যার অটো সিরিয়াল; অ্যাডমিন "Mark as read / Accept" করলে সবাই ✓ দেখে
  * ===================================================================== */
 (function () {
@@ -157,7 +159,7 @@
   }
   function navHtml() {
     var list = [['dash', 'dash', T('Dashboard', 'ড্যাশবোর্ড')], ['add', 'add', T('Add Visit', 'ভিজিট যোগ')], ['all', 'list', T('All Visit Reports', 'সব ভিজিট রিপোর্ট')], ['cost', 'chart', T('Cost Summary', 'খরচের সামারি')]];
-    if (EMBED && SCS.role === 'admin') list.push(['adm', 'shield', T('Admin', 'অ্যাডমিন')]);   // শুধু Admin Console এর ভেতরে
+    if (SCS.role === 'admin') list.push(['adm', 'shield', T('Admin', 'অ্যাডমিন')]);
     var btns = list.map(function (x) {
       return '<button type="button" data-tab="' + x[0] + '" class="flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-3 py-1.5 rounded-xl text-[10.5px] leading-tight sm:text-xs md:text-sm whitespace-nowrap font-semibold transition-all cursor-pointer active:scale-95 ' +
         (S.tab === x[0] ? 'bg-pink-600 text-white shadow-sm shadow-pink-600/30' : 'text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-pink-50 dark:hover:bg-slate-700') + '">' + ic(x[1], 'w-4 h-4') + '<span>' + x[2] + '</span></button>';
@@ -378,9 +380,14 @@
   }
   var BI = 'p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-pink-600 hover:border-pink-400 cursor-pointer';
   function ownActions(v) {
-    if (v.status !== 'Draft') return '<span class="text-slate-400" title="' + T('Submitted — locked', 'সাবমিট হয়েছে — লক') + '">' + ic('lock') + '</span>';
-    return '<button type="button" data-act="edit" data-id="' + h(v.id) + '" class="' + BI + '" title="' + T('Edit', 'সংশোধন') + '">' + ic('pencil') + '</button><button type="button" data-scsdel data-act="del" data-id="' + h(v.id) + '" class="' + BI + '" title="' + T('Delete', 'ডিলিট') + '">' + ic('trash') + '</button>';
+    if (v.status !== 'Draft') return canDel() ? adminBtns(v) : '<span class="text-slate-400" title="' + T('Submitted — locked', 'সাবমিট হয়েছে — লক') + '">' + ic('lock') + '</span>';
+    var edit = '<button type="button" data-act="edit" data-id="' + h(v.id) + '" class="' + BI + '" title="' + T('Edit', 'সংশোধন') + '">' + ic('pencil') + '</button>';
+    if (v.returned_at && SCS.role !== 'admin') return edit;   // ফেরত আসা রিপোর্ট: শুধু সংশোধন করে আবার সাবমিট
+    return edit + '<button type="button" data-scsdel data-act="del" data-id="' + h(v.id) + '" class="' + BI + '" title="' + T('Delete', 'ডিলিট') + '">' + ic('trash') + '</button>';
   }
+  /* সাবমিট করা ভিজিট ডিলিট / ফেরত দিতে পারে কে */
+  function canDel() { return SCS.role === 'admin' && !!(EMBED || (SCS.me && SCS.me.isSuper) || (S.tab === 'adm' && S.admOpen)); }
+  function adminBtns(v) { return '<button type="button" data-act="reopen" data-id="' + h(v.id) + '" class="' + BO + '">' + ic('back') + T('Send back', 'ফেরত দিন') + '</button><button type="button" data-scsdel data-act="admdel" data-id="' + h(v.id) + '" class="' + BO + ' dv-del">' + ic('trash') + T('Delete', 'ডিলিট') + '</button>'; }
   function paintDrafts() {
     var box = $('draftbox'); if (!box) return;
     if (!S.drafts.length) { box.innerHTML = empty(T('No saved draft. Everything is submitted.', 'কোনো খসড়া নেই। সব সাবমিট হয়েছে।')); return; }
@@ -431,7 +438,7 @@
     var cell = function (label, val, cls) { return '<div class="dv-c ' + (cls || '') + '"><span>' + label + '</span><b>' + (val || '<i>—</i>') + '</b></div>'; };
     var tel = v.contact_mobile ? '<a href="tel:' + h(String(v.contact_mobile).replace(/[^\d+]/g, '')) + '">' + h(v.contact_mobile) + '</a>' : '';
     return '<div class="dv-v"><div class="dv-vh"><span class="dv-no" title="' + T('Serial', 'সিরিয়াল') + '">' + h(v.serial) + '</span><div class="dv-pn"><span>' + T('Project', 'প্রজেক্ট') + '</span><b>' + h(v.project_name) + '</b></div>' +
-      '<span class="dv-time">' + (v.visit_time ? h(time12(v.visit_time)) : '') + '</span>' + (dr ? chip(T('Draft', 'খসড়া'), 'bg-amber-100 text-amber-700') : '') + (v.read_at ? '<span class="dv-seen" title="' + seenTitle(v) + '">✓</span>' : '') + (actions ? '<span class="dv-acts no-print">' + actions + '</span>' : '') + '</div>' +
+      '<span class="dv-time">' + (v.visit_time ? h(time12(v.visit_time)) : '') + '</span>' + (dr ? (v.returned_at ? chip(T('Sent back — correct & resubmit', 'ফেরত এসেছে — ঠিক করে আবার সাবমিট করুন'), 'bg-rose-100 text-rose-700') : chip(T('Draft', 'খসড়া'), 'bg-amber-100 text-amber-700')) : '') + (v.read_at ? '<span class="dv-seen" title="' + seenTitle(v) + '">✓</span>' : '') + (actions ? '<span class="dv-acts no-print">' + actions + '</span>' : '') + '</div>' +
       '<div class="dv-g">' + cell(T('Address / Location', 'ঠিকানা / লোকেশন'), h(addrText(v))) +
       cell(T('Client / Contact person', 'ক্লায়েন্ট / কন্টাক্ট পারসন'), h(v.contact_name) + (v.contact_designation ? ' <small>' + h(v.contact_designation) + '</small>' : '')) + cell(T('Mobile', 'মোবাইল'), tel) + '</div>' +
       (v.details ? '<div class="dv-note"><span>' + T('What happened', 'কী হলো') + '</span><p class="dv-pre">' + h(v.details) + '</p></div>' : '') +
@@ -546,7 +553,7 @@
     }
     return '<div class="no-print ' + BOX + ' p-2 space-y-1.5"><div class="flex flex-wrap items-center gap-1.5">' +
       boxTitle(adm ? T('ADMIN — SUBMITTED VISITS', 'অ্যাডমিন — সাবমিট করা ভিজিট') : T('ALL VISIT REPORTS', 'সব ভিজিট রিপোর্ট'), chip(rows.length) + chip(distinct(rows, K.proj) + ' ' + T('Projects', 'প্রজেক্ট'), 'bg-amber-100 text-amber-700') + chip(distinct(rows, K.who) + ' ' + T('Visitors', 'ভিজিটর'), 'bg-emerald-100 text-emerald-700')) +
-      '<button type="button" data-act="print" class="flex items-center gap-1 px-2 py-1 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-[11px] font-bold cursor-pointer">' + ic('print') + T('Print / PDF', 'প্রিন্ট / PDF') + '</button><button type="button" data-act="csv" class="' + BO + '">' + ic('down') + T('Excel', 'এক্সেল') + '</button></div>' +
+      '<button type="button" data-act="print" class="flex items-center gap-1 px-2 py-1 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-[11px] font-bold cursor-pointer">' + ic('print') + T('Print / PDF', 'প্রিন্ট / PDF') + '</button><button type="button" data-act="csv" class="' + BO + '">' + ic('down') + T('Excel', 'এক্সেল') + '</button>' + '</div>' +
       darkBar(T('Total visits', 'মোট ভিজিট'), h(r.label), rows.length, T('Visits', 'ভিজিট')) +
       '<div class="flex flex-wrap items-center gap-1.5">' + seg('fmode', [['date', T('Date', 'তারিখ')], ['range', T('Date range', 'তারিখের সীমা')], ['month', T('Monthly', 'মাসিক')], ['year', T('Year', 'বছর')], ['lifetime', T('Lifetime', 'সর্বমোট')]], f.mode) + pick +
       (adm ? '' : seg('fview', [['cards', T('Cards', 'কার্ড')], ['table', T('Table', 'টেবিল')], ['count', T('Visit count', 'কার কয়টা ভিজিট')]], f.view)) + '</div>' + months +
@@ -596,7 +603,7 @@
     if (!rows.length) { $('list').innerHTML = empty(T('No data', 'কোনো ডাটা নেই')); return; }
     if (S.tab !== 'adm' && f.view === 'count') { $('list').innerHTML = '<div class="' + BOX + ' p-2">' + countTable(rows) + '</div>'; return; }
     if (S.tab !== 'adm' && f.view === 'table') { $('list').innerHTML = '<div class="' + BOX + ' p-2">' + reportTable(shown) + '</div>' + more; return; }
-    var adm = S.tab === 'adm' ? function (v) { return '<button type="button" data-act="reopen" data-id="' + h(v.id) + '" class="' + BO + '">' + ic('back') + T('Send back', 'ফেরত দিন') + '</button><button type="button" data-scsdel data-act="admdel" data-id="' + h(v.id) + '" class="' + BI + '" title="' + T('Delete', 'ডিলিট') + '">' + ic('trash') + '</button>'; } : null;
+    var adm = canDel() ? adminBtns : null;
     $('list').innerHTML = dayGroups(shown).map(function (g) { return dayCard(g, adm); }).join('') + more;
   }
 
@@ -679,8 +686,8 @@
     document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
   }
   function adminAction(act, id) {
-    if (SCS.role !== 'admin' || !S.admOpen) return;
-    var v = find(S.sub, id); if (!v) return;
+    if (!canDel()) return;
+    var v = find(S.sub, id) || find(S.mine, id); if (!v) return;
     var del = act === 'admdel';
     var ask = function () {
       SCS.confirmBox(del ? T('Delete this submitted visit?', 'সাবমিট করা ভিজিটটা ডিলিট করবেন?') : T('Send back for correction?', 'সংশোধনের জন্য ফেরত দেবেন?'),
@@ -691,8 +698,7 @@
           job.then(function () { SCS.toast(del ? T('Deleted', 'ডিলিট হয়েছে') : T('Sent back', 'ফেরত দেওয়া হয়েছে')); return refresh(); }).catch(fail);
         });
     };
-    // সাবমিট করা ভিজিট ডিলিট করতে অ্যাডমিন পিন (Super Admin বাদে) — Daily Expense এর মতো
-    if (del && !(SCS.superDirect && SCS.superDirect())) askPin(ask); else ask();
+    ask();   // এখানে পৌঁছানো মানে Super Admin, অথবা অ্যাডমিন পিন আগেই দেওয়া হয়েছে
   }
 
   /* ================= ইভেন্ট ================= */

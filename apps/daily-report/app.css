@@ -90,3 +90,5 @@
 .dv-mark{font-size:11px;font-weight:800;padding:5px 10px;border-radius:9px;border:0;background:#047857;color:#fff;cursor:pointer;white-space:nowrap}
 .dv-cnt td,.dv-cnt th{white-space:nowrap}
 @media print{.dv-seen{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+.dv-del{color:#be123c!important;border-color:#fda4af!important}
+.dv-del:hover{background:#ffe4e6!important}
