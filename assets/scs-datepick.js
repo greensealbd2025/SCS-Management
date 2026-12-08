@@ -119,7 +119,7 @@
   function longDates(s) {
     if (!/\d\d/.test(s)) return s;
     return s
-      .replace(RX_ISO, function (all, pre, y, m, d) { return say(pre, +d, +m - 1, y) || all; })
+      .replace(RX_ISO, function (all, pre, y, m, d, at, whole) { return /No:\s*$/.test(whole.slice(0, at + pre.length)) ? all : say(pre, +d, +m - 1, y) || all; })   /* "SCSWO No:2026-12-01" is a number, not a date */
       .replace(RX_DMY, function (all, pre, d, sep, m, y) { return say(pre, +d, +m - 1, y) || all; })
       .replace(RX_DMON, function (all, pre, d, sep, mon, y) { return say(pre, +d, month(mon), y.length === 2 ? '20' + y : y) || all; })
       .replace(RX_MOND, function (all, pre, mon, d, y) { return say(pre, +d, month(mon), y) || all; })

@@ -5042,3 +5042,15 @@ grant execute on function public.scs_audit_tick(boolean) to authenticated;
 
 create or replace function public.scs_schema_version() returns int
 language sql immutable as $$ select 35; $$;
+
+-- =====================================================================
+--  v67: SCS Submit Workorder — Workspace / Quotation এর মতো ডকুমেন্ট অ্যাপ (নিজের আলাদা ডাটা)
+--   * নম্বর: SCSWO No:YYYY-MM-01
+-- =====================================================================
+insert into public.apps (key, name, name_bn, description, path, icon, color, sort_order) values
+  ('submit-workorder', 'SCS Submit Workorder', 'এসসিএস সাবমিট ওয়ার্কঅর্ডার', 'Work orders on letterhead, folders, PDF, Word & archive', '/apps/submit-workorder/', 'logo', '#be185d', 15)
+on conflict (key) do nothing;
+insert into public.app_pins (app_key) select key from public.apps on conflict (app_key) do nothing;
+
+create or replace function public.scs_schema_version() returns int
+language sql immutable as $$ select 36; $$;

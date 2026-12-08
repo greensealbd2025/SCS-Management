@@ -633,6 +633,7 @@
    *       and every tool that does not fit on the screen
    * ------------------------------------------------------------- */
   (function () {
+    if (window.SCS_TOOLS_OWN) return;   /* SCS Submit Workorder brings its own */
     var tst = document.createElement('style');
     tst.textContent =
       '.tools{overflow-x:auto!important;overflow-y:hidden!important;flex-wrap:nowrap!important;min-width:0;max-width:100%;scrollbar-width:none;touch-action:pan-x;overscroll-behavior-x:contain}' +

@@ -38,7 +38,7 @@
   (function () {
     if (window.__scsDP) return;
     var s = document.createElement('script');
-    s.src = (SCS.base || '/') + 'assets/scs-datepick.js?v=202612080100';
+    s.src = (SCS.base || '/') + 'assets/scs-datepick.js?v=202612081000';
     (document.head || document.documentElement).appendChild(s);
   })();
   /** '/admin.html' -> সাইটের base অনুযায়ী ঠিক ঠিকানা (GitHub Pages: '/repo/admin.html') */
@@ -661,7 +661,7 @@
       '@media print{.scs-gear,.scs-menu,.scs-sheet,.scs-fab,.scs-toast{display:none!important}}';
     /* v30: রিপোর্ট প্রিন্টে টেবিলের একটা সারি দুই পাতায় ভাগ হবে না, প্রতি পাতায় হেডার আসবে
        (Quotation / Workspace / বিল ডকুমেন্টে নয় — সেখানে পাতা সাজাতে টেবিল ব্যবহার হয়) */
-    if (!/\/apps\/(quotation|workspace)\/|\/bill(-raw)?\.html/.test(location.pathname)) {
+    if (!/\/apps\/(quotation|workspace|submit-workorder)\/|\/bill(-raw)?\.html/.test(location.pathname)) {
       css.textContent += '@media print{html body table tr,html body table td,html body table th{break-inside:avoid!important;page-break-inside:avoid!important}html body table thead{display:table-header-group!important}}';
     }
     document.head.appendChild(css);
@@ -1959,7 +1959,7 @@
       if (!H || !H.ready || !H.calls) return false;
     }
     if (APP === 'daily-expense') { try { /* global S */ if (!S.boot) return false; } catch (e) {} }   // ডাটা আসার আগে অ্যাডমিন খুললে অনেক কিছু ফাঁকা থাকত
-    if (APP === 'quotation' || APP === 'workspace') { try { if (!S.cfg) return false; } catch (e) {} }   // সেটিং আসার আগে খুললে অ্যাডমিন পাতা অর্ধেক আঁকা হতো
+    if (APP === 'quotation' || APP === 'workspace' || APP === 'submit-workorder') { try { if (!S.cfg) return false; } catch (e) {} }   // সেটিং আসার আগে খুললে অ্যাডমিন পাতা অর্ধেক আঁকা হতো
     return !!navButtons().length;
   }
   function openAdmin() {
@@ -1970,7 +1970,7 @@
       if (APP === 'leave' && typeof window.openApprover === 'function') return window.openApprover(), true;
       if (APP === 'requisition' && typeof window.switchTab === 'function') return window.switchTab('admin'), true;
     } catch (e) { console.warn(e); }
-    if (APP === 'quotation' || APP === 'workspace') { try { if (window.SCS && SCS.superDirect && SCS.superDirect()) { /* global S */ S.admin = true; S.adminPin = SCS.adminPin; } } catch (e) {} }
+    if (APP === 'quotation' || APP === 'workspace' || APP === 'submit-workorder') { try { if (window.SCS && SCS.superDirect && SCS.superDirect()) { /* global S */ S.admin = true; S.adminPin = SCS.adminPin; } } catch (e) {} }
     /* অ্যাডমিন রোল না থাকলে অ্যাপ নিজের পিন চাইবে */
     var b = navButtons()[0]; if (!b) return false; b.click(); return true;
   }
@@ -2171,7 +2171,7 @@
     'product-purchase': { get: function () { return window.SCSPP.place(); }, ready: function () { return !!window.SCSPP && window.SCSPP.ready(); }, set: function (p) { if (window.SCSPP) window.SCSPP.restore(p); }, once: true },
 
     /* Quotation, Workspace: খোলা ডকুমেন্ট (দেখা/এডিট), ফোল্ডার, আর পাতার কোথায় ছিলাম */
-    'quotation': null, 'workspace': null,
+    'quotation': null, 'workspace': null, 'submit-workorder': null,
 
     /* Projects: প্রজেক্টের পাতা + বিল ও মেজারমেন্টের খোলা ট্যাবগুলো */
     'projects': {
@@ -2272,7 +2272,7 @@
     },
     once: true
   };
-  P.quotation = P.workspace = docApp;
+  P.quotation = P.workspace = P['submit-workorder'] = docApp;
   var H = P[APP] || byClick();
 
   function current() { try { return H.get(); } catch (e) { return null; } }

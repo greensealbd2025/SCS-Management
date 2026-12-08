@@ -379,7 +379,7 @@ function auditFor(s) {
 /** v41: Quotation / Workspace এ প্রতিটা সেভে ডকুমেন্টের পুরো লেখা Activity Log এ আবার কপি হত (ব্যাকআপ বড় হত)।
     এখন সেই কপি থাকে শুধু মুছে ফেললে (ফেরানোর জন্য); কে কখন কোন ডকুমেন্ট বদলাল সেটা আগের মতোই লগে থাকে */
 function lightAudit(app, sheet, list) {
-  if (app !== 'quotation' && app !== 'workspace') return list;
+  if (app !== 'quotation' && app !== 'workspace' && app !== 'submit-workorder') return list;
   if (sheet === 'Q_Data') return list.filter(function (a) { return a.action === 'Delete'; });
   if (sheet === 'Q_Index') list.forEach(function (a) {
     if (a.action === 'Delete') return;

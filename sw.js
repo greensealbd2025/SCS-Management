@@ -2,7 +2,7 @@
  * Netlify (সাইটের মূল ঠিকানা) বা GitHub Pages (সাব-ফোল্ডার) — দুই জায়গাতেই চলে:
  * সব লিংক এই service worker-এর scope (সাইটের শুরুর ঠিকানা) থেকে হিসাব হয়। */
 var BASE = self.registration ? self.registration.scope : self.location.href.replace(/sw\.js.*$/, '');
-var CACHE = 'scs-static-v61';   // নাম বদলালে আগের জমা ফাইল মুছে নতুন করে নামে
+var CACHE = 'scs-static-v67';   // নাম বদলালে আগের জমা ফাইল মুছে নতুন করে নামে
 function abs(u) {
   u = u || '';
   if (/^https?:/i.test(u)) return u;
