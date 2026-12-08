@@ -252,6 +252,54 @@
 - Admin Console embed (`?scs_embed=admin`) এ পিন চায় না, শুধু অ্যাডমিন পাতা। সাবমিট করা ভিজিট ডিলিটে অ্যাডমিন পিন লাগে (Super Admin বাদে)।
 - লোকাল mock দিয়ে পরীক্ষা করা; আসল Supabase এ এখনো চালিয়ে দেখা হয়নি।
 
+## ৪দ. v46 (২০২৬-১২-০৬) — SQL না (ভার্সন ৩১), Edge না; আপলোড apps/leave
+- চাওয়া: Leave Admin এ ঢুকতে ধীর / সাইন ইন দেখানো বাদ; Super Admin সরাসরি; অ্যাপ Admin পিন দিলেই অটো যাচাই; অনুমতি না থাকলে Admin বোতাম লুকানো; ছুটি অনুমোদনে সব Super Admin (অটো) — একজনে Partial, সবাইয়ে Full, আনঅ্যাপ্রুভ সম্ভব।
+- কারণ: `openApprover` প্রতিবার সার্ভারের `verifyAdminPin` ডাকত। এখন `apps/leave/adapter.js` এ `SCS.superDirect()` / `SCS.checkAdminPin()` (ব্রাউজারেই)। পিনের ঘর = `SCS.adminPin` এর দৈর্ঘ্য। অ্যাপ্রুভ নিয়ম: `applyApprove` শুধু নিজের নামে, `stBadge` এ Partially / Fully; সার্ভার নিয়ম (`adapter.gs`) আগের v31 ই।
+- লোকাল mock এ পরীক্ষিত; আসল Supabase এ চালিয়ে দেখা হয়নি।
+## ৪ধ. v47 (২০২৬-১২-০৬) — **SQL লাগে (ভার্সন ৩২)**, Edge না; আপলোড apps/leave, apps/monthly-report, assets/gas/host.js, admin.html, supabase
+- Leave: `scs_app_employees` শুধু Employee ID থাকা মানুষ দেয় বলে ID ছাড়া Super Admin অ্যাপ্রুভার তালিকায় আসত না → তালিকা ফাঁকা → যে কেউ একজন অ্যাপ্রুভ করলেই Approved। এখন `scs_leave_supers()` (SQL) + `host.js` (শুধু APP=leave) সব Super Admin কে ইঞ্জিনের employees এ `is_super:true` দিয়ে যোগ করে (ID ফাঁকা হলে ছুটির কর্মী তালিকায় ঢোকে না)। `adapter.gs` তালিকা না পেলেও অ্যাপ্রুভ / আনঅ্যাপ্রুভ নিজের নামে বাধ্য। Admin Console Approvals: `apLeave` এ Partially / Fully, `data-apu` আনঅ্যাপ্রুভ।
+- Monthly Report: লোন কর্তন চালু/বন্ধ মডাল (`Monthly Loan Deduction Control`) আগে শুধু Monthly Salary → Edit (পিন) → 💰 বাটনে ছিল। এখন Settings এ আইটেম (patches.json শেষ প্যাচ, `setup('loan')`)। নতুন লোন ডিফল্টে বন্ধ (`isActiveThisMonth` false) — চালু করতে এই টগল।
+- লোকাল mock এ পরীক্ষিত; আসল Supabase এ নয়।
+## ৪ন. v48 — Monthly Report Settings শুধু লোন On/Off
+- apps/monthly-report/patches.json শেষ দুই patch: Settings nav = শুধু লোন কর্তন আইটেম (অ্যাডমিন), main = ব্যাখ্যা + Open (PIN → Monthly Loan Deduction Control)। Activity Log একটাই জায়গায়: Admin Console।
+
+## ৪প. v49 — Activity Log একটাই (Admin Console + প্রতি অ্যাপের ⚙), Undo/Redo, অটো ছাঁটাই
+- SQL: scs_audit_apply(id, redo) + scs_audit_undo/redo, audit_log.redo_data, retention সবসময় চালু (days/per_app/max), cron প্রতি ৬ ঘণ্টা, schema ৩৩। activity.html এ Redo বোতাম ও ছাঁটাই সেটিং। Monthly Report ⚙: লোন কর্তন (পিন ছাড়া) + Activity Log (iframe, ?app=monthly-report)।
+
+## ৪ফ. v50 — বিল পাতার মেনু বার ভেসে নামা
+- কারণ: bill.html এর .nav 	op:38px (embed এ .top লুকানো) → মেনু ভেসে নিচে নামত। ফিক্স: bill-extra.js এ ody.embed .nav{top:0!important}। Quotation/Workspace সোর্সে আগেই ছিল। **সতর্কতা:** PS5.1 এ patches.json @(... | ConvertFrom-Json) করলে alue/Count র‍্যাপার বসে যায় — -InputObject ব্যবহার করুন।
+
+## ৪ব. v51 — Projects বিল: মেজারমেন্ট টেবিল পিকার + সিগনেচার তারিখ
+- bill-extra.js: tablePicker র‍্যাপ (meas ডকে SCSB_build.meas থেকে টেবিল), .sigs .sdt .dv ডটেড লাইন বাদ। মেনু বারের গ্যাপ v50 এ ঠিক (ব্যবহারকারীর স্ক্রিনশট আপলোডের আগের ছিল বলে ধারণা — সরাসরি টেস্টে top=0)।
+
+## ৪ভ. v52–v53 (2026-12-07)
+- v52 Daily Expense: `adapter.gs` এর `scsFillSign_` — সেট করা সিগনেচার থাকলে পুরনো ভাউচারেও সেটাই দেখায় (ডাটা বদলায় না)।
+- v53 Projects বিল পাতা (`bill-extra.js` অংশ ৭, ৮): টুলবার স্ক্রল (সোয়াইপ/ড্র্যাগ/হুইল) + ডানে ⋮ মেনু; (ft-in) কলামে 20 → 20'-0", 20-6 → 20'-6"; ব্যবহারকারীর সিদ্ধান্ত: দশমিকের পরের অংশ = ইঞ্চি (68.9 → 68'-9"); ১২ বা বেশি হলে (68.75) যেমন আছে তেমন।
+- v53 সিরিয়াল: বিল ও মেজারমেন্ট আলাদা (`patches.json` এ `"in":"code"` প্যাচ; `build-app.ps1` এখন Code.gs ও প্যাচ করে)। মেজারমেন্ট ১ থেকে ফাঁকা নম্বর ধরে; বিল `startSeq` থেকে।
+## ৪ম. v54–v55 (2026-12-07)
+- v54: সিগনেচার ফুটারের শেষ কলাম ডান প্রান্তে (`.sg:last-child`)।
+- v55: `assets/scs-doclist.js` (তিন অ্যাপে লোড: quotation/workspace এর `adapter.js`, projects এর `bill-extra.js`) — অ্যাপের লিস্ট টেবিলকে কম্প্যাক্ট করে, সর্ট, টাইটেল (`doc.title` → meta.subject)। বদলালে `?v=` বাড়াতে হবে (এখন 56)। v56: রিনেম বাটন + অটো-সেভ; `html,body{height:auto}` (আগে height:100% এর জন্য টপ বার স্ক্রলে সরে যেত); মেনুর top = টপ বারের উচ্চতা। v57: টুলবার ⋮ ও সোয়াইপ কোডও `scs-doclist.js` এ (তিন অ্যাপে), `?v=57`। লিস্ট থেকে Total/Status/Last edited কলাম সরানো হয়েছে।
+- v58: লিস্টের সব অ্যাকশন রো-র শেষের ⋮ মেনুতে + রো ক্লিক করলে উপরে বার (#scsSel); অ্যাপের আসল `.acts` বাটন লুকানো থাকে, মেনু সেগুলোই চাপে। রো-র আলাদা রিনেম বাটন বাদ। `?v=58`।
+
+- v59: রো-র ⋮ বাদ (ব্যবহারকারী চায়নি)। `#scsSel` এখন আইকন-অনলি বার, `gapBeside()` শিরোনাম (`.wscrumb`/`.h1`) লাইনের সবচেয়ে বড় ফাঁকে বসায়, নইলে nav এর নিচে। `?v=59`।
+
+- v60 (লোকাল টেস্ট পাস): (১) লাইভ তালিকা `scs-doclist.js` এ (`BroadcastChannel scs-live-<app>`, `host.js` এর `H.nudge` ও খবর দেয়)। আসল কারণ: বিল অ্যাপের লুকানো তালিকা-ফ্রেম redraw করত না। (২) রিফ্রেশে আগের জায়গা: `scs-core.js` এর শেষ ব্লক। IIFE-তে মোড়া অ্যাপে (central-store, chemical-order, collection, daily-report) আর attendance, monthly-report এ মেনু-বাটনের চাপ মনে রাখা হয় (`byClick`), তাই সেগুলোতে শুধু ট্যাব/পাতা ফেরে, ভেতরের ফিল্টার বা অর্ধেক লেখা ফর্ম নয়। অ্যাডমিন পাতা ইচ্ছে করে ফেরে না। Projects এর জন্য `patches.json` এ `window.SCS_PJ` সেতু। (৩) `sw.js` ক্যাশ নাম `scs-static-v60`। পরীক্ষা বাকি: আসল Supabase এ দুই ডিভাইসে রিয়েল-টাইম; Workspace এ টাইটেল বদল (কোড Quotation এর সাথে একই)।
+
+- v61: নতুন অ্যাপ SCS Product Purchase (key `product-purchase`; Apps Script নেই, `apps/product-purchase/app.js` সরাসরি এডিট; `ui.css` = Projects এর স্টাইল)। টেবিল `purchase_companies`, `purchase_entries`; schema ভার্সন **34** (`admin.html` এর `SCHEMA_NEED` ও 34)। ব্যালেন্স = Amount − Return − Payment তারিখের ক্রমে; ধনাত্মক = Due, ঋণাত্মক = Advance। ডিলিট শুধু অ্যাপ Admin। রিফ্রেশে আগের জায়গা `window.SCSPP`; `bootApp(..., {navWatch:false})`। সম্ভাব্য পুরনো সমস্যা (যাচাই হয়নি): `navWatch` অন্য অ্যাপেও টুলবার-বাটনকে ট্যাব ভেবে রিফ্রেশে চাপতে পারে। `sw.js` ক্যাশ `scs-static-v61`।
+
+- v62 (SQL না, লোকাল টেস্ট পাস): Product Purchase এ All Entries পাতা, মার্ক করে ডিলিট, কোম্পানি ডিলিট (এন্ট্রিসহ), প্রোডাক্ট সাজেশন, Day/Month/Year/Lifetime, পূর্ণ-লেখা সার্চ, ড্যাশবোর্ডে Today ও গ্রাফ। Edit Mode টগল আর নেই। অ্যাকশন কলাম ডানে sticky (`.pp-stick`)। asset `?v=202612071900`।
+
+- v63: (১) `.elbar` বোতাম এডিট চলা অবস্থায় ক্লিক হারাত (blur → redraw)। ফিক্স `assets/scs-doclist.js` এর শেষে (`__scsElBar`), তিন ডকুমেন্ট অ্যাপের জন্য। (২) মেজারমেন্টের সাইজ-নোট `apps/projects/bill-extra.js` এ `dropSizeNote` (newDocument + loadDoc); projects রিবিল্ড করা হয়েছে।
+- v64: (১) তারিখ: `assets/scs-datepick.js` সব অ্যাপে (scs-core.js থেকে লোড) — date/month ঘর = দিন·মাসনাম·বছর; স্ক্রিনের লেখা তারিখ "7 December 2026" (DOM লেভেলে; ডকুমেন্টের `.el/.page`, contenteditable, `[data-nodate]` বাদ)। CSV/ফাইল এক্সপোর্ট ও SMS এর তারিখ আগের মতো (Product Purchase ছাড়া)। (২) Product Purchase: Add Entry chooser (buy/pay/ret), Entry History মডাল (Activity Log সহ), `mergedLedger` (একই তারিখ এক রো), `wordsBox` (কথায় টাকা), ⋮ মেনু, "Purchase Summary" (মার্ক করে ডিলিট আছে, Action কলাম নেই)। (৩) Projects: ⋮ মেনু `patches.json` এর শেষে (`pjDots/pjMenu/pjCoMenu`), Manage Projects বাদ। (৪) `scs-doclist.js` `importantOf` — টাইটেলহীন ডকুমেন্টে ভেতরের বিষয় (getQuotation, localStorage `scs_doclist_auto`)। ব্যবহারকারীর "প্ল্যান ম্যানেজমেন্ট" = বিল-মেজারমেন্ট ধরে নেওয়া হয়েছে। অ্যাসেট `?v=202612072200`।
+
+- v65 (**SQL Run লাগবে**, স্কিমা ৩৫; SQL আসল সার্ভারে চালিয়ে পরীক্ষা হয়নি, UI নকল ডাটায় পরীক্ষিত): `scs_audit_apply` এখন দুই ভাগ — `scs_audit_apply_table` (টেবিলের অ্যাপ, শুধু app admin / super) ও `scs_audit_apply_sheet` (রো মিলানো `scs_row_match`); নতুন অডিট-টেবিল যোগ করলে SQL এর তালিকা আর `activity.html` এর `TABLES` দুটোতেই যোগ করুন। `runtime.js` diff অপরিবর্তিত রো আগে বাদ দেয়, Delete লগ ছাঁটা হয় না। `scs_audit_tick` (৬ ঘণ্টা)। Admin Console: `AA_NOADMIN` (product-purchase) + প্রতি অ্যাপে log ট্যাব; অ্যাডমিন না খুললে পুরো অ্যাপ দেখায় না। datepick: সরু grid এ ঘর পুরো সারি নেয়। ভার্সন `?v=202612072330`। Quotation / Workspace / Attendance এর কনসোল ভিউ লোকালে যাচাই করা যায়নি (সার্ভার লাগে)।
+
+## ৪য. v66 (2026-12-07) — SQL না, Edge না; আপলোড apps, assets
+- Collection অ্যাডমিনে শুধু Print & Signature (Company & Logo, Import Old Data, Security & Privacy বাদ — Edit Mode Lock ও PIN Recovery-ও সাথে গেছে)।
+- অ্যাপের ভেতরের পিন বদলানোর অপশন বাদ (chemical-order, leave, quotation, workspace, projects)। Central Store এর ইউজার ম্যানেজমেন্টে ইউজার-প্রতি PIN ঘর আছে।
+- দ্বিতীয় Activity Log বাদ; ⚙ মেনুর কেন্দ্রীয় লগই থাকে। Projects / Product Purchase এর Entry History লগ ট্যাব রাখা হয়েছে।
+- Daily Expense `scsSignFor_`: সুপার অ্যাডমিনের সই অ্যাকাউন্ট/ID/একই নামের যে কোনো চাবি থেকে খোঁজে। অন্য কর্মীর নামে বানানো ভাউচারে সেই কর্মীর নাম ও সই-ই থাকে।
+
 ## ৫. এখনকার অবস্থা
 
 - ১২টা অ্যাপ রিবিল্ড করা। লোকাল টেস্টে সবগুলো চালু হয়।
@@ -282,3 +330,23 @@
 | `assets/scs-core.js` | সব অ্যাপের শেয়ার্ড অংশ (টপ বার, ⚙, ডিলিট গার্ড) |
 | `assets/scs-backup.js`, `assets/drive-backup-code.js` | ব্যাকআপ/রিস্টোর, Drive রিসিভার |
 | `tools/build-app.ps1` | অ্যাপ বিল্ড |
+
+## v67 (2026-12-08) — নতুন অ্যাপ SCS Submit Workorder (SQL লাগে, ভার্সন ৩৬)
+- key `submit-workorder`; বিল্ড: `.\tools\build-app.ps1 -Source "D:\Web App\Apps Script Source\SCS Workspeace" -Key submit-workorder` (Workspace এর সোর্স, নিজের adapter / patches)।
+- Workspace এর `adapter.js` / `adapter.gs` / `patches.json` এ কিছু বদলালে চাওয়া হলে এই অ্যাপেও আলাদা করে বসাতে হবে (কপি, লিংক নয়)।
+- নম্বর `SCSWO No:YYYY-MM-NN` (`NO_RE_`, `numberParts_` প্যাচ); সিরিয়াল Workspace এর মতোই চলতে থাকে, মাসে ১ থেকে শুরু হয় না (ব্যবহারকারীকে জানানো হয়েছে)।
+- নিজের টুলবার মেনু adapter.js এ; `window.SCS_TOOLS_OWN` থাকলে `scs-doclist.js` এর ⋮ চলে না।
+
+## v68 (2026-12-08) — Asset Configure, Replace, Workorder মেনু (SQL লাগে না)
+- Replace: `admin.html` `baReplace()` একই storage path এ upsert করে, তারপর `scs-public/brand/versions.json` এ `{path: সময়}` লেখে। `sw.js` লাইব্রেরি ফাইলের ডাকে `?scsv=` যোগ করে। তাই কোনো ডাটা রিরাইট হয় না।
+- Quotation / Workspace / Submit Workorder এর প্যাড ক্যাশ: লাইব্রেরির প্যাড হলে খোলার ৪ সেকেন্ড পরে মিলিয়ে নেয়।
+- যেসব জায়গা ছবির কপি (data URL) রাখে সেগুলো Replace এ বদলায় না: Leave (লোগো, সিগনেচার, সিল), Daily Expense (সিগনেচার, লোগো), Collection (লোগো, সিগনেচার), Central Store / Worker Attendance লোগো, Requisition প্যাড, Chemical Order। ব্যবহারকারীকে জানানো হয়েছে; এগুলোকে লিংকভিত্তিক করা বাকি (অনুমতি চাওয়া হয়েছে)।
+- টেস্ট: Replace ফ্লো নকল Supabase দিয়ে, `sw.js` এর যুক্তি নকল পরিবেশে (ব্রাউজার প্যানে service worker চলে না)। আসল Supabase / ফোনে পরীক্ষা হয়নি।
+- Merge: `emp_rekeys` প্রতি অ্যাপে একবারই চলে। পরে পুরনো ডাটা ইমপোর্ট করলে বা Chemical Order এ পুরনো সেলার নাম আবার যোগ করলে আলাদা হতে পারে, তাই Merge সরানো হয়নি।
+
+## v69 (2026-12-08) — Replace কপি-রাখা অ্যাপেও
+- ডাটায় ছবি থাকলে (Leave, Daily Expense, Collection, Requisition): `SCS.linkImage()` (scs-core) → `SCS_ASSET_LINKS` প্রোপার্টি; অ্যাপ খোলার ৬ সেকেন্ড পরে `SCS.syncAssets()` → `scsAssetApply()` (runtime.js) পুরনো কপির জায়গায় নতুনটা। লোডিং এ বাড়তি সময় নেই। ওই অ্যাপ কেউ না খোলা পর্যন্ত তার ডাটা বদলায় না।
+- ফাইল/লিংক রাখে (Central Store, Worker Attendance, Monthly Report, Chemical Order): লাইব্রেরির লিংকটাই রাখা হয় (patches / adapter.gs)।
+- নতুন কোনো ছবি বাছাইয়ের জায়গা যোগ করলে `SCS.assetOf(file)` দিয়ে একই ভাবে বাঁধতে হবে।
+- Daily Expense / Collection / Worker Attendance এর স্ক্রিনের লোগো আসলে Admin Console এর Company logo।
+- টেস্ট শুধু টেস্ট মোডে (নকল লিংক); আসল Supabase থেকে লাইব্রেরির ফাইল টানা আর ফোনে পরীক্ষা হয়নি।

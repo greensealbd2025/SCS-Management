@@ -1349,6 +1349,47 @@ var SCS_GAS = {
   tx: function () { return TX; }
 };
 
+/* ------------------------------------------------------------------ Asset Configure: লাইব্রেরির ছবির কপি
+ * SCS_ASSET_LINKS = [{ u: লাইব্রেরির লিংক, h: কপির ছাপ, v: কোন ভার্সন থেকে, s: মাপ }] (পেজ: scs-core.js) */
+function scsImgHash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36) + ':' + s.length; }
+function scsAssetLinks() {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('SCS_ASSET_LINKS') || '[]'); } catch (e) { return []; }
+}
+function scsAssetLink(link) {
+  if (!link || !/\/scs-public\/brand\//.test(link.u || '') || !link.h) return false;
+  var list = scsAssetLinks().filter(function (x) { return x.h !== link.h; });
+  list.push({ u: String(link.u), h: String(link.h), v: Number(link.v) || 0, s: link.s || {} });
+  PropertiesService.getScriptProperties().setProperty('SCS_ASSET_LINKS', JSON.stringify(list.slice(-60)));
+  return true;
+}
+/** যে ঘরে / প্রোপার্টিতে পুরনো কপিটা আছে সেখানে নতুনটা বসানো; ফেরত = কয় জায়গায় */
+function scsAssetApply(oldHash, data, newHash, ver) {
+  if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/.test(data || '')) return 0;
+  var links = scsAssetLinks(), mine = links.filter(function (x) { return x.h === oldHash; });
+  if (!mine.length) return 0;
+  var n = 0, size = Number(String(oldHash).split(':')[1]) || 0;
+  function swap(text) {
+    if (typeof text !== 'string' || text.length < size || text.indexOf('data:image/') < 0) return null;
+    var hit = 0, out = text.replace(/data:image\/[a-z0-9+.\-]+;base64,[A-Za-z0-9+\/=]+/gi, function (m) {
+      if (m.length !== size || scsImgHash(m) !== oldHash) return m;
+      hit++; return data;
+    });
+    if (!hit || out.length > Math.max(49900, text.length) && text.length <= 49900) return null;   // শিটের ঘরের সীমা
+    n += hit; return out;
+  }
+  SpreadsheetApp.getActiveSpreadsheet().getSheets().forEach(function (sh) {
+    if (!sh.getLastRow()) return;
+    sh.getDataRange().getValues().forEach(function (row, r) {
+      row.forEach(function (cell, c) { var out = swap(cell); if (out !== null) sh.getRange(r + 1, c + 1).setValue(out); });
+    });
+  });
+  var P = PropertiesService.getScriptProperties(), all = P.getProperties();
+  Object.keys(all).forEach(function (k) { if (k === 'SCS_ASSET_LINKS') return; var out = swap(all[k]); if (out !== null) P.setProperty(k, out); });
+  mine.forEach(function (x) { x.v = Number(ver) || 0; if (n) x.h = newHash; });
+  P.setProperty('SCS_ASSET_LINKS', JSON.stringify(links));
+  return n;
+}
+
 /* ------------------------------------------------------------------ কল চালানো */
 /* Apps Script এর মতো: প্রতিটা সার্ভার কল নতুন করে শুরু (গ্লোবাল ভ্যারিয়েবল/ক্যাশ আগের কল থেকে থাকে না) */
 var SOURCE = '', FRESH = false;

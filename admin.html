@@ -96,7 +96,7 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
     <div class="ng" data-i="Applications|অ্যাপ"></div>
     <button type="button" data-tab="apps"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span data-i="Apps & admin PINs|অ্যাপ ও অ্যাডমিন পিন"></span></button>
     <button type="button" data-tab="report"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15v-4M12 15V7M17 15v-6"/></svg><span data-i="App admin|অ্যাপ অ্যাডমিন"></span></button>
-    <button type="button" data-tab="brand" title="Letterheads / pads, seals, signatures, company logo"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg><span data-i="Documents|ডকুমেন্টস"></span></button>
+    <button type="button" data-tab="brand" title="Asset Configure: letterheads / pads, seals, signatures, company logo"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg><span data-i="Asset Configure|অ্যাসেট কনফিগার"></span></button>
     <div class="ng" data-i="System|সিস্টেম"></div>
     <button type="button" data-tab="sms"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg><span data-i="SMS & Email|SMS ও ইমেইল"></span></button>
     <button type="button" data-tab="notif"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span data-i="Notifications & Log|নোটিফিকেশন ও লগ"></span></button>
@@ -180,7 +180,8 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
     </div>
 
     <div class="card pad" style="max-width:860px;margin-top:14px">
-      <h2 class="h2" data-i="Documents library — letterheads / pads, seals, signatures, logos|ডকুমেন্ট লাইব্রেরি — লেটারহেড / প্যাড, সিল, সিগনেচার, লোগো"></h2>
+      <h2 class="h2" data-i="Asset Configure — letterheads / pads, seals, signatures, logos|অ্যাসেট কনফিগার — লেটারহেড / প্যাড, সিল, সিগনেচার, লোগো"></h2>
+      <p class="small" style="font-size:13.5px;line-height:1.6" data-i="🔁 Replace: choose a new file for an item and every place that uses it from the library changes by itself. Apps that are already open show it after a reload (give it about a minute). Places that saved their own copy of a picture (e.g. a logo uploaded inside an app) do not change.|🔁 বদলান: কোনো জিনিসের নতুন ফাইল দিন — লাইব্রেরি থেকে যেখানে যেখানে সেটা বসানো আছে সব নিজে থেকে বদলে যাবে। যে অ্যাপ আগে থেকে খোলা আছে সেটা রিলোড দিলে দেখাবে (মিনিটখানেক সময় দিন)। যেসব জায়গা ছবির নিজস্ব কপি রেখেছে (যেমন অ্যাপের ভেতরে আপলোড করা লোগো) সেগুলো বদলাবে না।"></p>
       <p class="small" style="font-size:13.5px;line-height:1.6" data-i="Upload once, use in every app: in an app's settings, next to a seal / signature / logo / pad link box press 📚 and pick. No Google Drive links needed. Use PNG with a transparent background for seals and signatures.|একবার আপলোড করুন, সব অ্যাপে ব্যবহার করুন: অ্যাপের সেটিংসে সিল / সিগনেচার / লোগো / প্যাডের লিংকের ঘরের পাশে 📚 চেপে বেছে নিন। Google Drive লিংক লাগবে না। সিল ও সিগনেচারের জন্য স্বচ্ছ ব্যাকগ্রাউন্ডের PNG দিন।"></p>
       <div class="toolbar" style="margin:6px 0 10px;flex-wrap:wrap;gap:6px">
         <select class="in-f" id="baKind" style="width:auto">
@@ -1371,16 +1372,41 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
   /* ---------- কোম্পানির লাইব্রেরি (প্যাড, সিল, সিগনেচার, লোগো) ---------- */
   var BAK = { pad: T('Pad', 'প্যাড'), seal: T('Seal', 'সিল'), signature: T('Signature', 'সিগনেচার'), logo: T('Logo', 'লোগো'), other: T('Other', 'অন্যান্য') };
   $('baTitle').placeholder = T('Title (e.g. MD signature)', 'নাম (যেমন MD এর সিগনেচার)');
+  /* Replace: নতুন ফাইল একই ঠিকানায় বসে, তাই সব জায়গার লিংক আগেরটাই থাকে। কবে বদলাল তা
+     brand/versions.json এ লেখা — sw.js সেটা দেখে পুরনো জমা ছবি বাদ দিয়ে নতুনটা আনে। */
+  var BA_VER = {}, BA_ROWS = [];
+  function baVersions(url) {   // url: যেকোনো লাইব্রেরি ফাইলের পাবলিক ঠিকানা
+    var i = String(url).indexOf('/scs-public/');
+    if (i < 0) return Promise.resolve({});
+    return fetch(url.slice(0, i) + '/scs-public/brand/versions.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+      if (r.ok) return r.json();
+      if (r.status === 400 || r.status === 404) return {};   // এখনো কিছু বদলানো হয়নি
+      throw new Error(T('Could not read the asset list. Try again.', 'অ্যাসেটের তালিকা পড়া গেল না। আবার চেষ্টা করুন।'));
+    });
+  }
   function loadLib() {
     SCS.q(sb.from('brand_assets').select('*').order('kind').order('sort_order').order('created_at')).then(function (rows) {
-      $('baList').innerHTML = (rows || []).map(function (a) {
-        return '<div class="doc">' + (/pdf/i.test(a.mime || '') ? '<div class="th" style="display:flex;align-items:center;justify-content:center;background:#fff;color:#be123c;font-weight:800;border:1px solid var(--line)">PDF</div>' : '<div class="th" style="background:#fff url(\'' + esc(a.url) + '\') center/contain no-repeat;border:1px solid var(--line)"></div>') +
+      BA_ROWS = rows || [];
+      if (!BA_ROWS.length) return BA_ROWS;
+      return baVersions(BA_ROWS[0].url).then(function (v) { BA_VER = v; return BA_ROWS; }, function () { return BA_ROWS; });
+    }).then(function (rows) {
+      $('baList').innerHTML = rows.map(function (a) {
+        var shown = a.url + (BA_VER[a.path] ? '?scsv=' + BA_VER[a.path] : '');
+        return '<div class="doc">' + (/pdf/i.test(a.mime || '') ? '<div class="th" style="display:flex;align-items:center;justify-content:center;background:#fff;color:#be123c;font-weight:800;border:1px solid var(--line)">PDF</div>' : '<div class="th" style="background:#fff url(\'' + esc(shown) + '\') center/contain no-repeat;border:1px solid var(--line)"></div>') +
           '<b>' + esc(a.title || BAK[a.kind]) + '</b><div class="small">' + esc(BAK[a.kind] || a.kind) + '</div>' +
-          '<div style="display:flex;gap:8px"><a class="link" href="' + esc(a.url) + '" target="_blank" rel="noopener" style="font-size:12px">' + T('Open', 'খুলুন') + '</a>' +
-          '<button type="button" class="link" data-bacopy="' + esc(a.url) + '" style="font-size:12px">' + T('Copy link', 'লিংক কপি') + '</button></div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap"><a class="link" href="' + esc(shown) + '" target="_blank" rel="noopener" style="font-size:12px">' + T('Open', 'খুলুন') + '</a>' +
+          '<button type="button" class="link" data-bacopy="' + esc(a.url) + '" style="font-size:12px">' + T('Copy link', 'লিংক কপি') + '</button>' +
+          '<button type="button" class="link" data-barep="' + esc(a.id) + '" style="font-size:12px;font-weight:800">🔁 ' + T('Replace', 'বদলান') + '</button></div>' +
           '<button type="button" class="x" data-badel="' + esc(a.id) + '" data-bapath="' + esc(a.path) + '" title="' + T('Remove', 'মুছুন') + '">✕</button></div>';
       }).join('') || '<div class="small">' + T('Nothing uploaded yet.', 'এখনো কিছু আপলোড করা হয়নি।') + '</div>';
     }).catch(function (e) { $('baList').innerHTML = '<div class="small">' + esc(SCS.err(e)) + '</div>'; });
+  }
+  /* বড় লোগো / সিল / সিগনেচার ছোট করে রাখা (স্বচ্ছতা থাকে) — অ্যাপ যেন তাড়াতাড়ি খোলে */
+  function baShrink(f, kind) {
+    if (kind === 'pad' || !/^image\/(png|jpeg|webp)$/.test(f.type) || f.size <= 300000) return Promise.resolve(f);
+    var u = URL.createObjectURL(f);
+    return SCS.assetCopy(u, { w: 1000, h: 1000, max: 600000 }).then(function (d) { return fetch(d).then(function (r) { return r.blob(); }); })
+      .catch(function () { return f; }).then(function (b) { URL.revokeObjectURL(u); return b; });
   }
   $('baAdd').onclick = function () { $('baFile').click(); };
   $('baFile').onchange = function () {
@@ -1390,7 +1416,7 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
     var ext = (f.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '');
     toast(T('Uploading…', 'আপলোড হচ্ছে…'));
     // সিল/সিগনেচার/লোগো যেমন আছে তেমন (স্বচ্ছতা থাকে); প্যাড বড় হলে ছোট করা
-    var prep = kind === 'pad' && /jpe?g|png|webp/.test(f.type) && f.size > 1500000 ? SCS.resizeImage(f, 2400, 0.88).then(function (b) { ext = 'jpg'; return b; }) : Promise.resolve(f);
+    var prep = kind === 'pad' && /jpe?g|png|webp/.test(f.type) && f.size > 1500000 ? SCS.resizeImage(f, 2400, 0.88).then(function (b) { ext = 'jpg'; return b; }) : baShrink(f, kind).then(function (b) { if (b !== f) ext = 'png'; return b; });
     prep.then(function (b) {
       var path = 'brand/' + kind + '/' + Date.now() + '.' + ext;
       return SCS.uploadPublic(path, b, b.type || f.type).then(function (url) {
@@ -1399,7 +1425,37 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
     }).then(function () { $('baTitle').value = ''; toast(T('Added to the library', 'লাইব্রেরিতে যোগ হয়েছে')); loadLib(); })
       .catch(function (e) { toast(SCS.err(e)); });
   };
+  function baReplace(a) {
+    var pdf = /pdf/i.test(a.mime || '') || /\.pdf$/i.test(a.path || '');
+    var inp = document.createElement('input'); inp.type = 'file';
+    inp.accept = pdf ? 'application/pdf' : 'image/png,image/jpeg,image/webp,image/svg+xml';
+    inp.onchange = function () {
+      var f = inp.files[0]; if (!f) return;
+      if (f.size > 8 * 1024 * 1024) { toast(T('File is larger than 8 MB', 'ফাইল ৮ MB এর বেশি')); return; }
+      if (pdf !== /pdf/i.test(f.type)) { toast(pdf ? T('Choose a PDF file for this item', 'এটার জন্য PDF ফাইল দিন') : T('Choose a picture for this item', 'এটার জন্য ছবি দিন')); return; }
+      SCS.confirmBox(T('Replace this file?', 'ফাইলটা বদলাবেন?'), T('The old file is removed and the new one shows everywhere this item is used: ', 'পুরনো ফাইল সরে যাবে, যেখানে যেখানে এটা ব্যবহার হচ্ছে সব জায়গায় নতুনটা দেখাবে: ') + (a.title || BAK[a.kind]), T('Replace', 'বদলান'), true).then(function (ok) {
+        if (!ok) return;
+        toast(T('Uploading…', 'আপলোড হচ্ছে…'));
+        var prep = a.kind === 'pad' && /jpe?g|png|webp/.test(f.type) && f.size > 1500000 ? SCS.resizeImage(f, 2400, 0.88) : baShrink(f, a.kind);
+        var ver;
+        // আগে তালিকাটা পড়া (না পড়া গেলে কিছুই বদলাবে না)
+        return baVersions(a.url).then(function (v) {
+          ver = v;
+          return prep.then(function (b) {
+            var type = b.type || f.type;
+            return SCS.uploadPublic(a.path, b, type, '60').then(function () {
+              ver[a.path] = Date.now();
+              return SCS.uploadPublic('brand/versions.json', new Blob([JSON.stringify(ver)], { type: 'application/json' }), 'application/json', '0');
+            }).then(function () { return SCS.q(sb.from('brand_assets').update({ mime: type }).eq('id', a.id)); });
+          });
+        }).then(function () { toast(T('Replaced. It now shows everywhere this item is used.', 'বদলানো হয়েছে। যেখানে এটা ব্যবহার হচ্ছে সব জায়গায় নতুনটা দেখাবে।')); loadLib(); });
+      }).catch(function (e) { toast(SCS.err(e)); });
+    };
+    inp.click();
+  }
   $('baList').addEventListener('click', function (e) {
+    var rp = e.target.closest('[data-barep]');
+    if (rp) { var item = BA_ROWS.filter(function (x) { return String(x.id) === rp.getAttribute('data-barep'); })[0]; if (item) baReplace(item); return; }
     var c = e.target.closest('[data-bacopy]');
     if (c) { var u = c.getAttribute('data-bacopy'); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { toast(T('Link copied', 'লিংক কপি হয়েছে')); }, function () { prompt('Copy:', u); }); return; }
     var d = e.target.closest('[data-badel]'); if (!d) return;

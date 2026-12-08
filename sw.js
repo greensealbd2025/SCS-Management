@@ -2,7 +2,29 @@
  * Netlify (সাইটের মূল ঠিকানা) বা GitHub Pages (সাব-ফোল্ডার) — দুই জায়গাতেই চলে:
  * সব লিংক এই service worker-এর scope (সাইটের শুরুর ঠিকানা) থেকে হিসাব হয়। */
 var BASE = self.registration ? self.registration.scope : self.location.href.replace(/sw\.js.*$/, '');
-var CACHE = 'scs-static-v67';   // নাম বদলালে আগের জমা ফাইল মুছে নতুন করে নামে
+var CACHE = 'scs-static-v69';   // নাম বদলালে আগের জমা ফাইল মুছে নতুন করে নামে
+
+/* Asset Configure: বদলানো (Replace) ফাইল ঠিকানা একই রেখে নতুনটা দেখানো।
+ * brand/versions.json এ যে ফাইলের নাম আছে তার ডাকের সাথে ?scsv=<কবে বদলাল> যোগ হয়,
+ * তাই ব্রাউজার আর সার্ভারের পুরনো জমা কপি আর ব্যবহার হয় না। */
+var VER = null, VER_AT = 0, VER_P = null;
+function assetVersions(bucket) {
+  if (VER && Date.now() - VER_AT < 30000) return Promise.resolve(VER);
+  if (VER_P) return VER_P;
+  var key = bucket + 'brand/versions.json';
+  var net = fetch(key + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+    if (r.ok) return r.json();
+    if (r.status === 400 || r.status === 404) return {};
+    throw new Error('versions ' + r.status);
+  }).then(function (v) {
+    return caches.open('scs-asset-ver').then(function (c) { return c.put(key, new Response(JSON.stringify(v))); }).catch(function () {}).then(function () { return v; });
+  });
+  var slow = new Promise(function (ok, no) { setTimeout(function () { no(new Error('slow')); }, 4000); });
+  VER_P = Promise.race([net, slow]).catch(function () {      // নেট নেই: শেষবার যা জানা ছিল
+    return caches.open('scs-asset-ver').then(function (c) { return c.match(key); }).then(function (r) { return r ? r.json() : {}; }).catch(function () { return {}; });
+  }).then(function (v) { VER = v; VER_AT = Date.now(); VER_P = null; return v; });
+  return VER_P;
+}
 function abs(u) {
   u = u || '';
   if (/^https?:/i.test(u)) return u;
@@ -21,6 +43,16 @@ self.addEventListener('fetch', function (e) {
   var req = e.request;
   if (req.method !== 'GET') return;
   var u = new URL(req.url);
+  var lib = u.pathname.match(/^(.*\/storage\/v1\/object\/public\/scs-public\/)(brand\/.+)$/);
+  if (lib && lib[2] !== 'brand/versions.json') {
+    e.respondWith(assetVersions(u.origin + lib[1]).then(function (v) {
+      var n = v[decodeURIComponent(lib[2])];
+      if (!n) return fetch(req);
+      var nu = new URL(req.url); nu.searchParams.set('scsv', n);
+      return fetch(nu.href, { mode: req.mode === 'cors' ? 'cors' : 'no-cors', credentials: req.credentials }).catch(function () { return fetch(req); });
+    }));
+    return;
+  }
   var versioned = u.origin === self.location.origin && /[?&]v=\d{8,}/.test(u.search);
   var cdn = /^(cdn\.jsdelivr\.net|fonts\.gstatic\.com|fonts\.googleapis\.com|cdnjs\.cloudflare\.com|unpkg\.com)$/.test(u.hostname);
   if (!versioned && !cdn) return;

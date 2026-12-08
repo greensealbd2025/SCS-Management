@@ -504,8 +504,8 @@
     return SCS.q(sb.storage.from('scs-files').createSignedUrl(path, secs || 600)).then(function (d) { return d.signedUrl; });
   };
   /** পাবলিক bucket (প্রোফাইল ছবি, লোগো) -> স্থায়ী URL */
-  SCS.uploadPublic = function (path, blob, contentType) {
-    return SCS.q(sb.storage.from('scs-public').upload(path, blob, { upsert: true, cacheControl: '31536000', contentType: contentType || blob.type || 'application/octet-stream' })).then(function () {
+  SCS.uploadPublic = function (path, blob, contentType, cacheSec) {
+    return SCS.q(sb.storage.from('scs-public').upload(path, blob, { upsert: true, cacheControl: cacheSec || '31536000', contentType: contentType || blob.type || 'application/octet-stream' })).then(function () {
       return sb.storage.from('scs-public').getPublicUrl(path).data.publicUrl;
     });
   };
@@ -1420,7 +1420,7 @@
             (l.length ? '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;max-height:56vh;overflow:auto;margin:10px 0">' + l.map(function (a, i) {
               return '<button type="button" data-pick="' + i + '" style="border:1px solid #e2e8f0;border-radius:12px;background:#fff;padding:6px;cursor:pointer;text-align:center">' +
                 '<img src="' + SCS.esc(a.url) + '" alt="" loading="eager" style="height:84px;width:100%;object-fit:contain;display:block"><div style="font-size:11.5px;font-weight:700;margin-top:4px;color:#0f172a">' + SCS.esc(a.title) + '</div></button>';
-            }).join('') + '</div>' : '<p>' + T('The library is empty. Upload in SCS Management → Admin Console → Documents.', 'লাইব্রেরি খালি। SCS Management → Admin Console → Documents এ আপলোড করুন।') + '</p>') +
+            }).join('') + '</div>' : '<p>' + T('The library is empty. Upload in SCS Management → Admin Console → Asset Configure.', 'লাইব্রেরি খালি। SCS Management → Admin Console → Asset Configure এ আপলোড করুন।') + '</p>') +
             '<div class="bt"><button type="button" data-no>' + T('Cancel', 'বাতিল') + '</button></div></div>';
         }
         draw();
@@ -1435,8 +1435,104 @@
       });
     });
   };
+  /* ---------------- Asset Configure: যেসব অ্যাপ ছবির কপি রাখে ----------------
+   * অ্যাপ আগের মতোই ছবিটা (data URL) নিজের ডাটায় রাখে, তাই লোড হতে বাড়তি সময় লাগে না।
+   * শুধু লেখা থাকে কোন কপিটা লাইব্রেরির কোন ফাইল থেকে বানানো (SCS_ASSET_LINKS)।
+   * Admin Console এ Replace হলে অ্যাপ খোলার পর পেছনে একবার নতুন কপি বানিয়ে পুরনোটার জায়গায় বসে। */
+  var PICKED = {};
+  function fileKey(f) { return f ? f.name + '|' + f.size + '|' + f.lastModified : ''; }
+  /** ফাইলটা লাইব্রেরি থেকে বাছা হলে তার লিংক, না হলে '' */
+  SCS.assetOf = function (f) { return PICKED[fileKey(f)] || ''; };
+  function imgHash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36) + ':' + s.length; }
+  function assetPath(url) { var m = String(url || '').split('?')[0].match(/\/scs-public\/(brand\/.+)$/); return m ? decodeURIComponent(m[1]) : ''; }
+  function assetVers(url) {
+    var i = String(url).indexOf('/scs-public/');
+    return fetch(url.slice(0, i) + '/scs-public/brand/versions.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+      if (r.ok) return r.json();
+      if (r.status === 400 || r.status === 404) return {};
+      throw new Error('versions ' + r.status);
+    });
+  }
+  /** লাইব্রেরির ছবি থেকে অ্যাপের মাপে কপি। spec = { w, h, max, jpeg, clear (সিগনেচার: কাগজের রং বাদ) } */
+  SCS.assetCopy = function (url, spec, ver) {
+    return new Promise(function (ok, no) {
+      var im = new Image(); im.crossOrigin = 'anonymous';
+      im.onerror = function () { no(new Error(T('The picture could not be loaded.', 'ছবিটা আনা গেল না।'))); };
+      im.onload = function () {
+        try {
+          var iw = im.naturalWidth || 420, ih = im.naturalHeight || 180, k = Math.min(1, 1700 / iw, 2400 / ih);
+          var w = Math.max(1, Math.round(iw * k)), h = Math.max(1, Math.round(ih * k));
+          var c = document.createElement('canvas'); c.width = w; c.height = h;
+          var g = c.getContext('2d'); g.drawImage(im, 0, 0, w, h);
+          var x0 = 0, y0 = 0, x1 = w - 1, y1 = h - 1;
+          if (spec.clear) {
+            var img = g.getImageData(0, 0, w, h), p = img.data, i, clear = 0, hist = new Array(256).fill(0);
+            for (i = 0; i < p.length; i += 4) { if (p[i + 3] < 30) clear++; else hist[Math.round(0.3 * p[i] + 0.59 * p[i + 1] + 0.11 * p[i + 2])]++; }
+            if (clear < w * h * 0.05) {
+              var need = (w * h - clear) * 0.25, sum = 0, bg = 255;
+              for (i = 255; i >= 0; i--) { sum += hist[i]; if (sum >= need) { bg = i; break; } }
+              if (bg > 100) for (i = 0; i < p.length; i += 4) {
+                var l = 0.3 * p[i] + 0.59 * p[i + 1] + 0.11 * p[i + 2], cut = bg - 40;
+                if (l >= cut) p[i + 3] = 0; else if (l > cut - 30) p[i + 3] = Math.round(p[i + 3] * (cut - l) / 30);
+              }
+            }
+            var a0 = w, b0 = h, a1 = -1, b1 = -1, ink = 0;
+            for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) if (p[(y * w + x) * 4 + 3] > 60) { ink++; if (x < a0) a0 = x; if (x > a1) a1 = x; if (y < b0) b0 = y; if (y > b1) b1 = y; }
+            if (ink > 20) { g.putImageData(img, 0, 0); x0 = Math.max(0, a0 - 4); y0 = Math.max(0, b0 - 4); x1 = Math.min(w - 1, a1 + 4); y1 = Math.min(h - 1, b1 + 4); }
+          }
+          var cw = x1 - x0 + 1, ch = y1 - y0 + 1, s = Math.min(1, (spec.w || 460) / cw, (spec.h || 220) / ch), out = '';
+          for (var n = 0; n < 16; n++, s *= 0.85) {
+            var o = document.createElement('canvas'); o.width = Math.max(1, Math.round(cw * s)); o.height = Math.max(1, Math.round(ch * s));
+            var q = o.getContext('2d');
+            if (spec.jpeg) { q.fillStyle = '#fff'; q.fillRect(0, 0, o.width, o.height); }
+            q.drawImage(c, x0, y0, cw, ch, 0, 0, o.width, o.height);
+            out = spec.jpeg ? o.toDataURL('image/jpeg', 0.82) : o.toDataURL('image/png');
+            if (out.length <= (spec.max || 45000)) return ok(out);
+          }
+          no(new Error(T('This picture is too large.', 'ছবিটা অনেক বড়।')));
+        } catch (e) { no(e); }
+      };
+      im.src = /^(blob|data):/.test(url) ? url : url + (url.indexOf('?') < 0 ? '?' : '&') + 'cors=1' + (ver ? '&scsv=' + ver : '');
+    });
+  };
+  function gasRun(fn, args) {
+    return new Promise(function (ok, no) {
+      if (!(window.google && google.script && google.script.run)) return no(new Error('no engine'));
+      var r = google.script.run.withSuccessHandler(ok).withFailureHandler(no);
+      r[fn].apply(r, args || []);
+    });
+  }
+  /** অ্যাপ যে কপিটা বানাল সেটা লাইব্রেরির কোন ফাইলের — লিখে রাখা */
+  SCS.linkImage = function (url, data, spec) {
+    var path = assetPath(url);
+    if (!path || !/^data:image\//.test(data || '')) return Promise.resolve(false);
+    return assetVers(url).catch(function () { return {}; }).then(function (v) {
+      return gasRun('scsAssetLink', [{ u: String(url).split('?')[0], h: imgHash(data), v: v[path] || 0, s: spec || {} }]);
+    }).catch(function (e) { console.warn('asset link', e); return false; });
+  };
+  /** Replace হয়ে থাকলে কপিগুলো নতুন করে বানানো (অ্যাপ খোলার পর পেছনে) */
+  SCS.syncAssets = function () {
+    return gasRun('scsAssetLinks').then(function (links) {
+      if (!links || !links.length) return 0;
+      return assetVers(links[0].u).then(function (v) {
+        return links.reduce(function (chain, l) {
+          var ver = v[assetPath(l.u)] || 0;
+          if (!ver || ver === l.v) return chain;
+          return chain.then(function (n) {
+            return SCS.assetCopy(l.u, l.s || {}, ver).then(function (data) {
+              return gasRun('scsAssetApply', [l.h, data, imgHash(data), ver]).then(function (c) { return n + (c || 0); });
+            }).catch(function (e) { console.warn('asset refresh', e); return n; });
+          });
+        }, Promise.resolve(0));
+      }).then(function (n) {
+        if (n) SCS.toast && SCS.toast(T('A company picture was updated. Reload to see it.', 'কোম্পানির একটা ছবি বদলেছে। দেখতে রিলোড দিন।'));
+        return n;
+      });
+    }).catch(function () { return 0; });
+  };
   function libWatch() {
     if (libWatch.on) return; libWatch.on = true;
+    setTimeout(SCS.syncAssets, 6000);
     function scan() {
       [].forEach.call(document.querySelectorAll('input:not([data-scs-lib])'), function (el) {
         var type = (el.type || 'text').toLowerCase();
@@ -1471,6 +1567,7 @@
             // ফাইল চাওয়া ঘর: লাইব্রেরির ছবিটাই ফাইল হিসেবে বসানো
             fetch(a.url).then(function (r) { return r.blob(); }).then(function (bl) {
               var f = new File([bl], (a.title || 'image').replace(/[^\w.-]+/g, '_') + '.' + ((bl.type.split('/')[1] || 'png').replace('jpeg', 'jpg')), { type: bl.type || 'image/png' });
+              PICKED[fileKey(f)] = a.url;
               var dt = new DataTransfer(); dt.items.add(f); el.files = dt.files;
               el.dispatchEvent(new Event('change', { bubbles: true }));
             }).catch(function (er) { alert(SCS.err(er)); });
