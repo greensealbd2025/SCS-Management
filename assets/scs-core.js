@@ -1378,7 +1378,7 @@
     if (!fresh && libRows && Date.now() - libAt < 300000) return Promise.resolve(libRows);
     return SCS.q(sb.from('brand_assets').select('*').order('kind').order('sort_order').order('created_at')).then(function (rows) {
       libRows = rows || []; libAt = Date.now();
-      libRows.forEach(function (a) { var im = new Image(); im.src = a.url; });   // আগেই ক্যাশে
+      setTimeout(function () { libRows.forEach(function (a) { var im = new Image(); im.src = a.url; }); }, 9000);   // আগেই ক্যাশে
       return libRows;
     });
   };

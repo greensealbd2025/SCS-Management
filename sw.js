@@ -2,7 +2,7 @@
  * Netlify (সাইটের মূল ঠিকানা) বা GitHub Pages (সাব-ফোল্ডার) — দুই জায়গাতেই চলে:
  * সব লিংক এই service worker-এর scope (সাইটের শুরুর ঠিকানা) থেকে হিসাব হয়। */
 var BASE = self.registration ? self.registration.scope : self.location.href.replace(/sw\.js.*$/, '');
-var CACHE = 'scs-static-v69';   // নাম বদলালে আগের জমা ফাইল মুছে নতুন করে নামে
+var CACHE = 'scs-static-v70';   // নাম বদলালে আগের জমা ফাইল মুছে নতুন করে নামে
 
 /* Asset Configure: বদলানো (Replace) ফাইল ঠিকানা একই রেখে নতুনটা দেখানো।
  * brand/versions.json এ যে ফাইলের নাম আছে তার ডাকের সাথে ?scsv=<কবে বদলাল> যোগ হয়,

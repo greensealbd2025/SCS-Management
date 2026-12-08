@@ -132,7 +132,7 @@ function SupabaseStore() {
     return j;
   }
   var app = function (a) { return encodeURIComponent(a || CFG.app); };
-  A.listSheets = function (a) { return rest('GET', '/rest/v1/gas_sheets?app_key=eq.' + app(a) + '&select=name,idx,version&order=idx.asc,name.asc') || []; };
+  A.listSheets = function (a) { return rest('GET', '/rest/v1/gas_sheets?app_key=eq.' + app(a) + '&select=name,idx,version,updated_at&order=idx.asc,name.asc') || []; };
   A.loadSheet = function (a, name) {
     var rows = rest('GET', '/rest/v1/gas_sheets?app_key=eq.' + app(a) + '&name=eq.' + encodeURIComponent(name) + '&select=name,idx,version,data,meta,chunks');
     var row = rows && rows[0] ? rows[0] : null;
@@ -266,7 +266,7 @@ function txList(app) {
   var A = txA(app);
   if (!A.list) {
     A.list = {};
-    STORE.listSheets(app || CFG.app).forEach(function (s) { A.list[s.name] = { version: s.version, idx: s.idx }; });
+    STORE.listSheets(app || CFG.app).forEach(function (s) { A.list[s.name] = { version: s.version, idx: s.idx, stamp: s.updated_at ? s.version + '@' + s.updated_at : undefined }; });
   }
   return A.list;
 }
@@ -279,10 +279,20 @@ function txSheet(app, name) {
   var info = txList(app)[name];
   if (!info) return null;
   var ck = app + '|' + name, c = SHEET_CACHE[ck];
-  if (!c || c.version !== info.version) {
-    var row = STORE.loadSheet(app, name);
-    if (!row) return null;
-    c = SHEET_CACHE[ck] = { version: row.version, idx: row.idx, rows: decRows(row.data), meta: row.meta || {} };
+  if (!c || c.version !== info.version || (c.stamp && info.stamp && c.stamp !== info.stamp)) {
+    // আগের বার এই ডিভাইসে জমা রাখা শিট, তারপর কেউ না বদলালে আবার নামাতে হয় না (অ্যাপ দ্রুত খোলে)
+    var key = app + '|#s|' + name, kept = info.stamp ? CHUNK_CACHE[key] : null;
+    if (kept && kept.stamp === info.stamp) c = { version: info.version, stamp: info.stamp, idx: info.idx, rows: decRows(kept.data), meta: kept.meta || {} };
+    else {
+      var row = STORE.loadSheet(app, name);
+      if (!row) return null;
+      c = { version: row.version, stamp: row.version === info.version ? info.stamp : undefined, idx: row.idx, rows: decRows(row.data), meta: row.meta || {} };
+      if (c.stamp && !(row.chunks && row.chunks.length)) {
+        CHUNK_CACHE[key] = { stamp: c.stamp, data: row.data, meta: c.meta };
+        self.postMessage({ type: 'chunks', items: [{ k: key, d: CHUNK_CACHE[key] }] });
+      }
+    }
+    SHEET_CACHE[ck] = c;
   }
   var s = { app: app, name: name, base: c.version, idx: c.idx, rows: c.rows, meta: c.meta, dirty: false, owned: false, orig: c.rows };
   A.sheets[name] = s;

@@ -149,7 +149,15 @@
   H.notify = function (event, title, body, url, target, task) { fireNotify({ event: event, title: title, body: body, url: url, target: target, task: task }); };
 
   /* ---------------- চালু করা ---------------- */
-  function getText(url) { return fetch(url, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('Could not load ' + url + ' (' + r.status + ')'); return r.text(); }); }
+  var TEXTS = {};
+  function getText(url) {
+    if (TEXTS[url]) return TEXTS[url];
+    // ভার্সন নম্বরসহ ফাইল ডিভাইসে জমা থাকে (sw.js) — প্রতিবার সার্ভারে মিলিয়ে দেখতে হয় না
+    var own = VER && url.indexOf('?') < 0 && !/^https?:/.test(url);
+    var p = fetch(own ? url + '?v=' + VER : url, own ? {} : { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('Could not load ' + url + ' (' + r.status + ')'); return r.text(); });
+    TEXTS[url] = p; p.catch(function () { delete TEXTS[url]; });
+    return p;
+  }
   /* ---------------- বড় শিটের টুকরো এই ডিভাইসে জমা (IndexedDB) ----------------
    *  প্রথমবার যে টুকরো নামে সেটা এখানে থাকে; পরের বার অ্যাপ খুললে শুধু বদলানো টুকরোই নামে — তাই দ্রুত খোলে */
   var CDB = null;
@@ -201,6 +209,7 @@
     }).catch(function (e) { onMsg({ data: { type: 'fatal', error: e.message } }); });
   }
   H.start = start;
+  if (!test) { getText('Code.gs').catch(function () {}); if (SERVER_ADAPTER) getText(SERVER_ADAPTER).catch(function () {}); }
 
   /** অ্যাপের UI স্ক্রিপ্ট — অ্যাকাউন্ট/রোল জানা হওয়ার পরে লোড (লগইন স্ক্রিন এড়াতে) */
   window.SCS_GAS_LOAD = function (src) {

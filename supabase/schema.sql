@@ -5054,3 +5054,29 @@ insert into public.app_pins (app_key) select key from public.apps on conflict (a
 
 create or replace function public.scs_schema_version() returns int
 language sql immutable as $$ select 36; $$;
+
+-- =====================================================================
+--  v70: SCS Daily Visit — ভিজিটে উপস্থিত ব্যক্তি ও আপ্যায়ন খরচ
+--   * মাসের মোট খরচ SCS Monthly Report → Monthly Salary → Engineer & Contractor Tea-bill কলামে যায়
+-- =====================================================================
+alter table public.visit_entries add column if not exists guests   jsonb         not null default '[]'::jsonb;   -- [{role, name}]
+alter table public.visit_entries add column if not exists ent_cost numeric(12,2) not null default 0;
+
+create or replace function public.visit_cost_month(p_month text)
+returns table (employee_id text, full_name text, total numeric)
+language sql stable security definer set search_path = public as $$
+  select coalesce(nullif(trim(p.employee_id), ''), max(v.visitor_emp_id), ''),
+         coalesce(nullif(trim(p.full_name), ''), max(v.visitor_name), ''),
+         sum(v.ent_cost)
+  from public.visit_entries v
+  left join public.profiles p on p.id = v.user_id
+  where (public.has_app('monthly-report') or public.has_app('daily-report'))
+    and v.status = 'Submitted' and v.ent_cost > 0
+    and to_char(v.visit_date, 'YYYY-MM') = p_month
+  group by v.user_id, p.employee_id, p.full_name;
+$$;
+revoke execute on function public.visit_cost_month(text) from public, anon;
+grant execute on function public.visit_cost_month(text) to authenticated;
+
+create or replace function public.scs_schema_version() returns int
+language sql immutable as $$ select 37; $$;
