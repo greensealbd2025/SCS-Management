@@ -7,10 +7,10 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612081904"></script>
-<script src="../../assets/scs-datepick.js?v=202612081904"></script>
-<script src="adapter-pre.js?v=202612081904"></script>
-<script src="../../assets/gas/host.js?v=202612081904" data-app="projects" data-server="adapter.gs"></script>
+<script src="../../assets/scs-core.js?v=202612081955"></script>
+<script src="../../assets/scs-datepick.js?v=202612081955"></script>
+<script src="adapter-pre.js?v=202612081955"></script>
+<script src="../../assets/gas/host.js?v=202612081955" data-app="projects" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -10892,7 +10892,7 @@ function hideCols(root) {
       return confirmBox(LL('Delete this file for good?', 'ফাইলটা পুরোপুরি মুছবেন?') + ' — ' + title(r), LL('Delete', 'মুছুন'), true).then(function (yes) {
         if (!yes) return;
         return guarded(function (pin) {
-          return api('scsPdfRemove', r.id, pin).then(function (x) { P.files = P.files.filter(function (q) { return q.id !== r.id; }); list(); if (x && x.path) return SCS.removeFile(x.path).catch(function () {}); });
+          return api('scsPdfRemove', r.id, pin).then(function (x) { P.files = P.files.filter(function (q) { return q.id !== r.id; }); list(); });   /* the file stays in storage: it can be restored from Trash */
         });
       });
     }

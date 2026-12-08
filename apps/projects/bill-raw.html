@@ -10881,7 +10881,7 @@ function hideCols(root) {
       return confirmBox(LL('Delete this file for good?', 'ফাইলটা পুরোপুরি মুছবেন?') + ' — ' + title(r), LL('Delete', 'মুছুন'), true).then(function (yes) {
         if (!yes) return;
         return guarded(function (pin) {
-          return api('scsPdfRemove', r.id, pin).then(function (x) { P.files = P.files.filter(function (q) { return q.id !== r.id; }); list(); if (x && x.path) return SCS.removeFile(x.path).catch(function () {}); });
+          return api('scsPdfRemove', r.id, pin).then(function (x) { P.files = P.files.filter(function (q) { return q.id !== r.id; }); list(); });   /* the file stays in storage: it can be restored from Trash */
         });
       });
     }
