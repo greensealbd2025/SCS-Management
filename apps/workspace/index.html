@@ -7,10 +7,10 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612081700"></script>
+<script src="../../assets/scs-core.js?v=202612081313"></script>
 
-<script src="adapter-pre.js?v=202612081700"></script>
-<script src="../../assets/gas/host.js?v=202612081700" data-app="workspace" data-server="adapter.gs"></script>
+<script src="adapter-pre.js?v=202612081313"></script>
+<script src="../../assets/gas/host.js?v=202612081313" data-app="workspace" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -560,7 +560,7 @@ confirmDel: 'Delete this element?', confirmNew: 'Discard current document and st
 exporting: 'Preparing PDF…', libFail: 'PDF library could not load (check internet).', pdfDone: 'PDF downloaded', uploading: 'Uploading to Google Drive…', uploaded: 'Uploaded to Google Drive', openFile: 'Open file',
 upTitle: 'Upload PDF to Google Drive', upFolder: 'Destination folder', upBrowse: 'Browse folders…', upName: 'File name', upGo: 'Upload', upDefault: 'Default folder', upRoot: 'My Drive (root)', upLast: 'Last used',
 useFolder: 'Use this folder', newFolder: 'New folder', folderName: 'Folder name', search: 'Search', searchFolder: 'Search folder by name', favs: 'Favourite folders', noFolders: 'No sub-folders',
-fin: 'Finalize & lock this document? Editing or deleting it later will need the Admin PIN.', finDone: 'Document finalized and locked', locked: 'Locked (Final)', adminPin: 'Admin PIN', adminNeeded: 'Admin PIN required', enterAdmin: 'Enter the Admin PIN to continue', ok: 'OK',
+fin: 'Finalize & lock this document? You can unlock it again later; every change is kept in the log.', finDone: 'Document finalized and locked', locked: 'Locked (Final)', adminPin: 'Admin PIN', adminNeeded: 'Admin PIN required', enterAdmin: 'Enter the Admin PIN to continue', ok: 'OK',
 archive: 'Document Archive', searchPh: 'Search no., folder, sub-folder…', allCompanies: 'All folders', allStatus: 'All status', from: 'From', to: 'To', reset: 'Reset', total: 'Total', company: 'Folder', project: 'Sub-folder / Subject', updated: 'Updated', actions: 'Actions', noData: 'No documents found.', count: 'Documents', value: 'Total value', drafts: 'Drafts', finals: 'Final',
 delQ: 'Delete this document permanently?', deleted: 'Deleted', dupDone: 'Duplicated as a new draft', loadFail: 'Could not load', openDrive: 'Open Drive file', refresh: 'Refresh',
 admin: 'Admin Panel', admSec: 'Security (PIN)', admNum: 'Document numbering', admLay: 'Page & number settings', admSig: 'Default signatories', admSeal: 'Seals & stamps', admTerms: 'Default terms & acceptance', admDrive: 'Google Drive folders', admPad: 'Letterhead (pad)',
@@ -596,7 +596,7 @@ confirmDel: 'এই এলিমেন্ট মুছবেন?', confirmNew: '
 exporting: 'পিডিএফ তৈরি হচ্ছে…', libFail: 'পিডিএফ লাইব্রেরি লোড হয়নি (ইন্টারনেট দেখুন)।', pdfDone: 'পিডিএফ ডাউনলোড হয়েছে', uploading: 'গুগল ড্রাইভে আপলোড হচ্ছে…', uploaded: 'গুগল ড্রাইভে আপলোড হয়েছে', openFile: 'ফাইল খুলুন',
 upTitle: 'পিডিএফ গুগল ড্রাইভে আপলোড', upFolder: 'গন্তব্য ফোল্ডার', upBrowse: 'ফোল্ডার ব্রাউজ করুন…', upName: 'ফাইলের নাম', upGo: 'আপলোড', upDefault: 'ডিফল্ট ফোল্ডার', upRoot: 'My Drive (রুট)', upLast: 'সর্বশেষ ব্যবহৃত',
 useFolder: 'এই ফোল্ডার ব্যবহার', newFolder: 'নতুন ফোল্ডার', folderName: 'ফোল্ডারের নাম', search: 'খুঁজুন', searchFolder: 'নাম দিয়ে ফোল্ডার খুঁজুন', favs: 'প্রিয় ফোল্ডার', noFolders: 'কোনো সাব-ফোল্ডার নেই',
-fin: 'ডকুমেন্টটি ফাইনাল করে লক করবেন? পরে এডিট বা ডিলিট করতে অ্যাডমিন পিন লাগবে।', finDone: 'ডকুমেন্ট ফাইনাল ও লক হয়েছে', locked: 'লক করা (ফাইনাল)', adminPin: 'অ্যাডমিন পিন', adminNeeded: 'অ্যাডমিন পিন প্রয়োজন', enterAdmin: 'চালিয়ে যেতে অ্যাডমিন পিন দিন', ok: 'ঠিক আছে',
+fin: 'ডকুমেন্টটি ফাইনাল করে লক করবেন? পরে আবার আনলক করা যাবে; সব পরিবর্তন লগে থাকবে।', finDone: 'ডকুমেন্ট ফাইনাল ও লক হয়েছে', locked: 'লক করা (ফাইনাল)', adminPin: 'অ্যাডমিন পিন', adminNeeded: 'অ্যাডমিন পিন প্রয়োজন', enterAdmin: 'চালিয়ে যেতে অ্যাডমিন পিন দিন', ok: 'ঠিক আছে',
 archive: 'ডকুমেন্ট আর্কাইভ', searchPh: 'নং, ফোল্ডার, সাব-ফোল্ডার খুঁজুন…', allCompanies: 'সব ফোল্ডার', allStatus: 'সব স্ট্যাটাস', from: 'থেকে', to: 'পর্যন্ত', reset: 'রিসেট', total: 'মোট', company: 'ফোল্ডার', project: 'সাব-ফোল্ডার / বিষয়', updated: 'হালনাগাদ', actions: 'অ্যাকশন', noData: 'কোনো ডকুমেন্ট পাওয়া যায়নি।', count: 'ডকুমেন্ট', value: 'মোট মূল্য', drafts: 'ড্রাফট', finals: 'ফাইনাল',
 delQ: 'ডকুমেন্টটি স্থায়ীভাবে মুছবেন?', deleted: 'মুছে ফেলা হয়েছে', dupDone: 'নতুন ড্রাফট হিসেবে কপি হয়েছে', loadFail: 'লোড করা যায়নি', openDrive: 'ড্রাইভ ফাইল খুলুন', refresh: 'রিফ্রেশ',
 admin: 'অ্যাডমিন প্যানেল', admSec: 'নিরাপত্তা (পিন)', admNum: 'ডকুমেন্ট নম্বর', admLay: 'পেজ ও নাম্বার সেটিংস', admSig: 'ডিফল্ট স্বাক্ষরকারী', admSeal: 'সিল ও স্ট্যাম্প', admTerms: 'ডিফল্ট শর্তাবলী', admDrive: 'গুগল ড্রাইভ ফোল্ডার', admPad: 'লেটারহেড (প্যাড)',
@@ -2385,7 +2385,7 @@ function renderAdmin() {
   h += '</div>';
   h += '<div class="card" style="grid-column:1/-1"><h3>' + esc(t('admSeal')) + '</h3><div class="muted">' + esc(t('sealPos')) + '</div><div id="adSeals" style="margin-top:8px">' + (c.seals || []).map(sealRow).join('') + '</div><div class="btns"><button class="btn sm" data-ad="addSeal">' + ic('plus') + esc(t('addSeal')) + '</button></div></div>';
   h += '<div class="card"><h3>' + esc(t('admTerms')) + '</h3><div class="muted">' + esc(t('termsHint')) + '</div><textarea class="inp" id="adTerms" rows="8" style="margin-top:8px">' + esc((c.terms || []).join('\n')) + '</textarea></div>';
-  h += '<div class="card"><h3>' + esc(t('admDrive')) + '</h3><label class="lab">' + esc(t('defFolder')) + '</label><div class="row"><input class="inp" id="adDefF" value="' + esc(fo.defaultId || '') + '"><button class="btn sm" data-ad="pickDef">' + ic('folder') + esc(t('pickFolder')) + '</button></div><label class="lab">' + esc(t('favs')) + '</label><div id="adFavs">' + (fo.favorites || []).map(favRow).join('') + '</div><div class="btns"><button class="btn sm" data-ad="addFav">' + ic('plus') + esc(t('addFav')) + '</button><button class="btn sm" data-ad="pickFav">' + ic('folder') + esc(t('pickFolder')) + '</button></div><h3 style="margin-top:16px">' + esc(t('admPad')) + '</h3>' + inp('adPadFile', t('padFile'), c.padFileId || '') + '<div class="muted" style="margin-top:4px">' + esc(t('padNote')) + '</div></div>';
+  h += '<div class="card"><h3>' + esc(t('admDrive')) + '</h3><label class="lab">' + esc(t('defFolder')) + '</label><div class="row"><input class="inp" id="adDefF" value="' + esc(fo.defaultId || '') + '"><button class="btn sm" data-ad="pickDef">' + ic('folder') + esc(t('pickFolder')) + '</button></div><label class="lab">' + esc(t('favs')) + '</label><div id="adFavs">' + (fo.favorites || []).map(favRow).join('') + '</div><div class="btns"><button class="btn sm" data-ad="addFav">' + ic('plus') + esc(t('addFav')) + '</button><button class="btn sm" data-ad="pickFav">' + ic('folder') + esc(t('pickFolder')) + '</button></div></div>';
   h += '</div><div class="btns" style="margin-top:14px"><button class="btn pk" data-ad="save">' + ic('save') + esc(t('saveCfg')) + '</button></div>';
   $('adminBody').innerHTML = h;
   api('peekNextNo').then(function (no) { var e = $('adNext'); if (e) e.textContent = no; }).catch(function () {});
@@ -2407,7 +2407,7 @@ function collectCfg() {
     seals: qsa('.seal-row').map(function (r) { return { name: r.querySelector('.sn').value, url: r.querySelector('.su').value.trim(), w: parseFloat(r.querySelector('.sw').value), x: parseFloat(r.querySelector('.sx').value), y: parseFloat(r.querySelector('.sy').value), op: parseFloat(r.querySelector('.so').value) || 0.9 }; }),
     terms: v('adTerms').split('\n').map(function (x) { return x.trim(); }).filter(Boolean),
     folders: { defaultId: v('adDefF').trim(), favorites: qsa('.fav-row').map(function (r) { return { name: r.querySelector('.fn').value.trim(), id: r.querySelector('.fi').value.trim() }; }).filter(function (f) { return f.id; }) },
-    padFileId: v('adPadFile').trim()
+    padFileId: (S.cfg && S.cfg.padFileId) || ''
   };
 }
 function adminAction(act, btn) {
@@ -2658,11 +2658,11 @@ function __scsOldAskPin() {
     m.box.addEventListener('click', function (e) { var b = e.target.closest('[data-x]'); if (!b) return; if (b.getAttribute('data-x') === '1') go(); else { m.close(); res(null); } });
   });
 }
-function pinFor(row) { return row && row.status === 'Final' ? askAdmin() : askPin(); }
+function pinFor(row) { return askPin(); }
 function editCurrent() {
   if (!S.doc) return;
   var go = function () { S.ro = false; S.dirty = false; resetHist(); renderTools(); refresh(); };
-  (S.doc.status === 'Final' ? askAdmin() : askPin()).then(function (p) { if (p) go(); });
+  askPin().then(function (p) { if (p) go(); });
 }
 
 /* ---- actions on a quotation (Companies + History) ---- */
@@ -4147,7 +4147,7 @@ DO.tbDiscard = function () {
       api('deleteQuotation', id, pin || S.adminPin || '').then(function () { hideLoad(); S.doc = null; toast(t('deleted'), 'ok'); showView(S.from || 'Companies'); }).catch(function (e) { hideLoad(); toast(e.message, 'er', 4000); });
     });
   };
-  if (draft) go(''); else (S.doc.status === 'Final' ? askAdmin() : askPin()).then(function (p) { if (p) go(p); });
+  if (draft) go(''); else askPin().then(function (p) { if (p) go(p); });
 };
 
 /* ---- box text: properties ---- */
@@ -4823,7 +4823,7 @@ document.addEventListener('DOMContentLoaded', init10);
 function isDone(r) { return r.status === 'Saved' || r.status === 'Final'; }
 function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 function cellCtx() { var el = S.sel && S.doc ? findEl(S.sel) : null; return !!(el && el.type === 'table' && S.cell && S.cell.id === el.id && S.rng); }
-function pinFor(row, del) { if (row && row.status === 'Import' && !del) return Promise.resolve('-'); return row && row.status === 'Final' ? askAdmin() : askPin(); }
+function pinFor(row, del) { if (row && row.status === 'Import' && !del) return Promise.resolve('-'); return askPin(); }
 function statusBadge(r) {
   if (r.status === 'Final') return '<span class="badge f">' + esc(t('final')) + '</span>';
   if (r.status === 'Saved') return '<span class="badge f">' + esc(L('Completed', 'সম্পন্ন')) + '</span>';
@@ -6153,7 +6153,7 @@ renderAdmin = function () {
   _renderAdmin20();
   var g = $('adminBody').querySelector('.admgrid'); if (!g) return;
   var pads = (S.cfg && S.cfg.pads) || [];
-  var row = function (p) { p = p || { name: '', src: '' }; return '<div class="rowx pad-row" style="grid-template-columns:1fr 2fr auto;gap:6px;margin-bottom:6px"><input class="inp pn1" placeholder="' + esc(L('Name', 'নাম')) + '" value="' + esc(p.name || '') + '"><input class="inp ps1" placeholder="https://drive.google.com/file/d/…" value="' + esc(p.src || '') + '"><button class="btn sm dn" data-padrm="1">✕</button></div>'; };
+  var row = function (p) { p = p || { name: '', src: '' }; return '<div class="rowx pad-row" style="grid-template-columns:1fr 2fr auto;gap:6px;margin-bottom:6px"><input class="inp pn1" placeholder="' + esc(L('Name', 'নাম')) + '" value="' + esc(p.name || '') + '"><input class="inp ps1" placeholder="' + esc(L('Letterhead picture — pick with 📚', 'লেটারহেডের ছবি — 📚 চেপে বাছুন')) + '" value="' + esc(p.src || '') + '"><button class="btn sm dn" data-padrm="1">✕</button></div>'; };
   g.insertAdjacentHTML('beforeend', '<div class="card" style="grid-column:1/-1"><h3>📄 ' + esc(L('Letterhead pads (the first one is the default)', 'লেটারহেড প্যাড (প্রথমটি ডিফল্ট)')) + '</h3><div id="padRows" style="margin-top:8px">' + pads.map(row).join('') + '</div><div class="btns"><button class="btn sm" data-padadd="1">+ ' + esc(L('Add pad', 'প্যাড যোগ')) + '</button></div></div>');
   $('padRows').setAttribute('data-empty', row());
 };
@@ -6364,7 +6364,7 @@ function buildDocxEditable() {
       for (var k = 0; k < n; k++) {
         var g = el.list[k] || {}, cc = '';
         if (g.title != null && g.title !== '') cc += wP(wRun(g.title, Object.assign({}, base, { b: 1 })), { after: 0 });
-        cc += wP('', { before: gap * 15, after: 0 }) + wP(wRun(g.name || '', Object.assign({}, base, { b: 1 })), { after: 0 }) + wP(wRun(g.designation || '', base), { after: 0 });
+        cc += wP('', { before: gap * 15, after: 0 }) + (g.sdt ? wP(wRun('Date: ' + fmtDate(g.sdt), base), { after: 0 }) : '') + wP(wRun(g.name || '', Object.assign({}, base, { b: 1 })), { after: 0 }) + wP(wRun(g.designation || '', base), { after: 0 });
         if (g.org) cc += wP(wRun(g.org, base), { after: 0 });
         cells += '<w:tc><w:tcPr><w:tcW w:w="' + colw + '" w:type="dxa"/></w:tcPr>' + cc + '</w:tc>';
       }
@@ -10359,5 +10359,5 @@ pickGroupProject = function (title, cb) {
 
 </script>
 <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202612081700"></script></body>
+<script src="adapter.js?v=202612081313"></script></body>
 </html>

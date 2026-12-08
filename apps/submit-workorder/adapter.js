@@ -750,10 +750,10 @@
   var lb = document.getElementById('leftbar'); if (!lb) return;
   var css = document.createElement('style');
   css.textContent =
-    '#leftbar.c2{grid-template-columns:repeat(2,minmax(0,1fr))!important;width:96px!important}' +
+    '#leftbar.c2{grid-template-columns:repeat(2,minmax(0,1fr))!important;width:108px!important}' +
     '#leftbar .lbb{min-width:0!important;max-width:100%;padding-left:1px!important;padding-right:1px!important}' +
     '#leftbar .lbb span{max-width:100%;overflow-wrap:anywhere;line-height:1.15}' +
-    '@media (max-width:900px){#leftbar.c2{width:90px!important}#leftbar.c2 .lbb span{font-size:9px!important}}' +
+    '@media (max-width:900px){#leftbar.c2{width:102px!important}#leftbar.c2 .lbb span{font-size:9px!important}}' +
     '#lbOvf{position:fixed;z-index:800;display:none;grid-template-columns:repeat(3,76px);gap:4px;max-width:calc(100vw - 12px);overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.25);padding:6px}' +
     '#lbOvf.open{display:grid}#leftbar #lbMore{grid-column:1/-1;font-size:18px!important;font-weight:900;min-height:30px}';
   document.head.appendChild(css);

@@ -138,7 +138,6 @@ function scsPdfFolderMine_(name, pin) {
   if (!rows.length && !files.length) throw new Error('Folder not found. Please refresh.');
   var uid = String((SCS_GAS.user() || {}).id || '');
   var mine = !!uid && rows.every(function (x) { return x.uid === uid; }) && files.every(function (x) { return x.uid === uid; });
-  if (!mine && pinRole_(pin) !== 'admin') throw new Error('PDF_ADMIN: only the folder owner or an admin can change this folder.');
   return { rows: rows, files: files };
 }
 function scsPdfFolderRename(name, to, pin) {
@@ -175,7 +174,6 @@ function scsPdfMine_(id, pin) {
   var x = scsPdfRows_().filter(function (r) { return r.id === String(id); })[0];
   if (!x) throw new Error('File not found. Please refresh.');
   var u = SCS_GAS.user() || {};
-  if (!(u.id && x.uid === String(u.id)) && pinRole_(pin) !== 'admin') throw new Error('PDF_ADMIN: only the uploader or an admin can change this file.');
   return x;
 }
 function scsPdfEdit(id, name, folder, pin) {

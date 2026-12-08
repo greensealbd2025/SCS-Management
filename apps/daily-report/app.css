@@ -71,3 +71,22 @@
 .dv-costin{max-width:320px}
 @media (max-width:639px){.dv-nav.g4{grid-template-columns:repeat(4,minmax(0,1fr))}.dv-nav.g5{grid-template-columns:repeat(5,minmax(0,1fr))}.dv-nav button{white-space:normal;text-align:center}}
 @media print{.dv-day>header,.dv-pill{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+
+/* v71: স্পষ্ট ঘর আর বর্ডার */
+#body input:not([type=checkbox]):not([type=radio]):not([data-x="dashdate"]),#body select,#body textarea{border:1.5px solid #64748b!important;background:#fff;color:#0f172a}
+#body input:focus:not([data-x="dashdate"]),#body select:focus,#body textarea:focus{border-color:#db2777!important;box-shadow:0 0 0 3px rgba(219,39,119,.2)}
+.dark #body input:not([type=checkbox]):not([type=radio]):not([data-x="dashdate"]),.dark #body select,.dark #body textarea{border-color:#94a3b8!important;background:#1e293b;color:#f8fafc}
+#body label{color:#0f172a;font-weight:800}.dark #body label{color:#f1f5f9}
+#form{background:#f1f5f9;border:1.5px solid #94a3b8}.dark #form{background:#0f172a;border-color:#475569}
+#body section.dv-day,#body .dv-day.one{border:1.5px solid #94a3b8}.dark #body section.dv-day,.dark #body .dv-day.one{border-color:#475569}
+.dv-v+.dv-v{border-top:2px solid #94a3b8}
+.dv-g{background:#94a3b8;border-color:#94a3b8}.dark .dv-g{background:#475569;border-color:#475569}
+.dv-pn span,.dv-c>span,.dv-note>span,.dv-ent span{opacity:1;color:#475569}.dark .dv-pn span,.dark .dv-c>span,.dark .dv-note>span,.dark .dv-ent span{color:#cbd5e1}
+.dv-who small,.dv-dt small,.dv-c small{opacity:.9}.dv-c i{opacity:.7}
+.dv-t th,.dv-t td{border-color:#94a3b8}.dark .dv-t th,.dark .dv-t td{border-color:#475569}
+.dv-autosl{height:34px;display:flex;align-items:center;justify-content:center;border-radius:12px;border:1.5px dashed #db2777;background:#fdf2f8;color:#9d174d;font-weight:900;font-size:15px}
+.dv-seen{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:#047857;color:#fff;white-space:nowrap}
+.dv-wait{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;border:1px solid #94a3b8;color:#475569;white-space:nowrap}.dark .dv-wait{color:#cbd5e1}
+.dv-mark{font-size:11px;font-weight:800;padding:5px 10px;border-radius:9px;border:0;background:#047857;color:#fff;cursor:pointer;white-space:nowrap}
+.dv-cnt td,.dv-cnt th{white-space:nowrap}
+@media print{.dv-seen{-webkit-print-color-adjust:exact;print-color-adjust:exact}}

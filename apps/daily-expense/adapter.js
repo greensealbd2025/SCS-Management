@@ -334,30 +334,28 @@
       var spec = { w: 300, h: 120, max: 42000 };
       SCS.assetCopy(a, spec).then(function (d) { SCS.linkImage(a, d, spec); saveSet({ logo: d }); }).catch(function (e) { toast((e && e.message) || 'Failed', 'error'); });
     };
-    /* v43: সাবমিট করা খরচ মোছা = অ্যাডমিন পিন বাধ্যতামূলক */
+    /* v71: সাবমিট করা খরচ মোছা অ্যাপের Admin এর কাজ — পিন লাগে না, Activity Log এ নাম থাকে */
+    function onlyAdmin() {
+      if (window.SCS && SCS.role === 'admin') return true;
+      toast(T('Only an app admin can delete a submitted expense.', 'সাবমিট করা খরচ শুধু অ্যাপের Admin ডিলিট করতে পারেন।'), 'error');
+      return false;
+    }
     window.pinDeleteVoucher = function (id) {
+      if (!onlyAdmin()) return;
       var v = findV(id) || { id: id, total: 0 };
-      confirmBox(T('Delete this voucher?', 'এই ভাউচার ডিলিট করবেন?'), vNo(v) + (v.empName ? ' • ' + v.empName : '') + ' • ' + tk(v.total || 0) + T(' — needs the admin PIN. It is kept in the activity log.', ' — অ্যাডমিন পিন লাগবে। অ্যাক্টিভিটি লগে থাকবে।'), function () {
-        askPin(t('adminPin'), T('Enter the admin PIN to delete the voucher', 'ভাউচার ডিলিট করতে অ্যাডমিন পিন দিন'), function (pin, M) {
-          api('deleteVoucher', S.token, id, pin).then(function () {
-            S.modal = null; renderModal(); QC = {}; TR.data = null;
-            if (S.vview && S.vview.id === id) { S.vview.dirty = true; closeVoucher(); }
-            refreshAfterChange(); toast(T('Voucher deleted.', 'ভাউচার ডিলিট হয়েছে।'), 'success');
-          }, function (e) { pinFail(M, e); });
-        });
+      confirmBox(T('Delete this voucher?', 'এই ভাউচার ডিলিট করবেন?'), vNo(v) + (v.empName ? ' • ' + v.empName : '') + ' • ' + tk(v.total || 0) + T(' — it is kept in the activity log.', ' — অ্যাক্টিভিটি লগে থাকবে।'), function () {
+        api('deleteVoucher', S.token, id, '').then(function () {
+          QC = {}; TR.data = null;
+          if (S.vview && S.vview.id === id) { S.vview.dirty = true; closeVoucher(); }
+          refreshAfterChange(); toast(T('Voucher deleted.', 'ভাউচার ডিলিট হয়েছে।'), 'success');
+        }, function (e) { toast((e && e.message) || String(e), 'error'); });
       });
     };
-    /* সাবমিট / অ্যাপ্রুভ করা ভাউচারের একটি খরচের সারি মুছতেও অ্যাডমিন পিন */
     var reDelNow = window.reDel;
     window.reDel = function (ctx, key) {
       var v = ctx === 'modal' && S.vview && S.vview.v, E = RE[ctx], r = E && findRow(E, key);
-      if (!v || !r || !(r.id || r.st === 'saving') || (v.status !== 'Submitted' && v.status !== 'Approved')) return reDelNow(ctx, key);
-      askPin(t('adminPin'), T('Enter the admin PIN to delete this expense', 'এই খরচ মুছতে অ্যাডমিন পিন দিন'), function (pin, M) {
-        api('verifyAdminPin', S.token, pin).then(function (ok) {
-          if (!ok) return pinFail(M, { message: T('Wrong admin PIN!', 'ভুল অ্যাডমিন পিন!') });
-          window.__scsItemPin = pin; S.modal = null; renderModal(); reDelNow(ctx, key);
-        }, function (e) { pinFail(M, e); });
-      });
+      if (v && r && (r.id || r.st === 'saving') && (v.status === 'Submitted' || v.status === 'Approved') && !onlyAdmin()) return;
+      return reDelNow(ctx, key);
     };
     /* v36: হাতে সিগনেচার দেওয়ার কোনো ধাপ নেই। দুইবার নিশ্চিত করলেই সাবমিট; সেভ করা সিগনেচার ও সাবমিটের সময় ভাউচারে নিজে থেকে বসে */
     function direct(id, empId, extra, fromList) {

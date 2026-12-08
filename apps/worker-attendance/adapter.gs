@@ -92,3 +92,9 @@ saveLogo = function (t, dataUrl, name) {
   log_('Settings', 'Admin', 'Logo changed', name || '', '', 'লাইব্রেরির লোগো');
   return { success: true, logo: logoDataUrl_() };
 };
+
+/* v71: কাজের পাতায় পিন লাগে না — অ্যাপের অ্যাক্সেস যার আছে তার নাম দিয়ে Activity Log এ থাকে; অ্যাডমিন মেনু আগের মতো */
+var __scsPinGate = pinGate_;
+pinGate_ = function (pin) { return pin === 'scs-account' ? null : __scsPinGate.apply(this, arguments); };
+var __scsLogW = log_;
+log_ = function (action, section, item, details, before, after) { return __scsLogW(action, section, item, String(details || '').replace(/PIN verified;?\s*/, ''), before, after); };

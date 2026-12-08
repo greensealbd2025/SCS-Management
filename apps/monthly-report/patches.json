@@ -295,5 +295,20 @@
     },
   {"rx":",item\\(`🕘`,bn\\?`অ্যাক্টিভিটি লগ`:`Activity Log`,bn\\?`[^`]*`:`[^`]*`,function\\(\\)\\{setTab2\\(`log`\\)\\},tab2===`log`\\)","replace":""},
   {"replace":".saveLogoDataUrl((window.SCS\u0026\u0026SCS.assetOf\u0026\u0026SCS.assetOf(file))||dataUrl,file.name,file.type)","in":"app","find":".saveLogoDataUrl(dataUrl,file.name,file.type)"},
-  {"in":"app","find":"engConExpense:Number(r5.engConExpense)||0,","replace":"engConExpense:e4.visitCost\u003e0?e4.visitCost:(e4.visitCost===0\u0026\u0026Number(r5.engConVisit)\u003e0\u0026\u0026Number(r5.engConVisit)===Number(r5.engConExpense))?0:Number(r5.engConExpense)||0,engConVisit:e4.visitCost===void 0?Number(r5.engConVisit)||0:e4.visitCost,"}
+  {"in":"app","find":"engConExpense:Number(r5.engConExpense)||0,","replace":"engConExpense:e4.visitCost\u003e0?e4.visitCost:(e4.visitCost===0\u0026\u0026Number(r5.engConVisit)\u003e0\u0026\u0026Number(r5.engConVisit)===Number(r5.engConExpense))?0:Number(r5.engConExpense)||0,engConVisit:e4.visitCost===void 0?Number(r5.engConVisit)||0:e4.visitCost,"},
+    {"find":"unlockEditPin:s2,theme:c2}=le(),","replace":"unlockEditPin:s2,theme:c2,isSelectedMonthPrevious:pv9,allowUserEditPreviousMonths:al9}=le(),na9=!!window.SCS_ROLE&&a2!==`admin`&&!(window.SCS_ROLE===`admin`&&pv9&&!al9),"},
+    {"find":"let m2=e3=>{if(p2.current)return;","replace":"(0,_.useEffect)(()=>{if(e2&&na9){s2(`0000`)&&n2();t2()}},[e2]);let m2=e3=>{if(p2.current)return;"},
+    {"find":"if(!e2)return;let n3=e3=>{if(!p2.current)","replace":"if(!e2||na9)return;let n3=e3=>{if(!p2.current)"},
+    {"find":"e2&&!(window.SCS&&SCS.superDirect && SCS.superDirect())?(0,b.jsxDEV)(`div`,","replace":"e2&&!na9&&!(window.SCS&&SCS.superDirect && SCS.superDirect())?(0,b.jsxDEV)(`div`,"},
+    {"find":"ScsPinAsk=function(props){var ctx=le()","replace":"ScsPinAsk=function(props){var ctx=le();var na=!!window.SCS_ROLE&&!(window.SCS_ROLE===`admin`&&ctx.isSelectedMonthPrevious&&!ctx.allowUserEditPreviousMonths);return _.createElement(na?ScsNoPin:ScsPinAskPad,props)},ScsNoPin=function(props){var ctx=le(),bn=scsBn_(ctx),E2=_.createElement,r2=scsPinCheck_(ctx,`0000`);_.useEffect(function(){if(r2!==`ok`){ctx.showToast(bn?`পূর্ববর্তী মাস লকড — অ্যাডমিন অনুমতি দিলে এডিট করা যাবে`:`Previous month is locked — an admin can allow editing`,`error`);props.onClose();return}props.onOk(`0000`)},[]);return null},ScsPinAskPad=function(props){var ctx=le()"},
+    {"find":"if(String(cpin).length!==4||!vup(cpin))return;","replace":"if(!window.SCS_ROLE&&(String(cpin).length!==4||!vup(cpin)))return;"},
+    {"find":"E2(`div`,null,E2(`label`,{className:`block text-xs font-semibold mb-1`},lang===`bn`?`ইউজার পিন (৪ ডিজিট)`","replace":"!window.SCS_ROLE&&E2(`div`,null,E2(`label`,{className:`block text-xs font-semibold mb-1`},lang===`bn`?`ইউজার পিন (৪ ডিজিট)`"},
+    {"find":"if(pin.length!==4||!verify(pin)||!items.length)return;","replace":"if(!window.SCS_ROLE&&(pin.length!==4||!verify(pin))||!items.length)return;"},
+    {"find":"E2(`label`,{className:`block text-xs font-semibold mb-1`,key:`pl`},`4-digit PIN`),E2(`input`,{key:`pin`,type:`password`","replace":"!window.SCS_ROLE&&E2(`label`,{className:`block text-xs font-semibold mb-1`,key:`pl`},`4-digit PIN`),!window.SCS_ROLE&&E2(`input`,{key:`pin`,type:`password`"},
+    {"find":"k0=_.useState(false),ok=k0[0],setOk=k0[1];_.useEffect(function(){var h2=function(){setOpen(true)};window.addEventListener(`scs-open-export`","replace":"k0=_.useState(!!window.SCS_ROLE),ok=k0[0],setOk=k0[1];_.useEffect(function(){var h2=function(){setOpen(true)};window.addEventListener(`scs-open-export`"},
+    {"find":"var close=function(){setOpen(false);setOk(false);setPin(``)};","replace":"var close=function(){setOpen(false);setOk(!!window.SCS_ROLE);setPin(``)};"},
+    {"find":"(user PIN) to return a collection","replace":"to return a collection"},
+    {"find":"(ইউজার PIN দিয়ে)","replace":"","all":true},
+    {"find":"এডিট ও ডিলিট করতে প্রতিবার PIN লাগবে। ","replace":""},
+    {"find":"Edit and delete need the PIN every time. ","replace":""}
 ]

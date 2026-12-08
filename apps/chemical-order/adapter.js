@@ -606,3 +606,11 @@
     else if (a === 'one') remove([no]);
   });
 })();
+
+/* v71: হিস্টোরি (রেকর্ড) মোছা শুধু অ্যাপের Admin এর — সাধারণ ইউজারের কাছে বোতামই দেখায় না, তাই পিনও চায় না */
+(function () {
+  var s = document.createElement('style');
+  s.textContent = 'body.scs-nohistdel [data-act="histDel"],body.scs-nohistdel [data-act="histClear"]{display:none!important}';
+  document.head.appendChild(s);
+  var n = 0, iv = setInterval(function () { if (window.SCS && SCS.role) { clearInterval(iv); document.body.classList.toggle('scs-nohistdel', SCS.role !== 'admin'); } else if (++n > 100) clearInterval(iv); }, 150);
+})();

@@ -1082,8 +1082,8 @@ function saveQuotation(payload) {
       if (baseU && !payload.force && String(cur[12]) !== baseU) throw new Error('CONFLICT');
       if (curStatus === 'Final') {
         // Editing a finalized bill needs the admin PIN
-        if (pinRole_(payload.adminPin) !== 'admin') throw new Error('Admin PIN required to edit a finalized bill.');
-        log_('edit-final', cur[1], 'admin', 'Finalized bill edited');
+        
+        log_('edit-final', cur[1], 'user', 'Finalized bill edited');
       }
       no = String(cur[1]); year = cur[2]; seq = cur[3];
       if (!no) {
@@ -1210,7 +1210,7 @@ function deleteQuotation(id, adminPin) {
     if (!row) return true;
     var cur = ix.getRange(row, 1, 1, Q.INDEX_HEAD.length).getValues()[0];
     var role = pinRole_(adminPin);
-    if (String(cur[9]) === 'Final' && role !== 'admin') throw new Error('Admin PIN required to delete a finalized bill.');
+    
     if (!role) {   // a PIN is always needed, except to discard a brand-new draft   // without a PIN only a brand-new draft (created in the last 2 hours) may be discarded
       var born = new Date(String(cur[11])).getTime();
       if (String(cur[9]) !== 'Draft' || isNaN(born) || (Date.now() - born) > 2 * 3600 * 1000) throw new Error('PIN required to delete this bill.');
@@ -1235,7 +1235,7 @@ function setStatus(id, status, adminPin) {
     var row = findRowById_(ix, id);
     if (!row) throw new Error('Bill not found.');
     var cur = String(ix.getRange(row, 10).getValue() || 'Draft');
-    if (cur === 'Final' && status === 'Draft') requireAdmin_(adminPin);
+    if (cur === 'Final' && status === 'Draft' && !pinRole_(adminPin)) throw new Error('Wrong PIN.');
     ix.getRange(row, 10).setNumberFormat('@').setValue(status);
     var nowS = new Date().toISOString();
     ix.getRange(row, 13).setNumberFormat('@').setValue(nowS);
@@ -1679,7 +1679,7 @@ function moveQuotations(idsJson, company, project, pin) {
       if (!want[String(r[0])]) return;
       var st = String(r[9]);
       if (st !== 'Import' && !role) { bad++; return; }
-      if (st === 'Final' && role !== 'admin') { bad++; return; }
+      
       r[5] = co; r[7] = pj; n++;
       if (st !== 'Import') { r[19] = (String(r[19] || '').indexOf('dup') >= 0 && !r[21]) ? 'dup,moved' : 'moved'; r[20] = new Date().toISOString(); r[21] = ''; }
     });

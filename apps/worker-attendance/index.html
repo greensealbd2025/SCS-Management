@@ -7,10 +7,10 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612081700"></script>
+<script src="../../assets/scs-core.js?v=202612081313"></script>
 
-<script src="adapter-pre.js?v=202612081700"></script>
-<script src="../../assets/gas/host.js?v=202612081700" data-app="worker-attendance" data-server="adapter.gs"></script>
+<script src="adapter-pre.js?v=202612081313"></script>
+<script src="../../assets/gas/host.js?v=202612081313" data-app="worker-attendance" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -1366,7 +1366,7 @@ MUS.a.play().then(()=>{MUS.on=true;render()}).catch(e=>toast(B('গান চা
 
 /* ===================== ইভেন্ট ===================== */
 const sf=(k,v)=>{const p=k.split('.');let o=S.f;for(let i=0;i<p.length-1;i++){o[p[i]]=o[p[i]]??(/^\d+$/.test(p[i+1])?[]:{});o=o[p[i]]}o[p[p.length-1]]=v};
-const askPin=(msg,a,extra={})=>{S.f.pc='';S.modal={t:'pc',msg,a,...extra};render()};
+const askPin=(msg,a,extra={})=>{S.f.pc='';S.modal={t:'pc',msg,a,...extra};if(window.SCS&&SCS.role){const mm=S.modal;S.f.pc='scs-account';mm.auto=1;Promise.resolve(act('pcGo',{})).then(()=>{if(S.modal===mm){S.modal=mm.prev||null;render()}});return}render()};
 let fT=null;
 document.addEventListener('input',e=>{const el=e.target;
 if(el.dataset.bk&&S.bulk){S.bulk.amt[el.dataset.bk]=el.value;bkTotals();return}
@@ -1529,7 +1529,7 @@ else if(a=='editW'){S.f.w={...wk(d.id)};render();scrollTo(0,0)}
 else if(a=='cancelW'){S.f.w={};render()}
 else if(a=='togW'){const w=wk(d.id),nv=!activeOn(w,today);w.hist=(w.hist||[]).filter(h=>h.d!=today).concat({d:today,a:nv}).sort((x,y)=>x.d<y.d?-1:1);w.active=nv;render();enqueue('setActive',[w.id,nv,today])}
 else if(a=='mv'){const i=S.ws.findIndex(w=>w.id==d.id);moveTo(d.id,i+ +d.d)}
-else if(a=='pcGo'){const m=S.modal,pin=S.f.pc||'';if(!m||m.t!='pc')return;if(!/^\d{4,8}$/.test(pin))return toast(t('pinBad'),1);
+else if(a=='pcGo'){const m=S.modal,pin=S.f.pc||'';if(!m||m.t!='pc'||m.busy)return;if(m.auto){m.busy=1}else if(!/^\d{4,8}$/.test(pin))return toast(t('pinBad'),1);
 const b=document.getElementById('pcbtn');if(b){b.disabled=true;b.innerHTML=t('wait')}let r=null;
 if(m.a=='openTx'||m.a=='openBulk'){r=await adm('checkPin',pin);if(r){S.txPin=pin;if(m.a=='openTx'){S.f.p=m.fp;S.modal={t:'tx'}}else{S.bulk=m.bulk;S.modal={t:'bulk'}}render();toast('🔓 '+B('এন্ট্রি খোলা হয়েছে — সেভ করলে আবার লক হবে','Entry unlocked — it locks again after saving'))}else if(S.modal===m){S.f.pc='';render()}return}
 if(m.a=='deltx'){r=await adm('deleteTx',m.id,pin);if(r)S.tx=S.tx.filter(q=>q.id!=m.id)}

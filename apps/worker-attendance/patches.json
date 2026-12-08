@@ -67,5 +67,7 @@
   {"in":"html","find":"if(!S.aul\u0026\u0026window.SCS\u0026\u0026SCS.role===\u0027admin\u0027){","replace":"if(!S.aul\u0026\u0026window.SCS\u0026\u0026SCS.superDirect \u0026\u0026 SCS.superDirect()){"},
   {"in":"html","find":"if(window.SCS\u0026\u0026SCS.role===\u0027admin\u0027\u0026\u0026SCS.adminPin){S.f.pc=SCS.adminPin;","replace":"if(window.SCS\u0026\u0026SCS.superDirect \u0026\u0026 SCS.superDirect()){S.f.pc=SCS.adminPin;"},
   {"replace":"else if(kind==\u0027logo\u0027){const lib=(window.SCS\u0026\u0026SCS.assetOf\u0026\u0026SCS.assetOf(f))||\u0027\u0027;if(!lib\u0026\u0026f.size\u003e1.5e6)return","in":"html","find":"else if(kind==\u0027logo\u0027){if(f.size\u003e1.5e6)return"},
-  {"replace":"const u=lib||await readFile(f,1);const r=await adm(\u0027saveLogo\u0027,u,f.name);","in":"html","find":"const u=await readFile(f,1);const r=await adm(\u0027saveLogo\u0027,u,f.name);"}
+  {"replace":"const u=lib||await readFile(f,1);const r=await adm(\u0027saveLogo\u0027,u,f.name);","in":"html","find":"const u=await readFile(f,1);const r=await adm(\u0027saveLogo\u0027,u,f.name);"},
+  {"find":"const askPin=(msg,a,extra={})=>{S.f.pc='';S.modal={t:'pc',msg,a,...extra};render()};","replace":"const askPin=(msg,a,extra={})=>{S.f.pc='';S.modal={t:'pc',msg,a,...extra};if(window.SCS&&SCS.role){const mm=S.modal;S.f.pc='scs-account';mm.auto=1;Promise.resolve(act('pcGo',{})).then(()=>{if(S.modal===mm){S.modal=mm.prev||null;render()}});return}render()};"},
+  {"find":"if(!m||m.t!='pc')return;if(!/^\\d{4,8}$/.test(pin))","replace":"if(!m||m.t!='pc'||m.busy)return;if(m.auto){m.busy=1}else if(!/^\\d{4,8}$/.test(pin))"}
 ]

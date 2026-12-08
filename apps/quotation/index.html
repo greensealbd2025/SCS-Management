@@ -7,15 +7,16 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612081700"></script>
+<script src="../../assets/scs-core.js?v=202612081313"></script>
 
-<script src="adapter-pre.js?v=202612081700"></script>
-<script src="../../assets/gas/host.js?v=202612081700" data-app="quotation" data-server="adapter.gs"></script>
+<script src="adapter-pre.js?v=202612081313"></script>
+<script src="../../assets/gas/host.js?v=202612081313" data-app="quotation" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <base target="_top">
-<title>SCS Quotation - Swarup Construction Solution</title>
+<script>var APP_NAME_SRV = "SCS Quotation";</script>
+<title>SCS Quotation</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -365,6 +366,9 @@ body.fsmode #vBuilder{height:100vh!important;height:100dvh!important}
 .acts .btn svg{width:14px!important;height:14px!important}
 .tbl-wrap table.list td,.tbl-wrap table.list th{padding:4px 8px!important;white-space:nowrap}
 .tbl-wrap table.list td.tr{max-width:240px;overflow:hidden;text-overflow:ellipsis}
+/* SCS: বিষয় (শিরোনাম) বড় করে, দরকারে দুই লাইনে পুরোটা */
+.tbl-wrap table.list td.ws-subj{max-width:none!important;min-width:220px;white-space:normal!important}
+.tbl-wrap table.list td.ws-subj>div{font-size:13px;font-weight:700;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal}
 .tbl-wrap table.list tbody tr:hover{background:rgba(229,0,125,.05)}
 #dimTip{position:fixed;z-index:500;background:#111;color:#fff;font:600 11px Arial;padding:3px 8px;border-radius:6px;pointer-events:none;display:none;white-space:nowrap}
 .shgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;max-height:60vh;overflow:auto;margin-top:10px}
@@ -479,7 +483,7 @@ body.fsmode #vBuilder{height:100vh!important;height:100dvh!important}
 <main id="app" class="hide">
   <nav class="nav">
     <button class="pill on" data-view="Companies"><svg class="i" viewBox="0 0 24 24"><path d="M3 21V8l9-5 9 5v13M9 21v-6h6v6"/></svg><span data-i="navCo">Quotation</span></button>
-    <button class="pill" data-view="NewQ"><svg class="i" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span data-i="navBuilder">New Quotation</span></button>
+    <button class="pill" data-view="NewQ"><svg class="i" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span data-i="navBuilder">New Document</span></button>
     <button class="pill hide" id="pillCur" data-view="Builder"><svg class="i" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span id="pillCurT"></span></button>
     <button class="pill" data-view="Import"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg><span>Import</span></button>
     <button class="pill" data-view="Archive"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/></svg><span data-i="navArchive">History</span></button>
@@ -533,7 +537,7 @@ var qsa = function (sel, root) { return Array.prototype.slice.call((root || docu
 var TX = {
 en: {
 appName: 'SCS Quotation', cancel: 'Cancel', enterPin: 'Enter Security PIN', pinHint: 'Enter your PIN (user 4 digits, admin 4–8 digits)', authorize: 'Authorize & Enter',
-loginFoot: 'SCS Enterprise Quotation Engine', welcome: 'Welcome! Logged in successfully.', wrongPin: 'Invalid PIN',
+loginFoot: 'SCS Enterprise Document Engine', welcome: 'Welcome! Logged in successfully.', wrongPin: 'Invalid PIN',
 navBuilder: 'New Quotation', navArchive: 'Archive', navAdmin: 'Admin',
 addEl: 'Add Element', undo: 'Undo', redo: 'Redo', tidy: 'Auto-arrange', save: 'Save', print: 'Print', pdf: 'PDF', drive: 'Drive', finalize: 'Finalize', newQ: 'New', info: 'Info', close: 'Close', edit: 'Edit', view: 'View',
 elHeader: 'Header (Ref, Date, To, Subject)', elText: 'Text / Title', elTable: 'Table (with formulas)', elWords: 'In-Words (Amount)', elTerms: 'Terms & Acceptance', elSig: 'Signatures (footer)', elSeal: 'Seal / Stamp',
@@ -552,30 +556,30 @@ linkCell: 'Pick total cell', picking: 'Tap the total cell in the table…', canc
 tStyle: 'List style', tNum: 'Numbered', tBul: 'Bullets', tAlpha: 'a, b, c', tTitle: 'Title', addItem: 'Add point', loadDefault: 'Load default terms',
 sigCount: 'Number of signatures', sigName: 'Name', sigDes: 'Designation', loadSig: 'Load default signatories', signedFor: 'For',
 sealUrl: 'Seal image link (Google Drive / URL)', loadImg: 'Load', preset: 'Saved seals', size: 'Size', opacity: 'Opacity', imgOk: 'Image loaded', imgFail: 'Could not load the image',
-confirmDel: 'Delete this element?', confirmNew: 'Discard current quotation and start a new one?', start: 'Start with', tplStd: 'Standard quotation', tplBlank: 'Blank page', cont: 'Continue',
+confirmDel: 'Delete this element?', confirmNew: 'Discard current document and start a new one?', start: 'Start with', tplStd: 'Standard document', tplBlank: 'Blank page', cont: 'Continue',
 exporting: 'Preparing PDF…', libFail: 'PDF library could not load (check internet).', pdfDone: 'PDF downloaded', uploading: 'Uploading to Google Drive…', uploaded: 'Uploaded to Google Drive', openFile: 'Open file',
 upTitle: 'Upload PDF to Google Drive', upFolder: 'Destination folder', upBrowse: 'Browse folders…', upName: 'File name', upGo: 'Upload', upDefault: 'Default folder', upRoot: 'My Drive (root)', upLast: 'Last used',
 useFolder: 'Use this folder', newFolder: 'New folder', folderName: 'Folder name', search: 'Search', searchFolder: 'Search folder by name', favs: 'Favourite folders', noFolders: 'No sub-folders',
-fin: 'Finalize & lock this quotation? Editing or deleting it later will need the Admin PIN.', finDone: 'Quotation finalized and locked', locked: 'Locked (Final)', adminPin: 'Admin PIN', adminNeeded: 'Admin PIN required', enterAdmin: 'Enter the Admin PIN to continue', ok: 'OK',
-archive: 'Quotation Archive', searchPh: 'Search no., company, project…', allCompanies: 'All companies', allStatus: 'All status', from: 'From', to: 'To', reset: 'Reset', total: 'Total', company: 'Company', project: 'Project / Subject', updated: 'Updated', actions: 'Actions', noData: 'No quotations found.', count: 'Quotations', value: 'Total value', drafts: 'Drafts', finals: 'Final',
-delQ: 'Delete this quotation permanently?', deleted: 'Deleted', dupDone: 'Duplicated as a new draft', loadFail: 'Could not load', openDrive: 'Open Drive file', refresh: 'Refresh',
-admin: 'Admin Panel', admSec: 'Security (PIN)', admNum: 'Quotation numbering', admLay: 'Page & number settings', admSig: 'Default signatories', admSeal: 'Seals & stamps', admTerms: 'Default terms & acceptance', admDrive: 'Google Drive folders', admPad: 'Letterhead (pad)',
+fin: 'Finalize & lock this document? You can unlock it again later; every change is kept in the log.', finDone: 'Document finalized and locked', locked: 'Locked (Final)', adminPin: 'Admin PIN', adminNeeded: 'Admin PIN required', enterAdmin: 'Enter the Admin PIN to continue', ok: 'OK',
+archive: 'Document Archive', searchPh: 'Search no., folder, sub-folder…', allCompanies: 'All folders', allStatus: 'All status', from: 'From', to: 'To', reset: 'Reset', total: 'Total', company: 'Folder', project: 'Sub-folder / Subject', updated: 'Updated', actions: 'Actions', noData: 'No documents found.', count: 'Documents', value: 'Total value', drafts: 'Drafts', finals: 'Final',
+delQ: 'Delete this document permanently?', deleted: 'Deleted', dupDone: 'Duplicated as a new draft', loadFail: 'Could not load', openDrive: 'Open Drive file', refresh: 'Refresh',
+admin: 'Admin Panel', admSec: 'Security (PIN)', admNum: 'Document numbering', admLay: 'Page & number settings', admSig: 'Default signatories', admSeal: 'Seals & stamps', admTerms: 'Default terms & acceptance', admDrive: 'Google Drive folders', admPad: 'Letterhead (pad)',
 newAdminPin: 'New admin PIN (4–8 digits)', newUserPin: 'New user PIN (4–8 digits)', changePin: 'Change PIN', pinChanged: 'PIN changed', prefixLbl: 'Number prefix', padLbl: 'Digits', useYear: 'Include year', startSeq: 'Start from', nextNoIs: 'Next number',
 mTop: 'Top margin (inch)', mBot: 'Bottom margin (inch)', mSide: 'Side margin (inch)', vatDef: 'Default VAT %', fmtLbl: 'Number grouping', fmtBd: '1,00,000 (Lakh)', fmtIntl: '100,000', decDef: 'Decimals', curLbl: 'Currency word', companyLbl: 'Company name',
-addSeal: 'Add seal', sealName: 'Name', sx: 'X', sy: 'Y offset', sw: 'Width', test: 'Test', defFolder: 'Default folder ID', addFav: 'Add favourite', favName: 'Name', favId: 'Folder ID', padFile: 'Pad image Drive file ID (optional)', padNote: 'By default the Pad.html file in the script project is used.', saveCfg: 'Save settings', cfgSaved: 'Settings saved', pickFolder: 'Pick', termsHint: 'One point per line',
+addSeal: 'Add seal', sealName: 'Name', sx: 'X', sy: 'Y offset', sw: 'Width', test: 'Test', defFolder: 'Default folder ID', addFav: 'Add favourite', favName: 'Name', favId: 'Folder ID', padFile: 'Pad image Drive file ID (optional)', padNote: 'By default the Pad.html file in the script sub-folder is used.', saveCfg: 'Save settings', cfgSaved: 'Settings saved', pickFolder: 'Pick', termsHint: 'One point per line',
 sigImg: 'Signature image link (optional)', sealPos: 'Y offset is measured from the top of the signature block (negative = above).',
-logout: 'Logout', langBn: 'বাংলা', pdfFor: 'PDF', noPad: 'Letterhead not found. Create the Pad.html file in Apps Script.', errGeneric: 'Something went wrong', needClient: 'Tip: fill Client company name in the header so the quotation can be filtered by company.',
+logout: 'Logout', langBn: 'বাংলা', pdfFor: 'PDF', noPad: 'No letterhead yet. Add it from Admin -> Letterhead (pad).', errGeneric: 'Something went wrong', needClient: 'Tip: fill Client company name in the header so the quotation can be filtered by company.',
 moved: 'Page added', sealPlace: 'Seal placed', finalBadge: 'FINAL – LOCKED', roHint: 'View mode. Press Edit to modify.', dupTitle: 'Duplicate'
 },
 bn: {
-appName: 'SCS কোটেশন', cancel: 'বাতিল', enterPin: 'সিকিউরিটি পিন দিন', pinHint: 'আপনার পিন দিন (ইউজার ৪ ডিজিট, অ্যাডমিন ৪–৮ ডিজিট)', authorize: 'প্রবেশ করুন',
-loginFoot: 'SCS এন্টারপ্রাইজ কোটেশন ইঞ্জিন', welcome: 'স্বাগতম! সফলভাবে লগইন হয়েছে।', wrongPin: 'ভুল পিন',
+appName: 'SCS ডকুমেন্ট', cancel: 'বাতিল', enterPin: 'সিকিউরিটি পিন দিন', pinHint: 'আপনার পিন দিন (ইউজার ৪ ডিজিট, অ্যাডমিন ৪–৮ ডিজিট)', authorize: 'প্রবেশ করুন',
+loginFoot: 'SCS এন্টারপ্রাইজ ডকুমেন্ট ইঞ্জিন', welcome: 'স্বাগতম! সফলভাবে লগইন হয়েছে।', wrongPin: 'ভুল পিন',
 navBuilder: 'নতুন কোটেশন', navArchive: 'আর্কাইভ', navAdmin: 'অ্যাডমিন',
 addEl: 'এলিমেন্ট যোগ', undo: 'আনডু', redo: 'রিডু', tidy: 'অটো-সাজান', save: 'সেভ', print: 'প্রিন্ট', pdf: 'পিডিএফ', drive: 'ড্রাইভ', finalize: 'ফাইনাল', newQ: 'নতুন', info: 'তথ্য', close: 'বন্ধ', edit: 'এডিট', view: 'দেখুন',
 elHeader: 'হেডার (রেফ, তারিখ, প্রাপক, বিষয়)', elText: 'টেক্সট / শিরোনাম', elTable: 'টেবিল (ফর্মুলাসহ)', elWords: 'কথায় (টাকার অংক)', elTerms: 'শর্তাবলী', elSig: 'স্বাক্ষর (ফুটার)', elSeal: 'সিল / স্ট্যাম্প',
-saved: 'সেভ হয়েছে', unsaved: 'সেভ হয়নি', saving: 'সেভ হচ্ছে…', saveFail: 'সেভ ব্যর্থ', savedOk: 'কোটেশন সেভ হয়েছে',
+saved: 'সেভ হয়েছে', unsaved: 'সেভ হয়নি', saving: 'সেভ হচ্ছে…', saveFail: 'সেভ ব্যর্থ', savedOk: 'ডকুমেন্ট সেভ হয়েছে',
 page: 'পেজ', pages: 'পেজ', addPage: 'পেজ যোগ করুন', removePage: 'শেষ পেজ বাদ দিন', pageNotEmpty: 'শেষ পেজে কনটেন্ট আছে। আগে সরান বা মুছুন।', onlyOnePage: 'কমপক্ষে একটি পেজ লাগবে।',
-zoomFit: 'ফিট', props: 'প্রপার্টি', docSettings: 'কোটেশন', qno: 'কোটেশন নং', date: 'তারিখ', status: 'স্ট্যাটাস', draft: 'ড্রাফট', final: 'ফাইনাল',
+zoomFit: 'ফিট', props: 'প্রপার্টি', docSettings: 'ডকুমেন্ট', qno: 'ডকুমেন্ট নং', date: 'তারিখ', status: 'স্ট্যাটাস', draft: 'ড্রাফট', final: 'ফাইনাল',
 tipSelect: 'এলিমেন্টে ট্যাপ করে সিলেক্ট করুন। গোলাপি গ্রিপ দিয়ে সরান, পাশের হ্যান্ডেল দিয়ে সাইজ বদলান। জায়গা কম পড়লে নতুন পেজ নিজে থেকেই তৈরি হবে।',
 moveGrip: 'সরান', duplicate: 'ডুপ্লিকেট', delete: 'মুছুন', front: 'সামনে আনুন', back: 'পেছনে দিন', alignL: 'বাম', alignC: 'মাঝ', alignR: 'ডান', fontSize: 'ফন্ট সাইজ', bold: 'বোল্ড', italic: 'ইটালিক', underline: 'আন্ডারলাইন', color: 'রং', posX: 'X অবস্থান',
 addLine: 'লাইন যোগ', label: 'লেবেল', value: 'মান', setDate: 'তারিখ দিন',
@@ -588,14 +592,14 @@ linkCell: 'টোটাল সেল বাছুন', picking: 'টেবিল
 tStyle: 'তালিকার ধরন', tNum: 'নম্বর', tBul: 'বুলেট', tAlpha: 'ক, খ (a, b, c)', tTitle: 'শিরোনাম', addItem: 'পয়েন্ট যোগ', loadDefault: 'ডিফল্ট শর্তাবলী আনুন',
 sigCount: 'স্বাক্ষরের সংখ্যা', sigName: 'নাম', sigDes: 'পদবী', loadSig: 'ডিফল্ট স্বাক্ষরকারী আনুন', signedFor: 'পক্ষে',
 sealUrl: 'সিলের ছবির লিংক (গুগল ড্রাইভ / URL)', loadImg: 'লোড', preset: 'সংরক্ষিত সিল', size: 'সাইজ', opacity: 'স্বচ্ছতা', imgOk: 'ছবি লোড হয়েছে', imgFail: 'ছবি লোড করা যায়নি',
-confirmDel: 'এই এলিমেন্ট মুছবেন?', confirmNew: 'বর্তমান কোটেশন বাদ দিয়ে নতুন শুরু করবেন?', start: 'শুরু করুন', tplStd: 'স্ট্যান্ডার্ড কোটেশন', tplBlank: 'খালি পেজ', cont: 'এগিয়ে যান',
+confirmDel: 'এই এলিমেন্ট মুছবেন?', confirmNew: 'বর্তমান ডকুমেন্ট বাদ দিয়ে নতুন শুরু করবেন?', start: 'শুরু করুন', tplStd: 'স্ট্যান্ডার্ড ডকুমেন্ট', tplBlank: 'খালি পেজ', cont: 'এগিয়ে যান',
 exporting: 'পিডিএফ তৈরি হচ্ছে…', libFail: 'পিডিএফ লাইব্রেরি লোড হয়নি (ইন্টারনেট দেখুন)।', pdfDone: 'পিডিএফ ডাউনলোড হয়েছে', uploading: 'গুগল ড্রাইভে আপলোড হচ্ছে…', uploaded: 'গুগল ড্রাইভে আপলোড হয়েছে', openFile: 'ফাইল খুলুন',
 upTitle: 'পিডিএফ গুগল ড্রাইভে আপলোড', upFolder: 'গন্তব্য ফোল্ডার', upBrowse: 'ফোল্ডার ব্রাউজ করুন…', upName: 'ফাইলের নাম', upGo: 'আপলোড', upDefault: 'ডিফল্ট ফোল্ডার', upRoot: 'My Drive (রুট)', upLast: 'সর্বশেষ ব্যবহৃত',
 useFolder: 'এই ফোল্ডার ব্যবহার', newFolder: 'নতুন ফোল্ডার', folderName: 'ফোল্ডারের নাম', search: 'খুঁজুন', searchFolder: 'নাম দিয়ে ফোল্ডার খুঁজুন', favs: 'প্রিয় ফোল্ডার', noFolders: 'কোনো সাব-ফোল্ডার নেই',
-fin: 'কোটেশনটি ফাইনাল করে লক করবেন? পরে এডিট বা ডিলিট করতে অ্যাডমিন পিন লাগবে।', finDone: 'কোটেশন ফাইনাল ও লক হয়েছে', locked: 'লক করা (ফাইনাল)', adminPin: 'অ্যাডমিন পিন', adminNeeded: 'অ্যাডমিন পিন প্রয়োজন', enterAdmin: 'চালিয়ে যেতে অ্যাডমিন পিন দিন', ok: 'ঠিক আছে',
-archive: 'কোটেশন আর্কাইভ', searchPh: 'নং, কোম্পানি, প্রজেক্ট খুঁজুন…', allCompanies: 'সব কোম্পানি', allStatus: 'সব স্ট্যাটাস', from: 'থেকে', to: 'পর্যন্ত', reset: 'রিসেট', total: 'মোট', company: 'কোম্পানি', project: 'প্রজেক্ট / বিষয়', updated: 'হালনাগাদ', actions: 'অ্যাকশন', noData: 'কোনো কোটেশন পাওয়া যায়নি।', count: 'কোটেশন', value: 'মোট মূল্য', drafts: 'ড্রাফট', finals: 'ফাইনাল',
-delQ: 'কোটেশনটি স্থায়ীভাবে মুছবেন?', deleted: 'মুছে ফেলা হয়েছে', dupDone: 'নতুন ড্রাফট হিসেবে কপি হয়েছে', loadFail: 'লোড করা যায়নি', openDrive: 'ড্রাইভ ফাইল খুলুন', refresh: 'রিফ্রেশ',
-admin: 'অ্যাডমিন প্যানেল', admSec: 'নিরাপত্তা (পিন)', admNum: 'কোটেশন নম্বর', admLay: 'পেজ ও নাম্বার সেটিংস', admSig: 'ডিফল্ট স্বাক্ষরকারী', admSeal: 'সিল ও স্ট্যাম্প', admTerms: 'ডিফল্ট শর্তাবলী', admDrive: 'গুগল ড্রাইভ ফোল্ডার', admPad: 'লেটারহেড (প্যাড)',
+fin: 'ডকুমেন্টটি ফাইনাল করে লক করবেন? পরে আবার আনলক করা যাবে; সব পরিবর্তন লগে থাকবে।', finDone: 'ডকুমেন্ট ফাইনাল ও লক হয়েছে', locked: 'লক করা (ফাইনাল)', adminPin: 'অ্যাডমিন পিন', adminNeeded: 'অ্যাডমিন পিন প্রয়োজন', enterAdmin: 'চালিয়ে যেতে অ্যাডমিন পিন দিন', ok: 'ঠিক আছে',
+archive: 'ডকুমেন্ট আর্কাইভ', searchPh: 'নং, ফোল্ডার, সাব-ফোল্ডার খুঁজুন…', allCompanies: 'সব ফোল্ডার', allStatus: 'সব স্ট্যাটাস', from: 'থেকে', to: 'পর্যন্ত', reset: 'রিসেট', total: 'মোট', company: 'ফোল্ডার', project: 'সাব-ফোল্ডার / বিষয়', updated: 'হালনাগাদ', actions: 'অ্যাকশন', noData: 'কোনো ডকুমেন্ট পাওয়া যায়নি।', count: 'ডকুমেন্ট', value: 'মোট মূল্য', drafts: 'ড্রাফট', finals: 'ফাইনাল',
+delQ: 'ডকুমেন্টটি স্থায়ীভাবে মুছবেন?', deleted: 'মুছে ফেলা হয়েছে', dupDone: 'নতুন ড্রাফট হিসেবে কপি হয়েছে', loadFail: 'লোড করা যায়নি', openDrive: 'ড্রাইভ ফাইল খুলুন', refresh: 'রিফ্রেশ',
+admin: 'অ্যাডমিন প্যানেল', admSec: 'নিরাপত্তা (পিন)', admNum: 'ডকুমেন্ট নম্বর', admLay: 'পেজ ও নাম্বার সেটিংস', admSig: 'ডিফল্ট স্বাক্ষরকারী', admSeal: 'সিল ও স্ট্যাম্প', admTerms: 'ডিফল্ট শর্তাবলী', admDrive: 'গুগল ড্রাইভ ফোল্ডার', admPad: 'লেটারহেড (প্যাড)',
 newAdminPin: 'নতুন অ্যাডমিন পিন (৪–৮ ডিজিট)', newUserPin: 'নতুন ইউজার পিন (৪–৮ ডিজিট)', changePin: 'পিন বদলান', pinChanged: 'পিন বদলানো হয়েছে', prefixLbl: 'নম্বরের প্রিফিক্স', padLbl: 'ডিজিট', useYear: 'সাল যুক্ত করুন', startSeq: 'শুরুর নম্বর', nextNoIs: 'পরবর্তী নম্বর',
 mTop: 'উপরের মার্জিন (ইঞ্চি)', mBot: 'নিচের মার্জিন (ইঞ্চি)', mSide: 'পাশের মার্জিন (ইঞ্চি)', vatDef: 'ডিফল্ট ভ্যাট %', fmtLbl: 'সংখ্যার গ্রুপিং', fmtBd: '1,00,000 (লক্ষ)', fmtIntl: '100,000', decDef: 'দশমিক', curLbl: 'মুদ্রার শব্দ', companyLbl: 'কোম্পানির নাম',
 addSeal: 'সিল যোগ', sealName: 'নাম', sx: 'X', sy: 'Y অফসেট', sw: 'প্রস্থ', test: 'টেস্ট', defFolder: 'ডিফল্ট ফোল্ডার আইডি', addFav: 'প্রিয় যোগ', favName: 'নাম', favId: 'ফোল্ডার আইডি', padFile: 'প্যাড ছবির ড্রাইভ ফাইল আইডি (ঐচ্ছিক)', padNote: 'ডিফল্টভাবে স্ক্রিপ্টের Pad.html ফাইল ব্যবহার হয়।', saveCfg: 'সেটিংস সেভ', cfgSaved: 'সেটিংস সেভ হয়েছে', pickFolder: 'বাছুন', termsHint: 'প্রতি লাইনে একটি পয়েন্ট',
@@ -2139,7 +2143,7 @@ function openDoc(id, mode, after) {
   return api('getQuotation', id).then(function (r) { return window.scsPadReady ? scsPadReady(r) : r; }).then(function (r) {
     hideLoad();
     var doc = JSON.parse(r.doc); doc.id = r.info.id; doc.no = r.info.no; doc.status = r.info.status;
-    if (r.info.company) doc.group = String(r.info.company).toUpperCase(); if (r.info.project) doc.proj = String(r.info.project).toUpperCase();
+    if (r.info.company) { doc.group = String(r.info.company).toUpperCase(); doc.proj = String(r.info.project || '').toUpperCase(); }
     S.docBase = r.info.updatedAt; S.docBaseId = doc.id; S.tidy = !!doc.needTidy; delete doc.needTidy; loadDoc(doc, mode === 'view'); if (after) after(); pingSoon();
   }).catch(function (e) { hideLoad(); toast(t('loadFail') + ': ' + e.message, 'er', 4000); });
 }
@@ -2181,8 +2185,8 @@ function printDoc() {
   if (S.dirty && !S.ro) doSave(false).then(go); else go();
 }
 function pdfName() {
-  var no = String((S.doc && S.doc.no) || 'Quotation').replace(/[\/\\:*?"<>|]+/g, '-'), co = fieldVal('client').replace(/[\/\\:*?"<>|]+/g, '').slice(0, 40);
-  return ('Quotation_' + no + (co ? '_' + co : '')).replace(/\s+/g, '_') + '.pdf';
+  var no = String((S.doc && S.doc.no) || 'Document').replace(/[\/\\:*?"<>|]+/g, '-'), co = fieldVal('client').replace(/[\/\\:*?"<>|]+/g, '').slice(0, 40);
+  return ('Document_' + no + (co ? '_' + co : '')).replace(/\s+/g, '_') + '.pdf';
 }
 function makePdf() {
   blurEditing();
@@ -2381,7 +2385,7 @@ function renderAdmin() {
   h += '</div>';
   h += '<div class="card" style="grid-column:1/-1"><h3>' + esc(t('admSeal')) + '</h3><div class="muted">' + esc(t('sealPos')) + '</div><div id="adSeals" style="margin-top:8px">' + (c.seals || []).map(sealRow).join('') + '</div><div class="btns"><button class="btn sm" data-ad="addSeal">' + ic('plus') + esc(t('addSeal')) + '</button></div></div>';
   h += '<div class="card"><h3>' + esc(t('admTerms')) + '</h3><div class="muted">' + esc(t('termsHint')) + '</div><textarea class="inp" id="adTerms" rows="8" style="margin-top:8px">' + esc((c.terms || []).join('\n')) + '</textarea></div>';
-  h += '<div class="card"><h3>' + esc(t('admDrive')) + '</h3><label class="lab">' + esc(t('defFolder')) + '</label><div class="row"><input class="inp" id="adDefF" value="' + esc(fo.defaultId || '') + '"><button class="btn sm" data-ad="pickDef">' + ic('folder') + esc(t('pickFolder')) + '</button></div><label class="lab">' + esc(t('favs')) + '</label><div id="adFavs">' + (fo.favorites || []).map(favRow).join('') + '</div><div class="btns"><button class="btn sm" data-ad="addFav">' + ic('plus') + esc(t('addFav')) + '</button><button class="btn sm" data-ad="pickFav">' + ic('folder') + esc(t('pickFolder')) + '</button></div><h3 style="margin-top:16px">' + esc(t('admPad')) + '</h3>' + inp('adPadFile', t('padFile'), c.padFileId || '') + '<div class="muted" style="margin-top:4px">' + esc(t('padNote')) + '</div></div>';
+  h += '<div class="card"><h3>' + esc(t('admDrive')) + '</h3><label class="lab">' + esc(t('defFolder')) + '</label><div class="row"><input class="inp" id="adDefF" value="' + esc(fo.defaultId || '') + '"><button class="btn sm" data-ad="pickDef">' + ic('folder') + esc(t('pickFolder')) + '</button></div><label class="lab">' + esc(t('favs')) + '</label><div id="adFavs">' + (fo.favorites || []).map(favRow).join('') + '</div><div class="btns"><button class="btn sm" data-ad="addFav">' + ic('plus') + esc(t('addFav')) + '</button><button class="btn sm" data-ad="pickFav">' + ic('folder') + esc(t('pickFolder')) + '</button></div></div>';
   h += '</div><div class="btns" style="margin-top:14px"><button class="btn pk" data-ad="save">' + ic('save') + esc(t('saveCfg')) + '</button></div>';
   $('adminBody').innerHTML = h;
   api('peekNextNo').then(function (no) { var e = $('adNext'); if (e) e.textContent = no; }).catch(function () {});
@@ -2403,7 +2407,7 @@ function collectCfg() {
     seals: qsa('.seal-row').map(function (r) { return { name: r.querySelector('.sn').value, url: r.querySelector('.su').value.trim(), w: parseFloat(r.querySelector('.sw').value), x: parseFloat(r.querySelector('.sx').value), y: parseFloat(r.querySelector('.sy').value), op: parseFloat(r.querySelector('.so').value) || 0.9 }; }),
     terms: v('adTerms').split('\n').map(function (x) { return x.trim(); }).filter(Boolean),
     folders: { defaultId: v('adDefF').trim(), favorites: qsa('.fav-row').map(function (r) { return { name: r.querySelector('.fn').value.trim(), id: r.querySelector('.fi').value.trim() }; }).filter(function (f) { return f.id; }) },
-    padFileId: v('adPadFile').trim()
+    padFileId: (S.cfg && S.cfg.padFileId) || ''
   };
 }
 function adminAction(act, btn) {
@@ -2600,9 +2604,9 @@ function renderCompanies() {
   if (!CV.co) {
     var q = CV.q.toLowerCase().trim();
     var list = groups.filter(function (g) { return !q || g.name.toLowerCase().indexOf(q) >= 0; });
-    h += '<div class="row" style="justify-content:space-between"><div class="h1">' + esc(L('Quotation', 'কোটেশন')) + '</div><button class="btn" data-co-act="upAll">' + ic('cloud') + esc(L('Upload all to Drive', 'সব ড্রাইভে আপলোড')) + '</button></div>';
-    h += '<div class="filters"><input class="inp" id="coq" placeholder="' + esc(L('Search company, no., subject, project, date, amount…', 'কোম্পানি, নং, সাবজেক্ট, প্রজেক্ট, তারিখ, অ্যামাউন্ট দিয়ে খুঁজুন…')) + '" value="' + esc(CV.q) + '"></div>';
-    h += list.length ? '<div class="cogrid">' + list.map(function (g) { return '<div class="cocard" data-co="' + esc(g.name) + '"><b>' + esc(g.name) + '</b><div class="muted">' + g.rows.length + ' ' + esc(L('quotation(s)', 'টি কোটেশন')) + '</div></div>'; }).join('') + '</div>'
+    h += '<div class="row" style="justify-content:space-between"><div class="h1">' + esc(L('Document', 'ডকুমেন্ট')) + '</div><button class="btn" data-co-act="upAll">' + ic('cloud') + esc(L('Upload all to Drive', 'সব ড্রাইভে আপলোড')) + '</button></div>';
+    h += '<div class="filters"><input class="inp" id="coq" placeholder="' + esc(L('Search folder, no., subject, sub-folder, date, amount…', 'ফোল্ডার, নং, সাবজেক্ট, সাব-ফোল্ডার, তারিখ, অ্যামাউন্ট দিয়ে খুঁজুন…')) + '" value="' + esc(CV.q) + '"></div>';
+    h += list.length ? '<div class="cogrid">' + list.map(function (g) { return '<div class="cocard" data-co="' + esc(g.name) + '"><b>' + esc(g.name) + '</b><div class="muted">' + g.rows.length + ' ' + esc(L('document(s)', 'টি ডকুমেন্ট')) + '</div></div>'; }).join('') + '</div>'
       : '<div class="card muted" style="text-align:center;margin-top:12px">' + esc(t('noData')) + '</div>';
   } else {
     var rows = sortRows(saved.filter(function (r) { return coKey(r) === CV.co; }));
@@ -2611,14 +2615,14 @@ function renderCompanies() {
       '<button class="btn pk" data-co-act="new">' + ic('plus') + esc(L('New Quotation', 'নিউ কোটেশন')) + '</button><button class="btn" data-co-act="manage" data-tip="Manage companies &amp; projects" style="font-size:16px">⚙</button><button class="btn" data-co-act="upCo">' + ic('cloud') + esc(L('Upload all', 'সব আপলোড')) + '</button></div></div>';
     h += '<div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap">' + vb('list', 'list', L('List', 'লিস্ট')) + vb('cards', 'file', L('Cards', 'কার্ড')) + vb('tiles', 'grid', L('Tiles', 'টাইলস')) +
       '<select class="inp" id="cosort" style="width:auto"><option value="serial"' + (CVV.sort === 'serial' ? ' selected' : '') + '>' + esc(L('Sort: Serial', 'শর্ট: সিরিয়াল')) + '</option><option value="date"' + (CVV.sort === 'date' ? ' selected' : '') + '>' + esc(L('Sort: Date', 'শর্ট: তারিখ')) + '</option><option value="total"' + (CVV.sort === 'total' ? ' selected' : '') + '>' + esc(L('Sort: Amount', 'শর্ট: অ্যামাউন্ট')) + '</option><option value="status"' + (CVV.sort === 'status' ? ' selected' : '') + '>' + esc(L('Sort: Status', 'শর্ট: স্ট্যাটাস')) + '</option></select></div>';
-    if (!rows.length) h += '<div class="card muted" style="text-align:center;margin-top:12px">' + esc(L('No completed quotation yet. Quotations appear here after you press Save.', 'এখনো কোনো সম্পন্ন কোটেশন নেই। Save চাপলে এখানে আসবে।')) + '</div>';
+    if (!rows.length) h += '<div class="card muted" style="text-align:center;margin-top:12px">' + esc(L('No completed document yet. Documents appear here after you press Save.', 'এখনো কোনো সম্পন্ন ডকুমেন্ট নেই। Save চাপলে এখানে আসবে।')) + '</div>';
     else if (CVV.view === 'tiles') {
       h += '<div class="qtiles">' + rows.map(function (r, i) { return '<div class="qtile" data-ar="view" data-id="' + r.id + '"><b>' + (i + 1) + '. ' + esc(r.no) + '</b><div class="muted">' + esc(r.date) + '</div><div style="font-weight:700">' + esc(fmtMoney(r.total)) + '</div>' + statusBadge(r) + '</div>'; }).join('') + '</div>';
     } else if (CVV.view === 'cards') {
       h += '<div class="qgrid">' + rows.map(function (r, i) { return '<div class="qc"><div class="t"><div><b>' + (i + 1) + '. ' + esc(r.no) + '</b><div class="muted">' + esc(r.date) + '</div></div>' + statusBadge(r) + '</div><div class="muted">' + esc(r.project) + '</div><div style="margin-top:4px;font-weight:700">' + esc(fmtMoney(r.total)) + '</div>' + qActs(r) + '</div>'; }).join('') + '</div>';
     } else {
-      h += '<table class="list"><thead><tr><th>#</th><th>' + esc(L('Quotation No.', 'কোটেশন নং')) + '</th><th>' + esc(t('date')) + '</th><th>' + esc(t('project')) + '</th><th style="text-align:right">' + esc(t('total')) + '</th><th>' + esc(t('status')) + '</th><th></th></tr></thead><tbody>' +
-        rows.map(function (r, i) { return '<tr><td>' + (i + 1) + '</td><td><b>' + esc(r.no) + '</b></td><td>' + esc(r.date) + '</td><td>' + esc(r.project) + '</td><td style="text-align:right;white-space:nowrap">' + esc(fmtMoney(r.total)) + '</td><td>' + statusBadge(r) + '</td><td style="white-space:nowrap">' + esc(fdt(r.updatedAt)) + '</td><td>' + qActs(r) + '</td></tr>'; }).join('') + '</tbody></table>';
+      h += '<table class="list"><thead><tr><th>#</th><th>' + esc(L('Quotation No.', 'ডকুমেন্ট নং')) + '</th><th>' + esc(t('date')) + '</th><th>' + esc(t('project')) + '</th><th title="' + esc(t('status')) + '" style="width:28px">•</th><th></th></tr></thead><tbody>' +
+        rows.map(function (r, i) { return '<tr><td>' + (i + 1) + '</td><td><b>' + esc(r.no) + '</b></td><td>' + esc(r.date) + '</td><td>' + esc(r.project) + '</td><td style="text-align:center">' + (r.status === 'Final' || r.status === 'Saved' ? '<span title="' + esc(r.status === 'Final' ? t('final') : L('Completed', 'সম্পন্ন')) + '" style="font-size:15px">✅</span>' : '<span title="' + esc(L('Unfinished', 'অসম্পূর্ণ')) + '" style="font-size:15px">✏️</span>') + '</td><td>' + qActs(r) + '</td></tr>'; }).join('') + '</tbody></table>';
       h += '<div class="qcards">' + rows.map(function (r, i) { return '<div class="qc"><div class="t"><div><b>' + (i + 1) + '. ' + esc(r.no) + '</b><div class="muted">' + esc(r.date) + '</div></div>' + statusBadge(r) + '</div><div class="muted">' + esc(r.project) + '</div><div style="margin-top:4px;font-weight:700">' + esc(fmtMoney(r.total)) + '</div>' + qActs(r) + '</div>'; }).join('') + '</div>';
     }
   }
@@ -2654,11 +2658,11 @@ function __scsOldAskPin() {
     m.box.addEventListener('click', function (e) { var b = e.target.closest('[data-x]'); if (!b) return; if (b.getAttribute('data-x') === '1') go(); else { m.close(); res(null); } });
   });
 }
-function pinFor(row) { return row && row.status === 'Final' ? askAdmin() : askPin(); }
+function pinFor(row) { return askPin(); }
 function editCurrent() {
   if (!S.doc) return;
   var go = function () { S.ro = false; S.dirty = false; resetHist(); renderTools(); refresh(); };
-  (S.doc.status === 'Final' ? askAdmin() : askPin()).then(function (p) { if (p) go(); });
+  askPin().then(function (p) { if (p) go(); });
 }
 
 /* ---- actions on a quotation (Companies + History) ---- */
@@ -2698,7 +2702,7 @@ function archiveAction(act, id) {
 /* ---- New quotation: Blank / Standard / Under a company ---- */
 function startNew() {
   var go = function () {
-    var m = modal('<h3>' + esc(t('newQ')) + '</h3><div class="flist" style="max-height:none;margin-top:10px"><button data-nq="blank">' + ic('file') + '<span>' + esc(L('Blank Quotation', 'ব্ল্যাঙ্ক কোটেশন')) + '</span></button><button data-nq="std">' + ic('grid') + '<span>' + esc(t('tplStd')) + '</span></button><button data-nq="co">' + ic('folder') + '<span>' + esc(L('Under a Company / Project', 'কোম্পানি / প্রজেক্টের আন্ডারে')) + '</span></button></div>');
+    var m = modal('<h3>' + esc(t('newQ')) + '</h3><div class="flist" style="max-height:none;margin-top:10px"><button data-nq="blank">' + ic('file') + '<span>' + esc(L('Blank Document', 'ব্ল্যাঙ্ক ডকুমেন্ট')) + '</span></button><button data-nq="std">' + ic('grid') + '<span>' + esc(t('tplStd')) + '</span></button><button data-nq="co">' + ic('folder') + '<span>' + esc(L('Under a Folder / Sub-folder', 'ফোল্ডার / সাব-ফোল্ডারের আন্ডারে')) + '</span></button></div>');
     m.box.addEventListener('click', function (e) {
       var b = e.target.closest('[data-nq]'); if (!b) return; var k = b.getAttribute('data-nq'); m.close();
       if (k === 'co') return pickCompanyForNew();
@@ -2715,7 +2719,7 @@ function pickCompanyForNew() {
   api('listQuotations').then(function (l) {
     hideLoad(); S.list = l;
     var gs = companyGroups().filter(function (g) { return g.name !== '(NO COMPANY)'; });
-    var m = modal('<h3>' + esc(L('Select company / project', 'কোম্পানি / প্রজেক্ট সিলেক্ট করুন')) + '</h3><input class="inp" id="nqs" placeholder="' + esc(L('Search or type a name…', 'সার্চ করুন বা নাম লিখুন…')) + '" style="margin-top:10px"><div class="flist" id="nql" style="margin-top:10px"></div>');
+    var m = modal('<h3>' + esc(L('Select folder / sub-folder', 'ফোল্ডার / সাব-ফোল্ডার সিলেক্ট করুন')) + '</h3><input class="inp" id="nqs" placeholder="' + esc(L('Search or type a name…', 'সার্চ করুন বা নাম লিখুন…')) + '" style="margin-top:10px"><div class="flist" id="nql" style="margin-top:10px"></div>');
     var inp = m.box.querySelector('#nqs'), box = m.box.querySelector('#nql');
     var draw = function () {
       var raw = inp.value.trim(), q = raw.toLowerCase();
@@ -2758,8 +2762,8 @@ function companyHeaderModal(name) {
     var cur = {}; (hd.last || []).forEach(function (f) { cur[f.k] = f.v; });
     var sv = hd.saved || {}; Object.keys(sv).forEach(function (k) { cur[k] = sv[k]; });
     if (!cur.client) cur.client = name;
-    var fl = [['attn', 'To,'], ['client', L('Company', 'কোম্পানি')], ['address', L('Address', 'ঠিকানা')], ['project', L('Project', 'প্রজেক্ট')], ['subject', L('Subject', 'বিষয়')]];
-    var m = modal('<h3>' + esc(L('Company Header', 'কোম্পানি হেডার')) + ' — ' + esc(name) + '</h3><div class="muted">' + esc(L('This header is filled automatically in every new quotation of this company.', 'এই কোম্পানির প্রতিটি নতুন কোটেশনে এই হেডার অটো বসবে।')) + '</div>' +
+    var fl = [['attn', 'To,'], ['client', L('Folder', 'ফোল্ডার')], ['address', L('Address', 'ঠিকানা')], ['project', L('Sub-folder', 'সাব-ফোল্ডার')], ['subject', L('Subject', 'বিষয়')]];
+    var m = modal('<h3>' + esc(L('Folder Header', 'ফোল্ডার হেডার')) + ' — ' + esc(name) + '</h3><div class="muted">' + esc(L('This header is filled automatically in every new document of this folder.', 'এই ফোল্ডারর প্রতিটি নতুন ডকুমেন্টে এই হেডার অটো বসবে।')) + '</div>' +
       fl.map(function (f) { return '<label class="lab">' + esc(f[1]) + '</label><input class="inp" data-hk="' + f[0] + '" value="' + esc(cur[f[0]] || '') + '">'; }).join('') +
       '<div class="foot"><button class="btn" data-x="0">' + esc(t('cancel')) + '</button><button class="btn pk" data-x="1">' + esc(t('save')) + '</button></div>');
     m.box.addEventListener('click', function (e) {
@@ -2780,7 +2784,7 @@ DO.tbBack = function () {
 DO.tbClose = function () { S.doc = null; S.dirty = false; showView(S.from || 'Companies'); };
 DO.tbDiscard = function () {
   if (!S.doc) return;
-  confirmBox(L('Discard this quotation? It will be deleted and no number is kept.', 'এই কোটেশন বাতিল করবেন? এটি ডিলিট হয়ে যাবে।'), t('delete'), true).then(function (ok) {
+  confirmBox(L('Discard this document? It will be deleted and no number is kept.', 'এই ডকুমেন্ট বাতিল করবেন? এটি ডিলিট হয়ে যাবে।'), t('delete'), true).then(function (ok) {
     if (!ok) return;
     var id = S.doc.id; clearTimeout(S.asT); S.dirty = false; showLoad('…');
     api('deleteQuotation', id, S.adminPin || '').then(function () { hideLoad(); S.doc = null; toast(t('deleted'), 'ok'); showView(S.from || 'Companies'); }).catch(function (e) { hideLoad(); toast(e.message, 'er', 4000); });
@@ -2807,7 +2811,7 @@ function uploadAll(co) {
   var root = (S.cfg.folders || {}).defaultId;
   if (!root) { toast(L('Set the Drive upload folder in Admin first', 'আগে অ্যাডমিনে ড্রাইভ আপলোড ফোল্ডার সেট করুন'), 'er', 5000); return; }
   if (!rows.length) { toast(t('noData')); return; }
-  confirmBox(rows.length + ' ' + L('quotation(s) will be uploaded as Company → Quotation tree.', 'টি কোটেশন কোম্পানি → কোটেশন ট্রি অনুযায়ী ড্রাইভে আপলোড হবে।'), L('Upload', 'আপলোড')).then(function (ok) {
+  confirmBox(rows.length + ' ' + L('document(s) will be uploaded as Folder → Sub-folder → Document tree.', 'টি ডকুমেন্ট ফোল্ডার → ডকুমেন্ট ট্রি অনুযায়ী ড্রাইভে আপলোড হবে।'), L('Upload', 'আপলোড')).then(function (ok) {
     if (!ok) return;
     var i = 0, fail = 0;
     var next = function () {
@@ -2905,7 +2909,7 @@ renderAdmin = function () {
       '<input class="inp" id="adSgImgB' + i + '" placeholder="' + esc(L('Signature image link (Drive)', 'সিগনেচার ছবির লিংক (ড্রাইভ)')) + '" style="margin-top:6px" value="' + esc(x.img || '') + '"></div>';
   }
   h += '<label class="lab">' + esc(L('Space between heading and name (px) — smaller = tighter', 'শিরোনাম ও নামের মাঝের ফাঁকা জায়গা (px) — কম = কাছাকাছি')) + '</label><input class="inp" type="number" min="0" max="200" id="adSigGap" value="' + (c.sigGap == null ? 36 : c.sigGap) + '">';
-  h += '</div><div class="card"><h3>' + esc(L('App logo (Google Drive link)', 'অ্যাপ লোগো (ড্রাইভ লিংক)')) + '</h3><input class="inp" id="adLogo" placeholder="https://drive.google.com/file/d/…" value="' + esc(c.logo || '') + '"><div class="muted" style="margin-top:6px">' + esc(L('Paste the Drive link of the logo image, then Save.', 'লোগো ছবির ড্রাইভ লিংক দিন, তারপর সেভ করুন।')) + '</div><div class="muted" style="margin-top:10px">' + esc(L('Drive upload folder: use the “Default folder” field below (folder link or ID). Quotations upload as Company → Quotation.', 'ড্রাইভ আপলোড ফোল্ডার: নিচের “Default folder” ঘরে ফোল্ডার লিংক বা আইডি দিন। কোটেশন কোম্পানি → কোটেশন ট্রি অনুযায়ী আপলোড হবে।')) + '</div></div>';
+  h += '</div><div class="card"><h3>' + esc(L('App logo (Google Drive link)', 'অ্যাপ লোগো (ড্রাইভ লিংক)')) + '</h3><input class="inp" id="adLogo" placeholder="https://drive.google.com/file/d/…" value="' + esc(c.logo || '') + '"><div class="muted" style="margin-top:6px">' + esc(L('Paste the Drive link of the logo image, then Save.', 'লোগো ছবির ড্রাইভ লিংক দিন, তারপর সেভ করুন।')) + '</div><div class="muted" style="margin-top:10px">' + esc(L('Drive upload folder: use the “Default folder” field below (folder link or ID). Documents upload as Folder → Document.', 'ড্রাইভ আপলোড ফোল্ডার: নিচের “Default folder” ঘরে ফোল্ডার লিংক বা আইডি দিন। ডকুমেন্ট ফোল্ডার → ডকুমেন্ট ট্রি অনুযায়ী আপলোড হবে।')) + '</div></div>';
   g.insertAdjacentHTML('beforeend', h);
   decorateSeals(); try { var sb = $('adSeals'); if (sb) new MutationObserver(decorateSeals).observe(sb, { childList: true }); } catch (e) {}
   qsa('.rowx', $('adSgN').parentNode).forEach(function (r) { if (r.querySelector('[id^="adSgName"]') && !r.querySelector('[id^="adSgNameB"]')) r.style.display = 'none'; });
@@ -2970,7 +2974,7 @@ DO.tbSave = function () {
   if (!S.doc || S.ro) return;
   if (S.doc.status !== 'Final') S.doc.status = 'Saved';
   S.dirty = true;
-  doSave(true).then(function (ok) { if (ok !== false) toast(L('Saved — now listed under its company', 'সেভ হয়েছে — কোম্পানির আন্ডারে দেখাবে'), 'ok'); });
+  doSave(true).then(function (ok) { if (ok !== false) toast(L('Saved — now listed under its folder', 'সেভ হয়েছে — ফোল্ডারর আন্ডারে দেখাবে'), 'ok'); });
 };
 function loadArchive() {
   if (S.list && S.list.length) renderArchive(); else $('archiveBody').innerHTML = '<div class="card muted" style="text-align:center;padding:30px">…</div>';
@@ -3377,7 +3381,7 @@ function loadCompanies() {
 }
 function viewBtns(cur, prefix) {
   var vb = function (v, ico, lab) { return '<button class="btn sm ' + (cur === v ? 'pk' : '') + '" data-co-act="vw:' + v + '" title="' + esc(lab) + '">' + ic(ico) + '</button>'; };
-  return vb('list', 'list', L('List', 'লিস্ট')) + vb('tiles', 'grid', L('Tiles', 'টাইলস')) + vb('cards', 'file', L('Cards', 'কার্ড')) + (CV.co ? vb('brief', 'words', L('Subject + No. + Project', 'সাবজেক্ট + নং + প্রজেক্ট')) : '');
+  return vb('list', 'list', L('List', 'লিস্ট')) + vb('tiles', 'grid', L('Tiles', 'টাইলস')) + vb('cards', 'file', L('Cards', 'কার্ড')) + (CV.co ? vb('brief', 'words', L('Subject + No. + Sub-folder', 'সাবজেক্ট + নং + সাব-ফোল্ডার')) : '');
 }
 function selCb(r) { return '<input type="checkbox" data-sel="' + r.id + '"' + (SELQ[r.id] ? ' checked' : '') + '>'; }
 function delSelBtn(attr) { var n = Object.keys(SELQ).filter(function (k) { return SELQ[k]; }).length; return '<button class="btn sm dn" ' + attr + '>' + ic('trash') + ' ' + esc(L('Delete selected', 'সিলেক্টেড ডিলিট')) + ' (<span class="selN">' + n + '</span>)</button>'; }
@@ -3388,33 +3392,33 @@ function renderCompanies() {
     var q = CV.q.toLowerCase().trim();
     var list = gs.filter(function (g) { return (g.reg || g.n > 0) && (!q || g.name.toLowerCase().indexOf(q) >= 0 || g.rows.some(function (r) { return isDone(r) && matchRow(r, q); })); });
     list.sort(function (a, b) { if (COV.sort === 'most') return b.n - a.n || a.name.localeCompare(b.name); var c = a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }); return COV.sort === 'za' ? -c : c; });
-    h += '<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><div class="h1">' + esc(L('Quotation', 'কোটেশন')) + '</div><div class="row" style="gap:6px"><button class="btn pk" data-co-act="addCo">' + ic('plus') + esc(L('Add Company', 'কোম্পানি যোগ')) + '</button><button class="btn" data-co-act="manage" data-tip="' + esc(L('Manage companies & projects (edit / delete)', 'কোম্পানি ও প্রজেক্ট ম্যানেজ (এডিট / ডিলিট)')) + '" style="font-size:16px">⚙</button><button class="btn" data-co-act="upAll">' + ic('cloud') + esc(L('Upload all to Drive', 'সব ড্রাইভে আপলোড')) + '</button></div></div>';
-    h += '<div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><input class="inp" id="coq" style="flex:1;min-width:160px" placeholder="' + esc(L('Search company…', 'কোম্পানি খুঁজুন…')) + '" value="' + esc(CV.q) + '">' + viewBtns(COV.view) +
-      '<select class="inp" id="cosort" style="width:auto"><option value="az"' + (COV.sort === 'az' ? ' selected' : '') + '>A → Z</option><option value="za"' + (COV.sort === 'za' ? ' selected' : '') + '>Z → A</option><option value="most"' + (COV.sort === 'most' ? ' selected' : '') + '>' + esc(L('Most quotations', 'বেশি কোটেশন')) + '</option></select></div>';
+    h += '<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><div class="h1">' + esc(L('Document', 'ডকুমেন্ট')) + '</div><div class="row" style="gap:6px"><button class="btn pk" data-co-act="addCo">' + ic('plus') + esc(L('Add Folder', 'ফোল্ডার যোগ')) + '</button><button class="btn" data-co-act="manage" data-tip="' + esc(L('Manage folders & sub-folders (edit / delete)', 'ফোল্ডার ও সাব-ফোল্ডার ম্যানেজ (এডিট / ডিলিট)')) + '" style="font-size:16px">⚙</button><button class="btn" data-co-act="upAll">' + ic('cloud') + esc(L('Upload all to Drive', 'সব ড্রাইভে আপলোড')) + '</button></div></div>';
+    h += '<div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><input class="inp" id="coq" style="flex:1;min-width:160px" placeholder="' + esc(L('Search folder…', 'ফোল্ডার খুঁজুন…')) + '" value="' + esc(CV.q) + '">' + viewBtns(COV.view) +
+      '<select class="inp" id="cosort" style="width:auto"><option value="az"' + (COV.sort === 'az' ? ' selected' : '') + '>A → Z</option><option value="za"' + (COV.sort === 'za' ? ' selected' : '') + '>Z → A</option><option value="most"' + (COV.sort === 'most' ? ' selected' : '') + '>' + esc(L('Most documents', 'বেশি ডকুমেন্ট')) + '</option></select></div>';
     var hitsHtml = quoteHits(q); h += hitsHtml;
-    if (!list.length && !hitsHtml) h += '<div class="card muted" style="text-align:center;margin-top:12px">' + esc(L('No company yet. Use “Add Company”.', 'এখনো কোনো কোম্পানি নেই। “কোম্পানি যোগ” ব্যবহার করুন।')) + '</div>';
+    if (!list.length && !hitsHtml) h += '<div class="card muted" style="text-align:center;margin-top:12px">' + esc(L('No folder yet. Use “Add Folder”.', 'এখনো কোনো ফোল্ডার নেই। “ফোল্ডার যোগ” ব্যবহার করুন।')) + '</div>';
     else if (!list.length) { }
-    else if (COV.view === 'list') h += '<div class="tbl-wrap"><table class="list" style="margin-top:12px"><thead><tr><th>#</th><th>' + esc(L('Company', 'কোম্পানি')) + '</th><th>' + esc(L('Projects', 'প্রজেক্ট')) + '</th><th style="text-align:right">' + esc(L('Quotations', 'কোটেশন')) + '</th></tr></thead><tbody>' + list.map(function (g, i) { return '<tr data-co="' + esc(g.name) + '" style="cursor:pointer"><td>' + (i + 1) + '</td><td><b>' + esc(g.name) + '</b></td><td>' + g.projects.length + '</td><td style="text-align:right">' + g.n + '</td></tr>'; }).join('') + '</tbody></table></div>';
-    else if (COV.view === 'tiles') h += '<div class="qtiles">' + list.map(function (g, i) { return '<div class="qtile" data-co="' + esc(g.name) + '"><b>' + (i + 1) + '. ' + esc(g.name) + '</b><div class="muted">' + g.n + ' ' + esc(L('quotation(s)', 'কোটেশন')) + '</div></div>'; }).join('') + '</div>';
-    else h += '<div class="cogrid">' + list.map(function (g, i) { return '<div class="cocard" data-co="' + esc(g.name) + '"><div class="row" style="justify-content:space-between;gap:8px"><b>' + (i + 1) + '. ' + esc(g.name) + '</b><span class="badge f">' + g.n + '</span></div><div class="muted">' + g.projects.length + ' ' + esc(L('project(s)', 'প্রজেক্ট')) + '</div></div>'; }).join('') + '</div>';
+    else if (COV.view === 'list') h += '<div class="tbl-wrap"><table class="list" style="margin-top:12px"><thead><tr><th>#</th><th>' + esc(L('Folder', 'ফোল্ডার')) + '</th><th>' + esc(L('Sub-folders', 'সাব-ফোল্ডার')) + '</th><th style="text-align:right">' + esc(L('Documents', 'ডকুমেন্ট')) + '</th></tr></thead><tbody>' + list.map(function (g, i) { return '<tr data-co="' + esc(g.name) + '" style="cursor:pointer"><td>' + (i + 1) + '</td><td><b>' + esc(g.name) + '</b></td><td>' + g.projects.length + '</td><td style="text-align:right">' + g.n + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    else if (COV.view === 'tiles') h += '<div class="qtiles">' + list.map(function (g, i) { return '<div class="qtile" data-co="' + esc(g.name) + '"><b>' + (i + 1) + '. ' + esc(g.name) + '</b><div class="muted">' + g.n + ' ' + esc(L('document(s)', 'ডকুমেন্ট')) + '</div></div>'; }).join('') + '</div>';
+    else h += '<div class="cogrid">' + list.map(function (g, i) { return '<div class="cocard" data-co="' + esc(g.name) + '"><div class="row" style="justify-content:space-between;gap:8px"><b>' + (i + 1) + '. ' + esc(g.name) + '</b><span class="badge f">' + g.n + '</span></div><div class="muted">' + g.projects.length + ' ' + esc(L('sub-folder(s)', 'সাব-ফোল্ডার')) + '</div></div>'; }).join('') + '</div>';
   } else {
     var g = gs.filter(function (x) { return x.name === CV.co; })[0] || { name: CV.co, projects: [], rows: [] };
     var saved = g.rows.filter(function (r) { return isDone(r); });
     var rows = sortRows(saved.filter(function (r) { return (!CV.pj || up(r.project) === up(CV.pj)) && matchRow(r, CV.rq); }));
     h += '<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><div class="row"><button class="btn" data-co-act="back">←</button><div class="h1">' + esc(CV.co) + '</div></div><div class="row" style="flex-wrap:wrap;gap:6px">' +
-      '<button class="btn pk" data-co-act="new">' + ic('plus') + esc(L('New Quotation', 'নিউ কোটেশন')) + '</button><button class="btn" data-co-act="addPj">' + ic('plus') + esc(L('Add Project', 'প্রজেক্ট যোগ')) + '</button><button class="btn" data-co-act="manage" data-tip="Manage companies &amp; projects" style="font-size:16px">⚙</button><button class="btn" data-co-act="upCo">' + ic('cloud') + esc(L('Upload all', 'সব আপলোড')) + '</button></div></div>';
+      '<button class="btn pk" data-co-act="new">' + ic('plus') + esc(L('New Quotation', 'নিউ কোটেশন')) + '</button><button class="btn" data-co-act="addPj">' + ic('plus') + esc(L('Add Sub-folder', 'সাব-ফোল্ডার যোগ')) + '</button><button class="btn" data-co-act="manage" data-tip="Manage companies &amp; projects" style="font-size:16px">⚙</button><button class="btn" data-co-act="upCo">' + ic('cloud') + esc(L('Upload all', 'সব আপলোড')) + '</button></div></div>';
     if (g.projects.length) {
-      h += '<div class="chips"><button class="btn sm ' + (!CV.pj ? 'on' : '') + '" data-co-act="pj:">' + esc(L('All projects', 'সব প্রজেক্ট')) + '</button>' + g.projects.map(function (p) { return '<button class="btn sm ' + (CV.pj === p ? 'on' : '') + '" data-co-act="pj:' + esc(p) + '">' + esc(p) + '</button>'; }).join('') + '' + '</div>';
+      h += '<div class="chips"><button class="btn sm ' + (!CV.pj ? 'on' : '') + '" data-co-act="pj:">' + esc(L('All sub-folders', 'সব সাব-ফোল্ডার')) + '</button>' + g.projects.map(function (p) { return '<button class="btn sm ' + (CV.pj === p ? 'on' : '') + '" data-co-act="pj:' + esc(p) + '">' + esc(p) + '</button>'; }).join('') + '' + '</div>';
     }
-    h += '<div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><input class="inp" id="rq" style="flex:1;min-width:140px;max-width:340px" placeholder="' + esc(L('Search in this company…', 'এই কোম্পানির ভেতরে খুঁজুন…')) + '" value="' + esc(CV.rq || '') + '">' + viewBtns(CVV.view) +
+    h += '<div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><input class="inp" id="rq" style="flex:1;min-width:140px;max-width:340px" placeholder="' + esc(L('Search in this folder…', 'এই ফোল্ডারর ভেতরে খুঁজুন…')) + '" value="' + esc(CV.rq || '') + '">' + viewBtns(CVV.view) +
       '<select class="inp" id="cosort" style="width:auto"><option value="serial"' + (CVV.sort === 'serial' ? ' selected' : '') + '>' + esc(L('Sort: Serial', 'শর্ট: সিরিয়াল')) + '</option><option value="date"' + (CVV.sort === 'date' ? ' selected' : '') + '>' + esc(L('Sort: Date', 'শর্ট: তারিখ')) + '</option><option value="total"' + (CVV.sort === 'total' ? ' selected' : '') + '>' + esc(L('Sort: Amount', 'শর্ট: অ্যামাউন্ট')) + '</option><option value="status"' + (CVV.sort === 'status' ? ' selected' : '') + '>' + esc(L('Sort: Status', 'শর্ট: স্ট্যাটাস')) + '</option></select>' + delSelBtn('data-co-act="delSel"') +
       '' + '</div>';
-    if (!rows.length) h += '<div class="card muted" style="text-align:center;margin-top:12px">' + esc(L('No completed quotation yet. Quotations appear here after you press Save.', 'এখনো কোনো সম্পন্ন কোটেশন নেই। Save চাপলে এখানে আসবে।')) + '</div>';
-    else if (CVV.view === 'brief') h += '<div class="tbl-wrap"><table class="list" style="margin-top:12px"><thead><tr><th>#</th><th>' + esc(L('Quotation No.', 'কোটেশন নং')) + '</th><th>' + esc(L('Subject', 'বিষয়')) + '</th><th>' + esc(L('Project / Company', 'প্রজেক্ট / কোম্পানি')) + '</th><th></th></tr></thead><tbody>' + rows.map(function (r, i) { return '<tr><td>' + (i + 1) + '</td><td><b>' + esc(r.no) + '</b></td><td class="tr" style="max-width:420px">' + esc(r.subject || '') + (r.attn ? '<div class="muted">' + esc(L('Attn', 'অ্যাটেনশন')) + ': ' + esc(r.attn) + '</div>' : '') + '</td><td class="tr pn">' + esc(r.project || r.company || '') + '</td><td>' + qActs(r) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    if (!rows.length) h += '<div class="card muted" style="text-align:center;margin-top:12px">' + esc(L('No completed document yet. Documents appear here after you press Save.', 'এখনো কোনো সম্পন্ন ডকুমেন্ট নেই। Save চাপলে এখানে আসবে।')) + '</div>';
+    else if (CVV.view === 'brief') h += '<div class="tbl-wrap"><table class="list" style="margin-top:12px"><thead><tr><th>#</th><th>' + esc(L('Quotation No.', 'ডকুমেন্ট নং')) + '</th><th>' + esc(L('Subject', 'বিষয়')) + '</th><th>' + esc(L('Sub-folder / Folder', 'সাব-ফোল্ডার / ফোল্ডার')) + '</th><th></th></tr></thead><tbody>' + rows.map(function (r, i) { return '<tr><td>' + (i + 1) + '</td><td><b>' + esc(r.no) + '</b></td><td class="tr" style="max-width:420px">' + esc(r.subject || '') + (r.attn ? '<div class="muted">' + esc(L('Attn', 'অ্যাটেনশন')) + ': ' + esc(r.attn) + '</div>' : '') + '</td><td class="tr pn">' + esc(r.project || r.company || '') + '</td><td>' + qActs(r) + '</td></tr>'; }).join('') + '</tbody></table></div>';
     else if (CVV.view === 'tiles') h += '<div class="qtiles">' + rows.map(function (r, i) { return '<div class="qtile" data-ar="view" data-id="' + r.id + '"><b>' + (i + 1) + '. ' + esc(r.no) + '</b><div class="muted">' + esc(r.project || '') + '</div><div class="muted">' + esc(r.subject || '') + '</div><div style="font-weight:700">' + esc(fmtMoney(r.total)) + '</div>' + statusBadge(r) + '</div>'; }).join('') + '</div>';
-    else if (CVV.view === 'cards') h += '<div class="qgrid">' + rows.map(function (r, i) { return '<div class="qc"><div class="t"><div>' + selCb(r) + ' <b>' + (i + 1) + '. ' + esc(r.no) + '</b><div class="muted">' + esc(r.date) + '</div></div>' + statusBadge(r) + '</div><div><b>' + esc(L('Project', 'প্রজেক্ট')) + ':</b> ' + esc(r.project || '—') + '</div><div><b>' + esc(L('Attention', 'অ্যাটেনশন')) + ':</b> ' + esc(r.attn || '—') + '</div><div><b>' + esc(L('Subject', 'বিষয়')) + ':</b> ' + esc(r.subject || '—') + '</div><div style="margin-top:4px;font-weight:700">' + esc(fmtMoney(r.total)) + '</div>' + qActs(r) + '</div>'; }).join('') + '</div>';
-    else h += '<div class="tbl-wrap"><table class="list" style="margin-top:12px"><thead><tr><th><input type="checkbox" data-selall></th><th>#</th><th>' + esc(L('Quotation No.', 'কোটেশন নং')) + '</th><th>' + esc(t('date')) + '</th><th>' + esc(L('Project', 'প্রজেক্ট')) + '</th><th>' + esc(L('Attention', 'অ্যাটেনশন')) + '</th><th>' + esc(L('Subject', 'বিষয়')) + '</th><th style="text-align:right">' + esc(t('total')) + '</th><th>' + esc(t('status')) + '</th><th>' + esc(L('Last edited', 'সর্বশেষ এডিট')) + '</th><th></th></tr></thead><tbody>' +
-      rows.map(function (r, i) { return '<tr' + mkAttr(r) + '><td>' + selCb(r) + '</td><td>' + (i + 1) + '</td><td><b>' + esc(r.no) + '</b></td><td>' + esc(r.date) + '</td><td class="tr pn">' + esc(r.project || '') + '</td><td class="tr">' + esc(r.attn || '—') + '</td><td class="tr">' + esc(r.subject || '') + '</td><td style="text-align:right;white-space:nowrap">' + esc(fmtMoney(r.total)) + '</td><td>' + statusBadge(r) + '</td><td style="white-space:nowrap">' + esc(fdt(r.updatedAt)) + '</td><td>' + qActs(r) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    else if (CVV.view === 'cards') h += '<div class="qgrid">' + rows.map(function (r, i) { return '<div class="qc"><div class="t"><div>' + selCb(r) + ' <b>' + (i + 1) + '. ' + esc(r.no) + '</b><div class="muted">' + esc(r.date) + '</div></div>' + statusBadge(r) + '</div><div><b>' + esc(L('Sub-folder', 'সাব-ফোল্ডার')) + ':</b> ' + esc(r.project || '—') + '</div><div><b>' + esc(L('Attention', 'অ্যাটেনশন')) + ':</b> ' + esc(r.attn || '—') + '</div><div><b>' + esc(L('Subject', 'বিষয়')) + ':</b> ' + esc(r.subject || '—') + '</div><div style="margin-top:4px;font-weight:700">' + esc(fmtMoney(r.total)) + '</div>' + qActs(r) + '</div>'; }).join('') + '</div>';
+    else h += '<div class="tbl-wrap"><table class="list" style="margin-top:12px"><thead><tr><th><input type="checkbox" data-selall></th><th>#</th><th>' + esc(L('Quotation No.', 'ডকুমেন্ট নং')) + '</th><th>' + esc(t('date')) + '</th><th>' + esc(L('Sub-folder', 'সাব-ফোল্ডার')) + '</th><th>' + esc(L('Attention', 'অ্যাটেনশন')) + '</th><th>' + esc(L('Subject', 'বিষয়')) + '</th><th title="' + esc(t('status')) + '" style="width:28px">•</th><th></th></tr></thead><tbody>' +
+      rows.map(function (r, i) { return '<tr' + mkAttr(r) + '><td>' + selCb(r) + '</td><td>' + (i + 1) + '</td><td><b>' + esc(r.no) + '</b></td><td>' + esc(r.date) + '</td><td class="tr pn">' + esc(r.project || '') + '</td><td class="tr">' + esc(r.attn || '—') + '</td><td class="tr ws-subj"><div>' + esc(r.subject || '') + '</div></td><td style="text-align:center">' + (r.status === 'Final' || r.status === 'Saved' ? '<span title="' + esc(r.status === 'Final' ? t('final') : L('Completed', 'সম্পন্ন')) + '" style="font-size:15px">✅</span>' : '<span title="' + esc(L('Unfinished', 'অসম্পূর্ণ')) + '" style="font-size:15px">✏️</span>') + '</td><td>' + qActs(r) + '</td></tr>'; }).join('') + '</tbody></table></div>';
   }
   var kid = document.activeElement && (document.activeElement.id === 'coq' || document.activeElement.id === 'rq') ? document.activeElement.id : '';
   $('companiesBody').innerHTML = h;
@@ -3431,8 +3435,8 @@ function coAction(a) {
   else if (a === 'addCo') addCompanyModal();
   else if (a === 'addPj') addProjectModal(CV.co);
   else if (a === 'delSel') delSelected();
-  else if (a === 'delPj') confirmBox(L('Remove project “', 'প্রজেক্ট মুছবেন “') + CV.pj + L('” from the list? Existing quotations stay.', '”? আগের কোটেশন থাকবে।'), t('delete'), true).then(function (ok) { if (!ok) return; var c = regOf(CV.co); if (c) { c.projects = c.projects.filter(function (p) { return p !== CV.pj; }); saveReg(); } CV.pj = ''; renderCompanies(); });
-  else if (a === 'delCo') confirmBox(L('Remove this company?', 'এই কোম্পানি মুছবেন?'), t('delete'), true).then(function (ok) { if (!ok) return; S.reg = S.reg.filter(function (c) { return c.name !== CV.co; }); saveReg(); CV.co = null; renderCompanies(); });
+  else if (a === 'delPj') confirmBox(L('Remove sub-folder “', 'সাব-ফোল্ডার মুছবেন “') + CV.pj + L('” from the list? Existing documents stay.', '”? আগের ডকুমেন্ট থাকবে।'), t('delete'), true).then(function (ok) { if (!ok) return; var c = regOf(CV.co); if (c) { c.projects = c.projects.filter(function (p) { return p !== CV.pj; }); saveReg(); } CV.pj = ''; renderCompanies(); });
+  else if (a === 'delCo') confirmBox(L('Remove this folder?', 'এই ফোল্ডার মুছবেন?'), t('delete'), true).then(function (ok) { if (!ok) return; S.reg = S.reg.filter(function (c) { return c.name !== CV.co; }); saveReg(); CV.co = null; renderCompanies(); });
 }
 function textModal(title, ph, cb) {
   var m = modal('<h3>' + esc(title) + '</h3><input class="inp" id="tmv" placeholder="' + esc(ph) + '" style="margin-top:10px"><div class="foot"><button class="btn" data-x="0">' + esc(t('cancel')) + '</button><button class="btn pk" data-x="1">' + esc(t('save')) + '</button></div>');
@@ -3442,26 +3446,26 @@ function textModal(title, ph, cb) {
   m.box.addEventListener('click', function (e) { var b = e.target.closest('[data-x]'); if (!b) return; if (b.getAttribute('data-x') === '1') go(); else m.close(); });
 }
 function addCompanyModal() {
-  textModal(L('Add Company / Group', 'কোম্পানি / গ্রুপ যোগ করুন'), L('Company or group name', 'কোম্পানি বা গ্রুপের নাম'), function (name) {
+  textModal(L('Add Folder', 'ফোল্ডার যোগ করুন'), L('Folder name', 'ফোল্ডারের নাম'), function (name) {
     name = up(name);
     if (!regOf(name)) { S.reg.push({ name: name, projects: [] }); saveReg(); }
-    CV.co = name; renderCompanies(); toast(L('Company added', 'কোম্পানি যোগ হয়েছে'), 'ok');
+    CV.co = name; renderCompanies(); toast(L('Folder added', 'ফোল্ডার যোগ হয়েছে'), 'ok');
   });
 }
 function addProjectModal(co) {
-  textModal(L('Add Project under ', 'প্রজেক্ট যোগ করুন — ') + co, L('e.g. Fakir Fashion Limited', 'যেমন Fakir Fashion Limited'), function (name) {
+  textModal(L('Add Sub-folder under ', 'সাব-ফোল্ডার যোগ করুন — ') + co, L('e.g. Fakir Fashion Limited', 'যেমন Fakir Fashion Limited'), function (name) {
     name = up(name); var c = regOf(co); if (!c) { c = { name: co, projects: [] }; S.reg.push(c); }
     if (c.projects.indexOf(name) < 0) c.projects.push(name);
-    saveReg(); CV.pj = name; renderCompanies(); toast(L('Project added', 'প্রজেক্ট যোগ হয়েছে'), 'ok');
+    saveReg(); CV.pj = name; renderCompanies(); toast(L('Sub-folder added', 'সাব-ফোল্ডার যোগ হয়েছে'), 'ok');
   });
 }
 function delSelected() {
   var ids = Object.keys(SELQ).filter(function (k) { return SELQ[k]; });
-  if (!ids.length) { toast(L('Select quotations first', 'আগে কোটেশন মার্ক করুন'), 'er'); return; }
+  if (!ids.length) { toast(L('Select documents first', 'আগে ডকুমেন্ট মার্ক করুন'), 'er'); return; }
   var rows = (S.list || []).filter(function (r) { return ids.indexOf(r.id) >= 0; }), hasFinal = rows.some(function (r) { return r.status === 'Final'; });
   (hasFinal ? askAdmin() : askPin()).then(function (pin) {
     if (!pin) return;
-    confirmBox(L('Delete ', 'ডিলিট করবেন ') + rows.length + L(' quotation(s)? This cannot be undone.', 'টি কোটেশন? এটি ফেরত আনা যাবে না।'), t('delete'), true).then(function (ok) {
+    confirmBox(L('Delete ', 'ডিলিট করবেন ') + rows.length + L(' document(s)? This cannot be undone.', 'টি ডকুমেন্ট? এটি ফেরত আনা যাবে না।'), t('delete'), true).then(function (ok) {
       if (!ok) return;
       var i = 0, fail = 0;
       var next = function () {
@@ -3480,7 +3484,7 @@ function pickCompanyForNew() {
   Promise.all([api('listQuotations'), api('getRegistry').catch(function () { return S.reg || []; })]).then(function (rs) {
     hideLoad(); S.list = rs[0]; S.reg = rs[1] || [];
     var gs = allGroups().filter(function (g) { return g.name !== '(NO COMPANY)'; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
-    var m = modal('<h3>' + esc(L('Select company / group', 'কোম্পানি / গ্রুপ সিলেক্ট করুন')) + '</h3><input class="inp" id="nqs" placeholder="' + esc(L('Search or type a name…', 'সার্চ করুন বা নাম লিখুন…')) + '" style="margin-top:10px"><div class="flist" id="nql" style="margin-top:10px"></div>');
+    var m = modal('<h3>' + esc(L('Select folder', 'ফোল্ডার সিলেক্ট করুন')) + '</h3><input class="inp" id="nqs" placeholder="' + esc(L('Search or type a name…', 'সার্চ করুন বা নাম লিখুন…')) + '" style="margin-top:10px"><div class="flist" id="nql" style="margin-top:10px"></div>');
     var inp = m.box.querySelector('#nqs'), box = m.box.querySelector('#nql');
     var draw = function () {
       var raw = inp.value.trim(), q = raw.toLowerCase();
@@ -3496,7 +3500,7 @@ function pickCompanyForNew() {
 function startNewInCompany(name) {
   var g = allGroups().filter(function (x) { return x.name === name; })[0];
   if (g && g.projects.length && !(CV.co === name && CV.pj)) {
-    var m = modal('<h3>' + esc(L('Select project', 'প্রজেক্ট সিলেক্ট করুন')) + ' — ' + esc(name) + '</h3><div class="flist" style="max-height:none;margin-top:10px">' + g.projects.map(function (p) { return '<button data-pp="' + esc(p) + '">' + ic('folder') + '<span>' + esc(p) + '</span></button>'; }).join('') + '<button data-pp="">' + ic('file') + '<span>' + esc(L('No specific project', 'নির্দিষ্ট প্রজেক্ট নেই')) + '</span></button></div>');
+    var m = modal('<h3>' + esc(L('Select sub-folder', 'সাব-ফোল্ডার সিলেক্ট করুন')) + ' — ' + esc(name) + '</h3><div class="flist" style="max-height:none;margin-top:10px">' + g.projects.map(function (p) { return '<button data-pp="' + esc(p) + '">' + ic('folder') + '<span>' + esc(p) + '</span></button>'; }).join('') + '<button data-pp="">' + ic('file') + '<span>' + esc(L('No specific sub-folder', 'নির্দিষ্ট সাব-ফোল্ডার নেই')) + '</span></button></div>');
     m.box.addEventListener('click', function (e) { var b = e.target.closest('[data-pp]'); if (!b) return; m.close(); createForCompany(name, b.getAttribute('data-pp')); });
   } else createForCompany(name, CV.co === name ? CV.pj : '');
 }
@@ -3521,7 +3525,7 @@ function companyHeaderModal(name, proj) {
     var sv = hd.saved || {}; Object.keys(sv).forEach(function (k) { cur[k] = sv[k]; });
     if (!cur.client) cur.client = name; if (!cur.project && proj) cur.project = proj;
     var fl = [];
-    var m = modal('<h3>' + esc(proj ? L('Project Header', 'প্রজেক্ট হেডার') : L('Company Header', 'কোম্পানি হেডার')) + ' — ' + esc(proj || name) + '</h3><div class="muted">' + esc(L('Filled automatically in every new quotation under this ', 'এর আন্ডারে প্রতিটি নতুন কোটেশনে অটো বসবে ') + (proj ? L('project.', 'প্রজেক্টে।') : L('company.', 'কোম্পানিতে।'))) + '</div>' +
+    var m = modal('<h3>' + esc(proj ? L('Sub-folder Header', 'সাব-ফোল্ডার হেডার') : L('Folder Header', 'ফোল্ডার হেডার')) + ' — ' + esc(proj || name) + '</h3><div class="muted">' + esc(L('Filled automatically in every new document under this ', 'এর আন্ডারে প্রতিটি নতুন ডকুমেন্টে অটো বসবে ') + (proj ? L('sub-folder.', 'সাব-ফোল্ডারে।') : L('folder.', 'ফোল্ডারতে।'))) + '</div>' +
       fl.map(function (f) { return '<label class="lab">' + esc(f[1]) + '</label><input class="inp" data-hk="' + f[0] + '" value="' + esc(cur[f[0]] || '') + '">'; }).join('') +
       '<div class="foot"><button class="btn" data-x="0">' + esc(t('cancel')) + '</button><button class="btn pk" data-x="1">' + esc(t('save')) + '</button></div>');
     m.box.addEventListener('click', function (e) {
@@ -3540,12 +3544,12 @@ function renderArchive() {
   var q = HV.q.toLowerCase().trim();
   rows = rows.filter(function (r) { return (!HV.st || r.status === HV.st) && matchRow(r, q); });
   var h = '<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><div class="h1">' + esc(L('History', 'হিস্ট্রি')) + '</div><div class="row" style="gap:6px"><button class="btn" data-ar="refresh">' + ic('refresh') + esc(L('Refresh', 'রিফ্রেশ')) + '</button>' + delSelBtn('data-hs="delSel"') + '</div></div>';
-  h += '<div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><input class="inp" id="hq" style="flex:1;min-width:160px" placeholder="' + esc(L('Search no., company, project, subject…', 'নং, কোম্পানি, প্রজেক্ট, সাবজেক্ট, তারিখ খুঁজুন…')) + '" value="' + esc(HV.q) + '"><select class="inp" id="hst" style="width:auto"><option value="">' + esc(L('All status', 'সব স্ট্যাটাস')) + '</option><option value="Draft"' + (HV.st === 'Draft' ? ' selected' : '') + '>' + esc(L('Unfinished', 'অসম্পূর্ণ')) + '</option><option value="Saved"' + (HV.st === 'Saved' ? ' selected' : '') + '>' + esc(L('Completed', 'সম্পন্ন')) + '</option><option value="Final"' + (HV.st === 'Final' ? ' selected' : '') + '>Final</option></select></div>';
+  h += '<div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><input class="inp" id="hq" style="flex:1;min-width:160px" placeholder="' + esc(L('Search no., folder, sub-folder, subject…', 'নং, ফোল্ডার, সাব-ফোল্ডার, সাবজেক্ট, তারিখ খুঁজুন…')) + '" value="' + esc(HV.q) + '"><select class="inp" id="hst" style="width:auto"><option value="">' + esc(L('All status', 'সব স্ট্যাটাস')) + '</option><option value="Draft"' + (HV.st === 'Draft' ? ' selected' : '') + '>' + esc(L('Unfinished', 'অসম্পূর্ণ')) + '</option><option value="Saved"' + (HV.st === 'Saved' ? ' selected' : '') + '>' + esc(L('Completed', 'সম্পন্ন')) + '</option><option value="Final"' + (HV.st === 'Final' ? ' selected' : '') + '>Final</option></select></div>';
   if (!rows.length) h += '<div class="card muted" style="text-align:center;margin-top:12px">' + esc(t('noData')) + '</div>';
-  else h += '<div class="tbl-wrap"><table class="list" style="margin-top:12px"><thead><tr><th><input type="checkbox" data-selall></th><th>#</th><th>' + esc(L('Quotation No.', 'কোটেশন নং')) + '</th><th>' + esc(L('Company', 'কোম্পানি')) + '</th><th>' + esc(L('Project', 'প্রজেক্ট')) + '</th><th>' + esc(L('Attention', 'অ্যাটেনশন')) + '</th><th>' + esc(L('Subject', 'বিষয়')) + '</th><th>' + esc(t('status')) + '</th><th>' + esc(L('Last updated', 'সর্বশেষ আপডেট')) + '</th><th></th></tr></thead><tbody>' +
+  else h += '<div class="tbl-wrap"><table class="list" style="margin-top:12px"><thead><tr><th><input type="checkbox" data-selall></th><th>#</th><th>' + esc(L('Quotation No.', 'ডকুমেন্ট নং')) + '</th><th>' + esc(L('Folder', 'ফোল্ডার')) + '</th><th>' + esc(L('Sub-folder', 'সাব-ফোল্ডার')) + '</th><th>' + esc(L('Attention', 'অ্যাটেনশন')) + '</th><th>' + esc(L('Subject', 'বিষয়')) + '</th><th>' + esc(t('status')) + '</th><th>' + esc(L('Last updated', 'সর্বশেষ আপডেট')) + '</th><th></th></tr></thead><tbody>' +
     rows.map(function (r, i) {
       var b = function (a, ico, lab, cls) { return '<button class="btn sm ' + (cls || '') + '" data-ar="' + a + '" data-id="' + r.id + '" title="' + esc(lab) + '">' + ic(ico) + '</button>'; };
-      return '<tr' + mkAttr(r) + '><td>' + selCb(r) + '</td><td>' + (i + 1) + '</td><td><b>' + esc(r.no) + '</b></td><td>' + esc(r.company || '') + '</td><td class="tr pn">' + esc(r.project || '') + '</td><td class="tr">' + esc(r.attn || '—') + '</td><td class="tr">' + esc(r.subject || '') + '</td><td>' + statusBadge(r) + '</td><td style="white-space:nowrap">' + esc(fdt(r.updatedAt)) + '</td><td><div class="acts">' + b('view', 'eye', L('View', 'দেখুন')) + b('edit', 'pen', L('Edit (PIN)', 'এডিট (পিন)')) + b('pdf', 'pdf', 'PDF') + b('move', 'move', L('Move to another company', 'অন্য কোম্পানিতে সরান')) + '<button class="btn sm" data-ar="dup" data-id="' + r.id + '" title="Duplicate">' + ic('copy') + '</button>' + b('del', 'trash', L('Delete (PIN)', 'ডিলিট (পিন)'), 'dn') + '</div></td></tr>';
+      return '<tr' + mkAttr(r) + '><td>' + selCb(r) + '</td><td>' + (i + 1) + '</td><td><b>' + esc(r.no) + '</b></td><td>' + esc(r.company || '') + '</td><td class="tr pn">' + esc(r.project || '') + '</td><td class="tr">' + esc(r.attn || '—') + '</td><td class="tr">' + esc(r.subject || '') + '</td><td>' + statusBadge(r) + '</td><td style="white-space:nowrap">' + esc(fdt(r.updatedAt)) + '</td><td><div class="acts">' + b('view', 'eye', L('View', 'দেখুন')) + b('edit', 'pen', L('Edit (PIN)', 'এডিট (পিন)')) + b('pdf', 'pdf', 'PDF') + b('move', 'move', L('Move to another folder', 'অন্য ফোল্ডারতে সরান')) + '<button class="btn sm" data-ar="dup" data-id="' + r.id + '" title="Duplicate">' + ic('copy') + '</button>' + b('del', 'trash', L('Delete (PIN)', 'ডিলিট (পিন)'), 'dn') + '</div></td></tr>';
     }).join('') + '</tbody></table></div>';
   var keep = document.activeElement && document.activeElement.id === 'hq';
   $('archiveBody').innerHTML = h;
@@ -3878,12 +3882,12 @@ function quoteHits(q) {
   var num = /^\d+$/.test(q) ? Number(q) : null;
   var rows = (S.list || []).filter(function (r) { return isDone(r) && (String(r.no).toLowerCase().indexOf(q) >= 0 || (num !== null && Number(r.seq) === num)); }).sort(function (a, b) { return (Number(a.seq) || 0) - (Number(b.seq) || 0); });
   if (!rows.length) return '';
-  return '<div class="muted" style="margin-top:12px;font-weight:700">' + esc(L('Matching quotations', 'মিলে যাওয়া কোটেশন')) + ' (' + rows.length + ')</div><div class="tbl-wrap"><table class="list" style="margin-top:6px"><thead><tr><th>' + esc(L('Quotation No.', 'কোটেশন নং')) + '</th><th>' + esc(L('Company', 'কোম্পানি')) + '</th><th>' + esc(L('Project', 'প্রজেক্ট')) + '</th><th>' + esc(L('Subject', 'বিষয়')) + '</th><th></th></tr></thead><tbody>' +
+  return '<div class="muted" style="margin-top:12px;font-weight:700">' + esc(L('Matching documents', 'মিলে যাওয়া ডকুমেন্ট')) + ' (' + rows.length + ')</div><div class="tbl-wrap"><table class="list" style="margin-top:6px"><thead><tr><th>' + esc(L('Quotation No.', 'ডকুমেন্ট নং')) + '</th><th>' + esc(L('Folder', 'ফোল্ডার')) + '</th><th>' + esc(L('Sub-folder', 'সাব-ফোল্ডার')) + '</th><th>' + esc(L('Subject', 'বিষয়')) + '</th><th></th></tr></thead><tbody>' +
     rows.map(function (r) { return '<tr><td><b>' + esc(r.no) + '</b></td><td class="tr">' + esc(r.company || '') + '</td><td class="tr pn">' + esc(r.project || '') + '</td><td class="tr">' + esc(r.subject || '') + '</td><td>' + qActs(r) + '</td></tr>'; }).join('') + '</tbody></table></div>';
 }
 function qActs(r) {
   var b = function (a, ico, lab, cls) { return '<button class="btn sm ' + (cls || '') + '" data-ar="' + a + '" data-id="' + r.id + '" title="' + esc(lab) + '">' + ic(ico) + '</button>'; };
-  return '<div class="acts">' + b('view', 'eye', L('View', 'দেখুন')) + b('edit', 'pen', L('Edit (PIN)', 'এডিট (পিন)')) + b('pdf', 'pdf', L('Download PDF', 'ডাউনলোড')) + b('dup', 'copy', L('Duplicate', 'ডুপ্লিকেট')) + b('move', 'move', L('Move to another company', 'অন্য কোম্পানিতে সরান')) + b('up', 'cloud', L('Upload to Drive', 'ড্রাইভে আপলোড')) + b('del', 'trash', L('Delete (PIN)', 'ডিলিট (পিন)'), 'dn') + '</div>';
+  return '<div class="acts">' + b('view', 'eye', L('View', 'দেখুন')) + b('edit', 'pen', L('Edit (PIN)', 'এডিট (পিন)')) + b('pdf', 'pdf', L('Download PDF', 'ডাউনলোড')) + b('dup', 'copy', L('Duplicate', 'ডুপ্লিকেট')) + b('move', 'move', L('Move to another folder', 'অন্য ফোল্ডারতে সরান')) + b('up', 'cloud', L('Upload to Drive', 'ড্রাইভে আপলোড')) + b('del', 'trash', L('Delete (PIN)', 'ডিলিট (পিন)'), 'dn') + '</div>';
 }
 
 /* ---- company header: fully customisable lines ---- */
@@ -3919,7 +3923,7 @@ function companyHeaderModal(name, proj) {
       lines = src.length ? src.map(function (f) { return { k: f.k, l: f.l || '', v: sv[f.k] || f.v || '', b: f.b ? 1 : 0 }; })
         : [{ k: 'to', l: 'To,', v: '', b: 0 }, { k: 'attn', l: '', v: sv.attn || 'Managing Director', b: 0 }, { k: 'client', l: '', v: sv.client || name, b: 1 }, { k: 'project', l: '', v: sv.project || proj, b: 1 }, { k: 'loc', l: '', v: sv.loc || sv.address || '', b: 0 }, { k: 'att', l: 'Attention:', v: sv.att || '', b: 0 }, { k: 'mob', l: 'Mobile:', v: sv.mob || '', b: 0 }];
     }
-    var m = modal('<h3>' + esc(proj ? L('Project Header', 'প্রজেক্ট হেডার') : L('Company Header', 'কোম্পানি হেডার')) + ' — ' + esc(proj || name) + '</h3><div class="muted">' + esc(L('Build the header lines exactly as you want. Every new quotation under this ', 'হেডারের লাইনগুলো নিজের মতো সাজান। এর আন্ডারের প্রতিটি নতুন কোটেশনে এটি বসবে ') + (proj ? L('project', 'প্রজেক্টে') : L('company', 'কোম্পানিতে')) + L(' will use it.', '।')) + '</div><div id="hlRows" style="margin-top:8px"></div><div class="btns"><button class="btn sm" data-hl="add">' + ic('plus') + ' ' + esc(L('Add line', 'লাইন যোগ')) + '</button></div><div class="foot"><button class="btn" data-x="0">' + esc(t('cancel')) + '</button><button class="btn pk" data-x="1">' + esc(t('save')) + '</button></div>');
+    var m = modal('<h3>' + esc(proj ? L('Sub-folder Header', 'সাব-ফোল্ডার হেডার') : L('Folder Header', 'ফোল্ডার হেডার')) + ' — ' + esc(proj || name) + '</h3><div class="muted">' + esc(L('Build the header lines exactly as you want. Every new document under this ', 'হেডারের লাইনগুলো নিজের মতো সাজান। এর আন্ডারের প্রতিটি নতুন ডকুমেন্টে এটি বসবে ') + (proj ? L('sub-folder', 'সাব-ফোল্ডারে') : L('folder', 'ফোল্ডারতে')) + L(' will use it.', '।')) + '</div><div id="hlRows" style="margin-top:8px"></div><div class="btns"><button class="btn sm" data-hl="add">' + ic('plus') + ' ' + esc(L('Add line', 'লাইন যোগ')) + '</button></div><div class="foot"><button class="btn" data-x="0">' + esc(t('cancel')) + '</button><button class="btn pk" data-x="1">' + esc(t('save')) + '</button></div>');
     var box = m.box.querySelector('#hlRows');
     var draw = function () {
       box.innerHTML = lines.map(function (x, i) {
@@ -4137,13 +4141,13 @@ DO.tbDiscard = function () {
   if (!S.doc) return;
   var draft = (S.freshId === S.doc.id && (!S.doc.status || S.doc.status === 'Draft'));
   var go = function (pin) {
-    confirmBox(L('Discard this quotation? It will be deleted and no number is kept.', 'এই কোটেশন বাতিল করবেন? এটি ডিলিট হয়ে যাবে।'), t('delete'), true).then(function (ok) {
+    confirmBox(L('Discard this document? It will be deleted and no number is kept.', 'এই ডকুমেন্ট বাতিল করবেন? এটি ডিলিট হয়ে যাবে।'), t('delete'), true).then(function (ok) {
       if (!ok) return;
       var id = S.doc.id; clearTimeout(S.asT); S.dirty = false; showLoad('…');
       api('deleteQuotation', id, pin || S.adminPin || '').then(function () { hideLoad(); S.doc = null; toast(t('deleted'), 'ok'); showView(S.from || 'Companies'); }).catch(function (e) { hideLoad(); toast(e.message, 'er', 4000); });
     });
   };
-  if (draft) go(''); else (S.doc.status === 'Final' ? askAdmin() : askPin()).then(function (p) { if (p) go(p); });
+  if (draft) go(''); else askPin().then(function (p) { if (p) go(p); });
 };
 
 /* ---- box text: properties ---- */
@@ -4231,7 +4235,7 @@ function quoteHits(q) {
   q = String(q || '').toLowerCase().trim(); if (!q) return '';
   var rows = (S.list || []).filter(function (r) { return isDone(r) && matchRow(r, q); }).sort(function (a, b) { return (Number(a.seq) || 0) - (Number(b.seq) || 0); });
   if (!rows.length) return '';
-  return '<div class="muted" style="margin-top:12px;font-weight:700">' + esc(L('Matching quotations', 'মিলে যাওয়া কোটেশন')) + ' (' + rows.length + ')</div><div class="tbl-wrap"><table class="list" style="margin-top:6px"><thead><tr><th>' + esc(L('Quotation No.', 'কোটেশন নং')) + '</th><th>' + esc(L('Company', 'কোম্পানি')) + '</th><th>' + esc(L('Project', 'প্রজেক্ট')) + '</th><th>' + esc(L('Subject', 'বিষয়')) + '</th><th></th></tr></thead><tbody>' +
+  return '<div class="muted" style="margin-top:12px;font-weight:700">' + esc(L('Matching documents', 'মিলে যাওয়া ডকুমেন্ট')) + ' (' + rows.length + ')</div><div class="tbl-wrap"><table class="list" style="margin-top:6px"><thead><tr><th>' + esc(L('Quotation No.', 'ডকুমেন্ট নং')) + '</th><th>' + esc(L('Folder', 'ফোল্ডার')) + '</th><th>' + esc(L('Sub-folder', 'সাব-ফোল্ডার')) + '</th><th>' + esc(L('Subject', 'বিষয়')) + '</th><th></th></tr></thead><tbody>' +
     rows.map(function (r) { return '<tr><td><b>' + esc(r.no) + '</b></td><td class="tr">' + esc(r.company || '') + '</td><td class="tr pn">' + esc(r.project || '') + '</td><td class="tr">' + esc(r.subject || '') + '</td><td>' + qActs(r) + '</td></tr>'; }).join('') + '</tbody></table></div>';
 }
 
@@ -4382,12 +4386,12 @@ function textModal2(title, val, cb) {
 function mgRun(p, label) { showLoad('…'); return p.then(function (r) { hideLoad(); toast(label, 'ok'); return r; }).catch(function (e) { hideLoad(); toast(e.message, 'er', 5000); throw e; }); }
 function reloadAll() { return Promise.all([api('listQuotations'), api('getRegistry')]).then(function (rs) { S.list = rs[0]; S.reg = rs[1] || []; rememberList(rs[0]); if (S.view === 'Companies') renderCompanies(); }); }
 function doRenameCompany(old, pin, after) {
-  textModal2(L('Rename company', 'কোম্পানির নাম এডিট'), old, function (nv) {
+  textModal2(L('Rename folder', 'ফোল্ডারর নাম এডিট'), old, function (nv) {
     mgRun(api('renameCompany', old, nv, pin), L('Renamed', 'নাম বদলেছে')).then(function () { if (CV.co === old) CV.co = up(nv); return reloadAll(); }).then(function () { if (after) after(); }).catch(function () {});
   });
 }
 function doRenameProject(co, old, pin, after) {
-  textModal2(L('Rename project', 'প্রজেক্টের নাম এডিট'), old, function (nv) {
+  textModal2(L('Rename sub-folder', 'সাব-ফোল্ডারের নাম এডিট'), old, function (nv) {
     mgRun(api('renameProject', co, old, nv, pin), L('Renamed', 'নাম বদলেছে')).then(function () { if (CV.pj === old) CV.pj = up(nv); return reloadAll(); }).then(function () { if (after) after(); }).catch(function () {});
   });
 }
@@ -4396,7 +4400,7 @@ function manageModal() {
     if (!pin) return;
     var open = {}; if (CV.co) open[CV.co] = true;
     reloadAll().then(function () {
-      var m = modal('<h3>⚙ ' + esc(L('Manage companies & projects', 'কোম্পানি ও প্রজেক্ট ম্যানেজ')) + '</h3><div id="mgBody" style="max-height:62vh;overflow:auto;margin-top:8px"></div><div class="foot"><button class="btn pk" data-x="0">' + esc(t('close')) + '</button></div>');
+      var m = modal('<h3>⚙ ' + esc(L('Manage folders & sub-folders', 'ফোল্ডার ও সাব-ফোল্ডার ম্যানেজ')) + '</h3><div id="mgBody" style="max-height:62vh;overflow:auto;margin-top:8px"></div><div class="foot"><button class="btn pk" data-x="0">' + esc(t('close')) + '</button></div>');
       var body = m.box.querySelector('#mgBody');
       var draw = function () {
         var gs = allGroups().filter(function (g) { return g.name !== '(NO COMPANY)'; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
@@ -4415,8 +4419,8 @@ function manageModal() {
         if (k === 'pjs') { open[n] = !open[n]; draw(); }
         else if (k === 'renC') doRenameCompany(n, pin, draw);
         else if (k === 'renP') doRenameProject(n, p, pin, draw);
-        else if (k === 'delC') confirmBox(L('Delete company “', 'কোম্পানি ডিলিট করবেন “') + n + '”?', t('delete'), true).then(function (ok) { if (ok) mgRun(api('deleteCompanyEntry', n, pin), t('deleted')).then(reloadAll).then(draw).catch(function () {}); });
-        else if (k === 'delP') confirmBox(L('Delete project “', 'প্রজেক্ট ডিলিট করবেন “') + p + '”?', t('delete'), true).then(function (ok) { if (ok) mgRun(api('deleteProjectEntry', n, p, pin), t('deleted')).then(reloadAll).then(draw).catch(function () {}); });
+        else if (k === 'delC') confirmBox(L('Delete folder “', 'ফোল্ডার ডিলিট করবেন “') + n + '”?', t('delete'), true).then(function (ok) { if (ok) mgRun(api('deleteCompanyEntry', n, pin), t('deleted')).then(reloadAll).then(draw).catch(function () {}); });
+        else if (k === 'delP') confirmBox(L('Delete sub-folder “', 'সাব-ফোল্ডার ডিলিট করবেন “') + p + '”?', t('delete'), true).then(function (ok) { if (ok) mgRun(api('deleteProjectEntry', n, p, pin), t('deleted')).then(reloadAll).then(draw).catch(function () {}); });
       });
     });
   });
@@ -4490,7 +4494,7 @@ docSection = function () {
   var o2 = '<option value="">—</option>' + pl.map(function (p) { return '<option value="' + esc(p) + '"' + (p === cp ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('');
   if (cp && pl.indexOf(cp) < 0) o2 += '<option value="' + esc(cp) + '" selected>' + esc(cp) + '</option>';
   o2 += '<option value="__new">✎ ' + esc(L('Other / new…', 'অন্য / নতুন…')) + '</option>';
-  return h + '<div class="grp"><label class="lab" style="margin-top:0">' + esc(L('Company (this quotation belongs to)', 'কোম্পানি (এই কোটেশন যার আন্ডারে)')) + '</label><select class="inp" id="dgCo">' + o1 + '</select><label class="lab">' + esc(L('Project', 'প্রজেক্ট')) + '</label><select class="inp" id="dgPj">' + o2 + '</select></div>';
+  return h + '<div class="grp"><label class="lab" style="margin-top:0">' + esc(L('Folder (this document belongs to)', 'ফোল্ডার (এই ডকুমেন্ট যার আন্ডারে)')) + '</label><select class="inp" id="dgCo">' + o1 + '</select><label class="lab">' + esc(L('Sub-folder', 'সাব-ফোল্ডার')) + '</label><select class="inp" id="dgPj">' + o2 + '</select></div>';
 };
 function pickGroupProject(title, cb) {
   var gs = realGroups();
@@ -4507,7 +4511,7 @@ function pickGroupProject(title, cb) {
     var b = e.target.closest('[data-gp]'); if (!b) return; var name = up(b.getAttribute('data-gp')); m.close();
     var g = gs.filter(function (x) { return x.name === name; })[0], pl = g ? groupProjects(g) : [];
     if (!pl.length) { cb(name, ''); return; }
-    var m2 = modal('<h3>' + esc(L('Select project', 'প্রজেক্ট সিলেক্ট করুন')) + ' — ' + esc(name) + '</h3><div class="flist" style="max-height:none;margin-top:10px">' + pl.map(function (p) { return '<button data-pp="' + esc(p) + '">' + ic('folder') + '<span>' + esc(p) + '</span></button>'; }).join('') + '<button data-pp="">' + ic('file') + '<span>' + esc(L('No specific project', 'নির্দিষ্ট প্রজেক্ট নেই')) + '</span></button></div>');
+    var m2 = modal('<h3>' + esc(L('Select sub-folder', 'সাব-ফোল্ডার সিলেক্ট করুন')) + ' — ' + esc(name) + '</h3><div class="flist" style="max-height:none;margin-top:10px">' + pl.map(function (p) { return '<button data-pp="' + esc(p) + '">' + ic('folder') + '<span>' + esc(p) + '</span></button>'; }).join('') + '<button data-pp="">' + ic('file') + '<span>' + esc(L('No specific sub-folder', 'নির্দিষ্ট সাব-ফোল্ডার নেই')) + '</span></button></div>');
     m2.box.addEventListener('click', function (e2) { var pb = e2.target.closest('[data-pp]'); if (!pb) return; m2.close(); cb(name, up(pb.getAttribute('data-pp'))); });
   });
 }
@@ -4540,7 +4544,7 @@ function copyEls() {
   try { localStorage.setItem('scs_elclip_shared', JSON.stringify(S.elClip)); } catch (e) {}
   try { localStorage.setItem('scsq_elclip', JSON.stringify(S.elClip)); } catch (e) { toast(L('Copied (too large to keep after reload)', 'কপি হয়েছে (রিলোডের পর থাকবে না)'), 'ok', 2500); }
   try { navigator.clipboard.writeText('SCSQ-ELEMENTS:' + S.elClip.t); } catch (e) {}
-  toast(L('Copied ', 'কপি হয়েছে ') + els.length + L(' element(s) — press Ctrl+V in any quotation', ' টি এলিমেন্ট — যেকোনো কোটেশনে Ctrl+V চাপুন'), 'ok', 2500);
+  toast(L('Copied ', 'কপি হয়েছে ') + els.length + L(' element(s) — press Ctrl+V in any document', ' টি এলিমেন্ট — যেকোনো ডকুমেন্টে Ctrl+V চাপুন'), 'ok', 2500);
   return true;
 }
 function pasteEls() {
@@ -4819,7 +4823,7 @@ document.addEventListener('DOMContentLoaded', init10);
 function isDone(r) { return r.status === 'Saved' || r.status === 'Final'; }
 function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 function cellCtx() { var el = S.sel && S.doc ? findEl(S.sel) : null; return !!(el && el.type === 'table' && S.cell && S.cell.id === el.id && S.rng); }
-function pinFor(row, del) { if (row && row.status === 'Import' && !del) return Promise.resolve('-'); return row && row.status === 'Final' ? askAdmin() : askPin(); }
+function pinFor(row, del) { if (row && row.status === 'Import' && !del) return Promise.resolve('-'); return askPin(); }
 function statusBadge(r) {
   if (r.status === 'Final') return '<span class="badge f">' + esc(t('final')) + '</span>';
   if (r.status === 'Saved') return '<span class="badge f">' + esc(L('Completed', 'সম্পন্ন')) + '</span>';
@@ -4843,13 +4847,13 @@ function docSection() {
   var cur = realAssigned(d);
   return '<div class="grp"><h3>' + ic('file') + esc(t('docSettings')) + '</h3><div class="row" style="justify-content:space-between"><b>' + esc(d.no || '—') + '</b>' + statusBadge(d) + '</div>' +
     (S.ro ? '<div class="muted" style="margin-top:6px">' + esc(fmtDate(d.dateISO)) + '</div>' : '<label class="lab">' + esc(t('date')) + '</label><button class="btn" data-do="pickDate" style="width:100%;justify-content:flex-start">📅 ' + esc(fmtDate(d.dateISO)) + '</button>') +
-    '<div class="hint">🏢 ' + esc(cur ? cur + (d.proj ? ' › ' + up(d.proj) : '') : L('Not filed under any company yet — use the bar above the page.', 'এখনো কোনো কোম্পানির আন্ডারে নয় — পেজের উপরের বার ব্যবহার করুন।')) + '</div></div>';
+    '<div class="hint">🏢 ' + esc(cur ? cur + (d.proj ? ' › ' + up(d.proj) : '') : L('Not filed under any folder yet — use the bar above the page.', 'এখনো কোনো ফোল্ডারর আন্ডারে নয় — পেজের উপরের বার ব্যবহার করুন।')) + '</div></div>';
 }
 DO.tbSave = function () {
   if (!S.doc || S.ro) return;
   if (!realAssigned(S.doc)) {
-    toast(L('Choose the company / project first', 'আগে কোম্পানি / প্রজেক্ট বাছুন'), 'er', 3500);
-    pickGroupProject(L('This quotation belongs to…', 'এই কোটেশন যার আন্ডারে…'), function (co, pj) { applyAssign(co, pj); DO.tbSave(); }); return;
+    toast(L('Choose the folder / sub-folder first', 'আগে ফোল্ডার / সাব-ফোল্ডার বাছুন'), 'er', 3500);
+    pickGroupProject(L('This document belongs to…', 'এই ডকুমেন্ট যার আন্ডারে…'), function (co, pj) { applyAssign(co, pj); DO.tbSave(); }); return;
   }
   if (S.doc.status !== 'Final') S.doc.status = 'Saved';
   S.dirty = true;
@@ -5177,12 +5181,12 @@ function loadImport() {
 function renderImport() {
   var rows = (S.list || []).filter(function (r) { return r.status === 'Import' && (!IMP.q || matchRow(r, IMP.q)); }).sort(function (a, b) { return String(b.updatedAt) < String(a.updatedAt) ? -1 : 1; });
   var n = Object.keys(IMP.sel).filter(function (k) { return IMP.sel[k]; }).length;
-  var h = '<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><div class="row" style="gap:10px;flex:1;min-width:240px"><div class="h1">' + esc(L('Import', 'ইম্পোর্ট')) + '</div><input class="inp" id="impq" placeholder="' + esc(L('Search…', 'খুঁজুন…')) + '" value="' + esc(IMP.q || '') + '" style="max-width:220px;height:30px"></div><div class="row" style="gap:6px"><button class="btn" data-imp="move">' + ic('folder') + ' ' + esc(L('Move selected to company…', 'সিলেক্টেড কোম্পানিতে সরান…')) + '</button><button class="btn pk" data-imp="pick">' + ic('plus') + ' ' + esc(L('Import files…', 'ফাইল ইম্পোর্ট…')) + '</button><button class="btn sm dn" data-imp="delsel">' + ic('trash') + ' ' + esc(L('Delete selected', 'সিলেক্টেড ডিলিট')) + ' (<span class="impN">' + n + '</span>)</button></div></div>';
+  var h = '<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><div class="row" style="gap:10px;flex:1;min-width:240px"><div class="h1">' + esc(L('Import', 'ইম্পোর্ট')) + '</div><input class="inp" id="impq" placeholder="' + esc(L('Search…', 'খুঁজুন…')) + '" value="' + esc(IMP.q || '') + '" style="max-width:220px;height:30px"></div><div class="row" style="gap:6px"><button class="btn" data-imp="move">' + ic('folder') + ' ' + esc(L('Move selected to folder…', 'সিলেক্টেড ফোল্ডারতে সরান…')) + '</button><button class="btn pk" data-imp="pick">' + ic('plus') + ' ' + esc(L('Import files…', 'ফাইল ইম্পোর্ট…')) + '</button><button class="btn sm dn" data-imp="delsel">' + ic('trash') + ' ' + esc(L('Delete selected', 'সিলেক্টেড ডিলিট')) + ' (<span class="impN">' + n + '</span>)</button></div></div>';
   h += '<div class="dropz" id="dropz">' + esc(L('Drop Word (.docx) files here, or press “Import files…” (you can select many files at once).', 'এখানে Word (.docx) ফাইল ছেড়ে দিন, বা “ফাইল ইম্পোর্ট…” চাপুন (একসাথে অনেক ফাইল বাছা যায়)।')) +
     '<div class="muted" style="margin-top:6px">' + esc(L('Google Docs: File → Download → Microsoft Word (.docx), then import it here.', 'গুগল ডক: File → Download → Microsoft Word (.docx) করে এখানে ইম্পোর্ট করুন।')) + '</div></div>';
   h += rows.length ? '<div class="tbl-wrap"><table class="list" style="margin-top:12px"><thead><tr><th><input type="checkbox" data-impall></th><th>#</th><th>' + esc(L('File', 'ফাইল')) + '</th><th>' + esc(L('Imported', 'ইম্পোর্ট হয়েছে')) + '</th><th></th></tr></thead><tbody>' +
     rows.map(function (r, i) { return '<tr><td><input type="checkbox" data-impsel="' + r.id + '"' + (IMP.sel[r.id] ? ' checked' : '') + '></td><td>' + (i + 1) + '</td><td class="tr" style="max-width:520px"><b>' + esc(r.subject || '—') + '</b></td><td style="white-space:nowrap">' + esc(fdt(r.updatedAt)) + '</td><td><div class="acts"><button class="btn sm pk" data-imp="open" data-id="' + r.id + '">' + ic('pen') + ' ' + esc(L('Open & file it', 'খুলুন ও ফাইল করুন')) + '</button><button class="btn sm dn" data-imp="del" data-id="' + r.id + '" title="Delete">' + ic('trash') + '</button></div></td></tr>'; }).join('') + '</tbody></table></div>'
-    : '<div class="card muted" style="text-align:center;margin-top:12px">' + esc(L('No imported file waiting. Imported files have no quotation number until you file them under a company / project and press Save.', 'কোনো ইম্পোর্ট করা ফাইল নেই। ইম্পোর্ট করা ফাইলের নম্বর থাকে না, কোম্পানি/প্রজেক্টের আন্ডারে দিয়ে Save করলে নম্বর আসবে।')) + '</div>';
+    : '<div class="card muted" style="text-align:center;margin-top:12px">' + esc(L('No imported file waiting. Imported files have no document number until you file them under a folder / sub-folder and press Save.', 'কোনো ইম্পোর্ট করা ফাইল নেই। ইম্পোর্ট করা ফাইলের নম্বর থাকে না, ফোল্ডার/সাব-ফোল্ডারের আন্ডারে দিয়ে Save করলে নম্বর আসবে।')) + '</div>';
   var kq = document.activeElement && document.activeElement.id === 'impq';
   $('importBody').innerHTML = h;
   if (kq) { var qi = $('impq'); qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); }
@@ -5228,11 +5232,11 @@ function delImports(ids) {
 }
 function delSelected() {
   var ids = Object.keys(SELQ).filter(function (k) { return SELQ[k]; });
-  if (!ids.length) { toast(L('Select quotations first', 'আগে কোটেশন মার্ক করুন'), 'er'); return; }
+  if (!ids.length) { toast(L('Select documents first', 'আগে ডকুমেন্ট মার্ক করুন'), 'er'); return; }
   var rows = (S.list || []).filter(function (r) { return ids.indexOf(r.id) >= 0; }), allImp = rows.every(function (r) { return r.status === 'Import'; }), hasFinal = rows.some(function (r) { return r.status === 'Final'; });
   (hasFinal ? askAdmin() : askPin()).then(function (pin) {
     if (!pin) return;
-    confirmBox(L('Delete ', 'ডিলিট করবেন ') + rows.length + L(' quotation(s)? This cannot be undone.', 'টি কোটেশন? এটি ফেরত আনা যাবে না।'), t('delete'), true).then(function (ok) {
+    confirmBox(L('Delete ', 'ডিলিট করবেন ') + rows.length + L(' document(s)? This cannot be undone.', 'টি ডকুমেন্ট? এটি ফেরত আনা যাবে না।'), t('delete'), true).then(function (ok) {
       if (!ok) return; var i = 0, fail = 0;
       var next = function () {
         if (i >= rows.length) { hideLoad(); SELQ = {}; toast(L('Deleted ', 'ডিলিট হয়েছে ') + (rows.length - fail) + '/' + rows.length, fail ? 'er' : 'ok', 4000); reloadLists(); return; }
@@ -5256,10 +5260,10 @@ function init11() {
     var id = e.target.id, v = e.target.value; if (!S.doc || S.ro) return;
     var cur = realAssigned(S.doc);
     if (id === 'asCo') {
-      if (v === '__new') { renderAssign(); textModal(L('New company name', 'নতুন কোম্পানির নাম'), '', function (nm) { nm = up(nm); if (!regOf(nm)) { S.reg.push({ name: nm, projects: [] }); saveReg(); } applyAssign(nm, ''); }); return; }
+      if (v === '__new') { renderAssign(); textModal(L('New folder name', 'নতুন ফোল্ডারর নাম'), '', function (nm) { nm = up(nm); if (!regOf(nm)) { S.reg.push({ name: nm, projects: [] }); saveReg(); } applyAssign(nm, ''); }); return; }
       applyAssign(v, '');
     } else if (id === 'asPj') {
-      if (v === '__new') { renderAssign(); if (!cur) { toast(L('Choose the company first', 'আগে কোম্পানি বাছুন'), 'er'); return; } textModal(L('New project name', 'নতুন প্রজেক্টের নাম'), '', function (nm) { nm = up(nm); var c = regOf(cur); if (!c) { c = { name: cur, projects: [] }; S.reg.push(c); } if (c.projects.map(up).indexOf(nm) < 0) { c.projects.push(nm); saveReg(); } applyAssign(cur, nm); }); return; }
+      if (v === '__new') { renderAssign(); if (!cur) { toast(L('Choose the folder first', 'আগে ফোল্ডার বাছুন'), 'er'); return; } textModal(L('New sub-folder name', 'নতুন সাব-ফোল্ডারের নাম'), '', function (nm) { nm = up(nm); var c = regOf(cur); if (!c) { c = { name: cur, projects: [] }; S.reg.push(c); } if (c.projects.map(up).indexOf(nm) < 0) { c.projects.push(nm); saveReg(); } applyAssign(cur, nm); }); return; }
       applyAssign(cur, v);
     }
   });
@@ -5311,15 +5315,15 @@ function assignBlock() {
   var open = S.asOpen == null ? !cur : S.asOpen;
   var g0 = gs.filter(function (g) { return g.name === cur; })[0], pl = g0 ? groupProjects(g0) : [];
   if (pj && pl.indexOf(pj) < 0) pl.push(pj);
-  var title = cur ? esc(cur) + (pj ? ' › ' + esc(pj) : '') : esc(L('Not filed — choose company…', 'ফাইল করা হয়নি — কোম্পানি বাছুন…'));
+  var title = cur ? esc(cur) + (pj ? ' › ' + esc(pj) : '') : esc(L('Not filed — choose folder…', 'ফাইল করা হয়নি — ফোল্ডার বাছুন…'));
   var h = '<div class="grp" style="border:1px solid ' + (cur ? 'var(--line)' : '#fb923c') + ';border-radius:12px;margin-bottom:8px"><button class="btn" data-do="asToggle" style="width:100%;justify-content:space-between;font-weight:800;text-transform:uppercase;white-space:normal;height:auto;min-height:34px;text-align:left"><span>🏢 ' + title + '</span><span>' + (open ? '▴' : '▾') + '</span></button>';
   if (open) {
     var dis = S.ro ? ' disabled' : '';
-    var o1 = '<option value="">' + esc(L('— choose company —', '— কোম্পানি বাছুন —')) + '</option>' + gs.map(function (g) { return '<option value="' + esc(g.name) + '"' + (g.name === cur ? ' selected' : '') + '>' + esc(g.name) + '</option>'; }).join('');
+    var o1 = '<option value="">' + esc(L('— choose folder —', '— ফোল্ডার বাছুন —')) + '</option>' + gs.map(function (g) { return '<option value="' + esc(g.name) + '"' + (g.name === cur ? ' selected' : '') + '>' + esc(g.name) + '</option>'; }).join('');
     if (cur && !gs.some(function (g) { return g.name === cur; })) o1 += '<option value="' + esc(cur) + '" selected>' + esc(cur) + '</option>';
-    o1 += '<option value="__new">✎ ' + esc(L('New company…', 'নতুন কোম্পানি…')) + '</option>';
-    var o2 = '<option value="">' + esc(L('— no project —', '— প্রজেক্ট নেই —')) + '</option>' + pl.map(function (p) { return '<option value="' + esc(p) + '"' + (p === pj ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') + '<option value="__new">✎ ' + esc(L('New project…', 'নতুন প্রজেক্ট…')) + '</option>';
-    h += '<label class="lab">' + esc(L('Company / Group', 'কোম্পানি / গ্রুপ')) + '</label><select class="inp" id="asCo"' + dis + '>' + o1 + '</select><label class="lab">' + esc(L('Project', 'প্রজেক্ট')) + '</label><select class="inp" id="asPj"' + dis + '>' + o2 + '</select><div class="muted" style="margin-top:6px">' + esc(L('This is not written inside the quotation.', 'এটি কোটেশনের ভেতরে লেখা থাকবে না।')) + '</div>';
+    o1 += '<option value="__new">✎ ' + esc(L('New folder…', 'নতুন ফোল্ডার…')) + '</option>';
+    var o2 = '<option value="">' + esc(L('— no sub-folder —', '— সাব-ফোল্ডার নেই —')) + '</option>' + pl.map(function (p) { return '<option value="' + esc(p) + '"' + (p === pj ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') + '<option value="__new">✎ ' + esc(L('New sub-folder…', 'নতুন সাব-ফোল্ডার…')) + '</option>';
+    h += '<label class="lab">' + esc(L('Folder', 'ফোল্ডার')) + '</label><select class="inp" id="asCo"' + dis + '>' + o1 + '</select><label class="lab">' + esc(L('Sub-folder', 'সাব-ফোল্ডার')) + '</label><select class="inp" id="asPj"' + dis + '>' + o2 + '</select><div class="muted" style="margin-top:6px">' + esc(L('This is not written inside the document.', 'এটি ডকুমেন্টের ভেতরে লেখা থাকবে না।')) + '</div>';
   }
   return h + '</div>';
 }
@@ -5654,7 +5658,7 @@ function quickPick() {
   var a = document.querySelector('#leftbar [data-add="quick"]') || $('leftbar');
   popMenu(a, [{ sec: L('Quick pick — inserts where the cursor is, or as a new line', 'কুইক পিক — কার্সারের জায়গায়, না থাকলে নতুন লাইনে') },
     { t: 'Ref No', f: function () { insertTok('ref'); } }, { t: L('Date', 'তারিখ'), f: function () { insertTok('date'); } }, { t: L('Subject', 'বিষয়'), f: function () { insertTok('subject'); } },
-    { t: L('Project', 'প্রজেক্ট'), f: function () { insertTok('project'); } }, { t: L('Company', 'কোম্পানি'), f: function () { insertTok('company'); } }]);
+    { t: L('Sub-folder', 'সাব-ফোল্ডার'), f: function () { insertTok('project'); } }, { t: L('Folder', 'ফোল্ডার'), f: function () { insertTok('company'); } }]);
 }
 
 /* ---- header: custom header + ••• menu ---- */
@@ -5678,7 +5682,7 @@ function hdrMenu(anchor, el) {
       var qi = -1; el.fields.forEach(function (f, i) { if (f.k === 'qno') qi = i; });
       el.fields.splice(qi + 1, 0, { id: uid('f'), k: 'date', l: 'Date:', v: fmtDate(S.doc.dateISO), s: 'r', b: 0 }); commit(); refresh({ noProps: true });
     } },
-    { t: L('Company (from “Filed under”)', 'কোম্পানি (“Filed under” থেকে)'), f: tokF('company', 1) }, { t: L('Project (from “Filed under”)', 'প্রজেক্ট (“Filed under” থেকে)'), f: tokF('project', 1) }, { t: L('Subject', 'বিষয়'), f: tokF('subject', 1) },
+    { t: L('Folder (from “Filed under”)', 'ফোল্ডার (“Filed under” থেকে)'), f: tokF('company', 1) }, { t: L('Sub-folder (from “Filed under”)', 'সাব-ফোল্ডার (“Filed under” থেকে)'), f: tokF('project', 1) }, { t: L('Subject', 'বিষয়'), f: tokF('subject', 1) },
     { t: 'To,', f: plain('To,', '') }, { t: L('Attention', 'Attention'), f: plain('Attention:', 'Mr. ...') }, { t: L('Mobile', 'মোবাইল'), f: plain('Mobile:', '01XXXXXXXXX') }, { t: L('Location', 'লোকেশন'), f: plain('Location:', '') }, { t: L('Blank line', 'ফাঁকা লাইন'), f: plain('', '') }]);
 }
 
@@ -5882,7 +5886,7 @@ function quickPick() {
   var a = document.querySelector('#leftbar [data-add="quick"]') || $('leftbar');
   popMenu(a, [{ sec: L('Quick pick', 'কুইক পিক') },
     { t: 'Ref No', f: function () { insertTok('ref'); } }, { t: L('Date', 'তারিখ'), f: function () { insertTok('date'); } }, { t: L('Subject', 'বিষয়'), f: function () { insertTok('subject'); } },
-    { t: L('Project', 'প্রজেক্ট'), f: function () { insertTok('project'); } }, { t: L('Company', 'কোম্পানি'), f: function () { insertTok('company'); } },
+    { t: L('Sub-folder', 'সাব-ফোল্ডার'), f: function () { insertTok('project'); } }, { t: L('Folder', 'ফোল্ডার'), f: function () { insertTok('company'); } },
     { t: L('Address', 'ঠিকানা'), f: function () { insertLabel('Address:', '…'); } }, { t: L('Location', 'লোকেশন'), f: function () { insertLabel('Location:', '…'); } },
     { t: L('Mobile', 'মোবাইল'), f: function () { insertLabel('Mobile:', '01XXXXXXXXX'); } }, { t: L('Attention', 'অ্যাটেনশন'), f: function () { insertLabel('Attention:', 'Mr. …'); } }]);
 }
@@ -5936,7 +5940,7 @@ function applyPresence(r) {
   var chg = JSON.stringify(Object.keys(m).sort()) !== JSON.stringify(Object.keys(S.otherEdit || {}).sort());
   S.otherEdit = m;
   var eb = $('editBadge'), mine = S.doc && !S.ro ? m[S.doc.id] : null;
-  if (eb) { if (mine && mine.length) { eb.textContent = '✎ ' + mine.length + L(' other user(s) editing this quotation', ' জন এই কোটেশন এডিট করছে'); eb.classList.remove('hide'); if (S.warnedEdit !== S.doc.id) { S.warnedEdit = S.doc.id; toast(L('Someone else has this quotation open for editing', 'আরেকজন এই কোটেশন এডিট করছে'), 'er', 4500); } } else eb.classList.add('hide'); }
+  if (eb) { if (mine && mine.length) { eb.textContent = '✎ ' + mine.length + L(' other user(s) editing this document', ' জন এই ডকুমেন্ট এডিট করছে'); eb.classList.remove('hide'); if (S.warnedEdit !== S.doc.id) { S.warnedEdit = S.doc.id; toast(L('Someone else has this document open for editing', 'আরেকজন এই ডকুমেন্ট এডিট করছে'), 'er', 4500); } } else eb.classList.add('hide'); }
   var first = !S.chgSince; S.chgSince = r.now;
   if (!first && r.changes && r.changes.length) onRemoteChanges(r.changes);
   else if (chg) rerenderLists();
@@ -5951,7 +5955,7 @@ function onRemoteChanges(chs) {
     if (rs[2]) { S.cfg = rs[2].config; S.info = S.info || {}; S.info.nextNo = rs[2].nextNo; }
     rerenderLists();
     if (S.doc && ids[S.doc.id]) {
-      if (S.dirty || S.saving) toast(L('Another user changed this quotation — when you save you will be asked what to do', 'আরেকজন এই কোটেশন বদলেছে — সেভের সময় কী করবেন জিজ্ঞেস করা হবে'), 'er', 6000);
+      if (S.dirty || S.saving) toast(L('Another user changed this document — when you save you will be asked what to do', 'আরেকজন এই ডকুমেন্ট বদলেছে — সেভের সময় কী করবেন জিজ্ঞেস করা হবে'), 'er', 6000);
       else if (S.view === 'Builder') reloadDocSilent(S.doc.id);
     }
   }).catch(function () {}).then(function () { S.refreshing = false; });
@@ -5960,15 +5964,15 @@ function reloadDocSilent(id) {
   api('getQuotation', id).then(function (r) {
     if (!S.doc || S.doc.id !== id || S.dirty || S.saving) return;
     var doc = JSON.parse(r.doc); doc.id = r.info.id; doc.no = r.info.no; doc.status = r.info.status;
-    if (r.info.company) doc.group = String(r.info.company).toUpperCase(); if (r.info.project) doc.proj = String(r.info.project).toUpperCase();
+    if (r.info.company) { doc.group = String(r.info.company).toUpperCase(); doc.proj = String(r.info.project || '').toUpperCase(); }
     var sc = $('stage').scrollTop, ro = S.ro; S.docBase = r.info.updatedAt; S.docBaseId = doc.id; S.tidy = false;
     loadDoc(doc, ro); setTimeout(function () { $('stage').scrollTop = sc; }, 120);
-    toast(L('Updated live — another user saved this quotation', 'লাইভ আপডেট — আরেকজন এই কোটেশন সেভ করেছে'), 'ok', 3500);
+    toast(L('Updated live — another user saved this document', 'লাইভ আপডেট — আরেকজন এই ডকুমেন্ট সেভ করেছে'), 'ok', 3500);
   }).catch(function () {});
 }
 function conflictDialog() {
   if (S.conflict) return; S.conflict = true;
-  var m = modal('<h3>⚠ ' + esc(L('Another user saved this quotation', 'আরেকজন এই কোটেশন সেভ করেছে')) + '</h3><div class="muted" style="margin:8px 0">' + esc(L('Your changes are NOT lost yet. Choose what to do:', 'আপনার পরিবর্তন এখনও হারায়নি। কী করবেন বাছুন:')) + '</div><div class="foot"><button class="btn" data-c="theirs">' + esc(L('Load theirs (drop mine)', 'তার ভার্সন আনুন (আমারটা বাদ)')) + '</button><button class="btn pk" data-c="mine">' + esc(L('Keep mine (overwrite)', 'আমারটা রাখুন (ওভাররাইট)')) + '</button></div>', { sticky: true });
+  var m = modal('<h3>⚠ ' + esc(L('Another user saved this document', 'আরেকজন এই ডকুমেন্ট সেভ করেছে')) + '</h3><div class="muted" style="margin:8px 0">' + esc(L('Your changes are NOT lost yet. Choose what to do:', 'আপনার পরিবর্তন এখনও হারায়নি। কী করবেন বাছুন:')) + '</div><div class="foot"><button class="btn" data-c="theirs">' + esc(L('Load theirs (drop mine)', 'তার ভার্সন আনুন (আমারটা বাদ)')) + '</button><button class="btn pk" data-c="mine">' + esc(L('Keep mine (overwrite)', 'আমারটা রাখুন (ওভাররাইট)')) + '</button></div>', { sticky: true });
   m.box.addEventListener('click', function (e) {
     var b = e.target.closest('[data-c]'); if (!b) return; m.close(); S.conflict = false;
     if (b.getAttribute('data-c') === 'mine') { S.forceSave = true; doSave(true).then(function () { S.forceSave = false; }); }
@@ -6149,7 +6153,7 @@ renderAdmin = function () {
   _renderAdmin20();
   var g = $('adminBody').querySelector('.admgrid'); if (!g) return;
   var pads = (S.cfg && S.cfg.pads) || [];
-  var row = function (p) { p = p || { name: '', src: '' }; return '<div class="rowx pad-row" style="grid-template-columns:1fr 2fr auto;gap:6px;margin-bottom:6px"><input class="inp pn1" placeholder="' + esc(L('Name', 'নাম')) + '" value="' + esc(p.name || '') + '"><input class="inp ps1" placeholder="https://drive.google.com/file/d/…" value="' + esc(p.src || '') + '"><button class="btn sm dn" data-padrm="1">✕</button></div>'; };
+  var row = function (p) { p = p || { name: '', src: '' }; return '<div class="rowx pad-row" style="grid-template-columns:1fr 2fr auto;gap:6px;margin-bottom:6px"><input class="inp pn1" placeholder="' + esc(L('Name', 'নাম')) + '" value="' + esc(p.name || '') + '"><input class="inp ps1" placeholder="' + esc(L('Letterhead picture — pick with 📚', 'লেটারহেডের ছবি — 📚 চেপে বাছুন')) + '" value="' + esc(p.src || '') + '"><button class="btn sm dn" data-padrm="1">✕</button></div>'; };
   g.insertAdjacentHTML('beforeend', '<div class="card" style="grid-column:1/-1"><h3>📄 ' + esc(L('Letterhead pads (the first one is the default)', 'লেটারহেড প্যাড (প্রথমটি ডিফল্ট)')) + '</h3><div id="padRows" style="margin-top:8px">' + pads.map(row).join('') + '</div><div class="btns"><button class="btn sm" data-padadd="1">+ ' + esc(L('Add pad', 'প্যাড যোগ')) + '</button></div></div>');
   $('padRows').setAttribute('data-empty', row());
 };
@@ -6360,7 +6364,7 @@ function buildDocxEditable() {
       for (var k = 0; k < n; k++) {
         var g = el.list[k] || {}, cc = '';
         if (g.title != null && g.title !== '') cc += wP(wRun(g.title, Object.assign({}, base, { b: 1 })), { after: 0 });
-        cc += wP('', { before: gap * 15, after: 0 }) + wP(wRun(g.name || '', Object.assign({}, base, { b: 1 })), { after: 0 }) + wP(wRun(g.designation || '', base), { after: 0 });
+        cc += wP('', { before: gap * 15, after: 0 }) + (g.sdt ? wP(wRun('Date: ' + fmtDate(g.sdt), base), { after: 0 }) : '') + wP(wRun(g.name || '', Object.assign({}, base, { b: 1 })), { after: 0 }) + wP(wRun(g.designation || '', base), { after: 0 });
         if (g.org) cc += wP(wRun(g.org, base), { after: 0 });
         cells += '<w:tc><w:tcPr><w:tcW w:w="' + colw + '" w:type="dxa"/></w:tcPr>' + cc + '</w:tc>';
       }
@@ -6448,11 +6452,11 @@ function ensureReg20(co, pj) { try { if (typeof ensureRegistry === 'function') e
 function moveSlow(ids, co, pj, pin) { var i = 0, next = function () { if (i >= ids.length) return Promise.resolve(); showLoad(L('Moving ', 'সরানো হচ্ছে ') + (i + 1) + '/' + ids.length); return api('moveQuotation', ids[i++], co, pj, pin).then(next); }; return next(); }
 function moveSelectedQuotes() {
   var ids = Object.keys(SELQ).filter(function (k) { return SELQ[k]; });
-  if (!ids.length) { toast(L('Tick the quotations first', 'আগে কোটেশন টিক দিন'), 'er', 3000); return; }
+  if (!ids.length) { toast(L('Tick the documents first', 'আগে ডকুমেন্ট টিক দিন'), 'er', 3000); return; }
   var rows = (S.list || []).filter(function (r) { return ids.indexOf(r.id) >= 0; }), hasFinal = rows.some(function (r) { return r.status === 'Final'; });
   (hasFinal ? askAdmin() : askPin()).then(function (pin) {
     if (!pin) return;
-    pickGroupProject(L('Move ', 'সরান ') + ids.length + L(' quotation(s) to…', ' টি কোটেশন → '), function (co, pj) {
+    pickGroupProject(L('Move ', 'সরান ') + ids.length + L(' document(s) to…', ' টি ডকুমেন্ট → '), function (co, pj) {
       showLoad('…');
       api('moveQuotations', JSON.stringify(ids), co, pj, pin).catch(function (e) { if (!/missing|undefined|apply/i.test(e.message || '')) throw e; return moveSlow(ids, co, pj, pin); }).then(function () {
         hideLoad(); ensureReg20(co, pj); SELQ = {}; toast(L('Moved ', 'সরানো হয়েছে ') + ids.length + ' → ' + up(co) + (pj ? ' / ' + up(pj) : ''), 'ok', 3500); return reloadAll();
@@ -6469,12 +6473,12 @@ function renderAllView() {
     if (ALLV.sort === 'company') return String(a.company).localeCompare(String(b.company));
     return (Number(a.seq) || 0) - (Number(b.seq) || 0);
   });
-  var h = '<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><div class="h1">' + esc(L('Quotation', 'কোটেশন')) + '</div><div class="row" style="gap:6px"><button class="btn pk" data-co-act="addCo">' + ic('plus') + esc(L('Add Company', 'কোম্পানি যোগ')) + '</button><button class="btn" data-co-act="manage" style="font-size:16px">⚙</button><button class="btn" data-co-act="upAll">' + ic('cloud') + esc(L('Upload all to Drive', 'সব ড্রাইভে আপলোড')) + '</button></div></div>';
-  h += '<div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><input class="inp" id="coq" style="flex:1;min-width:160px" placeholder="' + esc(L('Search all quotations…', 'সব কোটেশনে খুঁজুন…')) + '" value="' + esc(CV.q || '') + '">' + viewBtns(COV.view) +
-    '<select class="inp" id="allsort" style="width:auto"><option value="serial"' + (ALLV.sort === 'serial' ? ' selected' : '') + '>' + esc(L('Sort: Serial', 'শর্ট: সিরিয়াল')) + '</option><option value="date"' + (ALLV.sort === 'date' ? ' selected' : '') + '>' + esc(L('Sort: Date', 'শর্ট: তারিখ')) + '</option><option value="company"' + (ALLV.sort === 'company' ? ' selected' : '') + '>' + esc(L('Sort: Company', 'শর্ট: কোম্পানি')) + '</option><option value="total"' + (ALLV.sort === 'total' ? ' selected' : '') + '>' + esc(L('Sort: Amount', 'শর্ট: অ্যামাউন্ট')) + '</option></select>' +
+  var h = '<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><div class="h1">' + esc(L('Document', 'ডকুমেন্ট')) + '</div><div class="row" style="gap:6px"><button class="btn pk" data-co-act="addCo">' + ic('plus') + esc(L('Add Folder', 'ফোল্ডার যোগ')) + '</button><button class="btn" data-co-act="manage" style="font-size:16px">⚙</button><button class="btn" data-co-act="upAll">' + ic('cloud') + esc(L('Upload all to Drive', 'সব ড্রাইভে আপলোড')) + '</button></div></div>';
+  h += '<div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><input class="inp" id="coq" style="flex:1;min-width:160px" placeholder="' + esc(L('Search all documents…', 'সব ডকুমেন্টে খুঁজুন…')) + '" value="' + esc(CV.q || '') + '">' + viewBtns(COV.view) +
+    '<select class="inp" id="allsort" style="width:auto"><option value="serial"' + (ALLV.sort === 'serial' ? ' selected' : '') + '>' + esc(L('Sort: Serial', 'শর্ট: সিরিয়াল')) + '</option><option value="date"' + (ALLV.sort === 'date' ? ' selected' : '') + '>' + esc(L('Sort: Date', 'শর্ট: তারিখ')) + '</option><option value="company"' + (ALLV.sort === 'company' ? ' selected' : '') + '>' + esc(L('Sort: Folder', 'শর্ট: ফোল্ডার')) + '</option><option value="total"' + (ALLV.sort === 'total' ? ' selected' : '') + '>' + esc(L('Sort: Amount', 'শর্ট: অ্যামাউন্ট')) + '</option></select>' +
     '<button class="btn sm" data-co-act="mvSel">⇄ ' + esc(L('Move selected', 'সিলেক্টেড সরান')) + '</button>' + delSelBtn('data-co-act="delSel"') + '</div>';
   if (!rows.length) h += '<div class="card muted" style="text-align:center;margin-top:12px">' + esc(t('noData')) + '</div>';
-  else h += '<div class="tbl-wrap"><table class="list" style="margin-top:12px"><thead><tr><th><input type="checkbox" data-selall></th><th>#</th><th>' + esc(L('Quotation No.', 'কোটেশন নং')) + '</th><th>' + esc(t('date')) + '</th><th>' + esc(L('Company', 'কোম্পানি')) + '</th><th>' + esc(L('Project', 'প্রজেক্ট')) + '</th><th>' + esc(L('Attention', 'অ্যাটেনশন')) + '</th><th>' + esc(L('Subject', 'বিষয়')) + '</th><th style="text-align:right">' + esc(t('total')) + '</th><th>' + esc(t('status')) + '</th><th></th></tr></thead><tbody>' +
+  else h += '<div class="tbl-wrap"><table class="list" style="margin-top:12px"><thead><tr><th><input type="checkbox" data-selall></th><th>#</th><th>' + esc(L('Quotation No.', 'ডকুমেন্ট নং')) + '</th><th>' + esc(t('date')) + '</th><th>' + esc(L('Folder', 'ফোল্ডার')) + '</th><th>' + esc(L('Sub-folder', 'সাব-ফোল্ডার')) + '</th><th>' + esc(L('Attention', 'অ্যাটেনশন')) + '</th><th>' + esc(L('Subject', 'বিষয়')) + '</th><th style="text-align:right">' + esc(t('total')) + '</th><th>' + esc(t('status')) + '</th><th></th></tr></thead><tbody>' +
     rows.map(function (r, i) { return '<tr' + mkAttr(r) + '><td>' + selCb(r) + '</td><td>' + (i + 1) + '</td><td>' + esc(r.no) + '</td><td>' + esc(r.date) + '</td><td class="tr cn">' + esc(r.company || '') + '</td><td class="tr pn">' + esc(r.project || '') + '</td><td class="tr">' + esc(r.attn || '—') + '</td><td class="tr">' + esc(r.subject || '') + '</td><td style="text-align:right;white-space:nowrap">' + esc(fmtMoney(r.total)) + '</td><td>' + statusBadge(r) + '</td><td>' + qActs(r) + '</td></tr>'; }).join('') + '</tbody></table></div>';
   var kid = document.activeElement && document.activeElement.id === 'coq';
   $('companiesBody').innerHTML = h;
@@ -6482,7 +6486,7 @@ function renderAllView() {
 }
 viewBtns = function (cur) {
   var vb = function (v, ico, lab) { return '<button class="btn sm ' + (cur === v ? 'pk' : '') + '" data-co-act="vw:' + v + '" title="' + esc(lab) + '">' + ic(ico) + '</button>'; };
-  return vb('list', 'list', L('List', 'লিস্ট')) + vb('tiles', 'grid', L('Tiles', 'টাইলস')) + vb('cards', 'file', L('Cards', 'কার্ড')) + (CV.co ? vb('brief', 'words', L('Subject + No. + Project', 'সাবজেক্ট + নং + প্রজেক্ট')) : vb('all', 'folder', L('All quotations (direct)', 'সব কোটেশন (সরাসরি)')));
+  return vb('list', 'list', L('List', 'লিস্ট')) + vb('tiles', 'grid', L('Tiles', 'টাইলস')) + vb('cards', 'file', L('Cards', 'কার্ড')) + (CV.co ? vb('brief', 'words', L('Subject + No. + Sub-folder', 'সাবজেক্ট + নং + সাব-ফোল্ডার')) : vb('all', 'folder', L('All documents (direct)', 'সব ডকুমেন্ট (সরাসরি)')));
 };
 var _renderCompanies20 = renderCompanies;
 renderCompanies = function () {
@@ -7074,7 +7078,7 @@ function cpHtml(k, cur) {
   h += '<div class="cp-lab">' + esc(L('Theme colors', 'থিম কালার')) + '</div><div class="cp-grid">' + cpThemeRows().map(function (r) { return cpSwatches(r, cur); }).join('') + '</div>';
   h += '<div class="cp-lab">' + esc(L('Standard colors', 'স্ট্যান্ডার্ড কালার')) + '</div><div class="cp-grid">' + cpSwatches(CP_STD, cur) + cpSwatches(CP_APP, cur) + '</div>';
   var rc = cpRecent(); if (rc.length) h += '<div class="cp-lab">' + esc(L('Recent colors', 'সাম্প্রতিক কালার')) + '</div><div class="cp-grid">' + cpSwatches(rc, cur) + '</div>';
-  var dc = cpDocColors(); if (dc.length) h += '<div class="cp-lab">' + esc(L('Used in this quotation', 'এই কোটেশনে ব্যবহৃত')) + '</div><div class="cp-grid">' + cpSwatches(dc, cur) + '</div>';
+  var dc = cpDocColors(); if (dc.length) h += '<div class="cp-lab">' + esc(L('Used in this document', 'এই ডকুমেন্টে ব্যবহৃত')) + '</div><div class="cp-grid">' + cpSwatches(dc, cur) + '</div>';
   var hx = cur && cur !== 'none' ? cur.toUpperCase() : '';
   h += '<div class="cp-lab">' + esc(L('Color code (HEX / RGB / name)', 'কালার কোড (HEX / RGB / নাম)')) + '</div><div class="cp-custom"><input type="color" id="cpNat" value="' + (hx ? hx.toLowerCase() : '#e5007d') + '" title="' + esc(L('More colors…', 'আরও কালার…')) + '"><input class="inp" id="cpHex" value="' + esc(hx) + '" placeholder="#FF0000  ·  255,0,0  ·  red" spellcheck="false" autocomplete="off">' + (window.EyeDropper ? '<button type="button" class="btn sm" data-cpeye title="' + esc(L('Pick a color from the screen', 'স্ক্রিন থেকে রং নিন')) + '">💧</button>' : '') + '<button type="button" class="btn sm pk" data-cpok>' + esc(L('Apply', 'প্রয়োগ')) + '</button></div>';
   h += '<div class="cp-prev" id="cpPrev"></div>';
@@ -8096,7 +8100,7 @@ fillTableRich = function (el, r0, c0, rows) {
  * =================================================================== */
 function markBadges(r) {
   var m = markOf(r); if (!m) return '';
-  var tip = esc(L('Stays until you open this quotation', 'কোটেশনটি ওপেন না করা পর্যন্ত থাকবে') + (r.markAt ? ' · ' + fdt(r.markAt) : ''));
+  var tip = esc(L('Stays until you open this document', 'ডকুমেন্টটি ওপেন না করা পর্যন্ত থাকবে') + (r.markAt ? ' · ' + fdt(r.markAt) : ''));
   return String(m).split(',').map(function (k) {
     k = k.trim();
     if (k === 'dup') return ' <span class="badge mk mkd" title="' + tip + '">📋 ' + esc(L('Duplicated', 'ডুপ্লিকেট')) + '</span>';
@@ -8113,7 +8117,7 @@ function decorateMarks() {
   var b = $('companiesBody'); if (!b || !S.list) return;
   var byCo = {}, byPj = {}, ids = {};
   S.list.forEach(function (r) { if (!isDone(r) || !markOf(r)) return; var c = coKey(r); byCo[c] = (byCo[c] || 0) + 1; var k = c + '|' + up(r.project || ''); byPj[k] = (byPj[k] || 0) + 1; ids[r.id] = 1; });
-  var tip = esc(L('New: duplicated / moved quotations inside (until opened)', 'নতুন: ভেতরে ডুপ্লিকেট / সরানো কোটেশন আছে (ওপেন না করা পর্যন্ত)'));
+  var tip = esc(L('New: duplicated / moved documents inside (until opened)', 'নতুন: ভেতরে ডুপ্লিকেট / সরানো ডকুমেন্ট আছে (ওপেন না করা পর্যন্ত)'));
   qsa('[data-co]', b).forEach(function (n) {
     var c = n.getAttribute('data-co'), k = byCo[c] || byCo[up(c)]; if (!k || n.querySelector('.mkf')) return;
     (n.querySelector('b') || n).insertAdjacentHTML('beforeend', ' <span class="mkf" title="' + tip + '">● ' + k + ' ' + esc(L('new', 'নতুন')) + '</span>'); n.classList.add('mkcard');
@@ -8256,7 +8260,7 @@ function bkRender() {
   if (kind === 'day') h += '<label class="lab">' + esc(L('Day', 'দিন')) + '</label><input class="inp" type="date" id="bkDay" value="' + esc(todayISO()) + '">';
   h += '<label class="lab">' + esc(L('Save to', 'কোথায় রাখবেন')) + '</label><div class="btns">' + [['drive', '☁ ' + L('Google Drive folder', 'গুগল ড্রাইভ ফোল্ডার')], ['download', '⬇ ' + L('Download to this computer', 'এই কম্পিউটারে ডাউনলোড')], ['both', L('Both', 'দুটোতেই')]].map(function (d) { return '<button class="btn sm ' + (BKU.dest === d[0] ? 'pk' : '') + '" data-bkdest="' + d[0] + '">' + esc(d[1]) + '</button>'; }).join('') + '</div>' +
     '<div class="btns" style="margin-top:8px"><button class="btn pk" data-bk="backup">💾 ' + esc(L('Back up now', 'এখনই ব্যাকআপ নিন')) + '</button></div>' +
-    '<div class="muted">' + esc(L('Total quotations: ', 'মোট কোটেশন: ')) + (i.total || 0) + ' · ' + esc(L('Last lifetime backup: ', 'শেষ লাইফটাইম ব্যাকআপ: ')) + '<b>' + esc(bkWhen(i.lastLifetime)) + '</b></div></div>';
+    '<div class="muted">' + esc(L('Total documents: ', 'মোট ডকুমেন্ট: ')) + (i.total || 0) + ' · ' + esc(L('Last lifetime backup: ', 'শেষ লাইফটাইম ব্যাকআপ: ')) + '<b>' + esc(bkWhen(i.lastLifetime)) + '</b></div></div>';
   /* 4. restore */
   var files = i.files || [];
   h += '<div class="bksec"><div class="bkh">④ ' + esc(L('Restore (bring data back)', 'রিস্টোর (ডাটা ফিরিয়ে আনুন)')) + '</div>' +
@@ -8264,7 +8268,7 @@ function bkRender() {
     files.map(function (f) { return '<option value="' + esc(f.id) + '">' + esc((f.auto ? '⏱ ' : '💾 ') + f.name + ' · ' + bkSize(f.size)) + '</option>'; }).join('') + '</select>' +
     '<div class="muted" style="margin:6px 0">' + esc(L('— or —', '— অথবা —')) + '</div><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-bk="pickFile">📂 ' + esc(L('Choose a .json backup from this computer', 'এই কম্পিউটার থেকে .json ব্যাকআপ বাছুন')) + '</button><span class="muted" id="bkFileName">' + esc(BKU.file ? BKU.file.name : '') + '</span></div>' +
     '<label class="lab">' + esc(L('How', 'কীভাবে')) + '</label><div class="btns">' + [['merge', L('Merge — add / update, keep the rest', 'মার্জ — যোগ/আপডেট, বাকিগুলো থাকবে')], ['replace', L('Replace everything (lifetime backup only)', 'সব বদলে দিন (শুধু লাইফটাইম ব্যাকআপ)')]].map(function (m) { return '<button class="btn sm ' + (BKU.rmode === m[0] ? 'pk' : '') + '" data-bkmode="' + m[0] + '">' + esc(m[1]) + '</button>'; }).join('') + '</div>' +
-    '<label class="lab"><input type="checkbox" id="bkRSet"> ' + esc(L('Also restore companies list, templates, headers and app settings (PINs are never changed)', 'কোম্পানি লিস্ট, টেমপ্লেট, হেডার ও অ্যাপ সেটিংও রিস্টোর করুন (পিন কখনো বদলাবে না)')) + '</label>' +
+    '<label class="lab"><input type="checkbox" id="bkRSet"> ' + esc(L('Also restore folders list, templates, headers and app settings (PINs are never changed)', 'ফোল্ডার লিস্ট, টেমপ্লেট, হেডার ও অ্যাপ সেটিংও রিস্টোর করুন (পিন কখনো বদলাবে না)')) + '</label>' +
     '<div class="btns" style="margin-top:6px"><button class="btn pk" data-bk="restore">♻ ' + esc(L('Restore', 'রিস্টোর করুন')) + '</button></div>' +
     '<div class="muted">' + esc(L('Before restoring, a safety copy of the current data is saved in the Drive folder automatically.', 'রিস্টোরের আগে বর্তমান ডাটার একটা নিরাপত্তা কপি অটোমেটিক ড্রাইভ ফোল্ডারে সেভ হয়।')) + '</div></div>';
   /* 5. reset */
@@ -8272,10 +8276,10 @@ function bkRender() {
   h += '<div class="bksec bkdanger"><div class="bkh">⑤ ' + esc(L('Reset all data', 'সমস্ত ডাটা রিসেট')) + '</div>' +
     (ready ? '<div class="bkok">✅ ' + esc(L('A lifetime backup newer than the last change exists (', 'সর্বশেষ পরিবর্তনের পরের লাইফটাইম ব্যাকআপ আছে (')) + esc(bkWhen(i.lastLifetime)) + '). ' + esc(L('Reset is unlocked.', 'রিসেট চালু।')) + '</div>'
       : '<div class="bkno">🔒 ' + esc(L('Reset is locked. Take a LIFETIME backup first (③ → Lifetime → Back up now). Last change: ', 'রিসেট বন্ধ। আগে লাইফটাইম ব্যাকআপ নিন (③ → লাইফটাইম → এখনই ব্যাকআপ)। সর্বশেষ পরিবর্তন: ')) + esc(bkWhen(i.lastChange)) + '</div>') +
-    '<label class="lab"><input type="checkbox" id="bkXSet"' + (ready ? '' : ' disabled') + '> ' + esc(L('Also delete companies list, templates and saved headers', 'কোম্পানি লিস্ট, টেমপ্লেট ও সেভ করা হেডারও মুছুন')) + '</label>' +
+    '<label class="lab"><input type="checkbox" id="bkXSet"' + (ready ? '' : ' disabled') + '> ' + esc(L('Also delete folders list, templates and saved headers', 'ফোল্ডার লিস্ট, টেমপ্লেট ও সেভ করা হেডারও মুছুন')) + '</label>' +
     '<label class="lab"><input type="checkbox" id="bkXLog"' + (ready ? '' : ' disabled') + '> ' + esc(L('Also clear the activity log', 'অ্যাক্টিভিটি লগও মুছুন')) + '</label>' +
     '<label class="lab">' + esc(L('Type RESET to confirm', 'নিশ্চিত করতে RESET লিখুন')) + '</label><div class="row" style="gap:6px"><input class="inp" id="bkConfirm" placeholder="RESET" style="max-width:160px"' + (ready ? '' : ' disabled') + '><button class="btn dn" data-bk="reset"' + (ready ? '' : ' disabled') + '>⚠ ' + esc(L('Reset all data', 'সমস্ত ডাটা রিসেট')) + '</button></div>' +
-    '<div class="muted">' + esc(L('Admin settings and PINs are kept. Quotation numbers start again from the start number.', 'অ্যাডমিন সেটিং ও পিন থাকবে। কোটেশন নম্বর আবার শুরু নম্বর থেকে শুরু হবে।')) + '</div></div>';
+    '<div class="muted">' + esc(L('Admin settings and PINs are kept. Document numbers start again from the start number.', 'অ্যাডমিন সেটিং ও পিন থাকবে। ডকুমেন্ট নম্বর আবার শুরু নম্বর থেকে শুরু হবে।')) + '</div></div>';
   h += '<div class="btns" style="margin-top:8px"><button class="btn sm" data-bk="load">↻ ' + esc(L('Refresh', 'রিফ্রেশ')) + '</button></div>';
   var keepIds = ['bkFile', 'bkRSet', 'bkFolder', 'bkConfirm', 'bkXSet', 'bkXLog', 'bkAuto', 'bkEvery', 'bkKeepOn', 'bkKeep'], kept = {};
   if (BKU.keepUi) keepIds.forEach(function (id) { var n = $(id); if (n) kept[id] = n.type === 'checkbox' ? n.checked : n.value; });
@@ -8304,7 +8308,7 @@ function bkAction(k) {
     if (k === 'backup') {
       var per = bkPeriod(); if (BKU.kind !== 'lifetime' && !per) { toast(L('Choose the period first', 'আগে সময়কাল বাছুন'), 'er'); return; }
       if (BKU.dest !== 'download' && !(BKU.info && BKU.info.folderId)) { toast(L('Set the Google Drive folder first (①), or choose Download', 'আগে ড্রাইভ ফোল্ডার দিন (①), অথবা ডাউনলোড বাছুন'), 'er', 5000); return; }
-      return bkRun(api('manualBackup', pin, BKU.kind, per, BKU.dest), function (r) { return L('Backup done: ', 'ব্যাকআপ হয়েছে: ') + r.count + L(' quotation(s)', ' টি কোটেশন'); }).then(function (r) {
+      return bkRun(api('manualBackup', pin, BKU.kind, per, BKU.dest), function (r) { return L('Backup done: ', 'ব্যাকআপ হয়েছে: ') + r.count + L(' document(s)', ' টি ডকুমেন্ট'); }).then(function (r) {
         if (r && r.json) downloadBlob(new Blob([r.json], { type: 'application/json' }), r.name);
         bkLoad();
       }).catch(function () {});
@@ -8316,7 +8320,7 @@ function bkAction(k) {
       var setOn = $('bkRSet').checked, mode = BKU.rmode;
       confirmBox(mode === 'replace' ? L('REPLACE all current data with this backup?', 'বর্তমান সব ডাটা এই ব্যাকআপ দিয়ে বদলে দেবেন?') : L('Merge this backup into the current data?', 'এই ব্যাকআপ বর্তমান ডাটার সাথে মার্জ করবেন?'), L('Restore', 'রিস্টোর'), mode === 'replace').then(function (ok) {
         if (!ok) return;
-        bkRun(api('restoreBackup', pin, src, mode, JSON.stringify({ settings: setOn })), function (r) { return L('Restored ', 'রিস্টোর হয়েছে ') + r.count + L(' quotation(s)', ' টি কোটেশন'); }).then(function () {
+        bkRun(api('restoreBackup', pin, src, mode, JSON.stringify({ settings: setOn })), function (r) { return L('Restored ', 'রিস্টোর হয়েছে ') + r.count + L(' document(s)', ' টি ডকুমেন্ট'); }).then(function () {
           BKU.file = null; try { reloadAll(); } catch (e) {} if (setOn) api('getBootstrap').then(function (b) { S.cfg = b.config; }).catch(function () {}); bkLoad();
         }).catch(function () {});
       });
@@ -8325,7 +8329,7 @@ function bkAction(k) {
     if (k === 'reset') {
       if (String(($('bkConfirm') || {}).value || '').trim().toUpperCase() !== 'RESET') { toast(L('Type RESET in the box first', 'আগে বক্সে RESET লিখুন'), 'er'); return; }
       var xs = $('bkXSet').checked, xl = $('bkXLog').checked, inf = BKU.info || {};
-      var rm = modal('<h3>⚠ ' + esc(L('Final check before RESET', 'রিসেটের আগে শেষবার নিশ্চিত হোন')) + '</h3><div class="bkno" style="margin:8px 0">' + esc(L('All ', 'সব ')) + (inf.total || 0) + esc(L(' quotations will be deleted.', ' টি কোটেশন মুছে যাবে।')) + '</div>' +
+      var rm = modal('<h3>⚠ ' + esc(L('Final check before RESET', 'রিসেটের আগে শেষবার নিশ্চিত হোন')) + '</h3><div class="bkno" style="margin:8px 0">' + esc(L('All ', 'সব ')) + (inf.total || 0) + esc(L(' documents will be deleted.', ' টি ডকুমেন্ট মুছে যাবে।')) + '</div>' +
         '<div>' + esc(L('Last lifetime backup: ', 'শেষ লাইফটাইম ব্যাকআপ: ')) + '<b>' + esc(bkWhen(inf.lastLifetime)) + '</b></div>' +
         '<label class="lab" style="margin-top:10px"><input type="checkbox" id="rkA"> ' + esc(L('I have taken a LIFETIME backup and I know where the file is', 'আমি লাইফটাইম ব্যাকআপ নিয়েছি এবং ফাইলটি কোথায় আছে জানি')) + '</label>' +
         '<label class="lab"><input type="checkbox" id="rkB"> ' + esc(L('I understand this cannot be undone except by Restore', 'আমি বুঝেছি এটা রিস্টোর ছাড়া ফেরানো যাবে না')) + '</label>' +
@@ -8339,7 +8343,7 @@ function bkAction(k) {
         });
       }).then(function (ok) {
         if (!ok) return;
-        bkRun(api('resetAllData', pin, 'RESET', JSON.stringify({ settings: xs, log: xl })), function (r) { return L('Reset done — deleted ', 'রিসেট হয়েছে — মুছেছে ') + r.deleted + L(' quotation(s)', ' টি কোটেশন'); }).then(function () { try { reloadAll(); } catch (e) {} bkLoad(); }).catch(function () {});
+        bkRun(api('resetAllData', pin, 'RESET', JSON.stringify({ settings: xs, log: xl })), function (r) { return L('Reset done — deleted ', 'রিসেট হয়েছে — মুছেছে ') + r.deleted + L(' document(s)', ' টি ডকুমেন্ট'); }).then(function () { try { reloadAll(); } catch (e) {} bkLoad(); }).catch(function () {});
       });
     }
   });
@@ -8749,7 +8753,7 @@ tableSection = function (el) {
 /* ---------- 5. smart search ---------- */
 var GS = { q: '', hits: null, hq: '', t: 0 };
 function gsOpen(q) {
-  var m = modal('<div class="gs"><div class="gsbar">🔍<input class="inp" id="gsq" placeholder="' + esc(L('Search companies, projects, numbers, any word inside quotations…', 'কোম্পানি, প্রজেক্ট, নম্বর, কোটেশনের ভেতরের যেকোনো শব্দ খুঁজুন…')) + '" autocomplete="off" spellcheck="false"><button class="btn sm" data-x="0">✕</button></div><div id="gsres" class="gsres"></div></div>');
+  var m = modal('<div class="gs"><div class="gsbar">🔍<input class="inp" id="gsq" placeholder="' + esc(L('Search folders, sub-folders, numbers, any word inside documents…', 'ফোল্ডার, সাব-ফোল্ডার, নম্বর, ডকুমেন্টের ভেতরের যেকোনো শব্দ খুঁজুন…')) + '" autocomplete="off" spellcheck="false"><button class="btn sm" data-x="0">✕</button></div><div id="gsres" class="gsres"></div></div>');
   m.box.classList.add('gsbox');
   var inp = m.box.querySelector('#gsq'); inp.value = q || GS.q || ''; setTimeout(function () { inp.focus(); inp.select(); }, 40);
   var draw = function () { gsDraw(inp.value); };
@@ -8769,7 +8773,7 @@ function gsMark(s, toks) { var h = esc(s); toks.forEach(function (t) { if (!t) r
 function gsDraw(q) {
   GS.q = q; var box = $('gsres'); if (!box) return;
   var qq = q.toLowerCase().trim(), toks = qq.split(/\s+/).filter(Boolean);
-  if (!toks.length) { box.innerHTML = '<div class="gsempty">' + esc(L('Type a word: company, project, quotation number, attention, subject or any word written in a quotation.', 'একটি শব্দ লিখুন: কোম্পানি, প্রজেক্ট, কোটেশন নম্বর, অ্যাটেনশন, সাবজেক্ট বা কোটেশনের ভেতরের যেকোনো শব্দ।')) + '</div>'; return; }
+  if (!toks.length) { box.innerHTML = '<div class="gsempty">' + esc(L('Type a word: folder, sub-folder, document number, attention, subject or any word written in a document.', 'একটি শব্দ লিখুন: ফোল্ডার, সাব-ফোল্ডার, ডকুমেন্ট নম্বর, অ্যাটেনশন, সাবজেক্ট বা ডকুমেন্টের ভেতরের যেকোনো শব্দ।')) + '</div>'; return; }
   var has = function (s) { s = String(s || '').toLowerCase(); return toks.every(function (t) { return s.indexOf(t) >= 0; }); };
   var cos = {}, pjs = {};
   (S.reg || []).forEach(function (c) { cos[up(c.name)] = cos[up(c.name)] || 0; (c.projects || []).forEach(function (p) { pjs[up(c.name) + '|' + up(p)] = pjs[up(c.name) + '|' + up(p)] || 0; }); });
@@ -8780,14 +8784,14 @@ function gsDraw(q) {
   var qs = (S.list || []).filter(function (r) { return has([r.no, r.company, r.project, r.subject, r.attn, r.date, fmtMoney(r.total), r.status].join(' ')) || (srv && snip[r.id] != null); });
   qs.sort(function (a, b) { return String(b.updatedAt) < String(a.updatedAt) ? -1 : 1; });
   var h = '';
-  if (coHits.length) h += '<div class="gsh">🏢 ' + esc(L('Companies', 'কোম্পানি')) + ' <span>' + coHits.length + '</span></div>' + coHits.slice(0, 12).map(function (c) { return '<button class="gsi" data-gs="co" data-v="' + esc(c) + '"><b>' + gsMark(c, toks) + '</b><span class="gsm">' + cos[c] + ' ' + esc(L('quotation(s)', 'কোটেশন')) + '</span></button>'; }).join('');
-  if (pjHits.length) h += '<div class="gsh">📁 ' + esc(L('Projects', 'প্রজেক্ট')) + ' <span>' + pjHits.length + '</span></div>' + pjHits.slice(0, 12).map(function (k) { var p = k.split('|'); return '<button class="gsi" data-gs="pj" data-v="' + esc(p[0]) + '" data-p="' + esc(p[1]) + '"><b>' + gsMark(p[1], toks) + '</b><span class="gsm">' + gsMark(p[0], toks) + ' · ' + pjs[k] + '</span></button>'; }).join('');
-  h += '<div class="gsh">📄 ' + esc(L('Quotations', 'কোটেশন')) + ' <span>' + qs.length + '</span>' + (srv ? '' : ' <i class="gsw">' + esc(L('searching inside quotations…', 'কোটেশনের ভেতরে খোঁজা হচ্ছে…')) + '</i>') + '</div>';
+  if (coHits.length) h += '<div class="gsh">🏢 ' + esc(L('Folders', 'ফোল্ডার')) + ' <span>' + coHits.length + '</span></div>' + coHits.slice(0, 12).map(function (c) { return '<button class="gsi" data-gs="co" data-v="' + esc(c) + '"><b>' + gsMark(c, toks) + '</b><span class="gsm">' + cos[c] + ' ' + esc(L('document(s)', 'ডকুমেন্ট')) + '</span></button>'; }).join('');
+  if (pjHits.length) h += '<div class="gsh">📁 ' + esc(L('Sub-folders', 'সাব-ফোল্ডার')) + ' <span>' + pjHits.length + '</span></div>' + pjHits.slice(0, 12).map(function (k) { var p = k.split('|'); return '<button class="gsi" data-gs="pj" data-v="' + esc(p[0]) + '" data-p="' + esc(p[1]) + '"><b>' + gsMark(p[1], toks) + '</b><span class="gsm">' + gsMark(p[0], toks) + ' · ' + pjs[k] + '</span></button>'; }).join('');
+  h += '<div class="gsh">📄 ' + esc(L('Documents', 'ডকুমেন্ট')) + ' <span>' + qs.length + '</span>' + (srv ? '' : ' <i class="gsw">' + esc(L('searching inside documents…', 'ডকুমেন্টের ভেতরে খোঁজা হচ্ছে…')) + '</i>') + '</div>';
   h += qs.length ? qs.slice(0, 60).map(function (r) {
     return '<div class="gsq"><div class="gsi" data-gs="view" data-v="' + r.id + '"><b>' + gsMark(r.no || L('(no number)', '(নম্বর নেই)'), toks) + '</b> <span class="gsm">' + esc(r.date || '') + ' · ' + esc(fmtMoney(r.total)) + '</span>' + statusBadge(r) +
       '<div class="gsl">' + gsMark((r.company || '—') + (r.project ? ' › ' + r.project : ''), toks) + '</div>' + (r.subject ? '<div class="gsl">' + gsMark(r.subject, toks) + '</div>' : '') + (r.attn ? '<div class="gsl muted">' + esc(L('Attn: ', 'অ্যাটেনশন: ')) + gsMark(r.attn, toks) + '</div>' : '') +
       (snip[r.id] ? '<div class="gss">“' + gsMark(snip[r.id], toks) + '”</div>' : '') + '</div><div class="gsa"><button class="btn sm" data-gs="view" data-v="' + r.id + '">👁</button><button class="btn sm" data-gs="edit" data-v="' + r.id + '">✎</button><button class="btn sm" data-gs="tab" data-v="' + r.id + '" title="' + esc(L('Open in a new tab', 'নতুন ট্যাবে খুলুন')) + '">⧉</button></div></div>';
-  }).join('') : '<div class="gsempty">' + esc(srv ? L('No quotation has these words.', 'এই শব্দগুলো কোনো কোটেশনে নেই।') : '…') + '</div>';
+  }).join('') : '<div class="gsempty">' + esc(srv ? L('No document has these words.', 'এই শব্দগুলো কোনো ডকুমেন্টে নেই।') : '…') + '</div>';
   box.innerHTML = h;
   if (!srv && qq.length >= 2) {
     clearTimeout(GS.t); GS.t = setTimeout(function () {
@@ -8825,8 +8829,8 @@ function sharePin() { var s = null; try { s = getSess(); } catch (e) {} if (s &&
 DO.tbShare = function () {
   if (!S.doc) return;
   var d = S.doc, meta = {}; try { meta = docMeta(); } catch (e) {}
-  var title = L('Quotation ', 'কোটেশন ') + (d.no || '') + (meta.company ? ' – ' + meta.company : '') + (meta.subject ? ' – ' + meta.subject : '');
-  var m = modal('<h3>📤 ' + esc(L('Share this quotation', 'কোটেশন শেয়ার করুন')) + '</h3><div class="muted" style="margin:4px 0 10px">' + esc(title) + '</div><div id="shBody"><div class="btns"><button class="btn pk" data-sh="make">🔗 ' + esc(L('Create share link (PDF on Google Drive)', 'শেয়ার লিংক তৈরি করুন (গুগল ড্রাইভে PDF)')) + '</button>' + (navigator.share ? '<button class="btn" data-sh="device">📱 ' + esc(L('Share the PDF file…', 'PDF ফাইল শেয়ার…')) + '</button>' : '') + '<button class="btn" data-sh="pdf">⬇ ' + esc(L('Download PDF (to attach)', 'PDF ডাউনলোড (সংযুক্ত করতে)')) + '</button></div><div class="muted" style="margin-top:8px">' + esc(L('The link opens the PDF for anyone who has it (view only).', 'লিংকটি যার কাছে থাকবে সে PDF দেখতে পারবে (শুধু দেখা)।')) + '</div></div><div class="foot"><button class="btn" data-x="0">' + esc(t('close')) + '</button></div>');
+  var title = L('Document ', 'ডকুমেন্ট ') + (d.no || '') + (meta.company ? ' – ' + meta.company : '') + (meta.subject ? ' – ' + meta.subject : '');
+  var m = modal('<h3>📤 ' + esc(L('Share this document', 'ডকুমেন্ট শেয়ার করুন')) + '</h3><div class="muted" style="margin:4px 0 10px">' + esc(title) + '</div><div id="shBody"><div class="btns"><button class="btn pk" data-sh="make">🔗 ' + esc(L('Create share link (PDF on Google Drive)', 'শেয়ার লিংক তৈরি করুন (গুগল ড্রাইভে PDF)')) + '</button>' + (navigator.share ? '<button class="btn" data-sh="device">📱 ' + esc(L('Share the PDF file…', 'PDF ফাইল শেয়ার…')) + '</button>' : '') + '<button class="btn" data-sh="pdf">⬇ ' + esc(L('Download PDF (to attach)', 'PDF ডাউনলোড (সংযুক্ত করতে)')) + '</button></div><div class="muted" style="margin-top:8px">' + esc(L('The link opens the PDF for anyone who has it (view only).', 'লিংকটি যার কাছে থাকবে সে PDF দেখতে পারবে (শুধু দেখা)।')) + '</div></div><div class="foot"><button class="btn" data-x="0">' + esc(t('close')) + '</button></div>');
   var body = m.box.querySelector('#shBody');
   var links = function (url) {
     var msg = title + '\n' + url, e1 = encodeURIComponent;
@@ -8855,7 +8859,7 @@ renderTools = function () {
   var ref = tb.querySelector('#tbExp') || tb.querySelector('[data-do="tbPrint"]');
   var html = '<button class="btn" id="tbShareBtn" data-do="tbShare" data-tip="' + esc(L('Share: WhatsApp, Facebook, Email…', 'শেয়ার: হোয়াটসঅ্যাপ, ফেসবুক, ইমেইল…')) + '">📤<span>' + esc(L('Share', 'শেয়ার')) + '</span></button>';
   if (!S.ro) html += '<button class="btn" id="tbTagBtn" data-tip="' + esc(L('Tag selected text (Subject, Company, Attention…)', 'সিলেক্ট করা লেখায় ট্যাগ (সাবজেক্ট, কোম্পানি, অ্যাটেনশন…)')) + '">🏷</button>';
-  html += '<button class="btn" id="tbFindBtn" data-tip="' + esc(L('Search all quotations / open another (Ctrl+K)', 'সব কোটেশনে খুঁজুন / আরেকটি খুলুন (Ctrl+K)')) + '">🔍</button>';
+  html += '<button class="btn" id="tbFindBtn" data-tip="' + esc(L('Search all documents / open another (Ctrl+K)', 'সব ডকুমেন্টে খুঁজুন / আরেকটি খুলুন (Ctrl+K)')) + '">🔍</button>';
   if (ref) ref.insertAdjacentHTML('afterend', html); else tb.insertAdjacentHTML('beforeend', html);
 };
 document.addEventListener('mousedown', function (e) { if (e.target.closest && e.target.closest('#tbTagBtn,.qtagbtn')) e.preventDefault(); }, true);
@@ -9137,7 +9141,7 @@ function permHelp() {
   modal('<h3>🔑 ' + esc(L('One Google permission is missing', 'গুগলের একটি পারমিশন বাকি')) + '</h3><ol class="permol">' +
     '<li>' + esc(L('Open the Apps Script editor of this app.', 'এই অ্যাপের Apps Script এডিটর খুলুন।')) + '</li>' +
     '<li>' + esc(L('At the top choose the function', 'উপরের ফাংশন লিস্ট থেকে বাছুন')) + ' <b>authorizeBackup</b> → <b>Run</b> → <b>Review permissions</b> → ' + esc(L('your account', 'আপনার অ্যাকাউন্ট')) + ' → <b>Advanced</b> → <b>Go to …</b> → <b>Allow</b>.</li>' +
-    '<li>' + esc(L('If Project Settings → “Show appsscript.json” is on and the file has an "oauthScopes" list, add this line to the list:', 'যদি Project Settings → “Show appsscript.json” চালু থাকে এবং ফাইলে "oauthScopes" লিস্ট থাকে, তাহলে লিস্টে এই লাইনটি যোগ করুন:')) + '<br><code>"https://www.googleapis.com/auth/script.scriptapp",</code></li>' +
+    '<li>' + esc(L('If Sub-folder Settings → “Show appsscript.json” is on and the file has an "oauthScopes" list, add this line to the list:', 'যদি Project Settings → “Show appsscript.json” চালু থাকে এবং ফাইলে "oauthScopes" লিস্ট থাকে, তাহলে লিস্টে এই লাইনটি যোগ করুন:')) + '<br><code>"https://www.googleapis.com/auth/script.scriptapp",</code></li>' +
     '<li><b>Deploy → Manage deployments → ✏️ → New version → Deploy</b></li>' +
     '<li>' + esc(L('Come back here and press “Save auto backup settings” again.', 'এখানে ফিরে আবার “অটো ব্যাকআপ সেটিং সেভ” চাপুন।')) + '</li></ol><div class="foot"><button class="btn pk" data-x="0">OK</button></div>').box.addEventListener('click', function (e) { if (e.target.closest('[data-x]')) { var mk = e.target.closest('.mask'); if (mk) mk.parentNode.removeChild(mk); } });
 }
@@ -9334,7 +9338,7 @@ decorateMarks = function () {
 
 /* ---------- TABS: several quotations open at once ---------- */
 var QT = { tabs: [], act: 'main', side: false, last: '' };
-function qtMainLabel() { return S.view === 'Builder' && S.doc ? (S.doc.no || L('This quotation', 'এই কোটেশন')) : L('Main', 'মূল'); }
+function qtMainLabel() { return S.view === 'Builder' && S.doc ? (S.doc.no || L('This document', 'এই ডকুমেন্ট')) : L('Main', 'মূল'); }
 function qtHost() {
   var p = $('splitPane'); if (p) return p;
   p = document.createElement('div'); p.id = 'splitPane'; p.innerHTML = '<div class="spgrip" title="Drag to resize"></div><div class="spbody"></div>';
@@ -9355,7 +9359,7 @@ function qtBar(force) {
   if (!b) { b = document.createElement('div'); b.id = 'qtBar'; nav.appendChild(b); }
   b.innerHTML = '<span class="qtsep"></span><button class="qtab' + (QT.act === 'main' ? ' on' : '') + '" data-qt="main">🏠 ' + esc(qtMainLabel()) + '</button>' +
     QT.tabs.map(function (x) { return '<span class="qtab' + (QT.act === x.id ? ' on' : '') + '"><button data-qt="' + x.id + '">📄 ' + esc(x.no) + (x.co ? ' <small>' + esc(x.co.slice(0, 18)) + '</small>' : '') + '</button><button class="qtx" data-qtx="' + x.id + '" title="' + esc(L('Close tab', 'ট্যাব বন্ধ')) + '">✕</button></span>'; }).join('') +
-    '<button class="qtbtn' + (QT.side ? ' on' : '') + '" data-qtside title="' + esc(L('Side by side', 'পাশাপাশি')) + '">◧</button><button class="qtbtn" data-qtadd title="' + esc(L('Open another quotation in a tab', 'আরেকটি কোটেশন ট্যাবে খুলুন')) + '">＋</button>';
+    '<button class="qtbtn' + (QT.side ? ' on' : '') + '" data-qtside title="' + esc(L('Side by side', 'পাশাপাশি')) + '">◧</button><button class="qtbtn" data-qtadd title="' + esc(L('Open another document in a tab', 'আরেকটি ডকুমেন্ট ট্যাবে খুলুন')) + '">＋</button>';
 }
 function qtLayout() {
   var nav = document.querySelector('#app .nav') || document.querySelector('.nav'), p = $('splitPane');
@@ -9373,7 +9377,7 @@ function qtActivate(id) { QT.act = id; if (id !== 'main') QT.last = id; qtBar(tr
 function qtOpen(id, mode, side) {
   if (S.embed) { openInNewTab(id); return; }
   var row = (S.list || []).filter(function (r) { return r.id === id; })[0] || {};
-  if (S.doc && S.view === 'Builder' && S.doc.id === id) { toast(L('This quotation is already open here', 'এই কোটেশন এখানে আগেই খোলা আছে'), 'er', 2500); return; }
+  if (S.doc && S.view === 'Builder' && S.doc.id === id) { toast(L('This document is already open here', 'এই ডকুমেন্ট এখানে আগেই খোলা আছে'), 'er', 2500); return; }
   var go = function (u) {
     if (!u) { toast(L('Could not get the app link', 'অ্যাপের লিংক পাওয়া যায়নি'), 'er'); return; }
     var p = qtHost(), have = QT.tabs.filter(function (x) { return x.id === id; })[0];
@@ -9382,7 +9386,7 @@ function qtOpen(id, mode, side) {
       var f = document.createElement('iframe'); f.className = 'spf'; f.name = 'scsqEmbed'; f.setAttribute('data-id', id); f.setAttribute('allow', 'clipboard-read; clipboard-write; web-share');
       f.src = u + (u.indexOf('?') >= 0 ? '&' : '?') + 'q=' + encodeURIComponent(id) + '&m=' + (mode === 'edit' ? 'edit' : 'view') + '&embed=1';
       p.querySelector('.spbody').appendChild(f);
-      QT.tabs.push({ id: id, no: row.no || L('Quotation', 'কোটেশন'), co: row.company || '' });
+      QT.tabs.push({ id: id, no: row.no || L('Document', 'ডকুমেন্ট'), co: row.company || '' });
     }
     if (side != null) QT.side = !!side;
     qtActivate(id);
@@ -9461,7 +9465,7 @@ qtBar = function (force) {
   if (!b) { b = document.createElement('div'); b.id = 'qtBar'; }
   if (pc && pc.parentNode === nav) { if (pc.nextSibling !== b) nav.insertBefore(b, pc.nextSibling); } else if (b.parentNode !== nav) nav.appendChild(b);
   b.innerHTML = QT.tabs.map(function (x) { return '<span class="qtab' + (QT.act === x.id ? ' on' : '') + '"><button data-qt="' + x.id + '" title="' + esc(x.co || '') + '">' + (x.isNew ? '📁 ' : '📄 ') + esc(x.no) + '</button><button class="qtx" data-qtx="' + x.id + '" title="' + esc(L('Close tab', 'ট্যাব বন্ধ')) + '">✕</button></span>'; }).join('') +
-    '<button class="qtbtn" data-qtadd title="' + esc(L('Open another quotation in a new tab', 'আরেকটি কোটেশন নতুন ট্যাবে খুলুন')) + '">＋</button>';
+    '<button class="qtbtn" data-qtadd title="' + esc(L('Open another document in a new tab', 'আরেকটি ডকুমেন্ট নতুন ট্যাবে খুলুন')) + '">＋</button>';
 };
 var _qtLayout67 = qtLayout;
 qtLayout = function () { QT.side = false; _qtLayout67(); document.body.classList.toggle('qttab', QT.act !== 'main' && QT.tabs.length > 0); };
@@ -9475,20 +9479,20 @@ function qtOpenNew() {
     var f = document.createElement('iframe'); f.className = 'spf'; f.name = 'scsqEmbed'; f.setAttribute('data-id', id); f.setAttribute('allow', 'clipboard-read; clipboard-write; web-share');
     f.src = u + (u.indexOf('?') >= 0 ? '&' : '?') + 'new=1&embed=1';
     p.querySelector('.spbody').appendChild(f);
-    QT.tabs.push({ id: id, no: L('New quotation', 'নতুন কোটেশন'), co: '', isNew: 1 });
+    QT.tabs.push({ id: id, no: L('New document', 'নতুন ডকুমেন্ট'), co: '', isNew: 1 });
     qtActivate(id);
   };
   if (APPURL) go(APPURL); else api('getAppUrl').then(function (u) { APPURL = u; go(u); }).catch(function (e) { toast(e.message, 'er', 5000); });
 }
 var GSPICK = false;
-function gsPick() { GSPICK = 'arm'; gsOpen(''); setTimeout(function () { var r = document.querySelector('.gsbox .gsbar'); if (r && !document.querySelector('.gspickhint')) r.insertAdjacentHTML('afterend', '<div class="gspickhint">📑 ' + esc(L('Click a quotation to open it in a new tab', 'যে কোটেশনটি নতুন ট্যাবে খুলবেন তাতে ক্লিক করুন')) + '</div>'); }, 30); }
+function gsPick() { GSPICK = 'arm'; gsOpen(''); setTimeout(function () { var r = document.querySelector('.gsbox .gsbar'); if (r && !document.querySelector('.gspickhint')) r.insertAdjacentHTML('afterend', '<div class="gspickhint">📑 ' + esc(L('Click a document to open it in a new tab', 'যে ডকুমেন্টটি নতুন ট্যাবে খুলবেন তাতে ক্লিক করুন')) + '</div>'); }, 30); }
 var _gsOpen67 = gsOpen;
 gsOpen = function (q) { GSPICK = GSPICK === 'arm'; _gsOpen67(q); };
 document.addEventListener('click', function (e) {
   var t = e.target; if (!t.closest) return;
   if (t.closest('[data-qtadd]')) {
     e.preventDefault(); e.stopImmediatePropagation();
-    popMenu(t.closest('[data-qtadd]'), [{ t: '📄 ' + L('Open a saved quotation…', 'সেভ করা কোটেশন খুলুন…'), f: gsPick }, { t: '✚ ' + L('New quotation', 'নতুন কোটেশন'), f: qtOpenNew }]);
+    popMenu(t.closest('[data-qtadd]'), [{ t: '📄 ' + L('Open a saved document…', 'সেভ করা ডকুমেন্ট খুলুন…'), f: gsPick }, { t: '✚ ' + L('New document', 'নতুন ডকুমেন্ট'), f: qtOpenNew }]);
     return;
   }
   var g = GSPICK && t.closest('.gsbox [data-gs="view"],.gsbox [data-gs="edit"],.gsbox [data-gs="tab"]');
@@ -9632,7 +9636,7 @@ function qtOpenHome() {
 }
 qtOpenNew = function () {
   if (S.embed) { qtPost({ scsq: 'new' }); return; }
-  qtWithUrl(function (u) { qtAddFrame('new' + Date.now().toString(36), u + (u.indexOf('?') >= 0 ? '&' : '?') + 'new=1&embed=1', L('New quotation', 'নতুন কোটেশন'), 1); });
+  qtWithUrl(function (u) { qtAddFrame('new' + Date.now().toString(36), u + (u.indexOf('?') >= 0 ? '&' : '?') + 'new=1&embed=1', L('New document', 'নতুন ডকুমেন্ট'), 1); });
 };
 var _qtOpen68 = qtOpen;
 qtOpen = function (id, mode) {
@@ -9656,7 +9660,7 @@ window.addEventListener('message', function (e) {
 var _qtLastTitle = '';
 setInterval(function () {
   if (!S.embed || !appVisible()) return;
-  var t0 = S.view === 'Builder' && S.doc ? (S.doc.no || L('New quotation', 'নতুন কোটেশন')) : ({ Companies: L('Quotations', 'কোটেশন'), NewQ: L('New quotation', 'নতুন কোটেশন'), Import: L('Import', 'ইম্পোর্ট'), Archive: L('History', 'হিস্টোরি'), Admin: L('Admin', 'অ্যাডমিন') }[S.view] || L('New tab', 'নতুন ট্যাব'));
+  var t0 = S.view === 'Builder' && S.doc ? (S.doc.no || L('New document', 'নতুন ডকুমেন্ট')) : ({ Companies: L('Documents', 'ডকুমেন্ট'), NewQ: L('New document', 'নতুন ডকুমেন্ট'), Import: L('Import', 'ইম্পোর্ট'), Archive: L('History', 'হিস্টোরি'), Admin: L('Admin', 'অ্যাডমিন') }[S.view] || L('New tab', 'নতুন ট্যাব'));
   var co = S.view === 'Builder' && S.doc ? (S.doc.group || '') : '';
   if (t0 + co === _qtLastTitle) return; _qtLastTitle = t0 + co;
   qtPost({ scsq: 'title', t: t0, co: co, ed: S.view === 'Builder' ? 1 : 0 });
@@ -9705,7 +9709,7 @@ window.SCSQ_VERSION = 'v6.9';
 function qtShortNo(no) { return String(no || '').replace(/^.*?(\d{4,6}-\d+)$/, '$1'); }
 function qtLabelOf(view, doc, ro) {
   if (view === 'Builder' && doc) return { ic: ro ? '👁' : '✎', t: (ro ? L('View: ', 'দেখা: ') : L('Editing: ', 'এডিটিং: ')) + (qtShortNo(doc.no) || L('new', 'নতুন')) };
-  var m = { Companies: ['📁', L('Quotation', 'কোটেশন')], NewQ: ['✚', L('New Quotation', 'নতুন কোটেশন')], Import: ['⇩', L('Import', 'ইম্পোর্ট')], Archive: ['🕘', L('History', 'হিস্টোরি')], Admin: ['⚙', L('Admin', 'অ্যাডমিন')] }[view] || ['📁', L('New tab', 'নতুন ট্যাব')];
+  var m = { Companies: ['📁', L('Document', 'ডকুমেন্ট')], NewQ: ['✚', L('New Document', 'নতুন ডকুমেন্ট')], Import: ['⇩', L('Import', 'ইম্পোর্ট')], Archive: ['🕘', L('History', 'হিস্টোরি')], Admin: ['⚙', L('Admin', 'অ্যাডমিন')] }[view] || ['📁', L('New tab', 'নতুন ট্যাব')];
   return { ic: m[0], t: m[1] };
 }
 /* inside a tab: report what is open, and obey the main menu */
@@ -9901,7 +9905,459 @@ window.SCSQ_VERSION = 'v7.0';
   var tg = function () { var v = document.querySelector('.v6tag'); if (v) v.textContent = '🎨 v7.0'; };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(tg, 200); }); else setTimeout(tg, 200);
 })();
+
+
+/* =====================================================================
+ *  SCS WORKSPACE
+ *   1) App name: Admin -> "App name" (or APP_NAME at the top of Code.gs)
+ *   2) Workspace menu: main folders -> sub-folders -> sub-folders … (any depth)
+ *      -> documents (create / edit / keep them in any folder)
+ *   3) Folder access: admin decides, for every main folder, whether users may use it
+ *   4) Header designer: choose which items the header has (Ref, Date, To, … or your own)
+ *  A main folder is stored where the old app kept the "company", and the
+ *  sub-folder path ("A / B / C") where it kept the "project".
+ * ===================================================================== */
+var WS = { mains: [], subs: [], crumbs: [], last: '' };
+var WS_APP = (typeof APP_NAME_SRV === 'string' && APP_NAME_SRV) ? APP_NAME_SRV : 'SCS Quotation';
+
+/* ---------- 1) app name ---------- */
+function wsAppName() { return (S.cfg && S.cfg.appName) || WS_APP; }
+function wsSetTX() { var n = wsAppName(); TX.en.appName = TX.bn.appName = n; TX.en.loginFoot = TX.bn.loginFoot = n; }
+function wsApplyName() {
+  wsSetTX(); var n = wsAppName();
+  try { document.title = n; } catch (e) {}
+  qsa('[data-i="appName"],[data-i="loginFoot"]').forEach(function (x) { x.textContent = n; });
+  var cp = document.querySelector('#login .copy'); if (cp) cp.textContent = '© ' + new Date().getFullYear() + ' ' + n;
+  var tg = document.querySelector('header.top .tag'); if (tg && S.cfg && S.cfg.company) { var b = tg.querySelector('b'); if (b) b.textContent = S.cfg.company; }
+}
+var _applyLangWS = applyLang;
+applyLang = function () { wsSetTX(); return _applyLangWS.apply(this, arguments); };
+
+/* ---------- PIN sent with list / open calls, so the server can hide admin-only folders ---------- */
+function wsPin() { if (S.adminPin) return S.adminPin; try { var s = getSess(); return s && s.p ? String(s.p) : ''; } catch (e) { return ''; } }
+var WS_PIN_ARGS = { listQuotations: 0, syncAll: 0, getRegistry: 0, saveRegistry: 1, getQuotation: 1, searchAll: 1, searchQuotations: 1 };
+var _apiWS = api;
+api = function (name) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  if (Object.prototype.hasOwnProperty.call(WS_PIN_ARGS, name)) { var n = WS_PIN_ARGS[name]; while (args.length < n) args.push(''); args = args.slice(0, n); args.push(wsPin()); }
+  var p = _apiWS.apply(null, [name].concat(args));
+  if (name === 'getBootstrap' || name === 'syncAll' || name === 'saveConfig' || name === 'setAppName' || name === 'saveHeaderLayout') {
+    p = p.then(function (r) {
+      if (r && r.access) S.wsAcc = r.access;
+      if (r && (name === 'saveConfig' || name === 'setAppName' || name === 'saveHeaderLayout')) S.cfg = r;
+      setTimeout(wsApplyName, 0); return r;
+    });
+  }
+  return p;
+};
+
+/* ---------- folder helpers ---------- */
+function wsSeg(x) { return up(String(x == null ? '' : x).replace(/[\\|]+/g, '-').replace(/\s+\/\s+/g, '-').replace(/\s+/g, ' ').trim()).slice(0, 120); }
+function wsSplit(p) { return String(p == null ? '' : p).split(/\s+\/\s+/).map(wsSeg).filter(String); }
+function wsNorm(p) { return wsSplit(p).join(' / '); }
+function wsParent(p) { var a = wsSplit(p); a.pop(); return a.join(' / '); }
+function wsLeaf(p) { var a = wsSplit(p); return a[a.length - 1] || ''; }
+function wsIn(p, base) { p = wsNorm(p); return !base || p === base || p.indexOf(base + ' / ') === 0; }
+function wsLocked(name) { return !!(S.wsAcc && S.wsAcc[up(name)] === 0); }
+function wsAddPath(o, p) { var a = wsSplit(p); for (var i = 1; i <= a.length; i++) o[a.slice(0, i).join(' / ')] = 1; }
+/** main folders with every known sub-folder path and their documents */
+function wsTree() {
+  var m = {};
+  var get = function (k) { return m[k] || (m[k] = { name: k, paths: {}, rows: [], reg: false }); };
+  (S.reg || []).forEach(function (c) { var g = get(up(c.name)); g.reg = true; (c.projects || []).forEach(function (p) { wsAddPath(g.paths, p); }); });
+  (S.list || []).forEach(function (r) { if (!isDone(r)) return; var g = get(coKey(r)); g.rows.push(r); if (r.project) wsAddPath(g.paths, r.project); });
+  return m;
+}
+function wsChildren(g, base) { return Object.keys(g.paths).filter(function (p) { return wsParent(p) === base; }).sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); }); }
+function wsCount(g, base) { return g.rows.filter(function (r) { return wsIn(r.project, base); }).length; }
+function wsDeepSubs(g, base) { return Object.keys(g.paths).filter(function (p) { return p !== base && wsIn(p, base); }).length; }
+function wsFolderLabel(n) { return n === '(NO COMPANY)' ? L('(Not in a folder)', '(কোনো ফোল্ডারে নেই)') : n; }
+
+/* ---------- 2) Workspace view (replaces the old company list) ---------- */
+function wsCss() {
+  if ($('wsCss')) return;
+  var st = document.createElement('style'); st.id = 'wsCss';
+  st.textContent = '.wsgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:12px}' +
+    '.wscard{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:12px;cursor:pointer;display:flex;flex-direction:column;gap:6px;transition:box-shadow .15s,transform .15s}' +
+    '.wscard:hover{box-shadow:0 6px 18px rgba(0,0,0,.12);transform:translateY(-1px)}' +
+    '.wscard .wsn{display:flex;align-items:center;gap:8px;font-weight:800;text-transform:uppercase;word-break:break-word}' +
+    '.wscard .wsn .i{width:26px;height:26px;color:#e5007d;flex:none}.wscard.sub .wsn .i{color:#0ea5e9}' +
+    '.wsacc{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;cursor:pointer;background:#dcfce7;color:#166534;align-self:flex-start}' +
+    '.wsacc.lk{background:#fee2e2;color:#991b1b}' +
+    '.wscrumb{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-weight:800;text-transform:uppercase}' +
+    '.wscrumb button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:2px 4px;border-radius:6px}.wscrumb button:hover{background:rgba(229,0,125,.1)}' +
+    '.wscrumb .sep{opacity:.5}.wssec{margin-top:16px;font-weight:700;display:flex;align-items:center;gap:8px}' +
+    '.wsacts{display:flex;flex-wrap:wrap;gap:6px}' +
+    '.wsbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.wsbar .wscrumb{flex:1;min-width:0;font-size:15px}.wsbar-r{display:flex;gap:4px;flex-wrap:wrap;align-items:center}.wsib{min-width:32px;justify-content:center}' +
+    '.wschips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.wschip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;padding:5px 10px;cursor:pointer;font:inherit;font-size:13px}.wschip:hover{border-color:#0ea5e9;background:rgba(14,165,233,.08)}.wschip .i{width:16px;height:16px;color:#0ea5e9}.wschip b{text-transform:uppercase}.wschip span{font-size:11px;opacity:.6}' +
+    '.wsdocbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}.wsdocbar .wsdoct{display:inline-flex;align-items:center;gap:6px;font-weight:700;margin-right:4px}.wsdocbar #rq{flex:1;min-width:140px;max-width:320px;padding:6px 10px}.wsdocbar #cosort{width:auto;padding:6px 8px}' +
+    '.hdl-row{display:grid;grid-template-columns:auto 1fr 1.4fr auto auto auto auto auto;gap:4px;align-items:center;margin:4px 0}' +
+    '@media (max-width:640px){.hdl-row{grid-template-columns:auto 1fr 1fr;}.hdl-row .hdl-x{grid-column:auto}}';
+  document.head.appendChild(st);
+}
+function wsAccBtn(name, idx) {
+  if (!S.admin || name === '(NO COMPANY)') return '';
+  var lk = wsLocked(name);
+  return '<button class="wsacc' + (lk ? ' lk' : '') + '" data-co-act="ws:acc:' + idx + '" title="' + esc(L('Admin: click to change who can use this folder', 'অ্যাডমিন: কে এই ফোল্ডার ব্যবহার করবে তা বদলাতে ক্লিক করুন')) + '">' +
+    (lk ? '🔒 ' + esc(L('Admin only', 'শুধু অ্যাডমিন')) : '👥 ' + esc(L('Admin + Users', 'অ্যাডমিন + ইউজার'))) + '</button>';
+}
+renderCompanies = function () {
+  wsCss();
+  if (S.admin && !S.wsAcc && !WS.accBusy) { WS.accBusy = true; api('getFolderAccess').then(function (a) { S.wsAcc = a || {}; WS.accBusy = false; if (S.view === 'Companies') renderCompanies(); }).catch(function () { WS.accBusy = false; }); }
+  var key = (CV.co || '') + '|' + (CV.pj || '');
+  if (key !== WS.last) { WS.last = key; SELQ = {}; if (CV.co) CV.rq = ''; }
+  var b = $('companiesBody'); if (!b) return;
+  if (!CV.co && COV.view === 'all') { renderAllView(); b.setAttribute('data-lvl', 'list'); var h0 = b.querySelector('.h1'); if (h0) h0.textContent = L('Quotation — all', 'কোটেশন — সব'); wsAfter(); return; }
+  var tree = wsTree(), h = '';
+  if (!CV.co) {
+    var q = (CV.q || '').toLowerCase().trim();
+    var mains = Object.keys(tree).map(function (k) { return tree[k]; }).filter(function (g) {
+      if (g.name === '(NO COMPANY)' && !g.rows.length) return false;
+      return !q || g.name.toLowerCase().indexOf(q) >= 0 || Object.keys(g.paths).some(function (p) { return p.toLowerCase().indexOf(q) >= 0; }) || g.rows.some(function (r) { return matchRow(r, q); });
+    });
+    mains.sort(function (a, b) { if (COV.sort === 'most') return b.rows.length - a.rows.length || a.name.localeCompare(b.name); var c = a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }); return COV.sort === 'za' ? -c : c; });
+    WS.mains = mains.map(function (g) { return g.name; });
+    var total = (S.list || []).filter(isDone).length;
+    h += '<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><div class="h1">' + esc(L('Quotation', 'কোটেশন')) + ' <span class="badge f qcount" style="margin-left:10px">' + total + '</span></div><div class="wsacts">' +
+      '<button class="btn pk" data-co-act="ws:newMain">' + ic('plus') + esc(L('New Folder', 'নতুন ফোল্ডার')) + '</button>' +
+      '<button class="btn" data-co-act="manage" title="' + esc(L('Manage folders (rename / delete)', 'ফোল্ডার ম্যানেজ (নাম বদল / ডিলিট)')) + '" style="font-size:16px">⚙</button>' +
+      '<button class="btn" data-co-act="upAll">' + ic('cloud') + esc(L('Upload all to Drive', 'সব ড্রাইভে আপলোড')) + '</button></div></div>';
+    h += '<div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><input class="inp" id="coq" style="flex:1;min-width:160px" placeholder="' + esc(L('Search folders and documents…', 'ফোল্ডার ও ডকুমেন্ট খুঁজুন…')) + '" value="' + esc(CV.q || '') + '">' + viewBtns(COV.view) +
+      '<select class="inp" id="cosort" style="width:auto"><option value="az"' + (COV.sort === 'az' ? ' selected' : '') + '>A → Z</option><option value="za"' + (COV.sort === 'za' ? ' selected' : '') + '>Z → A</option><option value="most"' + (COV.sort === 'most' ? ' selected' : '') + '>' + esc(L('Most documents', 'বেশি ডকুমেন্ট')) + '</option></select></div>';
+        var hits = quoteHits(q); h += hits;
+    if (!mains.length && !hits) h += '<div class="card muted" style="text-align:center;margin-top:12px">' + esc(L('No folder yet. Use “New Folder”.', 'এখনো কোনো ফোল্ডার নেই। “নতুন ফোল্ডার” চাপুন।')) + '</div>';
+    else if (COV.view === 'list') {
+      h += '<div class="tbl-wrap"><table class="list" style="margin-top:12px"><thead><tr><th>#</th><th>' + esc(L('Folder', 'ফোল্ডার')) + '</th><th>' + esc(L('Sub-folders', 'সাব-ফোল্ডার')) + '</th><th style="text-align:right">' + esc(L('Documents', 'ডকুমেন্ট')) + '</th>' + '' + '</tr></thead><tbody>' +
+        mains.map(function (g, i) { return '<tr data-co-act="ws:open:' + i + '" style="cursor:pointer"><td>' + (i + 1) + '</td><td><b style="text-transform:uppercase">📁 ' + esc(wsFolderLabel(g.name)) + '</b></td><td>' + wsDeepSubs(g, '') + '</td><td style="text-align:right">' + g.rows.length + '</td>' + '' + '</tr>'; }).join('') + '</tbody></table></div>';
+    }
+    if (mains.length && COV.view !== 'list' || mains.length && window.innerWidth <= 760) {
+      h += '<div class="wsgrid">' + mains.map(function (g, i) {
+        return '<div class="wscard" data-co-act="ws:open:' + i + '"><div class="wsn">' + ic('folder') + '<span>' + esc(wsFolderLabel(g.name)) + '</span></div><div class="muted">' + wsChildren(g, '').length + ' ' + esc(L('sub-folder(s)', 'সাব-ফোল্ডার')) + ' · ' + g.rows.length + ' ' + esc(L('document(s)', 'ডকুমেন্ট')) + '</div></div>';
+      }).join('') + '</div>';
+    }
+  } else {
+    var g = tree[CV.co] || { name: CV.co, paths: {}, rows: [] };
+    CV.pj = wsNorm(CV.pj || '');
+    var segs = wsSplit(CV.pj);
+    var crumbs = '<button data-co-act="ws:crumb:-1">' + esc(L('Quotation', 'কোটেশন')) + '</button><span class="sep">›</span><button data-co-act="ws:crumb:0">📁 ' + esc(wsFolderLabel(CV.co)) + '</button>' +
+      segs.map(function (s, i) { return '<span class="sep">›</span><button data-co-act="ws:crumb:' + (i + 1) + '">' + esc(s) + '</button>'; }).join('');
+    var here = segs.length ? segs[segs.length - 1] : wsFolderLabel(CV.co);
+    var isMain = !segs.length, noFolder = CV.co === '(NO COMPANY)';
+    WS.mains = [CV.co];
+    var ib = function (act, icon, tip, cls) { return '<button class="btn sm wsib ' + (cls || '') + '" data-co-act="' + act + '" title="' + esc(tip) + '" data-tip="' + esc(tip) + '">' + ic(icon) + '</button>'; };
+    h += '<div class="wsbar"><button class="btn sm wsib" data-co-act="ws:up" title="' + esc(L('Back', 'পেছনে')) + '">←</button><div class="h1" style="display:none">' + esc(here) + '</div><div class="wscrumb">' + crumbs + '</div><div class="wsbar-r">' +
+      (noFolder ? '' : '<button class="btn sm pk" data-co-act="ws:newDoc">' + ic('plus') + esc(L('New Document', 'নতুন ডকুমেন্ট')) + '</button>' +
+        ib('ws:newSub', 'folder', L('New sub-folder', 'নতুন সাব-ফোল্ডার')) + ib('ws:ren', 'pen', L('Rename this folder', 'এই ফোল্ডারের নাম বদল')) + ib('ws:del', 'trash', L('Delete this folder', 'এই ফোল্ডার ডিলিট'), 'dn')) +
+      ib('ws:upl', 'cloud', L('Upload this folder to Google Drive', 'এই ফোল্ডার গুগল ড্রাইভে আপলোড')) + '</div></div>';
+    var kids = wsChildren(g, CV.pj); WS.subs = kids;
+    if (kids.length) h += '<div class="wschips">' + kids.map(function (p, i) { return '<button class="wschip" data-co-act="ws:sub:' + i + '">' + ic('folder') + '<b>' + esc(wsLeaf(p)) + '</b><span>' + wsCount(g, p) + '</span></button>'; }).join('') + '</div>';
+    var rows = sortRows(g.rows.filter(function (r) { return wsNorm(r.project) === CV.pj && matchRow(r, CV.rq); }));
+    h += '<div class="wsdocbar"><span class="wsdoct">' + ic('file') + esc(L('Documents', 'ডকুমেন্ট')) + ' <span class="badge f">' + rows.length + '</span></span><input class="inp" id="rq" placeholder="' + esc(L('Search in this folder…', 'এই ফোল্ডারে খুঁজুন…')) + '" value="' + esc(CV.rq || '') + '">' +
+      '<select class="inp" id="cosort"><option value="serial"' + (CVV.sort === 'serial' ? ' selected' : '') + '>' + esc(L('Serial', 'সিরিয়াল')) + '</option><option value="date"' + (CVV.sort === 'date' ? ' selected' : '') + '>' + esc(L('Date', 'তারিখ')) + '</option><option value="total"' + (CVV.sort === 'total' ? ' selected' : '') + '>' + esc(L('Amount', 'অ্যামাউন্ট')) + '</option><option value="status"' + (CVV.sort === 'status' ? ' selected' : '') + '>' + esc(L('Status', 'স্ট্যাটাস')) + '</option></select>' +
+      '<button class="btn sm" data-co-act="mvSel" title="' + esc(L('Move selected', 'সিলেক্টেড সরান')) + '">⇄ ' + esc(L('Move', 'সরান')) + '</button>' + delSelBtn('data-co-act="delSel"') + '</div>';
+    if (!rows.length) h += '<div class="card muted" style="text-align:center;margin-top:10px">' + esc(L('No saved document in this folder yet. Press “New Document”, write it, then press Save.', 'এই ফোল্ডারে এখনো কোনো সেভ করা ডকুমেন্ট নেই। “নতুন ডকুমেন্ট” চাপুন, লিখুন, তারপর Save চাপুন।')) + '</div>';
+    else h += '<div class="tbl-wrap"><table class="list" style="margin-top:10px"><thead><tr><th><input type="checkbox" data-selall></th><th>#</th><th>' + esc(L('Quotation No.', 'ডকুমেন্ট নং')) + '</th><th>' + esc(t('date')) + '</th><th>' + esc(L('Title', 'টাইটেল')) + '</th><th title="' + esc(t('status')) + '" style="width:28px">•</th><th></th></tr></thead><tbody>' +
+      rows.map(function (r, i) { return '<tr' + mkAttr(r) + '><td>' + selCb(r) + '</td><td>' + (i + 1) + '</td><td><b>' + esc(r.no) + '</b></td><td>' + esc(r.date) + '</td><td class="tr sj ws-subj" style="min-width:220px">' + wsTitleCell(r) + '</td><td style="text-align:center">' + (r.status === 'Final' || r.status === 'Saved' ? '<span title="' + esc(r.status === 'Final' ? t('final') : L('Completed', 'সম্পন্ন')) + '" style="font-size:15px">✅</span>' : '<span title="' + esc(L('Unfinished', 'অসম্পূর্ণ')) + '" style="font-size:15px">✏️</span>') + '</td><td>' + qActs(r) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    if (rows.length) h += '<div class="qcards" style="margin-top:10px">' + rows.map(function (r, i) { return '<div class="qc"><div class="t"><div>' + selCb(r) + ' <b>' + (i + 1) + '. ' + esc(r.no) + '</b><div class="muted">' + esc(r.date) + '</div></div>' + statusBadge(r) + '</div><div style="margin-top:4px">' + wsTitleCell(r) + '</div><div style="margin-top:4px;font-weight:700">' + esc(fmtMoney(r.total)) + '</div>' + qActs(r) + '</div>'; }).join('') + '</div>';
+  }
+  var kid = document.activeElement && (document.activeElement.id === 'coq' || document.activeElement.id === 'rq') ? document.activeElement.id : '';
+  b.innerHTML = h; b.setAttribute('data-lvl', CV.co ? 'list' : 'co');
+  if (kid) { var qi = $(kid); if (qi) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); } }
+  wsAfter();
+};
+function wsAfter() { try { setCellTitles(); } catch (e) {} try { decorateMarks(); } catch (e) {} }
+
+function wsGo(co, pj) { CV.co = co || null; CV.pj = co ? wsNorm(pj || '') : ''; renderCompanies(); try { var b = $('companiesBody'); if (b && b.scrollIntoView) window.scrollTo(0, 0); } catch (e) {} }
+function wsNameModal(title, ph, val, cb) {
+  var m = modal('<h3>' + esc(title) + '</h3><input class="inp" id="wsnm" placeholder="' + esc(ph) + '" value="' + esc(val || '') + '" style="margin-top:10px;text-transform:uppercase"><div class="muted" style="margin-top:4px">' + esc(L('The / sign is not allowed in a folder name.', 'ফোল্ডারের নামে / চিহ্ন দেওয়া যাবে না।')) + '</div><div class="foot"><button class="btn" data-x="0">' + esc(t('cancel')) + '</button><button class="btn pk" data-x="1">' + esc(t('save')) + '</button></div>');
+  var inp = m.box.querySelector('#wsnm'); setTimeout(function () { inp.focus(); inp.select(); }, 60);
+  var go = function () { var v = wsSeg(inp.value); if (!v) return; m.close(); cb(v); };
+  inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+  m.box.addEventListener('click', function (e) { var x = e.target.closest('[data-x]'); if (!x) return; if (x.getAttribute('data-x') === '1') go(); else m.close(); });
+}
+function wsReload() { return reloadAll().catch(function (e) { toast(e.message, 'er', 5000); }); }
+function wsAction(a) {
+  var p = a.split(':'), k = p[0], i = Number(p[1]);
+  if (k === 'open') { CV.q = ''; return wsGo(WS.mains[i], ''); }
+  if (k === 'sub') return wsGo(CV.co, WS.subs[i]);
+  if (k === 'crumb') { if (i < 0) return wsGo(null); return wsGo(CV.co, wsSplit(CV.pj).slice(0, i).join(' / ')); }
+  if (k === 'up') { if (CV.co && CV.pj) return wsGo(CV.co, wsParent(CV.pj)); return wsGo(null); }
+  if (k === 'newDoc') return createForCompany(CV.co, CV.pj || '');
+  if (k === 'hdrDesign') return wsHeaderDesigner();
+  if (k === 'newMain') return wsNameModal(L('New folder', 'নতুন ফোল্ডার'), L('Folder name', 'ফোল্ডারের নাম'), '', function (name) {
+    if (regOf(name) || (S.list || []).some(function (r) { return coKey(r) === name; })) { toast(L('A folder with this name already exists', 'এই নামে ফোল্ডার আগে থেকেই আছে'), 'er', 3500); return; }
+    S.reg.push({ name: name, projects: [] }); showLoad('…');
+    Promise.resolve(saveReg()).then(function () { hideLoad(); toast(L('Folder created', 'ফোল্ডার তৈরি হয়েছে'), 'ok'); wsGo(name, ''); });
+  });
+  if (k === 'newSub') return wsNameModal(L('New sub-folder in ', 'নতুন সাব-ফোল্ডার — ') + (wsLeaf(CV.pj) || CV.co), L('Sub-folder name', 'সাব-ফোল্ডারের নাম'), '', function (name) {
+    var path = CV.pj ? CV.pj + ' / ' + name : name, g = wsTree()[CV.co];
+    if (g && g.paths[path]) { toast(L('This sub-folder already exists', 'এই সাব-ফোল্ডার আগে থেকেই আছে'), 'er', 3500); return; }
+    var c = regOf(CV.co); if (!c) { c = { name: CV.co, projects: [] }; S.reg.push(c); }
+    c.projects = c.projects || []; c.projects.push(path); showLoad('…');
+    Promise.resolve(saveReg()).then(function () { hideLoad(); toast(L('Sub-folder created', 'সাব-ফোল্ডার তৈরি হয়েছে'), 'ok'); renderCompanies(); });
+  });
+  if (k === 'ren') return askPin().then(function (pin) {
+    if (!pin) return;
+    if (!CV.pj) return doRenameCompany(CV.co, pin, function () { renderCompanies(); });
+    wsNameModal(L('Rename sub-folder', 'সাব-ফোল্ডারের নাম বদল'), '', wsLeaf(CV.pj), function (name) {
+      var par = wsParent(CV.pj), np = par ? par + ' / ' + name : name; if (np === CV.pj) return;
+      mgRun(api('renameProject', CV.co, CV.pj, np, pin), L('Renamed', 'নাম বদলেছে')).then(function () { CV.pj = np; WS.last = CV.co + '|' + np; return wsReload(); }).catch(function () {});
+    });
+  });
+  if (k === 'del') {
+    var where = CV.pj ? wsLeaf(CV.pj) : CV.co;
+    return askPin().then(function (pin) {
+      if (!pin) return;
+      confirmBox(L('Delete folder “', 'ফোল্ডার ডিলিট করবেন “') + where + L('” and all its empty sub-folders? (A folder that still has documents cannot be deleted.)', '” এবং এর খালি সাব-ফোল্ডারগুলো? (যে ফোল্ডারে ডকুমেন্ট আছে সেটি ডিলিট হবে না।)'), t('delete'), true).then(function (ok) {
+        if (!ok) return;
+        var call = CV.pj ? api('deleteProjectEntry', CV.co, CV.pj, pin) : api('deleteCompanyEntry', CV.co, pin);
+        mgRun(call, t('deleted')).then(function () { if (CV.pj) CV.pj = wsParent(CV.pj); else CV.co = null; return wsReload(); }).catch(function () {});
+      });
+    });
+  }
+  if (k === 'acc') {
+    var name = WS.mains[i]; if (!name) return;
+    var allowNow = wsLocked(name);   // locked -> open for users, open -> admin only
+    return askAdmin().then(function (pin) {
+      if (!pin) return;
+      showLoad('…');
+      api('setFolderAccess', name, allowNow, pin).then(function (acc) {
+        hideLoad(); S.wsAcc = acc || {}; renderCompanies();
+        toast(name + ': ' + (allowNow ? L('admin + users can use it', 'অ্যাডমিন + ইউজার ব্যবহার করতে পারবে') : L('admin only (hidden from users)', 'শুধু অ্যাডমিন (ইউজাররা দেখবে না)')), 'ok', 3500);
+        if ($('wsAccList')) wsAccListDraw();
+      }).catch(function (e) { hideLoad(); toast(e.message, 'er', 5000); });
+    });
+  }
+  if (k === 'upl') {
+    var co = CV.co, base = CV.pj, keep = S.list;
+    S.list = (keep || []).filter(function (r) { return coKey(r) === co && wsIn(r.project, base); });
+    try { uploadAll(co); } finally { S.list = keep; }
+    return;
+  }
+}
+var _coActionWS = coAction;
+coAction = function (a) {
+  if (a.indexOf('ws:') === 0) return wsAction(a.slice(3));
+  if (a === 'back') return wsAction('up');
+  if (a === 'hdr') return companyHeaderModal(CV.co, CV.pj || '');
+  return _coActionWS(a);
+};
+/* a document's folder never comes from the header text */
+var _docMetaWS = docMeta;
+docMeta = function () {
+  var m = _docMetaWS.apply(this, arguments);
+  try { var d = S.doc; if (d && d.group && d.group !== '(NO COMPANY)') { m.company = up(d.group); m.project = wsNorm(d.proj || ''); } } catch (e) {}
+  return m;
+};
+
+/* ---------- 3) Admin panel: app name + folder access + header designer ---------- */
+function wsAdminCards() {
+  var g = $('adminBody') && $('adminBody').querySelector('.admgrid'); if (!g || $('wsAppName')) return;
+  var h = '<div class="card"><h3>🏷 ' + esc(L('App name', 'অ্যাপের নাম')) + '</h3>' +
+    '<div class="muted">' + esc(L('This name is shown at the top of the app, on the login page and in the browser tab. You can change it here at any time.', 'এই নাম অ্যাপের উপরে, লগইন পেজে ও ব্রাউজার ট্যাবে দেখায়। যেকোনো সময় এখান থেকে বদলাতে পারবেন।')) + '</div>' +
+    '<label class="lab">' + esc(L('App name', 'অ্যাপের নাম')) + '</label><div class="row" style="gap:6px"><input class="inp" id="wsAppName" maxlength="60" value="' + esc(wsAppName()) + '"><button class="btn pk" data-wsad="name">' + ic('save') + esc(t('save')) + '</button></div></div>';
+  h += '<div class="card"><h3>🔒 ' + esc(L('Folder access', 'ফোল্ডার অ্যাক্সেস')) + '</h3><div class="muted">' + esc(L('Admins can always use every folder. For each main folder choose whether users (user PIN) can also use it. “Admin only” folders and everything inside them are hidden from users.', 'অ্যাডমিন সব সময় সব ফোল্ডার ব্যবহার করতে পারে। প্রতিটি মেইন ফোল্ডারের জন্য ঠিক করুন ইউজাররাও (ইউজার পিন) ব্যবহার করতে পারবে কি না। “শুধু অ্যাডমিন” ফোল্ডার ও এর ভেতরের সবকিছু ইউজারদের কাছে লুকানো থাকবে।')) + '</div><div id="wsAccList" style="margin-top:8px"></div></div>';
+  h += '<div class="card"><h3>🧾 ' + esc(L('Header designer', 'হেডার ডিজাইনার')) + '</h3><div class="muted">' + esc(L('Choose which items the header of every new document has (Ref No, Date, To, name, address… or your own items), their order, left / right position and bold.', 'প্রতিটি নতুন ডকুমেন্টের হেডারে কোন কোন আইটেম থাকবে (রেফ নং, তারিখ, প্রাপক, নাম, ঠিকানা… বা নিজের আইটেম), তাদের ক্রম, বাম/ডান অবস্থান ও বোল্ড বাছুন।')) + '</div><div class="btns" style="margin-top:8px"><button class="btn pk" data-wsad="hdr">' + ic('sliders') + esc(L('Open header designer', 'হেডার ডিজাইনার খুলুন')) + '</button></div><div id="wsHdrNow" class="muted" style="margin-top:6px"></div></div>';
+  g.insertAdjacentHTML('afterbegin', h);
+  wsAccListDraw(); wsHdrNow();
+  if (!S.wsAcc) api('getFolderAccess').then(function (a) { S.wsAcc = a || {}; wsAccListDraw(); }).catch(function () {});
+  if (!S.reg || !S.reg.length) api('getRegistry').then(function (r) { S.reg = r || []; wsAccListDraw(); }).catch(function () {});
+}
+function wsHdrNow() {
+  var e = $('wsHdrNow'); if (!e) return;
+  var lay = S.cfg && S.cfg.hdrLayout;
+  e.textContent = lay && lay.items ? L('Now: ', 'এখন: ') + lay.items.filter(function (x) { return x.on !== 0; }).map(function (x) { return (x.l || x.v || x.k).replace(/[:,]\s*$/, ''); }).join(' · ') : L('Now: built-in header', 'এখন: বিল্ট-ইন হেডার');
+}
+function wsAccListDraw() {
+  var box = $('wsAccList'); if (!box) return;
+  var names = Object.keys(wsTree()).filter(function (n) { return n !== '(NO COMPANY)'; }).sort();
+  WS.mains = names;
+  box.innerHTML = names.length ? names.map(function (n, i) { return '<div class="row" style="gap:8px;margin:4px 0;align-items:center"><b style="flex:1;text-transform:uppercase">📁 ' + esc(n) + '</b>' + wsAccBtn(n, i).replace('data-co-act="ws:acc:', 'data-wsad="acc:') + '</div>'; }).join('') : '<div class="muted">' + esc(L('No folder yet — create folders in the Quotation menu.', 'এখনো কোনো ফোল্ডার নেই — কোটেশন মেনুতে ফোল্ডার তৈরি করুন।')) + '</div>';
+}
+var _admTabsWS = admTabs;
+admTabs = function () { try { wsAdminCards(); } catch (e) {} return _admTabsWS.apply(this, arguments); };
+document.addEventListener('DOMContentLoaded', function () {
+  wsApplyName();
+  $('adminBody').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-wsad]'); if (!b) return;
+    var a = b.getAttribute('data-wsad');
+    if (a === 'name') {
+      var v = ($('wsAppName').value || '').trim(); if (!v) return;
+      askAdmin().then(function (pin) { if (!pin) return; showLoad('…'); api('setAppName', v, pin).then(function () { hideLoad(); wsApplyName(); toast(L('App name saved', 'অ্যাপের নাম সেভ হয়েছে'), 'ok'); }).catch(function (er) { hideLoad(); toast(er.message, 'er', 5000); }); });
+    } else if (a === 'hdr') wsHeaderDesigner();
+    else if (a.indexOf('acc:') === 0) wsAction(a);
+  });
+});
+
+/* ---------- 4) Header designer ---------- */
+function wsHdrCatalog() {
+  return [
+    { k: 'qno', l: 'Ref No:', v: '', s: 'l', b: 1, on: 1 }, { k: 'date', l: 'Date:', v: '', s: 'r', b: 0, on: 1 },
+    { k: 'to', l: 'To,', v: '', s: 'f', b: 0, on: 1 }, { k: 'attn', l: '', v: 'Managing Director', s: 'f', b: 0, on: 1 },
+    { k: 'client', l: '', v: 'Company / Group Name', s: 'f', b: 1, on: 1 }, { k: 'project', l: '', v: 'Project Name', s: 'f', b: 1, on: 1 },
+    { k: 'loc', l: '', v: 'Project Location', s: 'f', b: 0, on: 1 }, { k: 'att', l: 'Attention:', v: 'Mr. ...', s: 'f', b: 0, on: 1 },
+    { k: 'mob', l: 'Mobile:', v: '01XXXXXXXXX', s: 'f', b: 0, on: 1 }, { k: 'email', l: 'Email:', v: '', s: 'f', b: 0, on: 0 }
+  ];
+}
+var WS_HDR_NAMES = { qno: ['Ref No (document number, automatic)', 'রেফ নং (ডকুমেন্ট নম্বর, অটো)'], date: ['Date (automatic, calendar)', 'তারিখ (অটো, ক্যালেন্ডার)'], to: ['To,', 'প্রাপক (To,)'], attn: ['Designation', 'পদবি'], client: ['Company / name', 'কোম্পানি / নাম'], project: ['Project', 'প্রজেক্ট'], loc: ['Address / location', 'ঠিকানা / লোকেশন'], att: ['Attention', 'অ্যাটেনশন'], mob: ['Mobile', 'মোবাইল'], email: ['Email', 'ইমেইল'] };
+function wsHdrFields(lay, doc) {
+  return lay.items.filter(function (x) { return x.on !== 0; }).map(function (x) {
+    return { id: uid('f'), k: x.k, l: x.l || '', v: x.k === 'date' ? fmtDate((doc && doc.dateISO) || todayISO()) : (x.k === 'qno' ? '' : (x.v || '')), s: x.s || 'f', b: x.b ? 1 : 0 };
+  });
+}
+var _mkHeaderWS = mkHeader;
+mkHeader = function (doc, w) {
+  var el = _mkHeaderWS(doc, w), lay = S.cfg && S.cfg.hdrLayout;
+  if (lay && lay.items && lay.items.length) el.fields = wsHdrFields(lay, doc);
+  return el;
+};
+/* folder header / last document: only the items chosen in the designer are kept, in the designer's order */
+var _applyHeaderToWS = applyHeaderTo;
+applyHeaderTo = function (doc, hd, name, proj) {
+  var hdr = (doc.els || []).filter(function (e) { return e.type === 'header'; })[0];
+  var before = {}; if (hdr) hdr.fields.forEach(function (f) { before[f.k] = f.v; });
+  var r = _applyHeaderToWS.apply(this, arguments);
+  if (!hdr) return r;
+  var sv = (hd && hd.saved) || {}, last = (hd && hd.last) || [];
+  var lastHas = function (k) { return !!sv[k] || last.some(function (x) { return x.k === k && x.v; }); };
+  // the folder name is not written into the header automatically (it is a folder, not a client)
+  if (!sv._lines) hdr.fields.forEach(function (f) {
+    if ((f.k === 'client' || f.k === 'project') && before[f.k] !== undefined && !lastHas(f.k) && (up(f.v) === up(name) || up(f.v) === up(proj || '\u0000'))) f.v = before[f.k];
+  });
+  var lay = S.cfg && S.cfg.hdrLayout; if (!lay || !lay.items || sv._lines) return r;
+  var on = lay.items.filter(function (x) { return x.on !== 0; }), keys = on.map(function (x) { return x.k; });
+  var byK = {}; hdr.fields.forEach(function (f) { if (!byK[f.k]) byK[f.k] = f; });
+  hdr.fields = on.map(function (x) { var f = byK[x.k] || wsHdrFields({ items: [x] }, doc)[0]; f.l = x.l || ''; f.s = x.s || 'f'; f.b = x.b ? 1 : 0; return f; });
+  return r;
+};
+function wsHeaderDesigner() {
+  var cur = S.cfg && S.cfg.hdrLayout && S.cfg.hdrLayout.items, cat = wsHdrCatalog();
+  var items = cur ? JSON.parse(JSON.stringify(cur)) : cat.slice();
+  cat.forEach(function (c) { if (!items.some(function (x) { return x.k === c.k; })) { var c2 = Object.assign({}, c); c2.on = 0; items.push(c2); } });
+  var canApply = !!(S.doc && !S.ro && S.view === 'Builder');
+  var m = modal('<h3>🧾 ' + esc(L('Header designer', 'হেডার ডিজাইনার')) + '</h3><div class="muted">' + esc(L('Tick the items the header should have. Change the label (left part, e.g. “Ref No:”) and the default text. “L / R” put two items on one line (left + right). Use ▲▼ to change the order. Add your own items with “Add item”.', 'হেডারে যা যা থাকবে টিক দিন। লেবেল (বাম অংশ, যেমন “Ref No:”) ও ডিফল্ট লেখা বদলান। “L / R” দিলে দুটি আইটেম এক লাইনে (বামে + ডানে) বসবে। ▲▼ দিয়ে ক্রম বদলান। “আইটেম যোগ” দিয়ে নিজের আইটেম যোগ করুন।')) + '</div>' +
+    '<div id="hdlRows" style="margin-top:8px;max-height:52vh;overflow:auto"></div><div class="btns"><button class="btn sm" data-hd="add">' + ic('plus') + ' ' + esc(L('Add item', 'আইটেম যোগ')) + '</button><button class="btn sm" data-hd="reset">↺ ' + esc(L('Built-in header', 'বিল্ট-ইন হেডার')) + '</button></div>' +
+    (canApply ? '<label class="lab" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="hdlApply" checked> ' + esc(L('Also apply to the document that is open now', 'এখন খোলা ডকুমেন্টেও প্রয়োগ করুন')) + '</label>' : '') +
+    '<div class="foot"><button class="btn" data-x="0">' + esc(t('cancel')) + '</button><button class="btn pk" data-x="1">' + esc(t('save')) + '</button></div>', { wide: true });
+  var box = m.box.querySelector('#hdlRows');
+  var draw = function () {
+    box.innerHTML = '<div class="hdl-row muted" style="font-size:11px"><span>✓</span><span>' + esc(L('Label', 'লেবেল')) + '</span><span>' + esc(L('Default text', 'ডিফল্ট লেখা')) + '</span><span>' + esc(L('Place', 'অবস্থান')) + '</span><span>B</span><span></span><span></span><span></span></div>' + items.map(function (x, i) {
+      var nm = WS_HDR_NAMES[x.k], auto = x.k === 'qno' || x.k === 'date';
+      return '<div class="hdl-row"><input type="checkbox" data-hk="on" data-i="' + i + '"' + (x.on !== 0 ? ' checked' : '') + ' title="' + esc(L('Show this item', 'এই আইটেম দেখান')) + '">' +
+        '<input class="inp" data-hk="l" data-i="' + i + '" placeholder="' + esc(nm ? L(nm[0], nm[1]) : L('Label', 'লেবেল')) + '" value="' + esc(x.l || '') + '" title="' + esc(nm ? L(nm[0], nm[1]) : '') + '">' +
+        '<input class="inp" data-hk="v" data-i="' + i + '"' + (auto ? ' disabled placeholder="' + esc(nm ? L(nm[0], nm[1]) : '') + '"' : ' placeholder="' + esc(nm ? L(nm[0], nm[1]) : L('Text', 'লেখা')) + '"') + ' value="' + esc(auto ? '' : (x.v || '')) + '">' +
+        '<select class="inp" data-hk="s" data-i="' + i + '" style="width:auto"><option value="f"' + (x.s === 'f' ? ' selected' : '') + '>' + esc(L('Full line', 'পুরো লাইন')) + '</option><option value="l"' + (x.s === 'l' ? ' selected' : '') + '>L ' + esc(L('left', 'বামে')) + '</option><option value="r"' + (x.s === 'r' ? ' selected' : '') + '>R ' + esc(L('right', 'ডানে')) + '</option></select>' +
+        '<label title="Bold"><input type="checkbox" data-hk="b" data-i="' + i + '"' + (x.b ? ' checked' : '') + '><b>B</b></label>' +
+        '<button class="btn sm" data-hd="up" data-i="' + i + '">▲</button><button class="btn sm" data-hd="dn" data-i="' + i + '">▼</button>' +
+        (nm ? '<span></span>' : '<button class="btn sm dn hdl-x" data-hd="del" data-i="' + i + '">✕</button>') + '</div>';
+    }).join('');
+  };
+  draw();
+  var upd = function (e) { var n = e.target.closest('[data-hk]'); if (!n) return; var i = +n.getAttribute('data-i'), k = n.getAttribute('data-hk'); if (k === 'on' || k === 'b') items[i][k] = n.checked ? 1 : 0; else items[i][k] = n.value; };
+  m.box.addEventListener('input', upd); m.box.addEventListener('change', upd);
+  m.box.addEventListener('click', function (e) {
+    var hb = e.target.closest('[data-hd]');
+    if (hb) {
+      var a = hb.getAttribute('data-hd'), i = +hb.getAttribute('data-i');
+      if (a === 'add') items.push({ k: 'x' + Math.random().toString(36).slice(2, 6), l: L('New item:', 'নতুন আইটেম:'), v: '', s: 'f', b: 0, on: 1 });
+      else if (a === 'del') items.splice(i, 1);
+      else if (a === 'up' && i > 0) { var t0 = items[i]; items[i] = items[i - 1]; items[i - 1] = t0; }
+      else if (a === 'dn' && i < items.length - 1) { var t1 = items[i]; items[i] = items[i + 1]; items[i + 1] = t1; }
+      else if (a === 'reset') { items = wsHdrCatalog(); items[items.length - 1].on = 0; }
+      draw(); if (a === 'add') { var l = box.querySelectorAll('[data-hk="l"]'); if (l.length) l[l.length - 1].focus(); } return;
+    }
+    var b = e.target.closest('[data-x]'); if (!b) return;
+    if (b.getAttribute('data-x') !== '1') { m.close(); return; }
+    var apply = canApply && $('hdlApply') && $('hdlApply').checked;
+    var pinP = wsPin() ? Promise.resolve(wsPin()) : askPin();
+    pinP.then(function (pin) {
+      if (!pin) return;
+      showLoad('…');
+      api('saveHeaderLayout', JSON.stringify({ items: items }), pin).then(function (cfg) {
+        hideLoad(); m.close(); S.cfg = cfg || S.cfg; wsHdrNow();
+        if (apply && S.doc) {
+          var hdr = S.doc.els.filter(function (x) { return x.type === 'header'; })[0], lay = S.cfg.hdrLayout;
+          if (hdr && lay) {
+            var old = {}; hdr.fields.forEach(function (f) { if (!old[f.k]) old[f.k] = f; });
+            hdr.fields = wsHdrFields(lay, S.doc).map(function (f) { var o = old[f.k]; if (o && f.k !== 'date') { f.v = o.v; if (o.h) f.h = o.h; } return f; });
+            try { commit(); refresh(); } catch (er) {}
+          }
+        }
+        toast(L('Header saved — new documents use it', 'হেডার সেভ হয়েছে — নতুন ডকুমেন্টে এটি বসবে'), 'ok', 3500);
+      }).catch(function (er) { hideLoad(); toast(er.message, 'er', 5000); });
+    });
+  });
+}
+/* header element in the editor: one click to the designer */
+var _elSectionWS = elSection;
+elSection = function (el) {
+  var h = _elSectionWS.apply(this, arguments);
+  if (el && el.type === 'header') h += '<div class="grp"><div class="btns">' + pbtn('wsHdr', L('Header designer (choose header items)', 'হেডার ডিজাইনার (হেডারের আইটেম বাছুন)'), 'sliders') + '</div></div>';
+  return h;
+};
+DO.wsHdr = function () { wsHeaderDesigner(); };
+
+
+/* ---------- editor toolbar: ⚙ header settings ---------- */
+var _renderToolsWS = renderTools;
+renderTools = function () {
+  var r = _renderToolsWS.apply(this, arguments);
+  var tb = $('tools'); if (tb && S.doc && !S.ro && !tb.querySelector('[data-do="wsHdr"]')) tb.insertAdjacentHTML('beforeend', '<button class="btn" data-do="wsHdr" title="' + esc(L('Header settings (choose header items)', 'হেডার সেটিংস (হেডারের আইটেম বাছুন)')) + '" data-tip="' + esc(L('Header settings', 'হেডার সেটিংস')) + '">' + ic('sliders') + '</button>');
+  return r;
+};
+
+/* ---------- folder picker: browse into folders, then "Move here" ---------- */
+pickGroupProject = function (title, cb) {
+  var isMove = /move|সরান/i.test(String(title || ''));
+  var at = { co: null, pj: '' };
+  var m = modal('<h3>' + esc(title) + '</h3><div class="wsbar" style="margin-top:8px"><button class="btn sm wsib" data-pk="back" title="' + esc(L('Back', 'পেছনে')) + '">←</button><div class="wscrumb" id="pkCrumb" style="font-size:14px"></div></div><div class="flist" id="pkList" style="max-height:46vh"></div>' +
+    '<div class="foot" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><button class="btn sm" data-pk="newf">' + ic('plus') + esc(L('New folder here', 'এখানে নতুন ফোল্ডার')) + '</button><div style="display:flex;gap:6px"><button class="btn" data-pk="cancel">' + esc(t('cancel')) + '</button><button class="btn pk" data-pk="here" id="pkHere">✔ ' + esc(isMove ? L('Move here', 'এখানে সরান') : L('Select this folder', 'এই ফোল্ডার বাছুন')) + '</button></div></div>', { wide: true });
+  var extra = {};   // folders created in this picker (saved only when used)
+  var draw = function () {
+    var tree = wsTree(), h = '', crumb = '<button data-pk="c:-1">' + esc(L('Quotation', 'কোটেশন')) + '</button>';
+    if (!at.co) {
+      var names = Object.keys(tree).filter(function (n) { return n !== '(NO COMPANY)'; }).concat(Object.keys(extra).filter(function (n) { return !tree[n]; })).sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); });
+      h = names.map(function (n) { var g = tree[n]; return '<button data-pk="o:' + esc(n) + '">' + ic('folder') + '<span style="flex:1;text-transform:uppercase">' + esc(n) + '</span><span class="muted">' + (g ? wsChildren(g, '').length : 0) + ' ›</span></button>'; }).join('');
+    } else {
+      var g = tree[at.co] || { name: at.co, paths: {}, rows: [] };
+      Object.keys(extra).forEach(function (k) { if (k.indexOf(at.co + '|') === 0) wsAddPath(g.paths, k.slice(at.co.length + 1)); });
+      var segs = wsSplit(at.pj);
+      crumb += '<span class="sep">›</span><button data-pk="c:0">📁 ' + esc(at.co) + '</button>' + segs.map(function (s, i) { return '<span class="sep">›</span><button data-pk="c:' + (i + 1) + '">' + esc(s) + '</button>'; }).join('');
+      h = wsChildren(g, at.pj).map(function (p) { return '<button data-pk="s:' + esc(p) + '">' + ic('folder') + '<span style="flex:1;text-transform:uppercase">' + esc(wsLeaf(p)) + '</span><span class="muted">' + wsChildren(g, p).length + ' ›</span></button>'; }).join('');
+    }
+    m.box.querySelector('#pkCrumb').innerHTML = crumb;
+    m.box.querySelector('#pkList').innerHTML = h || '<div class="muted" style="padding:10px">' + esc(at.co ? L('No sub-folder inside. You can move here, or make a new folder.', 'ভেতরে কোনো সাব-ফোল্ডার নেই। এখানে সরাতে পারেন, অথবা নতুন ফোল্ডার বানান।') : L('No folder yet.', 'এখনো কোনো ফোল্ডার নেই।')) + '</div>';
+    var hb = m.box.querySelector('#pkHere'); hb.disabled = !at.co; hb.style.opacity = at.co ? '' : '.5';
+  };
+  draw();
+  m.box.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-pk]'); if (!b) return;
+    var a = b.getAttribute('data-pk');
+    if (a === 'cancel') { m.close(); return; }
+    if (a === 'back') { if (at.pj) at.pj = wsParent(at.pj); else at.co = null; draw(); return; }
+    if (a === 'here') {
+      if (!at.co) return; m.close();
+      var used = extra[at.co] || Object.keys(extra).some(function (k) { return k.indexOf(at.co + '|') === 0; });
+      if (used) { var c = regOf(at.co); if (!c) { c = { name: at.co, projects: [] }; S.reg.push(c); } Object.keys(extra).forEach(function (k) { if (k.indexOf(at.co + '|') === 0) c.projects.push(k.slice(at.co.length + 1)); }); saveReg(); }
+      cb(at.co, at.pj || ''); return;
+    }
+    if (a === 'newf') {
+      wsNameModal(L('New folder here', 'এখানে নতুন ফোল্ডার'), L('Folder name', 'ফোল্ডারের নাম'), '', function (name) {
+        if (!at.co) { extra[name] = 1; at.co = name; at.pj = ''; }
+        else { var p = at.pj ? at.pj + ' / ' + name : name; extra[at.co + '|' + p] = 1; at.pj = p; }
+        draw();
+      });
+      return;
+    }
+    var k = a.slice(0, 2), v = a.slice(2);
+    if (k === 'o:') { at.co = v; at.pj = ''; }
+    else if (k === 's:') at.pj = v;
+    else if (k === 'c:') { var i = Number(v); if (i < 0) { at.co = null; at.pj = ''; } else at.pj = wsSplit(at.pj).slice(0, i).join(' / '); }
+    draw();
+  });
+};
+
 </script>
 <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202612081700"></script></body>
+<script src="adapter.js?v=202612081313"></script></body>
 </html>

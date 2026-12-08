@@ -1,4 +1,4 @@
-/* SCS Workspace / Quotation — পেজের মাপ বদলালে (A4 / Letter / Legal) সেই মাপের প্যাড নিজে থেকেই বসে */
+/* SCS Workspace — পেজের মাপ বদলালে (A4 / Letter / Legal) সেই মাপের প্যাড নিজে থেকেই বসে */
 (function () {
   function padKind(p) {
     if (!p) return '';
@@ -605,5 +605,283 @@
   if (typeof DO !== 'undefined') DO.tbPrint = printPages;
 })();
 
+/* =====================================================================
+ *  টুলবার (v67): কোনো টুল স্ক্রিনের বাইরে যায় না
+ *  - ডান কোণে ⚙ সেটিংস আর ⋮ আরও (বিল-মেজারমেন্টের মতো: হিস্টোরি, সেটিংস, বাকি টুল)
+ *  - যে টুল এক লাইনে ধরে না সেটা ⋮ এর ভেতরে যায়; স্ক্রিন বড় হলে আবার টুলবারে ফেরে
+ *  - আসল বোতামটাই সরানো হয় (#tools এর ভেতরেই থাকে), তাই কাজ আগের মতো
+ * ===================================================================== */
+(function () {
+  if (typeof S === 'undefined' || typeof renderTools !== 'function') return;
+  var LL = function (en, bn) { return S.lang === 'bn' ? bn : en; };
+
+  var css = document.createElement('style');
+  css.textContent =
+    '#tools{overflow:visible!important;flex-wrap:nowrap!important;min-width:0;max-width:100%}' +
+    '#tools>*,#tools .tbg>*{flex-shrink:0}#tools .tbg{gap:3px}' +
+    '#scsPin{display:flex;gap:4px;margin-left:auto}#scsPin .btn{font-size:16px!important;font-weight:900;min-width:32px}' +
+    '#scsOvf{position:fixed;z-index:800;right:6px;display:none;flex-wrap:wrap;align-content:flex-start;gap:4px;width:min(290px,calc(100vw - 12px));overflow-y:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.25);padding:7px}' +
+    '#scsOvf.open{display:flex}' +
+    '#scsOvf .sep{display:none!important}' +
+    '#scsOvf>.btn{flex:1 1 100%;justify-content:flex-start!important;gap:10px;height:34px!important}' +
+    '#scsOvf>.btn[data-tip]::after{content:attr(data-tip);font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '#scsOvf>select,#scsOvf>input{flex:1 1 auto}' +
+    /* a tool's own sub-menu wraps to more lines instead of running off the side */
+    '#tbSubRow{flex-wrap:wrap!important;overflow:visible!important;height:auto!important;bottom:auto!important;min-height:100%;padding-top:3px!important;padding-bottom:3px!important}' +
+    /* Settings opened over the editor */
+    '#vAdmin.ovl{display:block!important;position:fixed;left:0;right:0;top:0;bottom:0;z-index:2500;overflow:auto;background:var(--bg,#fff)}' +
+    '#vAdmin .ovbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px;background:var(--card,#fff);border-bottom:1px solid var(--line,#d6dbe3);font-weight:700}' +
+    '#vAdmin:not(.ovl) .ovbar{display:none}';
+  document.head.appendChild(css);
+
+  /* ---------------- History + Settings ---------------- */
+  function cfgClose() { var v = $('vAdmin'); if (v) v.classList.remove('ovl'); }
+  function cfgShow() {
+    try { renderAdmin(); } catch (e) {}
+    var v = $('vAdmin'); if (!v) return;
+    if (!v.querySelector('.ovbar')) {
+      v.insertAdjacentHTML('afterbegin', '<div class="ovbar"><span>⚙ ' + esc(LL('Settings — signatures, seals, letterhead, numbering…', 'সেটিংস — সিগনেচার, সিল, লেটারহেড, নম্বর…')) + '</span><button type="button" class="btn sm pk">✕ ' + esc(LL('Close', 'বন্ধ')) + '</button></div>');
+      v.querySelector('.ovbar button').addEventListener('click', cfgClose);
+    }
+    v.classList.add('ovl'); v.scrollTop = 0;
+  }
+  function openSettings() { if (S.admin) cfgShow(); else askAdmin().then(function (p) { if (p) cfgShow(); }); }
+  var _showView = showView;
+  showView = function () { cfgClose(); closeMore(); return _showView.apply(this, arguments); };
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    closeMore();
+    var v = $('vAdmin'); if (v && v.classList.contains('ovl') && !document.querySelector('.mask')) cfgClose();
+  });
+
+  /* ---------------- ⋮ : whatever does not fit ---------------- */
+  var moved = [], isOpen = false, mo = null, queued = false;
+  function closeMore() { isOpen = false; var p = $('scsOvf'); if (p) p.classList.remove('open'); }
+  function placeMore() {
+    var tb = $('tools'), p = $('scsOvf'); if (!tb || !p) return;
+    var b = tb.getBoundingClientRect().bottom + 4;
+    p.style.top = b + 'px'; p.style.maxHeight = Math.max(160, window.innerHeight - b - 8) + 'px';
+  }
+  function mkBtn(id, icon, tip, fn) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.id = id; b.textContent = icon;
+    b.setAttribute('data-tip', tip); b.setAttribute('aria-label', tip);
+    b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); fn(); });
+    return b;
+  }
+  function restore() {
+    moved.forEach(function (m) {
+      if (m.ph.parentNode && m.node.parentNode) m.ph.parentNode.replaceChild(m.node, m.ph);
+      else if (m.ph.parentNode) m.ph.parentNode.removeChild(m.ph);
+    });
+    moved = [];
+  }
+  function fit() {
+    queued = false;
+    var tb = $('tools'); if (!tb || !tb.clientWidth) return;
+    restore();
+    var pin = $('scsPin'), pop = $('scsOvf');
+    if (pin) pin.parentNode.removeChild(pin);
+    if (pop) pop.parentNode.removeChild(pop);
+    if (S.doc && tb.querySelector('button')) {
+      pin = document.createElement('div'); pin.id = 'scsPin';
+      pin.appendChild(mkBtn('tbSetBtn', '⚙', LL('Settings', 'সেটিংস'), function () { closeMore(); openSettings(); }));
+      pin.appendChild(mkBtn('tbMoreBtn', '⋮', LL('More tools', 'আরও টুল'), function () {
+        isOpen = !isOpen; $('scsOvf').classList.toggle('open', isOpen); if (isOpen) placeMore();
+      }));
+      pop = document.createElement('div'); pop.id = 'scsOvf';
+      tb.appendChild(pin); tb.appendChild(pop);
+
+      var list = [];
+      [].forEach.call(tb.children, function (c) {
+        if (c === pin || c === pop || c.id === 'tbSubRow') return;
+        if (c.classList.contains('tbg')) [].push.apply(list, c.children); else list.push(c);
+      });
+      var limit = function () { var s = getComputedStyle(tb); return tb.getBoundingClientRect().right - parseFloat(s.paddingRight || 0) + 1; };
+      var i = list.length;
+      while (i-- > 0 && pin.getBoundingClientRect().right > limit()) {
+        var n = list[i], ph = document.createComment('ovf');
+        if (n.tagName === 'BUTTON' && !n.getAttribute('data-tip')) {
+          var tip = n.getAttribute('title') || (n.querySelector('span') || {}).textContent;
+          if (tip) n.setAttribute('data-tip', tip);
+        }
+        n.parentNode.replaceChild(ph, n);
+        pop.insertBefore(n, pop.firstChild);
+        moved.push({ node: n, ph: ph });
+      }
+      pop.insertBefore(mkBtn('scsOvfCfg', '⚙', LL('Settings', 'সেটিংস'), function () { closeMore(); openSettings(); }), pop.firstChild);
+      pop.insertBefore(mkBtn('scsOvfHist', '🕘', LL('History', 'হিস্টোরি'), function () { closeMore(); showView('Archive'); }), pop.firstChild);
+      /* a tool picked from the menu: let it act first, then close the menu */
+      pop.addEventListener('click', function (e) { if (e.target.closest('button')) setTimeout(closeMore, 0); });
+      if (isOpen) { pop.classList.add('open'); placeMore(); }
+    }
+    if (mo) mo.takeRecords();
+  }
+  function later() { if (queued) return; queued = true; setTimeout(fit, 0); }
+
+  function wire() {
+    var tb = $('tools'); if (!tb || tb.__scsFit) return; tb.__scsFit = 1;
+    mo = new MutationObserver(function (records) {
+      var real = records.some(function (r) {
+        return [].concat([].slice.call(r.addedNodes), [].slice.call(r.removedNodes)).some(function (n) { return n.nodeType === 1 && n.id !== 'tbSubRow'; });
+      });
+      if (real) later();
+    });
+    mo.observe(tb, { childList: true });
+    if (window.ResizeObserver) new ResizeObserver(later).observe(tb);
+    window.addEventListener('resize', later);
+  }
+  var _renderTools = renderTools;
+  renderTools = function () { closeMore(); var r = _renderTools.apply(this, arguments); wire(); later(); return r; };
+  /* bold / italic / align stay highlighted when they sit inside the menu */
+  if (typeof syncTb === 'function') {
+    var _syncTb = syncTb;
+    syncTb = function () {
+      _syncTb.apply(this, arguments);
+      var el = S.sel && S.doc ? findEl(S.sel) : null; if (!el) return;
+      qsa('#scsOvf [data-tbk]').forEach(function (b) { b.classList.toggle('on', !!el[b.getAttribute('data-tbk')]); });
+    };
+  }
+  document.addEventListener('pointerdown', function (e) { if (isOpen && !e.target.closest('#scsOvf,#tbMoreBtn')) closeMore(); }, true);
+  wire(); later();
+})();
+
+/* বাম পাশের টুল (Header, Text, Table …): দুই কলাম পুরো ধরে; উচ্চতায় না ধরলে বাকিগুলো নিচের ⋮ এ */
+(function () {
+  var lb = document.getElementById('leftbar'); if (!lb) return;
+  var css = document.createElement('style');
+  css.textContent =
+    '#leftbar.c2{grid-template-columns:repeat(2,minmax(0,1fr))!important;width:108px!important}' +
+    '#leftbar .lbb{min-width:0!important;max-width:100%;padding-left:1px!important;padding-right:1px!important}' +
+    '#leftbar .lbb span{max-width:100%;overflow-wrap:anywhere;line-height:1.15}' +
+    '@media (max-width:900px){#leftbar.c2{width:102px!important}#leftbar.c2 .lbb span{font-size:9px!important}}' +
+    '#lbOvf{position:fixed;z-index:800;display:none;grid-template-columns:repeat(3,76px);gap:4px;max-width:calc(100vw - 12px);overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.25);padding:6px}' +
+    '#lbOvf.open{display:grid}#leftbar #lbMore{grid-column:1/-1;font-size:18px!important;font-weight:900;min-height:30px}';
+  document.head.appendChild(css);
+
+  var moved = [], open = false, mo, queued = false;
+  function close() { open = false; var p = document.getElementById('lbOvf'); if (p) p.classList.remove('open'); }
+  function place() {
+    var p = document.getElementById('lbOvf'), m = document.getElementById('lbMore'); if (!p || !m) return;
+    var r = lb.getBoundingClientRect();
+    p.style.left = Math.min(r.right + 4, window.innerWidth - p.offsetWidth - 6) + 'px';
+    p.style.bottom = Math.max(6, window.innerHeight - m.getBoundingClientRect().bottom) + 'px';
+    p.style.maxHeight = (window.innerHeight - 20) + 'px';
+  }
+  function fit() {
+    queued = false;
+    if (!lb.clientHeight) return;
+    var pop = document.getElementById('lbOvf'), more = document.getElementById('lbMore');
+    moved.forEach(function (n) { if (pop && n.parentNode === pop) lb.insertBefore(n, pop); });
+    moved = [];
+    if (pop) pop.parentNode.removeChild(pop);
+    if (more) more.parentNode.removeChild(more);
+    var items = [].slice.call(lb.children);
+    if (lb.scrollHeight > lb.clientHeight + 1) {
+      more = document.createElement('button'); more.type = 'button'; more.id = 'lbMore'; more.className = 'lbb'; more.textContent = '⋮';
+      more.title = S.lang === 'bn' ? 'আরও টুল' : 'More tools';
+      more.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); open = !open; document.getElementById('lbOvf').classList.toggle('open', open); if (open) place(); });
+      pop = document.createElement('div'); pop.id = 'lbOvf';
+      lb.appendChild(more); lb.appendChild(pop);
+      var i = items.length;
+      while (i-- > 1 && lb.scrollHeight > lb.clientHeight + 1) { pop.insertBefore(items[i], pop.firstChild); moved.unshift(items[i]); }
+      pop.addEventListener('click', function (e) { if (e.target.closest('button')) setTimeout(close, 0); });
+      if (open) { pop.classList.add('open'); place(); }
+    }
+    mo.takeRecords();
+  }
+  function later() { if (queued) return; queued = true; setTimeout(fit, 0); }
+  mo = new MutationObserver(later);
+  mo.observe(lb, { childList: true });
+  if (window.ResizeObserver) new ResizeObserver(later).observe(lb);
+  window.addEventListener('resize', function () { close(); later(); });
+  document.addEventListener('pointerdown', function (e) { if (open && !e.target.closest('#lbOvf,#lbMore')) close(); }, true);
+  later();
+})();
+
+window.SCS_TOOLS_OWN = 1;   /* this app has its own toolbar menu (above) */
 /* compact document list + title editing (assets/scs-doclist.js) */
-(function () { var s = document.createElement('script'); s.src = '../../assets/scs-doclist.js?v=202612072200'; document.body.appendChild(s); })();
+(function () { var s = document.createElement('script'); s.src = '../../assets/scs-doclist.js?v=202612081000'; document.body.appendChild(s); })();
+
+/* =====================================================================
+ *  v70: সিগনেচারের নিচে তারিখ — ডান প্যানেলে প্রতিটি সিগনেচারের পাশে অন/অফ
+ * ===================================================================== */
+(function () {
+  if (typeof nodeFor !== 'function' || typeof elSection !== 'function' || typeof S === 'undefined') return;
+  var st = document.createElement('style');
+  st.textContent = '.sigs .sp.hasd{display:flex;flex-direction:column;justify-content:flex-end!important;align-items:center}.sigs .sg.v2 .sp.hasd{align-items:flex-start}.sigs .sp.hasd img{max-height:46px;max-width:100%}' +
+    '.sigs .sdt{display:flex;align-items:flex-end;gap:4px;width:100%;font-size:.85em;line-height:1.25;margin-top:3px;white-space:nowrap}.sigs .sg:not(.v2) .sdt{justify-content:center}' +
+    '#stage .sigs .sdt[title]{cursor:pointer}#stage .sigs .sdt[title]:hover .dv{background:rgba(229,0,125,.08)}' +
+    '.props .swrow{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin:4px 0;padding:5px 9px;border:1px solid var(--line,#d6dbe3);border-radius:9px;background:var(--card,#fff);color:inherit;font:inherit;font-size:12.5px;text-align:left;cursor:pointer}' +
+    '.props .swrow:hover{border-color:#e5007d}.props .swrow small{opacity:.65;font-size:11px;margin-left:6px}' +
+    '.props .sw{flex:none;width:36px;height:20px;border-radius:999px;background:#cbd5e1;position:relative;transition:background .15s}.props .sw:after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:left .15s}.props .sw.on{background:#16a34a}.props .sw.on:after{left:18px}';
+  document.head.appendChild(st);
+
+  var _nodeFor = nodeFor;
+  nodeFor = function (el) {
+    var d = _nodeFor.apply(this, arguments);
+    var box = d && el && el.type === 'sig' && d.querySelector('.sigs');
+    if (!box) return d;
+    qsa('.sg', box).forEach(function (sgn, k) {
+      var g = el.list[k] || {}, sp = sgn.querySelector('.sp');
+      if (!sp || !g.sdt || !fmtDate(g.sdt)) return;
+      sp.classList.add('hasd');
+      sp.style.height = Math.max(parseInt(sp.style.height, 10) || 0, g.img ? 72 : 40) + 'px';
+      sp.insertAdjacentHTML('beforeend', '<div class="sdt" data-sd="' + k + '"' + (S.ro ? '' : ' title="' + esc(L('Click to change the date', 'তারিখ বদলাতে ক্লিক করুন')) + '"') + '><span class="dl">Date:</span><span class="dv">' + esc(fmtDate(g.sdt)) + '</span></div>');
+    });
+    if (box.querySelector('.sp.hasd')) {   /* সব কলামের সই-এর জায়গা সমান, যেন নামগুলো এক লাইনে থাকে */
+      var sps = qsa('.sp', box), mx = 0;
+      sps.forEach(function (s) { mx = Math.max(mx, parseInt(s.style.height, 10) || 0); });
+      sps.forEach(function (s) { s.style.height = mx + 'px'; });
+    }
+    return d;
+  };
+
+  /* সই-এর ছবি বসলে সেদিনের তারিখ নিজে বসে (অফ করা যায়) */
+  function stampSig(el) { (el.list || []).forEach(function (g) { if (g && g.img && !g.sdt) g.sdt = todayISO(); }); }
+  if (typeof mkSigEl === 'function') {
+    var _mk = mkSigEl;
+    mkSigEl = function () { var el = _mk.apply(this, arguments); stampSig(el); return el; };
+  }
+  if (DO.sigDefault) {
+    var _def = DO.sigDefault;
+    DO.sigDefault = function () { _def.apply(this, arguments); var el = curEl(); if (el && el.type === 'sig') { stampSig(el); afterEdit(true); } };
+  }
+
+  var _elSection = elSection;
+  elSection = function (el) {
+    var h = _elSection.apply(this, arguments);
+    if (!el || el.type !== 'sig') return h;
+    var rows = '';
+    for (var i = 0; i < el.count; i++) {
+      var g = el.list[i] || {}, who = g.title || g.name || '';
+      rows += '<button type="button" class="swrow" data-do="sgSd' + i + '" role="switch" aria-checked="' + (g.sdt ? 'true' : 'false') + '"><span>📅 #' + (i + 1) + ' ' + esc(who || L('Signature', 'সিগনেচার')) + ' — ' + esc(L('Date', 'তারিখ')) + (g.sdt ? '<small>' + esc(fmtDate(g.sdt)) + '</small>' : '') + '</span><span class="sw' + (g.sdt ? ' on' : '') + '"></span></button>';
+    }
+    var at = h.indexOf('data-set="count"'), end = at >= 0 ? h.indexOf('</select>', at) : -1;
+    if (end < 0) return h + '<div class="grp">' + rows + '</div>';
+    return h.slice(0, end + 9) + '<label class="lab">' + esc(L('Date under signature', 'সইয়ের নিচে তারিখ')) + '</label>' + rows + h.slice(end + 9);
+  };
+  [0, 1, 2, 3].forEach(function (i) {
+    DO['sgSd' + i] = function () {
+      var el = curEl(); if (!el || el.type !== 'sig') return;
+      if (!el.list[i]) el.list[i] = {};
+      if (el.list[i].sdt) delete el.list[i].sdt; else el.list[i].sdt = todayISO();
+      afterEdit(true);
+    };
+  });
+
+  /* পেজে তারিখে ক্লিক = ক্যালেন্ডার থেকে বদল */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.sdt[data-sd]'); if (!b || S.ro) return;
+    var node = b.closest('.el'), el = node && findEl(node.getAttribute('data-id')), g = el && el.list[+b.getAttribute('data-sd')]; if (!g) return;
+    e.preventDefault(); e.stopPropagation();
+    var r = b.getBoundingClientRect(), set = function (v) { if (!v) return; g.sdt = v; commit(); refresh(); };
+    if (window.scsDatePop) { window.scsDatePop(r.left, r.bottom + 4, g.sdt || todayISO(), set); return; }
+    var inp = document.createElement('input'); inp.type = 'date'; inp.value = g.sdt || todayISO();
+    inp.style.cssText = 'position:fixed;left:' + Math.round(r.left) + 'px;top:' + Math.round(r.bottom) + 'px;width:1px;height:1px;opacity:0;z-index:5000';
+    document.body.appendChild(inp);
+    var done = function () { setTimeout(function () { if (inp.parentNode) inp.parentNode.removeChild(inp); }, 200); };
+    inp.addEventListener('change', function () { set(inp.value); done(); });
+    inp.addEventListener('blur', done);
+    try { inp.focus(); if (inp.showPicker) inp.showPicker(); else inp.click(); } catch (er) { inp.click(); }
+  }, true);
+})();

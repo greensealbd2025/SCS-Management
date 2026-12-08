@@ -217,17 +217,16 @@ roleOf_ = function (token) {
   if (token === 'scs-admin-del') return __scsDelOk ? 'admin' : '';
   return __scsRoleOfDel.apply(this, arguments);
 };
-function scsNeedDelPin_(pin) {
+function scsNeedDelPin_() {
   if (!SCS_GAS.isAdmin()) throw new Error('সাবমিট করা খরচ শুধু অ্যাডমিন ডিলিট করতে পারেন। / Only an admin can delete a submitted expense.');
-  if (!String(pin == null ? '' : pin).trim()) throw new Error('ডিলিট করতে অ্যাডমিন পিন লাগবে। / The admin PIN is required to delete.');
-  if (!SCS_GAS.isAdminPin(String(pin).trim())) throw new Error('ভুল অ্যাডমিন পিন! ডিলিট হয়নি। / Wrong admin PIN.');
 }
 deleteVoucher = function (token, voucherId, adminPin) {
   if (token === 'scs-admin-del') throw new Error('Login required');   // বাইরে থেকে এই টোকেন চলে না
   var v = findVoucher_(voucherId);
   if (v && str_(v.Status) !== 'Draft') {
-    scsNeedDelPin_(adminPin);
-    return __scsDelVoucher.call(this, token, voucherId, String(adminPin).trim());
+    scsNeedDelPin_();
+    __scsDelOk = true;
+    try { return __scsDelVoucher.call(this, 'scs-admin-del', voucherId); } finally { __scsDelOk = false; }
   }
   if (v && !adminPin && (SCS_GAS.isAdmin() || scsExpMine_(v.EmpID))) {
     __scsDelOk = true;
@@ -238,7 +237,7 @@ deleteVoucher = function (token, voucherId, adminPin) {
 var __scsDelItem = deleteItem;
 deleteItem = function (token, voucherId, itemId, adminPin) {
   var v = findVoucher_(voucherId);
-  if (v && (str_(v.Status) === 'Submitted' || str_(v.Status) === 'Approved')) scsNeedDelPin_(adminPin);
+  if (v && (str_(v.Status) === 'Submitted' || str_(v.Status) === 'Approved')) scsNeedDelPin_();
   return __scsDelItem.call(this, token, voucherId, itemId);
 };
 

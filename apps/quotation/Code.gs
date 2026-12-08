@@ -1,7 +1,13 @@
 /**
  * =====================================================================
- *  SCS Quotation Generator - Backend (Google Apps Script)
- *  Swarup Construction Solution
+ *  SCS Workspace - Backend (Google Apps Script)
+ *  (built from the SCS Quotation app: same editor, same system)
+ *
+ *  APP NAME — two ways to change it:
+ *    1) In the app (recommended): Admin -> "App name" -> type the new name -> Save.
+ *       No code change and no new deployment needed.
+ *    2) In code: change APP_NAME just below. This is only the default that is used
+ *       until a name is saved from the Admin panel.
  * =====================================================================
  *  Files in this Apps Script project:
  *    1) Code.gs    - this file
@@ -11,8 +17,8 @@
  *                    content of Pad_A4_html.html (it is just one <img src='data:image...'/> tag).
  *
  *  Database = Google Sheet (auto-created tabs):
- *    Q_Index    -> one row per quotation (searchable list)
- *    Q_Data     -> full quotation layout JSON (chunked, cell limit safe)
+ *    Q_Index    -> one row per document (Company column = main folder, Project column = sub-folder path "A / B / C")
+ *    Q_Data     -> full document layout JSON (chunked, cell limit safe)
  *    Q_Settings -> app configuration + PIN hashes
  *    Q_Log      -> audit log (create / edit-locked / delete / upload)
  *
@@ -20,12 +26,14 @@
  *  paste the files, then Deploy > New deployment > Web app
  *  (Execute as: Me, Who has access: anyone with the link / your organisation).
  *  If the script is standalone (not bound to a Sheet) a database Sheet
- *  "SCS Quotation DB" is created automatically in your Drive.
+ *  "SCS Workspace DB" is created automatically in your Drive.
  *
  *  Default PINs (change them in Admin Panel): User 2019, Admin 20192026
- *  Quotation No format: SCSQ + YYYY + MM + '-' + SL (SCSQ202610-01, -02 ... -101). SL is continuous (never resets).
+ *  Document No format: SCSW + YYYY + MM + '-' + SL (SCSW202611-01, -02 ... -101). Prefix can be changed in Admin.
  * =====================================================================
  */
+
+var APP_NAME = 'SCS Quotation';   // <- default app name (Admin panel -> App name overrides it)
 
 var Q = {
   SH_INDEX: 'Q_Index',
@@ -46,8 +54,11 @@ var Q = {
  * ------------------------------------------------------------------- */
 function doGet() {
   try { ensureDb_(); } catch (err) { /* UI will show the error on first call */ }
-  return HtmlService.createHtmlOutputFromFile('Index')
-    .setTitle('SCS Quotation')
+  var name = appName_();
+  var html = HtmlService.createHtmlOutputFromFile('Index').getContent()
+    .replace('<!--APP_NAME-->', '<script>var APP_NAME_SRV = ' + JSON.stringify(name).replace(/</g, '\\u003c') + ';</script>');
+  return HtmlService.createHtmlOutput(html)
+    .setTitle(name)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
@@ -55,7 +66,7 @@ function doGet() {
 function onOpen() {
   try {
     SpreadsheetApp.getUi()
-      .createMenu('SCS Quotation')
+      .createMenu(APP_NAME)
       .addItem('Setup / Repair Database Sheets', 'setupDatabase')
       .addItem('Self Test (Save + Drive)', 'selfTest')
       .addToUi();
@@ -86,7 +97,7 @@ function getHome_() {
   if (id) {
     try { return SpreadsheetApp.openById(id); } catch (e) { /* fall through and create */ }
   }
-  var created = SpreadsheetApp.create('SCS Quotation DB');
+  var created = SpreadsheetApp.create(APP_NAME + ' DB');
   props.setProperty('DB_SPREADSHEET_ID', created.getId());
   return created;
 }
@@ -98,7 +109,7 @@ function ensureSheet_(ss, name, headers) {
     sh.getRange(1, 1, 1, headers.length).setValues([headers])
       .setFontWeight('bold').setBackground('#e5007d').setFontColor('#ffffff');
     sh.setFrozenRows(1);
-    try { sh.protect().setWarningOnly(true).setDescription('SCS Quotation database - do not edit directly'); } catch (e) {}
+    try { sh.protect().setWarningOnly(true).setDescription(APP_NAME + ' database - do not edit directly'); } catch (e) {}
   } else if (sh.getLastColumn() < headers.length) {
     sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold').setBackground('#e5007d').setFontColor('#ffffff');
   }
@@ -180,6 +191,8 @@ function writeSetting_(key, value) {
 
 function defaultConfig_() {
   return {
+    appName: APP_NAME,
+    hdrLayout: null,     // custom header designer: null = built-in header
     company: 'Swarup Construction Solution',
     numbering: { prefix: 'SCSQ', pad: 2, useYear: true, startSeq: 1 },
     logo: '', sigGap: 36,
@@ -231,14 +244,16 @@ function readConfig_() {
 
 function getBootstrap() {
   ensureDb_();
-  return { config: readConfig_(), nextNo: peekNextNo() };
+  return { config: readConfig_(), nextNo: peekNextNo(), access: getFolderAccess() };
 }
 
 function saveConfig(cfgJson, adminPin) {
   requireAdmin_(adminPin);
   var cfg = JSON.parse(String(cfgJson || '{}'));
   var def = defaultConfig_();
-  var out = {};
+  var out = {}, cur = readConfig_();
+  out.appName = cleanAppName_(cfg.appName) || cur.appName || APP_NAME;
+  out.hdrLayout = cfg.hdrLayout !== undefined ? cleanHdrLayout_(cfg.hdrLayout) : (cur.hdrLayout || null);
   out.company = String(cfg.company || def.company).slice(0, 120);
   var n = cfg.numbering || {};
   out.numbering = {
@@ -424,7 +439,7 @@ function getImageDataUrl(src) {
 }
 
 /* ---------------------------------------------------------------------
- *  QUOTATION NUMBER
+ *  DOCUMENT NUMBER
  * ------------------------------------------------------------------- */
 function numberParts_(cfg, year, seq, month) {
   var n = (cfg && cfg.numbering) || {};
@@ -460,7 +475,7 @@ function peekNextNo() {
 }
 
 /* ---------------------------------------------------------------------
- *  QUOTATIONS (save / list / get / delete)
+ *  DOCUMENTS (save / list / get / delete)
  * ------------------------------------------------------------------- */
 function findRowById_(sh, id) {
   var last = sh.getLastRow();
@@ -486,7 +501,7 @@ function rowToObj_(r) {
 function saveQuotation(payload) {
   payload = payload || {};
   var id = String(payload.id || '').trim();
-  if (!id) throw new Error('Missing quotation id');
+  if (!id) throw new Error('Missing document id');
   var docStr = String(payload.doc || '');
   var parsed = JSON.parse(docStr);                       // invalid JSON -> not saved
   if (!parsed || typeof parsed !== 'object') throw new Error('Invalid data');
@@ -514,8 +529,8 @@ function saveQuotation(payload) {
       if (baseU && !payload.force && String(cur[12]) !== baseU) throw new Error('CONFLICT');
       if (curStatus === 'Final') {
         // Editing a finalized quotation needs the admin PIN
-        if (pinRole_(payload.adminPin) !== 'admin') throw new Error('Admin PIN required to edit a finalized quotation.');
-        log_('edit-final', cur[1], 'admin', 'Finalized quotation edited');
+        
+        log_('edit-final', cur[1], 'user', 'Finalized document edited');
       }
       no = String(cur[1]); year = cur[2]; seq = cur[3];
       if (!no) {
@@ -598,25 +613,31 @@ function saveQuotation(payload) {
   });
 }
 
-function listQuotations() {
+function listQuotations(pin) {
+  var acc = wsFilter_(pin);
   var ix = ensureSheet_(getHome_(), Q.SH_INDEX, Q.INDEX_HEAD);
   var last = ix.getLastRow();
   if (last < 2) return [];
   // read everything except the long "Body" column (search text) — much faster for big lists
   var vals = ix.getRange(2, 1, last - 1, 18).getValues(), mk = ix.getRange(2, 20, last - 1, 3).getValues();
   var out = [];
-  vals.forEach(function (r, i) { if (r[0] === '') return; r[18] = ''; r[19] = mk[i][0]; r[20] = mk[i][1]; r[21] = mk[i][2]; out.push(rowToObj_(r)); });
+  vals.forEach(function (r, i) { if (r[0] === '') return; if (acc && acc[up_(r[5])] === 0) return; r[18] = ''; r[19] = mk[i][0]; r[20] = mk[i][1]; r[21] = mk[i][2]; out.push(rowToObj_(r)); });
   out.sort(function (a, b) { return a.updatedAt < b.updatedAt ? 1 : -1; });
   return out;
 }
 
-function getQuotation(id) {
+function getQuotation(id, pin) {
+  var res = getQuotation_(id), acc = wsFilter_(pin);
+  if (acc && acc[up_(res.info.company)] === 0) throw new Error('This folder is locked. Only an admin can open it.');
+  return res;
+}
+function getQuotation_(id) {
   id = String(id || '');
   var ss = getHome_();
   var ix = ensureSheet_(ss, Q.SH_INDEX, Q.INDEX_HEAD);
   var dt = ensureSheet_(ss, Q.SH_DATA, Q.DATA_HEAD);
   var row = findRowById_(ix, id);
-  if (!row) throw new Error('Quotation not found.');
+  if (!row) throw new Error('Document not found.');
   var info = rowToObj_(ix.getRange(row, 1, 1, Q.INDEX_HEAD.length).getValues()[0]);
   var last = dt.getLastRow();
   var parts = [];
@@ -640,10 +661,10 @@ function deleteQuotation(id, adminPin) {
     if (!row) return true;
     var cur = ix.getRange(row, 1, 1, Q.INDEX_HEAD.length).getValues()[0];
     var role = pinRole_(adminPin);
-    if (String(cur[9]) === 'Final' && role !== 'admin') throw new Error('Admin PIN required to delete a finalized quotation.');
+    
     if (!role) {   // a PIN is always needed, except to discard a brand-new draft   // without a PIN only a brand-new draft (created in the last 2 hours) may be discarded
       var born = new Date(String(cur[11])).getTime();
-      if (String(cur[9]) !== 'Draft' || isNaN(born) || (Date.now() - born) > 2 * 3600 * 1000) throw new Error('PIN required to delete this quotation.');
+      if (String(cur[9]) !== 'Draft' || isNaN(born) || (Date.now() - born) > 2 * 3600 * 1000) throw new Error('PIN required to delete this document.');
     }
     ix.deleteRow(row);
     bumpChange_(id, '');
@@ -663,9 +684,9 @@ function setStatus(id, status, adminPin) {
   return withLock_(function () {
     var ix = ensureSheet_(getHome_(), Q.SH_INDEX, Q.INDEX_HEAD);
     var row = findRowById_(ix, id);
-    if (!row) throw new Error('Quotation not found.');
+    if (!row) throw new Error('Document not found.');
     var cur = String(ix.getRange(row, 10).getValue() || 'Draft');
-    if (cur === 'Final' && status === 'Draft') requireAdmin_(adminPin);
+    if (cur === 'Final' && status === 'Draft' && !pinRole_(adminPin)) throw new Error('Wrong PIN.');
     ix.getRange(row, 10).setNumberFormat('@').setValue(status);
     var nowS = new Date().toISOString();
     ix.getRange(row, 13).setNumberFormat('@').setValue(nowS);
@@ -723,7 +744,7 @@ function getFolderName(id) {
 }
 
 function uploadPdfToDrive(folderId, fileName, base64, quoteId) {
-  fileName = String(fileName || 'Quotation.pdf').replace(/[\\\/:*?"<>|]/g, '-');
+  fileName = String(fileName || 'Document.pdf').replace(/[\\\/:*?"<>|]/g, '-');
   if (!/\.pdf$/i.test(fileName)) fileName += '.pdf';
   var folder = (!folderId || folderId === 'root') ? DriveApp.getRootFolder() : DriveApp.getFolderById(String(folderId));
   trashPrev_(quoteId, folder, fileName);
@@ -785,7 +806,7 @@ function getCompanyHeader(company, project) {
     ix.getRange(2, 1, n - 1, Q.INDEX_HEAD.length).getValues().forEach(function (r) {
       if (String(r[5]).toUpperCase() === company && (!project || String(r[7]).toUpperCase() === project) && (!best || String(r[12]) > String(best[12]))) best = r;
     });
-    if (best) { try { last = headerFieldsOf_(getQuotation(String(best[0])).doc); } catch (e2) {} }
+    if (best) { try { last = headerFieldsOf_(getQuotation_(String(best[0])).doc); } catch (e2) {} }
   }
   return { saved: saved, last: last };
 }
@@ -802,20 +823,58 @@ function saveCompanyHeader(company, hdrJson, project) {
 }
 
 /* Company registry: [{name, projects:[name,...]}]  (Group/Company -> several projects) */
-function getRegistry() {
-  try { var raw = readSettings_().registry; return raw ? JSON.parse(String(raw)) : []; } catch (e) { return []; }
+/* Folder registry: [{name: MAIN FOLDER, projects: ['SUB', 'SUB / SUB2', 'SUB / SUB2 / SUB3', ...]}]
+ * A main folder = old "company". Sub-folders of any depth are stored as paths joined by " / ". */
+function getRegistry(pin) {
+  var arr = getRegistryAll_(), acc = wsFilter_(pin);
+  if (acc) arr = arr.filter(function (c) { return acc[up_(c.name)] !== 0; });
+  return arr;
 }
-function saveRegistry(json) {
+function getRegistryAll_() {
+  try { var raw = readBig_('registry'); return raw ? JSON.parse(String(raw)) : []; } catch (e) { return []; }
+}
+function saveRegistry(json, pin) {
   var arr = JSON.parse(String(json || '[]'));
   if (!Array.isArray(arr)) throw new Error('Invalid data');
-  arr = arr.slice(0, 500).map(function (c) {
-    return { name: String(c.name || '').trim().slice(0, 200).toUpperCase(), projects: (c.projects || []).slice(0, 100).map(function (p) { return String(p || '').trim().slice(0, 200).toUpperCase(); }).filter(String) };
+  arr = arr.slice(0, 2000).map(function (c) {
+    var seen = {}, out = [];
+    (c.projects || []).slice(0, 3000).forEach(function (p) {
+      var segs = wsPath_(p).split(' / ');
+      for (var i = 1; i <= segs.length; i++) { var k = segs.slice(0, i).join(' / '); if (k && !seen[k]) { seen[k] = 1; out.push(k); } }   // parents are always kept
+    });
+    return { name: wsSeg_(c.name), projects: out };
   }).filter(function (c) { return c.name; });
-  var str = JSON.stringify(arr);
-  if (str.length > 48000) throw new Error('Registry too large.');
-  writeSetting_('registry', str);
+  // a user (not admin) never sees admin-only folders, so keep them as they are
+  var acc = wsFilter_(pin);
+  if (acc) {
+    var have = {}; arr.forEach(function (c) { have[c.name] = 1; });
+    getRegistryAll_().forEach(function (c) { if (acc[up_(c.name)] === 0 && !have[up_(c.name)]) arr.push(c); });
+  }
+  writeBig_('registry', JSON.stringify(arr));
   bumpChange_('reg', '');
   return arr.length;
+}
+/* one folder name: upper case, no "/" (the path separator) */
+function wsSeg_(x) { return String(x == null ? '' : x).replace(/[\\|]+/g, '-').replace(/\s+\/\s+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 120).toUpperCase(); }
+/* a sub-folder path "A / B / C" */
+function wsPath_(x) { return String(x == null ? '' : x).split(/\s+\/\s+/).map(wsSeg_).filter(String).join(' / '); }
+
+/* settings value larger than one cell (registry can grow with many folders) */
+function readBig_(key) {
+  var st = readSettings_(), s = String(st[key] || ''), n = Number(st[key + '#n'] || 0);
+  for (var i = 1; i < n; i++) s += String(st[key + '#' + i] || '');
+  return s;
+}
+function writeBig_(key, str) {
+  var CH = 45000, parts = [];
+  for (var p = 0; p < str.length; p += CH) parts.push(str.substr(p, CH));
+  if (!parts.length) parts.push('');
+  if (parts.length > 40) throw new Error('Too many folders. Delete some first.');
+  var st = readSettings_(), oldN = Number(st[key + '#n'] || 0);
+  writeSetting_(key, parts[0]);
+  for (var i = 1; i < parts.length; i++) writeSetting_(key + '#' + i, parts[i]);
+  for (var j = parts.length; j < oldN; j++) writeSetting_(key + '#' + j, '');
+  if (parts.length > 1 || oldN) writeSetting_(key + '#n', String(parts.length));
 }
 
 /* ---------------------------------------------------------------------
@@ -836,9 +895,9 @@ function saveTableTemplates(json) {
 /* ---------------------------------------------------------------------
  *  SYNC (refresh everything: config + list + next number)
  * ------------------------------------------------------------------- */
-function syncAll() {
+function syncAll(pin) {
   ensureDb_();
-  return { config: readConfig_(), nextNo: peekNextNo(), list: listQuotations(), templates: getTableTemplates(), registry: getRegistry(), at: new Date().toISOString() };
+  return { config: readConfig_(), nextNo: peekNextNo(), list: listQuotations(pin), templates: getTableTemplates(), registry: getRegistry(pin), access: getFolderAccess(), at: new Date().toISOString() };
 }
 
 /* ---------------------------------------------------------------------
@@ -854,11 +913,17 @@ function extractFolderId_(src) {
 function uploadToTree(rootIdOrLink, company, fileName, base64, quoteId) {
   var rid = extractFolderId_(rootIdOrLink) || extractFolderId_(readConfig_().folders.defaultId);
   var root = rid ? DriveApp.getFolderById(rid) : DriveApp.getRootFolder();
-  var coName = String(company || 'No Company').replace(/[\\\/:*?"<>|]/g, '-').trim().slice(0, 100) || 'No Company';
+  var coName = String(company || 'No Folder').replace(/[\\\/:*?"<>|]/g, '-').trim().slice(0, 100) || 'No Folder';
   coName = coName.toUpperCase();
   var it = root.getFoldersByName(coName);
   var folder = it.hasNext() ? it.next() : root.createFolder(coName);
-  fileName = String(fileName || 'Quotation.pdf').replace(/[\\\/:*?"<>|]/g, '-');
+  // sub-folder path of this document (any depth) -> same folders in Google Drive
+  try {
+    var ix0 = ensureSheet_(getHome_(), Q.SH_INDEX, Q.INDEX_HEAD), row0 = quoteId ? findRowById_(ix0, quoteId) : 0;
+    var pth = row0 ? wsPath_(ix0.getRange(row0, 8).getValue()) : '';
+    if (pth) pth.split(' / ').forEach(function (seg) { var f2 = folder.getFoldersByName(seg); folder = f2.hasNext() ? f2.next() : folder.createFolder(seg); coName += ' / ' + seg; });
+  } catch (e0) {}
+  fileName = String(fileName || 'Document.pdf').replace(/[\\\/:*?"<>|]/g, '-');
   fileName = fileName.replace(/\.pdf$/i, '').toUpperCase() + '.pdf';
   trashPrev_(quoteId, folder, fileName);
   var old = folder.getFilesByName(fileName);
@@ -921,7 +986,7 @@ function renameCompany(oldName, newName, pin) {
       if (count) rng.setNumberFormat('@').setValues(vals);
     }
   });
-  var reg = getRegistry(), a = null, b = null;
+  var reg = getRegistryAll_(), a = null, b = null;
   reg.forEach(function (c) { if (up_(c.name) === o) a = c; else if (up_(c.name) === n) b = c; });
   if (a) {
     if (b) { a.projects.forEach(function (p) { if (b.projects.indexOf(p) < 0) b.projects.push(p); }); reg = reg.filter(function (c) { return c !== a; }); }
@@ -933,28 +998,35 @@ function renameCompany(oldName, newName, pin) {
     var m = k.match(/^co_hdr:([^|]*)(\|.*)?$/i);
     if (m && up_(m[1]) === o && st[k]) { writeSetting_('co_hdr:' + n + (m[2] ? m[2].toUpperCase() : ''), st[k]); writeSetting_(k, ''); }
   });
-  log_('rename-company', '', '', o + ' -> ' + n);
+  var acc = getFolderAccess(); if (acc[o] === 0) { delete acc[o]; acc[n] = 0; writeSetting_('ws_access', JSON.stringify(acc)); }
+  log_('rename-folder', '', '', o + ' -> ' + n);
   return { count: count };
 }
 
+/* rename a sub-folder (oldP / newP are full paths "A / B"); every deeper sub-folder and document moves with it */
 function renameProject(company, oldP, newP, pin) {
   requirePin_(pin);
-  var c = up_(company), o = up_(oldP), n = up_(newP); if (!c || !o || !n) throw new Error('Name required.');
+  var c = up_(company), o = wsPath_(oldP), n = wsPath_(newP); if (!c || !o || !n) throw new Error('Name required.');
+  var sw = function (p) { p = wsPath_(p); return p === o ? n : (p.indexOf(o + ' / ') === 0 ? n + p.slice(o.length) : null); };
   var count = 0;
   withLock_(function () {
     var ix = ensureSheet_(getHome_(), Q.SH_INDEX, Q.INDEX_HEAD), last = ix.getLastRow();
     if (last >= 2) {
       var cs = ix.getRange(2, 6, last - 1, 1).getValues(), rng = ix.getRange(2, 8, last - 1, 1), vals = rng.getValues();
-      vals.forEach(function (r, i) { if (up_(cs[i][0]) === c && up_(r[0]) === o) { r[0] = n; count++; } });
+      vals.forEach(function (r, i) { var x = up_(cs[i][0]) === c ? sw(r[0]) : null; if (x !== null) { r[0] = x; count++; } });
       if (count) rng.setNumberFormat('@').setValues(vals);
     }
   });
-  var reg = getRegistry();
-  reg.forEach(function (x) { if (up_(x.name) === c) x.projects = x.projects.map(function (p) { return up_(p) === o ? n : p; }); });
+  var reg = getRegistryAll_();
+  reg.forEach(function (x) { if (up_(x.name) === c) x.projects = x.projects.map(function (p) { var y = sw(p); return y === null ? p : y; }); });
   saveRegistry(JSON.stringify(reg));
   var st = readSettings_();
-  Object.keys(st).forEach(function (k) { if (k.toUpperCase() === ('CO_HDR:' + c + '|' + o) && st[k]) { writeSetting_('co_hdr:' + c + '|' + n, st[k]); writeSetting_(k, ''); } });
-  log_('rename-project', '', '', c + ': ' + o + ' -> ' + n);
+  Object.keys(st).forEach(function (k) {
+    var m = k.match(/^co_hdr:([^|]*)\|(.+)$/i); if (!m || up_(m[1]) !== c || !st[k]) return;
+    var y = sw(m[2]); if (y !== null) { writeSetting_('co_hdr:' + c + '|' + y, st[k]); writeSetting_(k, ''); }
+  });
+  bumpChange_('all', '');
+  log_('rename-subfolder', '', '', c + ': ' + o + ' -> ' + n);
   return { count: count };
 }
 
@@ -962,23 +1034,27 @@ function deleteCompanyEntry(name, pin) {
   requirePin_(pin);
   var o = up_(name), ix = ensureSheet_(getHome_(), Q.SH_INDEX, Q.INDEX_HEAD), last = ix.getLastRow(), cnt = 0;
   if (last >= 2) ix.getRange(2, 6, last - 1, 1).getValues().forEach(function (r) { if (up_(r[0]) === o) cnt++; });
-  if (cnt) throw new Error('This company still has ' + cnt + ' quotation(s). Delete or move them first.');
-  saveRegistry(JSON.stringify(getRegistry().filter(function (c) { return up_(c.name) !== o; })));
+  if (cnt) throw new Error('This folder still has ' + cnt + ' document(s) (in it or its sub-folders). Delete or move them first.');
+  saveRegistry(JSON.stringify(getRegistryAll_().filter(function (c) { return up_(c.name) !== o; })));
+  var acc = getFolderAccess(); if (acc[o] === 0) { delete acc[o]; writeSetting_('ws_access', JSON.stringify(acc)); }
   var st = readSettings_();
   Object.keys(st).forEach(function (k) { var m = k.match(/^co_hdr:([^|]*)/i); if (m && up_(m[1]) === o && st[k]) writeSetting_(k, ''); });
-  log_('delete-company', '', '', o);
+  log_('delete-folder', '', '', o);
   return true;
 }
 
+/* delete a sub-folder and all its (empty) sub-folders */
 function deleteProjectEntry(company, project, pin) {
   requirePin_(pin);
-  var c = up_(company), p = up_(project), ix = ensureSheet_(getHome_(), Q.SH_INDEX, Q.INDEX_HEAD), last = ix.getLastRow(), cnt = 0;
-  if (last >= 2) { var cs = ix.getRange(2, 6, last - 1, 1).getValues(), ps = ix.getRange(2, 8, last - 1, 1).getValues(); for (var i = 0; i < cs.length; i++) if (up_(cs[i][0]) === c && up_(ps[i][0]) === p) cnt++; }
-  if (cnt) throw new Error('This project still has ' + cnt + ' quotation(s). Delete or move them first.');
-  var reg = getRegistry(); reg.forEach(function (x) { if (up_(x.name) === c) x.projects = x.projects.filter(function (q) { return up_(q) !== p; }); });
+  var c = up_(company), p = wsPath_(project), ix = ensureSheet_(getHome_(), Q.SH_INDEX, Q.INDEX_HEAD), last = ix.getLastRow(), cnt = 0;
+  var inside = function (q) { q = wsPath_(q); return q === p || q.indexOf(p + ' / ') === 0; };
+  if (last >= 2) { var cs = ix.getRange(2, 6, last - 1, 1).getValues(), ps = ix.getRange(2, 8, last - 1, 1).getValues(); for (var i = 0; i < cs.length; i++) if (up_(cs[i][0]) === c && inside(ps[i][0])) cnt++; }
+  if (cnt) throw new Error('This sub-folder still has ' + cnt + ' document(s) (in it or deeper). Delete or move them first.');
+  var reg = getRegistryAll_(); reg.forEach(function (x) { if (up_(x.name) === c) x.projects = x.projects.filter(function (q) { return !inside(q); }); });
   saveRegistry(JSON.stringify(reg));
   var st = readSettings_();
-  Object.keys(st).forEach(function (k) { if (k.toUpperCase() === ('CO_HDR:' + c + '|' + p) && st[k]) writeSetting_(k, ''); });
+  Object.keys(st).forEach(function (k) { var m = k.match(/^co_hdr:([^|]*)\|(.+)$/i); if (m && up_(m[1]) === c && inside(m[2]) && st[k]) writeSetting_(k, ''); });
+  log_('delete-subfolder', '', '', c + ': ' + p);
   return true;
 }
 
@@ -1003,10 +1079,10 @@ function trashPrev_(quoteId, folder, fileName) {
 
 /* move a quotation to another company / project (PIN required) */
 function moveQuotation(id, company, project, pin) {
-  var co = up_(company), pj = up_(project); if (!co) throw new Error('Company required.');
+  var co = up_(company), pj = wsPath_(project); if (!co) throw new Error('Folder required.');
   return withLock_(function () {
     var ix = ensureSheet_(getHome_(), Q.SH_INDEX, Q.INDEX_HEAD), row = findRowById_(ix, String(id || ''));
-    if (!row) throw new Error('Quotation not found.');
+    if (!row) throw new Error('Document not found.');
     if (String(ix.getRange(row, 10).getValue()) !== 'Import') requirePin_(pin);
     ix.getRange(row, 6).setNumberFormat('@').setValue(co);
     ix.getRange(row, 8).setNumberFormat('@').setValue(pj);
@@ -1028,7 +1104,7 @@ function moveQuotation(id, company, project, pin) {
  * ------------------------------------------------------------------- */
 function fileImports(idsJson, company, project) {
   var ids = JSON.parse(String(idsJson || '[]')), co = up_(company), pj = up_(project);
-  if (!co) throw new Error('Company required.');
+  if (!co) throw new Error('Folder required.');
   if (!Array.isArray(ids) || !ids.length) return [];
   return withLock_(function () {
     var cfg = readConfig_(), ix = ensureSheet_(getHome_(), Q.SH_INDEX, Q.INDEX_HEAD), last = ix.getLastRow(), out = [];
@@ -1109,7 +1185,7 @@ function getPadData(i) {
  * ------------------------------------------------------------------- */
 function moveQuotations(idsJson, company, project, pin) {
   var ids = JSON.parse(String(idsJson || '[]')), co = up_(company), pj = up_(project);
-  if (!co) throw new Error('Company required.');
+  if (!co) throw new Error('Folder required.');
   if (!Array.isArray(ids) || !ids.length) return 0;
   var role = pinRole_(pin);
   return withLock_(function () {
@@ -1121,11 +1197,11 @@ function moveQuotations(idsJson, company, project, pin) {
       if (!want[String(r[0])]) return;
       var st = String(r[9]);
       if (st !== 'Import' && !role) { bad++; return; }
-      if (st === 'Final' && role !== 'admin') { bad++; return; }
+      
       r[5] = co; r[7] = pj; n++;
       if (st !== 'Import') { r[19] = (String(r[19] || '').indexOf('dup') >= 0 && !r[21]) ? 'dup,moved' : 'moved'; r[20] = new Date().toISOString(); r[21] = ''; }
     });
-    if (bad) throw new Error(bad + ' quotation(s) need the correct PIN (finalized ones need the Admin PIN). Nothing was moved.');
+    if (bad) throw new Error(bad + ' document(s) need the correct PIN (finalized ones need the Admin PIN). Nothing was moved.');
     if (!n) return 0;
     ix.getRange(2, 6, rows.length, 1).setNumberFormat('@').setValues(rows.map(function (r) { return [r[5]]; }));
     ix.getRange(2, 8, rows.length, 1).setNumberFormat('@').setValues(rows.map(function (r) { return [r[7]]; }));
@@ -1205,7 +1281,8 @@ function docDigest_(doc) {
 }
 
 /** Full-text search: every word must appear somewhere in the quotation. Returns matching ids. */
-function searchQuotations(q) {
+function searchQuotations(q, pin) {
+  var acc = wsFilter_(pin);
   var toks = String(q || '').toLowerCase().split(/\s+/).filter(function (x) { return x; });
   if (!toks.length) return [];
   var ix = ensureSheet_(getHome_(), Q.SH_INDEX, Q.INDEX_HEAD), last = ix.getLastRow();
@@ -1213,6 +1290,7 @@ function searchQuotations(q) {
   var vals = ix.getRange(2, 1, last - 1, Q.INDEX_HEAD.length).getValues(), out = [];
   vals.forEach(function (r) {
     if (r[0] === '') return;
+    if (acc && acc[up_(r[5])] === 0) return;
     var hay = [r[1], r[5], r[7], r[15], r[16], r[18]].join(' ').toLowerCase();
     for (var i = 0; i < toks.length; i++) if (hay.indexOf(toks[i]) < 0) return;
     out.push(String(r[0]));
@@ -1366,7 +1444,7 @@ function bkCollect_(kind, period) {
   if (kind !== 'lifetime') rows = rows.filter(function (r) { return bkDateOf_(r).indexOf(period) === 0; });
   var keep = {}; rows.forEach(function (r) { keep[String(r[0])] = 1; });
   var drows = bkRows_(dt, Q.DATA_HEAD.length).filter(function (r) { return keep[String(r[0])]; });
-  var out = { app: 'SCS Quotation', format: 'scsq-backup', v: 1, kind: kind, period: period, createdAt: new Date().toISOString(), count: rows.length, sheets: {} };
+  var out = { app: APP_NAME, format: 'scsq-backup', v: 1, kind: kind, period: period, createdAt: new Date().toISOString(), count: rows.length, sheets: {} };
   out.sheets[Q.SH_INDEX] = { head: Q.INDEX_HEAD, rows: rows };
   out.sheets[Q.SH_DATA] = { head: Q.DATA_HEAD, rows: drows };
   if (kind === 'lifetime') {
@@ -1388,7 +1466,7 @@ function manualBackup(pin, kind, period, dest) {
   }
   if (dest === 'download' || dest === 'both') res.json = txt;
   if (obj.kind === 'lifetime') { c = bkCfg_(); c.lastLifetime = obj.createdAt; bkSaveCfg_(c); }
-  log_('backup', '', 'admin', obj.kind + (obj.period ? ' ' + obj.period : '') + ' · ' + obj.count + ' quotation(s) · ' + dest);
+  log_('backup', '', 'admin', obj.kind + (obj.period ? ' ' + obj.period : '') + ' · ' + obj.count + ' document(s) · ' + dest);
   return res;
 }
 
@@ -1477,7 +1555,7 @@ function restoreBackup(pin, src, mode, optsJson) {
     try { CacheService.getScriptCache().remove('dbok'); } catch (e) {}
     SpreadsheetApp.flush();
     bumpChange_('all', '');
-    log_('restore', '', 'admin', mode + ' · ' + o.kind + (o.period ? ' ' + o.period : '') + ' · ' + n + ' quotation(s)' + (opts.settings ? ' + settings' : '') + (safety ? ' · safety copy saved' : ''));
+    log_('restore', '', 'admin', mode + ' · ' + o.kind + (o.period ? ' ' + o.period : '') + ' · ' + n + ' document(s)' + (opts.settings ? ' + settings' : '') + (safety ? ' · safety copy saved' : ''));
     return { ok: true, count: n, mode: mode, safety: !!safety };
   });
 }
@@ -1501,7 +1579,7 @@ function resetAllData(pin, confirmText, optsJson) {
     cacheDelBig_('settings_v2');
     SpreadsheetApp.flush();
     bumpChange_('all', '');
-    log_('reset', '', 'admin', n + ' quotation(s) deleted' + (opts.settings ? ' + companies/templates' : '') + (opts.log ? ' + log' : ''));
+    log_('reset', '', 'admin', n + ' document(s) deleted' + (opts.settings ? ' + folders/templates' : '') + (opts.log ? ' + log' : ''));
     return { ok: true, deleted: n };
   });
 }
@@ -1511,7 +1589,8 @@ function resetAllData(pin, confirmText, optsJson) {
  *  v6.3: smart search (with snippets), app link, share links
  * ===================================================================== */
 /** search company, project, number, subject, attention and the whole quotation body. Returns [{id, snip}] */
-function searchAll(q) {
+function searchAll(q, pin) {
+  var acc = wsFilter_(pin);
   var toks = String(q || '').toLowerCase().split(/\s+/).filter(function (x) { return x; });
   if (!toks.length) return [];
   var ix = ensureSheet_(getHome_(), Q.SH_INDEX, Q.INDEX_HEAD), last = ix.getLastRow();
@@ -1519,6 +1598,7 @@ function searchAll(q) {
   var out = [];
   ix.getRange(2, 1, last - 1, Q.INDEX_HEAD.length).getValues().forEach(function (r) {
     if (r[0] === '') return;
+    if (acc && acc[up_(r[5])] === 0) return;
     var body = String(r[18] || ''), hay = [r[1], r[5], r[7], r[15], r[16], body].join(' ').toLowerCase();
     for (var i = 0; i < toks.length; i++) if (hay.indexOf(toks[i]) < 0) return;
     var low = body.toLowerCase(), p = low.indexOf(toks[0]), snip = '';
@@ -1534,9 +1614,9 @@ function getAppUrl() { try { return ScriptApp.getService().getUrl(); } catch (e)
 /** save a PDF in "SCS Quotation - Shared" (anyone with the link can view) and return its links */
 function sharePdf(fileName, base64, pin) {
   if (!pinRole_(pin)) throw new Error('PIN required.');
-  var name = 'SCS Quotation - Shared', it = DriveApp.getRootFolder().getFoldersByName(name);
+  var name = APP_NAME + ' - Shared', it = DriveApp.getRootFolder().getFoldersByName(name);
   var folder = it.hasNext() ? it.next() : DriveApp.getRootFolder().createFolder(name);
-  var blob = Utilities.newBlob(Utilities.base64Decode(String(base64 || '')), 'application/pdf', String(fileName || 'Quotation.pdf'));
+  var blob = Utilities.newBlob(Utilities.base64Decode(String(base64 || '')), 'application/pdf', String(fileName || 'Document.pdf'));
   var old = folder.getFilesByName(blob.getName()); while (old.hasNext()) { try { old.next().setTrashed(true); } catch (e) {} }
   var f = folder.createFile(blob);
   try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
@@ -1553,4 +1633,72 @@ function authorizeBackup() {
   var n = ScriptApp.getProjectTriggers().length;
   DriveApp.getRootFolder().getName();
   return 'OK — permissions granted. Triggers now: ' + n + '. Now Deploy → Manage deployments → Edit → New version.';
+}
+
+
+/* =====================================================================
+ *  SCS WORKSPACE additions
+ *    - app name (Admin panel, or APP_NAME at the top of this file)
+ *    - folder access: admin decides, per main folder, whether users may use it
+ *    - custom header designer (default header layout for new documents)
+ * ===================================================================== */
+function cleanAppName_(x) { return String(x == null ? '' : x).replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60); }
+function appName_() { try { return cleanAppName_(readConfig_().appName) || APP_NAME; } catch (e) { return APP_NAME; } }
+
+/** Admin panel -> App name. Saved in the database, works at once (no new deployment). */
+function setAppName(name, adminPin) {
+  requireAdmin_(adminPin);
+  name = cleanAppName_(name); if (!name) throw new Error('App name required.');
+  var s = readSettings_(), saved = {};
+  try { saved = s.app_config ? JSON.parse(String(s.app_config)) : {}; } catch (e) {}
+  saved.appName = name;
+  writeSetting_('app_config', JSON.stringify(saved));
+  bumpChange_('cfg', '');
+  log_('app-name', '', 'admin', name);
+  return readConfig_();
+}
+
+/* header layout = { items: [{k, l, v, s:'l'|'r'|'f', b:0|1, on:0|1}] } */
+function cleanHdrLayout_(x) {
+  if (!x) return null;
+  if (typeof x === 'string') { try { x = JSON.parse(x); } catch (e) { return null; } }
+  var items = (x.items || []).slice(0, 40).map(function (f) {
+    return { k: String(f.k || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 20) || ('x' + Math.random().toString(36).slice(2, 6)), l: String(f.l || '').slice(0, 80), v: String(f.v || '').slice(0, 300), s: /^(l|r|f)$/.test(f.s) ? f.s : 'f', b: f.b ? 1 : 0, on: f.on === 0 ? 0 : 1 };
+  });
+  return items.length ? { items: items } : null;
+}
+/** Save the custom header (used by every new document). Any logged-in PIN can design it; pass json = '' to go back to the built-in header. */
+function saveHeaderLayout(json, pin) {
+  requirePin_(pin);
+  var lay = json ? cleanHdrLayout_(json) : null;
+  var s = readSettings_(), saved = {};
+  try { saved = s.app_config ? JSON.parse(String(s.app_config)) : {}; } catch (e) {}
+  saved.hdrLayout = lay;
+  writeSetting_('app_config', JSON.stringify(saved));
+  bumpChange_('cfg', '');
+  log_('header-layout', '', pinRole_(pin), lay ? lay.items.length + ' item(s)' : 'built-in');
+  return readConfig_();
+}
+
+/* ---- folder access ----
+ * ws_access = { "MAIN FOLDER": 0 }  -> 0 = admin only (users cannot see / open it). Missing = users allowed. */
+function getFolderAccess() {
+  try { var raw = readSettings_().ws_access; var o = raw ? JSON.parse(String(raw)) : {}; return (o && typeof o === 'object') ? o : {}; } catch (e) { return {}; }
+}
+/** null when the caller is an admin (sees everything), else the access map */
+function wsFilter_(pin) {
+  if (pinRole_(pin) === 'admin') return null;
+  var acc = getFolderAccess();
+  return Object.keys(acc).length ? acc : null;
+}
+/** allowUsers = true -> users can use the folder; false -> admin only. Admin PIN required. */
+function setFolderAccess(name, allowUsers, adminPin) {
+  requireAdmin_(adminPin);
+  var k = up_(name); if (!k) throw new Error('Folder required.');
+  var acc = getFolderAccess();
+  if (allowUsers) delete acc[k]; else acc[k] = 0;
+  writeSetting_('ws_access', JSON.stringify(acc));
+  bumpChange_('reg', '');
+  log_('folder-access', '', 'admin', k + ' -> ' + (allowUsers ? 'users allowed' : 'admin only'));
+  return acc;
 }

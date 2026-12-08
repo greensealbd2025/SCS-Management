@@ -178,5 +178,17 @@
     {"replace":"create folders in the Workorder menu.', 'এখনো কোনো ফোল্ডার নেই — ওয়ার্কঅর্ডার মেনুতে","in":"html","find":"create folders in the Workspace menu.', 'এখনো কোনো ফোল্ডার নেই — ওয়ার্কস্পেস মেনুতে"},
   {"replace":"showLoad(\u0027\u0027);","in":"html","find":"showLoad(L(\u0027Signing in…\u0027, \u0027সাইন ইন হচ্ছে…\u0027));"},
   {"replace":"void 0","in":"html","find":"toast(t(\u0027welcome\u0027), \u0027ok\u0027)"},
-  {"in":"html","find":"cc += wP(\u0027\u0027, { before: gap * 15, after: 0 }) + ","replace":"cc += wP(\u0027\u0027, { before: gap * 15, after: 0 }) + (g.sdt ? wP(wRun(\u0027Date: \u0027 + fmtDate(g.sdt), base), { after: 0 }) : \u0027\u0027) + "}
+  {"in":"html","find":"cc += wP(\u0027\u0027, { before: gap * 15, after: 0 }) + ","replace":"cc += wP(\u0027\u0027, { before: gap * 15, after: 0 }) + (g.sdt ? wP(wRun(\u0027Date: \u0027 + fmtDate(g.sdt), base), { after: 0 }) : \u0027\u0027) + "},
+  {"in":"html","find":"<h3 style=\"margin-top:16px\">' + esc(t('admPad')) + '</h3>' + inp('adPadFile', t('padFile'), c.padFileId || '') + '<div class=\"muted\" style=\"margin-top:4px\">' + esc(t('padNote')) + '</div></div>'","replace":"</div>'"},
+  {"in":"html","find":"padFileId: v('adPadFile').trim()","replace":"padFileId: (S.cfg && S.cfg.padFileId) || ''"},
+  {"in":"html","find":"placeholder=\"https://drive.google.com/file/d/…\" value=\"' + esc(p.src || '') + '\"","replace":"placeholder=\"' + esc(L('Letterhead picture — pick with 📚', 'লেটারহেডের ছবি — 📚 চেপে বাছুন')) + '\" value=\"' + esc(p.src || '') + '\"","all":true},
+  {"in":"html","find":"return row && row.status === 'Final' ? askAdmin() : askPin(); }","replace":"return askPin(); }","all":true},
+  {"in":"html","find":"Editing or deleting it later will need the Admin PIN.","replace":"You can unlock it again later; every change is kept in the log.","all":true},
+  {"in":"html","find":"পরে এডিট বা ডিলিট করতে অ্যাডমিন পিন লাগবে।","replace":"পরে আবার আনলক করা যাবে; সব পরিবর্তন লগে থাকবে।","all":true},
+  {"in":"code","find":"if (pinRole_(payload.adminPin) !== 'admin') throw new Error('Admin PIN required to edit a finalized document.');","replace":""},
+  {"in":"code","find":"log_('edit-final', cur[1], 'admin',","replace":"log_('edit-final', cur[1], 'user',"},
+  {"in":"code","find":"if (String(cur[9]) === 'Final' && role !== 'admin') throw new Error('Admin PIN required to delete a finalized document.');","replace":""},
+  {"in":"code","find":"if (cur === 'Final' && status === 'Draft') requireAdmin_(adminPin);","replace":"if (cur === 'Final' && status === 'Draft' && !pinRole_(adminPin)) throw new Error('Wrong PIN.');"},
+  {"in":"code","find":"if (st === 'Final' && role !== 'admin') { bad++; return; }","replace":""},
+  {"in":"html","find":"(S.doc.status === 'Final' ? askAdmin() : askPin())","replace":"askPin()","all":true}
 ]

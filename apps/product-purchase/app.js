@@ -804,12 +804,11 @@
     t.style.top = Math.max(6, ev.clientY - t.offsetHeight - 10) + 'px';
   }
 
-  /* ---------- ডিলিটের আগে: অ্যাডমিন যাচাই + নিশ্চিতকরণ ---------- */
+  /* ---------- ডিলিটের আগে: শুধু অ্যাপের Admin, পিন লাগে না — নিশ্চিতকরণ ---------- */
   function guarded(title, text, job, back) {
     back = back || S.histOpen;
     if (SCS.role !== 'admin') return alert(L('Only the app Admin can delete. Ask the Admin.', 'শুধু অ্যাপের Admin ডিলিট করতে পারেন। Admin কে বলুন।'));
-    SCS.askAdminPin().then(function (ok) {
-      if (!ok) return;
+    Promise.resolve().then(function () {
       return SCS.confirmBox(title, text, L('Yes, delete', 'হ্যাঁ, ডিলিট করুন'), true).then(function (yes) {
         if (!yes) return;
         return job().then(function () { SCS.toast(L('Deleted', 'ডিলিট হয়েছে')); closeModal(); return refresh().then(function () { if (back) histModal(); }); });
