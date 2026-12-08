@@ -319,3 +319,37 @@ saveLogoDataUrl = function (dataUrl, fileName) {
   safeLog_([{ user: 'Admin', action: 'Settings', report: 'Admin', item: 'Logo changed', details: String(fileName || '') }]);
   return { dataUrl: 'data:' + blob.getContentType() + ';base64,' + Utilities.base64Encode(blob.getBytes()), fileId: u };
 };
+
+/* =====================================================================
+ *  v70: SCS Daily Visit এর মাসের আপ্যায়ন খরচ → Monthly Salary → "Engineer & Contractor Tea-bill"
+ *  হাজিরার প্রতিটা রো তে visitCost বসে (ID, না মিললে নাম দিয়ে)। পাওয়া না গেলে কিছুই বদলায় না।
+ * ===================================================================== */
+function scsVisitCost_(monthKey, rows) {
+  if (!Array.isArray(rows) || !rows.length || !/^\d{4}-\d{2}$/.test(String(monthKey || ''))) return;
+  var list = SCS_GAS.rest('POST', '/rest/v1/rpc/visit_cost_month', { p_month: String(monthKey) });
+  if (!Array.isArray(list)) return;
+  var low = function (s) { return String(s || '').trim().replace(/\s+/g, ' ').toLowerCase(); };
+  var byId = {}, byName = {};
+  list.forEach(function (x) {
+    var id = low(x.employee_id), n = low(x.full_name), v = Number(x.total) || 0;
+    if (id) byId[id] = (byId[id] || 0) + v;
+    if (n) byName[n] = (byName[n] || 0) + v;
+  });
+  rows.forEach(function (r) {
+    if (!r || typeof r !== 'object') return;
+    var id = low(r.empId), n = low(r.name);
+    r.visitCost = byId[id] !== undefined ? byId[id] : (byName[n] !== undefined ? byName[n] : 0);
+  });
+}
+var __scsGetEmpAtt70 = getEmployeeAttendanceData;
+getEmployeeAttendanceData = function (monthKey) {
+  var r = __scsGetEmpAtt70.apply(this, arguments);
+  try { scsVisitCost_(monthKey, r); } catch (e) { Logger.log('visit cost: ' + e); }
+  return r;
+};
+var __scsGetLive70 = getLiveReportData;
+getLiveReportData = function (url, tab, monthKey) {
+  var r = __scsGetLive70.apply(this, arguments);
+  try { if (r) scsVisitCost_(monthKey, r.attendance); } catch (e) { Logger.log('visit cost live: ' + e); }
+  return r;
+};

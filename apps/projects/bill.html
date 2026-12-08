@@ -7,10 +7,10 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612080100"></script>
-<script src="../../assets/scs-datepick.js?v=202612080100"></script>
-<script src="adapter-pre.js?v=202612072018"></script>
-<script src="../../assets/gas/host.js?v=202612080100" data-app="projects" data-server="adapter.gs"></script>
+<script src="../../assets/scs-core.js?v=202612081700"></script>
+<script src="../../assets/scs-datepick.js?v=202612081137"></script>
+<script src="adapter-pre.js?v=202612081700"></script>
+<script src="../../assets/gas/host.js?v=202612081700" data-app="projects" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -2490,7 +2490,7 @@ function doLogin() {
     }).then(function (pad) {
       hideLoad(); S.pad = pad || ''; S.padUrl = pad ? dataToBlobUrl(pad) : '';
       $('login').classList.add('hide'); $('app').classList.remove('hide'); $('btnOut').classList.remove('hide'); $('btnSync').classList.remove('hide'); startPresence();
-      S.pin = ''; drawDots(); toast(t('welcome'), 'ok');
+      S.pin = ''; drawDots(); void 0;
       if (!pad) setTimeout(function () { toast(t('noPad'), 'er', 6000); }, 2800);
       S.doc = null; S.known = {}; applyLogo(); return loadPrefs().then(function () { showView('Companies'); restoreLoc(); });
     });
@@ -6619,7 +6619,7 @@ window.addEventListener('beforeunload', function (e) { if (appVisible() && S.dir
 document.addEventListener('DOMContentLoaded', function () {
   var ss = getSess(); if (!ss || !ss.p) return;
   S.autoTry = true; S.pin = String(ss.p); drawDots();
-  showLoad(L('Signing in…', 'সাইন ইন হচ্ছে…'));
+  showLoad('');
   setTimeout(doLogin, 0);
 });
 

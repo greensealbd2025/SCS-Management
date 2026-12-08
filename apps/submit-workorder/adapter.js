@@ -801,3 +801,87 @@
 window.SCS_TOOLS_OWN = 1;   /* this app has its own toolbar menu (above) */
 /* compact document list + title editing (assets/scs-doclist.js) */
 (function () { var s = document.createElement('script'); s.src = '../../assets/scs-doclist.js?v=202612081000'; document.body.appendChild(s); })();
+
+/* =====================================================================
+ *  v70: সিগনেচারের নিচে তারিখ — ডান প্যানেলে প্রতিটি সিগনেচারের পাশে অন/অফ
+ * ===================================================================== */
+(function () {
+  if (typeof nodeFor !== 'function' || typeof elSection !== 'function' || typeof S === 'undefined') return;
+  var st = document.createElement('style');
+  st.textContent = '.sigs .sp.hasd{display:flex;flex-direction:column;justify-content:flex-end!important;align-items:center}.sigs .sg.v2 .sp.hasd{align-items:flex-start}.sigs .sp.hasd img{max-height:46px;max-width:100%}' +
+    '.sigs .sdt{display:flex;align-items:flex-end;gap:4px;width:100%;font-size:.85em;line-height:1.25;margin-top:3px;white-space:nowrap}.sigs .sg:not(.v2) .sdt{justify-content:center}' +
+    '#stage .sigs .sdt[title]{cursor:pointer}#stage .sigs .sdt[title]:hover .dv{background:rgba(229,0,125,.08)}' +
+    '.props .swrow{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin:4px 0;padding:5px 9px;border:1px solid var(--line,#d6dbe3);border-radius:9px;background:var(--card,#fff);color:inherit;font:inherit;font-size:12.5px;text-align:left;cursor:pointer}' +
+    '.props .swrow:hover{border-color:#e5007d}.props .swrow small{opacity:.65;font-size:11px;margin-left:6px}' +
+    '.props .sw{flex:none;width:36px;height:20px;border-radius:999px;background:#cbd5e1;position:relative;transition:background .15s}.props .sw:after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:left .15s}.props .sw.on{background:#16a34a}.props .sw.on:after{left:18px}';
+  document.head.appendChild(st);
+
+  var _nodeFor = nodeFor;
+  nodeFor = function (el) {
+    var d = _nodeFor.apply(this, arguments);
+    var box = d && el && el.type === 'sig' && d.querySelector('.sigs');
+    if (!box) return d;
+    qsa('.sg', box).forEach(function (sgn, k) {
+      var g = el.list[k] || {}, sp = sgn.querySelector('.sp');
+      if (!sp || !g.sdt || !fmtDate(g.sdt)) return;
+      sp.classList.add('hasd');
+      sp.style.height = Math.max(parseInt(sp.style.height, 10) || 0, g.img ? 72 : 40) + 'px';
+      sp.insertAdjacentHTML('beforeend', '<div class="sdt" data-sd="' + k + '"' + (S.ro ? '' : ' title="' + esc(L('Click to change the date', 'তারিখ বদলাতে ক্লিক করুন')) + '"') + '><span class="dl">Date:</span><span class="dv">' + esc(fmtDate(g.sdt)) + '</span></div>');
+    });
+    if (box.querySelector('.sp.hasd')) {   /* সব কলামের সই-এর জায়গা সমান, যেন নামগুলো এক লাইনে থাকে */
+      var sps = qsa('.sp', box), mx = 0;
+      sps.forEach(function (s) { mx = Math.max(mx, parseInt(s.style.height, 10) || 0); });
+      sps.forEach(function (s) { s.style.height = mx + 'px'; });
+    }
+    return d;
+  };
+
+  /* সই-এর ছবি বসলে সেদিনের তারিখ নিজে বসে (অফ করা যায়) */
+  function stampSig(el) { (el.list || []).forEach(function (g) { if (g && g.img && !g.sdt) g.sdt = todayISO(); }); }
+  if (typeof mkSigEl === 'function') {
+    var _mk = mkSigEl;
+    mkSigEl = function () { var el = _mk.apply(this, arguments); stampSig(el); return el; };
+  }
+  if (DO.sigDefault) {
+    var _def = DO.sigDefault;
+    DO.sigDefault = function () { _def.apply(this, arguments); var el = curEl(); if (el && el.type === 'sig') { stampSig(el); afterEdit(true); } };
+  }
+
+  var _elSection = elSection;
+  elSection = function (el) {
+    var h = _elSection.apply(this, arguments);
+    if (!el || el.type !== 'sig') return h;
+    var rows = '';
+    for (var i = 0; i < el.count; i++) {
+      var g = el.list[i] || {}, who = g.title || g.name || '';
+      rows += '<button type="button" class="swrow" data-do="sgSd' + i + '" role="switch" aria-checked="' + (g.sdt ? 'true' : 'false') + '"><span>📅 #' + (i + 1) + ' ' + esc(who || L('Signature', 'সিগনেচার')) + ' — ' + esc(L('Date', 'তারিখ')) + (g.sdt ? '<small>' + esc(fmtDate(g.sdt)) + '</small>' : '') + '</span><span class="sw' + (g.sdt ? ' on' : '') + '"></span></button>';
+    }
+    var at = h.indexOf('data-set="count"'), end = at >= 0 ? h.indexOf('</select>', at) : -1;
+    if (end < 0) return h + '<div class="grp">' + rows + '</div>';
+    return h.slice(0, end + 9) + '<label class="lab">' + esc(L('Date under signature', 'সইয়ের নিচে তারিখ')) + '</label>' + rows + h.slice(end + 9);
+  };
+  [0, 1, 2, 3].forEach(function (i) {
+    DO['sgSd' + i] = function () {
+      var el = curEl(); if (!el || el.type !== 'sig') return;
+      if (!el.list[i]) el.list[i] = {};
+      if (el.list[i].sdt) delete el.list[i].sdt; else el.list[i].sdt = todayISO();
+      afterEdit(true);
+    };
+  });
+
+  /* পেজে তারিখে ক্লিক = ক্যালেন্ডার থেকে বদল */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.sdt[data-sd]'); if (!b || S.ro) return;
+    var node = b.closest('.el'), el = node && findEl(node.getAttribute('data-id')), g = el && el.list[+b.getAttribute('data-sd')]; if (!g) return;
+    e.preventDefault(); e.stopPropagation();
+    var r = b.getBoundingClientRect(), set = function (v) { if (!v) return; g.sdt = v; commit(); refresh(); };
+    if (window.scsDatePop) { window.scsDatePop(r.left, r.bottom + 4, g.sdt || todayISO(), set); return; }
+    var inp = document.createElement('input'); inp.type = 'date'; inp.value = g.sdt || todayISO();
+    inp.style.cssText = 'position:fixed;left:' + Math.round(r.left) + 'px;top:' + Math.round(r.bottom) + 'px;width:1px;height:1px;opacity:0;z-index:5000';
+    document.body.appendChild(inp);
+    var done = function () { setTimeout(function () { if (inp.parentNode) inp.parentNode.removeChild(inp); }, 200); };
+    inp.addEventListener('change', function () { set(inp.value); done(); });
+    inp.addEventListener('blur', done);
+    try { inp.focus(); if (inp.showPicker) inp.showPicker(); else inp.click(); } catch (er) { inp.click(); }
+  }, true);
+})();

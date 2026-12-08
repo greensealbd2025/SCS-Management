@@ -175,5 +175,8 @@
     {"replace":"navCo: 'ওয়ার্কঅর্ডার'","all":true,"in":"html","find":"navCo: 'ওয়ার্কস্পেস'"},
     {"replace":"L('Workorder', 'ওয়ার্কঅর্ডার')","all":true,"in":"html","find":"L('Workspace', 'ওয়ার্কস্পেস')"},
     {"replace":"L('Workorder — all documents', 'ওয়ার্কঅর্ডার — সব ডকুমেন্ট')","in":"html","find":"L('Workspace — all documents', 'ওয়ার্কস্পেস — সব ডকুমেন্ট')"},
-    {"replace":"create folders in the Workorder menu.', 'এখনো কোনো ফোল্ডার নেই — ওয়ার্কঅর্ডার মেনুতে","in":"html","find":"create folders in the Workspace menu.', 'এখনো কোনো ফোল্ডার নেই — ওয়ার্কস্পেস মেনুতে"}
+    {"replace":"create folders in the Workorder menu.', 'এখনো কোনো ফোল্ডার নেই — ওয়ার্কঅর্ডার মেনুতে","in":"html","find":"create folders in the Workspace menu.', 'এখনো কোনো ফোল্ডার নেই — ওয়ার্কস্পেস মেনুতে"},
+  {"replace":"showLoad(\u0027\u0027);","in":"html","find":"showLoad(L(\u0027Signing in…\u0027, \u0027সাইন ইন হচ্ছে…\u0027));"},
+  {"replace":"void 0","in":"html","find":"toast(t(\u0027welcome\u0027), \u0027ok\u0027)"},
+  {"in":"html","find":"cc += wP(\u0027\u0027, { before: gap * 15, after: 0 }) + ","replace":"cc += wP(\u0027\u0027, { before: gap * 15, after: 0 }) + (g.sdt ? wP(wRun(\u0027Date: \u0027 + fmtDate(g.sdt), base), { after: 0 }) : \u0027\u0027) + "}
 ]
