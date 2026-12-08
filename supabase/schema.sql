@@ -5080,3 +5080,78 @@ grant execute on function public.visit_cost_month(text) to authenticated;
 
 create or replace function public.scs_schema_version() returns int
 language sql immutable as $$ select 37; $$;
+
+-- =====================================================================
+--  v71: SCS Daily Visit — প্রত্যেকের নিজের অটো সিরিয়াল, "পড়েছি / গ্রহণ করলাম" চিহ্ন
+-- =====================================================================
+alter table public.visit_entries add column if not exists read_at       timestamptz;
+alter table public.visit_entries add column if not exists read_by       uuid;
+alter table public.visit_entries add column if not exists read_by_name  text not null default '';
+alter table public.visit_entries add column if not exists serial_before_v71 int;   -- আগের হাতে লেখা সিরিয়াল (হারায় না)
+
+create or replace function public.visit_entries_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare p public.profiles;
+begin
+  if current_setting('scs.restoring', true) = '1' or auth.uid() is null then return new; end if;
+  if tg_op = 'INSERT' then
+    new.user_id := auth.uid(); new.status := 'Draft'; new.submitted_at := null;
+    new.read_at := null; new.read_by := null; new.read_by_name := '';
+    select * into p from public.profiles where id = new.user_id;
+    new.visitor_name := coalesce(nullif(trim(p.full_name), ''), p.email, '');
+    new.visitor_designation := coalesce(p.designation, '');
+    new.visitor_emp_id := coalesce(p.employee_id, '');
+    perform pg_advisory_xact_lock(hashtext('visit-serial:' || new.user_id::text));
+    select coalesce(max(serial), 0) + 1 into new.serial from public.visit_entries where user_id = new.user_id;
+  else
+    new.user_id := old.user_id; new.visitor_name := old.visitor_name;
+    new.visitor_designation := old.visitor_designation; new.visitor_emp_id := old.visitor_emp_id;
+    new.serial := old.serial;
+    if new.status = 'Submitted' and old.status = 'Draft' then new.submitted_at := now();
+    elsif new.status = 'Draft' then new.submitted_at := null;
+    else new.submitted_at := old.submitted_at; end if;
+    if new.status = 'Draft' then
+      new.read_at := null; new.read_by := null; new.read_by_name := '';
+    elsif coalesce(current_setting('scs.visit_read', true), '') <> '1' then
+      new.read_at := old.read_at; new.read_by := old.read_by; new.read_by_name := old.read_by_name;
+    end if;
+  end if;
+  if new.status = 'Submitted' and trim(new.project_name) = '' then
+    raise exception 'Project name is required. / প্রজেক্টের নাম দিন।';
+  end if;
+  return new;
+end $$;
+
+create or replace function public.visit_mark_read(p_ids uuid[]) returns int
+language plpgsql security definer set search_path = public as $$
+declare n int; who text;
+begin
+  if not public.has_app('daily-report', 'admin') then raise exception 'Admin access required'; end if;
+  select coalesce(nullif(trim(full_name), ''), email, '') into who from public.profiles where id = auth.uid();
+  perform set_config('scs.visit_read', '1', true);
+  update public.visit_entries set read_at = now(), read_by = auth.uid(), read_by_name = coalesce(who, '')
+   where id = any(p_ids) and status = 'Submitted' and read_at is null;
+  get diagnostics n = row_count;
+  perform set_config('scs.visit_read', '', true);
+  return n;
+end $$;
+revoke execute on function public.visit_mark_read(uuid[]) from public, anon;
+grant execute on function public.visit_mark_read(uuid[]) to authenticated;
+
+-- আগের ভিজিটগুলোর সিরিয়াল একবারই নতুন করে সাজানো (প্রত্যেকের ১, ২, ৩ …); আবার চালালে কিছু হয় না
+do $$
+begin
+  if not exists (select 1 from public.sys_settings where key = 'visit_serial_v71') then
+    perform set_config('scs.restoring', '1', true);   -- এই কাজ Activity Log ভরাবে না
+    with n as (
+      select id, row_number() over (partition by user_id order by visit_date, serial, created_at, id) as rn
+        from public.visit_entries
+    )
+    update public.visit_entries v set serial_before_v71 = v.serial, serial = n.rn from n where n.id = v.id;
+    insert into public.sys_settings (key, value) values ('visit_serial_v71', 'true'::jsonb) on conflict (key) do nothing;
+    perform set_config('scs.restoring', '', true);
+  end if;
+end $$;
+
+create or replace function public.scs_schema_version() returns int
+language sql immutable as $$ select 38; $$;

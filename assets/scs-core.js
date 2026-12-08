@@ -2406,3 +2406,314 @@
   });
   setTimeout(function () { restoring = false; }, 45000);
 })();
+
+/* =====================================================================
+ *  v71: আবছা লেখা স্পষ্ট করা (সব পেজে)
+ *  - সাদা / খুব হালকা বা খুব গাঢ় পটভূমিতে যে লেখা আবছা, সেটার রঙ একই রেখে গাঢ় (ডার্ক মোডে উজ্জ্বল) করা হয়
+ *  - রঙিন বোতাম / ব্যাজ, গ্রেডিয়েন্ট, ডকুমেন্টের পাতা (এডিটর) আর বন্ধ (disabled) বোতাম ছোঁয় না
+ * ===================================================================== */
+(function () {
+  if (window.__scsClear || !window.MutationObserver || !document.documentElement) return;
+  window.__scsClear = 1;
+  var base = document.createElement('style');
+  base.textContent =
+    ':root{--ink2:#1e293b;--ink3:#334155;--muted:#334155}' +
+    ':root.dark,html.dark body,body.dark,[data-theme="dark"]{--ink2:#e2e8f0;--ink3:#cbd5e1;--muted:#cbd5e1}' +
+    'input::placeholder,textarea::placeholder{color:#64748b!important;opacity:1!important}';
+  var sheet = document.createElement('style');
+  var SKIP = '#stage,.paper,[contenteditable="true"],svg,[data-scs-noclear],.scs-noclear';
+  var cache = {}, made = {}, seq = 0, queue = [], busy = false, cv, cx;
+
+  function rgba(s) {
+    if (cache[s]) return cache[s];
+    var m = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s\/]+([\d.]+%?))?\s*\)$/.exec(s), out;
+    if (m) out = [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : (String(m[4]).slice(-1) === '%' ? parseFloat(m[4]) / 100 : +m[4])];
+    else {   // oklch() / lab() / color() — ব্রাউজারকে দিয়েই RGB বানিয়ে নেওয়া
+      if (!cv) { cv = document.createElement('canvas'); cv.width = cv.height = 1; cx = cv.getContext('2d', { willReadFrequently: true }); }
+      cx.clearRect(0, 0, 1, 1); cx.fillStyle = 'rgba(0,0,0,0)'; cx.fillStyle = s; cx.fillRect(0, 0, 1, 1);
+      var d = cx.getImageData(0, 0, 1, 1).data;
+      out = [d[0], d[1], d[2], d[3] / 255];
+    }
+    return (cache[s] = out);
+  }
+  function lum(c) {
+    var f = function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+  }
+  function ratio(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  function mix(a, b, t) { return [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)]; }
+  function backOf(el, bgs) {
+    for (var n = el; n && n.nodeType === 1; n = n.parentElement) {
+      if (bgs.has(n)) return bgs.get(n);
+      var s = getComputedStyle(n);
+      if (s.backgroundImage && s.backgroundImage !== 'none') {   // গ্রেডিয়েন্ট: সব রঙ গাঢ় বা সব রঙ হালকা হলে সেটাই পটভূমি
+        var stops = (s.backgroundImage.match(/(?:rgba?|oklch|oklab|lab|lch|color)\([^()]*\)/g) || []).map(rgba).filter(function (x) { return x[3] > 0.5; });
+        if (stops.length && s.backgroundImage.indexOf('url(') < 0 && (stops.every(function (x) { return lum(x) < 0.09; }) || stops.every(function (x) { return lum(x) > 0.7; }))) { bgs.set(n, stops[0]); return stops[0]; }
+        return null;
+      }
+      var c = rgba(s.backgroundColor);
+      if (c[3] > 0.5) { var v = c[3] >= 0.98 ? c : mix([255, 255, 255], c, c[3]); bgs.set(n, v); return v; }
+    }
+    return [255, 255, 255];
+  }
+  function hasText(el) {
+    var tag = el.tagName;
+    if (tag === 'INPUT') return !/^(checkbox|radio|range|color|file|hidden|image)$/.test(el.type);
+    if (tag === 'SELECT' || tag === 'TEXTAREA') return true;
+    for (var c = el.firstChild; c; c = c.nextSibling) if (c.nodeType === 3 && /\S/.test(c.nodeValue)) return true;
+    return false;
+  }
+  function ruleFor(color) {
+    if (!made[color]) {
+      made[color] = 'scs-ink' + (++seq);
+      sheet.textContent += '.' + made[color] + ':not(:hover){color:' + color + '!important;-webkit-text-fill-color:' + color + '!important}';
+    }
+    return made[color];
+  }
+  function strip(el) {
+    if (!el.classList) return;
+    for (var i = el.classList.length - 1; i >= 0; i--) if (/^scs-ink\d+$|^scs-solid$/.test(el.classList[i])) el.classList.remove(el.classList[i]);
+  }
+  function judge(el, bgs) {
+    if (!el.isConnected || !el.classList || !hasText(el) || el.closest(SKIP) || el.disabled || el.closest('[disabled]')) return null;
+    var s = getComputedStyle(el);
+    if (s.display === 'none' || s.visibility === 'hidden') return null;
+    var bg = backOf(el, bgs); if (!bg) return null;
+    var lb = lum(bg), light = lb > 0.7, dark = lb < 0.09;
+    if (!light && !dark) return null;                         // রঙিন পটভূমি: যেমন আছে থাকবে
+    var op = parseFloat(s.opacity), solid = op >= 0.45 && op < 0.9 && !el.closest('button,[role="button"]');
+    var c = rgba(s.color); if (c[3] < 0.05) return solid ? { solid: true } : null;
+    var seen = c[3] >= 0.98 ? c : mix(bg, c, c[3]);
+    var ls = lum(seen);
+    if ((light && ls > 0.8) || (dark && ls < 0.03)) return solid ? { solid: true } : null;   // সাদার ওপর সাদা = অন্য কিছুর ওপর বসানো
+    var gray = Math.max(seen[0], seen[1], seen[2]) - Math.min(seen[0], seen[1], seen[2]) < 70;
+    var want = gray ? 8.5 : 5.5;
+    if (ratio(seen, bg) >= want) return solid ? { solid: true } : null;
+    var to = light ? [0, 0, 0] : [255, 255, 255], out = seen;
+    for (var t = 0.1; t <= 1.001; t += 0.1) { out = mix(seen, to, t); if (ratio(out, bg) >= want) break; }
+    return { color: 'rgb(' + out[0] + ',' + out[1] + ',' + out[2] + ')', solid: solid };
+  }
+  function work(deadline) {
+    busy = false;
+    var n = 0, bgs = new Map(), todo = [];
+    while (queue.length && n < 600 && (!deadline || deadline.didTimeout || deadline.timeRemaining() > 2)) {
+      var el = queue.pop(); n++;
+      var r = judge(el, bgs); if (r) todo.push([el, r]);
+    }
+    todo.forEach(function (x) {
+      if (x[1].color) x[0].classList.add(ruleFor(x[1].color));
+      if (x[1].solid) x[0].classList.add('scs-solid');
+    });
+    if (queue.length) later();
+  }
+  function later() {
+    if (busy) return; busy = true;
+    if (window.requestIdleCallback) requestIdleCallback(work, { timeout: 250 }); else setTimeout(work, 60);
+  }
+  function add(root) {
+    if (!root || root.nodeType !== 1 || (root.closest && root.closest(SKIP))) return;
+    var all = root.getElementsByTagName('*');
+    strip(root); queue.push(root);
+    for (var i = 0; i < all.length; i++) { strip(all[i]); queue.push(all[i]); }
+    later();
+  }
+  var clean = function (v) { return String(v || '').replace(/\s*\b(scs-ink\d+|scs-solid)\b/g, '').trim().split(/\s+/).sort().join(' '); };
+  var dirty = new Set(), timer = 0;
+  function flush() {
+    timer = 0;
+    var list = []; dirty.forEach(function (el) { if (el.isConnected) list.push(el); }); dirty.clear();
+    list.forEach(function (el) { if (!list.some(function (p) { return p !== el && p.contains(el); })) add(el); });
+  }
+  function mark(el) { dirty.add(el); if (!timer) timer = setTimeout(flush, 120); }
+  function start() {
+    document.head.appendChild(base); document.head.appendChild(sheet);
+    sheet.textContent = '.scs-solid{opacity:1!important}';
+    new MutationObserver(function (list) {
+      for (var i = 0; i < list.length; i++) {
+        var m = list[i];
+        if (m.type === 'attributes') {
+          if (clean(m.oldValue) !== clean(m.target.getAttribute('class'))) mark(m.target);
+        } else if (m.type === 'characterData') { if (m.target.parentElement) mark(m.target.parentElement); }
+        else for (var j = 0; j < m.addedNodes.length; j++) {
+          var n = m.addedNodes[j];
+          if (n.nodeType === 1) mark(n); else if (n.nodeType === 3 && m.target.nodeType === 1) mark(m.target);
+        }
+      }
+    }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+    new MutationObserver(function () { setTimeout(function () { add(document.body); }, 350); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme'] });
+    add(document.body);
+    window.addEventListener('load', function () { setTimeout(function () { add(document.body); }, 800); });
+  }
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();
+
+/* =====================================================================
+ *  v71: মোবাইল নাম্বারের ঘরে ফোন / ডিভাইসের কন্টাক্ট থেকে নাম্বার নেওয়া (সব অ্যাপে)
+ *  - নাম্বারের ঘরে ট্যাপ করলে পাশে 📇 বোতাম আসে
+ *  - অ্যান্ড্রয়েড (Chrome): ফোনের কন্টাক্ট তালিকা সরাসরি খোলে
+ *  - আইফোন / ম্যাক: ব্রাউজার ওয়েবসাইটকে কন্টাক্ট তালিকা দেয় না, তাই
+ *    (ক) কিবোর্ডের "AutoFill Contact" (খ) কন্টাক্ট ফাইল (.vcf) থেকে খুঁজে বাছা (গ) কপি করা নাম্বার বসানো
+ *  - .vcf থেকে পড়া তালিকা শুধু এই ডিভাইসেই থাকে, সার্ভারে যায় না
+ * ===================================================================== */
+(function () {
+  if (window.__scsContacts || !document.addEventListener) return;
+  window.__scsContacts = 1;
+  var KEY = 'scs_contacts_v1', cur = null, btn = null, hideT = 0;
+  var PH = /mobile|phone|whats\s?app|cell\s?no|contact\s?(no|number)|মোবাইল|ফোন|হোয়াটসঅ্যাপ|^\+?(88)?01[x×\d\s-]{6,}$/i;
+  var NOT = /search|খুঁজ|password|পাসওয়ার্ড|\bpin\b|পিন|otp|sender|api/i;
+  function bn() { var d = document.documentElement; return (window.SCS && SCS.lang === 'bn') || d.getAttribute('data-scs-lang') === 'bn' || d.lang === 'bn'; }
+  function T(en, b) { return bn() ? b : en; }
+  function hints(el) {
+    var out = [el.getAttribute('placeholder'), el.getAttribute('name'), el.id, el.getAttribute('aria-label'), el.getAttribute('autocomplete')];
+    if (el.labels && el.labels[0]) out.push(el.labels[0].textContent);
+    var p = el.previousElementSibling;
+    if (p) out.push(p.tagName === 'INPUT' ? p.value : (p.textContent || '').slice(0, 40));
+    var box = el.parentElement;
+    if (!p && box) { var q = box.previousElementSibling; if (q && /^(LABEL|SPAN|DIV|P|TH)$/.test(q.tagName) && !q.querySelector('input')) out.push((q.textContent || '').slice(0, 40)); }
+    if (box && box.tagName === 'LABEL') out.push((box.textContent || '').slice(0, 40));
+    return out.filter(Boolean);
+  }
+  function isPhone(el) {
+    if (!el || el.tagName !== 'INPUT' || el.readOnly || el.disabled) return false;
+    var t = (el.getAttribute('type') || 'text').toLowerCase();
+    if (t !== 'text' && t !== 'tel' && t !== 'number') return false;
+    if (el.closest('#scsCt,[data-scs-nocontact]')) return false;
+    var h = hints(el);
+    if (h.some(function (x) { return NOT.test(x); })) return false;
+    return t === 'tel' || el.getAttribute('inputmode') === 'tel' || h.some(function (x) { return PH.test(String(x).trim()); });
+  }
+  function tidy(n) {
+    var s = String(n || '').replace(/[^\d+০-৯]/g, '').replace(/[০-৯]/g, function (c) { return '০১২৩৪৫৬৭৮৯'.indexOf(c); });
+    return s.replace(/^(\+?88)(?=01\d{9}$)/, '');
+  }
+  function put(el, num) {
+    if (!el || !el.isConnected) return;
+    var v = tidy(num); if (!v) return;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  function saved() { try { return JSON.parse(localStorage.getItem(KEY) || '[]') || []; } catch (e) { return []; } }
+  function keep(list) { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {} }
+  function qp(s) {   // QUOTED-PRINTABLE (বাংলা নাম)
+    try { return decodeURIComponent(s.replace(/=\r?\n/g, '').replace(/%/g, '%25').replace(/=([0-9A-F]{2})/gi, '%$1')); } catch (e) { return s; }
+  }
+  function vcf(text) {
+    var out = [], c = null;
+    text.replace(/\r\n/g, '\n').replace(/=\n(?!BEGIN|END|TEL|FN)/g, '').replace(/\n[ \t]/g, '').split('\n').forEach(function (line) {
+      if (/^BEGIN:VCARD/i.test(line)) c = { n: '', t: [] };
+      else if (/^END:VCARD/i.test(line)) { if (c && c.t.length) out.push(c); c = null; }
+      else if (c) {
+        var i = line.indexOf(':'); if (i < 0) return;
+        var k = line.slice(0, i).toUpperCase().replace(/^ITEM\d+\./, ''), v = line.slice(i + 1).trim();
+        if (/ENCODING=QUOTED-PRINTABLE/.test(k)) v = qp(v);
+        var f = k.split(';')[0];
+        if (f === 'FN') c.n = v.replace(/\\([,;])/g, '$1');
+        else if (f === 'N' && !c.n) c.n = v.split(';').filter(Boolean).reverse().join(' ');
+        else if (f === 'TEL') { var n = tidy(v.replace(/^tel:/i, '')); if (n && c.t.indexOf(n) < 0) c.t.push(n); }
+      }
+    });
+    return out;
+  }
+  function css() {
+    if (document.getElementById('scsCtCss')) return;
+    var s = document.createElement('style'); s.id = 'scsCtCss';
+    s.textContent = '#scsCtBtn{position:fixed;z-index:2147483000;width:32px;height:28px;border-radius:9px;border:1px solid #be185d;background:#fff;font-size:16px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25);padding:0}' +
+      '#scsCt{position:fixed;inset:0;z-index:2147483001;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:12px;font-family:inherit}' +
+      '#scsCt .bx{background:#fff;color:#0f172a;border-radius:18px;width:min(420px,100%);max-height:88vh;display:flex;flex-direction:column;padding:14px;gap:9px;box-shadow:0 20px 50px rgba(0,0,0,.35)}' +
+      '#scsCt h4{margin:0;font-size:16px;display:flex;justify-content:space-between;align-items:center}' +
+      '#scsCt button,#scsCt .pick{border:1px solid #94a3b8;background:#f8fafc;color:#0f172a;border-radius:11px;padding:10px 12px;font:700 14px/1.3 inherit;cursor:pointer;text-align:left;display:block}' +
+      '#scsCt .main{background:#be185d;border-color:#be185d;color:#fff;text-align:center}' +
+      '#scsCt input[type=search]{border:1.5px solid #64748b;border-radius:11px;padding:10px 12px;font-size:16px;color:#0f172a;background:#fff;width:100%;box-sizing:border-box}' +
+      '#scsCt .ls{overflow:auto;display:flex;flex-direction:column;gap:6px;min-height:0}' +
+      '#scsCt small{color:#334155;font-size:12.5px;line-height:1.5;font-weight:500;display:block}';
+    document.head.appendChild(s);
+  }
+  function closeSheet() { var o = document.getElementById('scsCt'); if (o) o.remove(); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function sheet(el, only) {
+    css(); closeSheet();
+    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var mac = !ios && /Mac/.test(navigator.platform);
+    var list = only || saved();
+    var o = document.createElement('div'); o.id = 'scsCt';
+    var help = ios ? T('iPhone: tap the number box, then “AutoFill Contact” above the keyboard. Or share a contact → “Save to Files” and open that file here.', 'আইফোন: নাম্বারের ঘরে ট্যাপ করে কিবোর্ডের উপরের “AutoFill Contact” চাপুন। অথবা কন্টাক্ট Share → “Save to Files” করে সেই ফাইল এখানে খুলুন।')
+      : mac ? T('Mac: in the Contacts app choose File → Export → Export vCard, then open that file here once. After that just search and pick.', 'ম্যাক: Contacts অ্যাপে File → Export → Export vCard করে সেই ফাইল একবার এখানে খুলুন। এরপর শুধু খুঁজে বাছলেই হবে।')
+        : T('Export your contacts as a .vcf file and open it here once. After that just search and pick.', 'কন্টাক্ট .vcf ফাইল হিসেবে এক্সপোর্ট করে এখানে একবার খুলুন। এরপর শুধু খুঁজে বাছলেই হবে।');
+    o.innerHTML = '<div class="bx"><h4><span>📇 ' + esc(T('Take number from contacts', 'কন্টাক্ট থেকে নাম্বার নিন')) + '</span><button type="button" data-c="x">✕</button></h4>' +
+      (list.length ? '<input type="search" id="scsCtQ" data-scs-nocontact placeholder="' + esc(T('Search name or number…', 'নাম বা নাম্বার খুঁজুন…')) + '"><div class="ls" id="scsCtLs"></div>' : '') +
+      (only ? '' : '<label class="pick main">📂 ' + esc(list.length ? T('Open another contact file (.vcf)', 'অন্য কন্টাক্ট ফাইল (.vcf) খুলুন') : T('Open contact file (.vcf)', 'কন্টাক্ট ফাইল (.vcf) খুলুন')) + '<input type="file" id="scsCtF" data-scs-nocontact accept=".vcf,text/vcard,text/x-vcard" multiple hidden></label>' +
+        '<button type="button" data-c="paste">📋 ' + esc(T('Paste the copied number', 'কপি করা নাম্বার বসান')) + '</button><small>' + esc(help) + '</small>' +
+        (list.length ? '<button type="button" data-c="clear">🗑 ' + esc(T('Remove the saved list from this device', 'এই ডিভাইসে রাখা তালিকা মুছুন')) + '</button>' : '')) + '</div>';
+    document.body.appendChild(o);
+    function draw() {
+      var ls = o.querySelector('#scsCtLs'); if (!ls) return;
+      var q = o.querySelector('#scsCtQ').value.toLowerCase().trim(), rows = [];
+      for (var i = 0; i < list.length && rows.length < 60; i++) {
+        var c = list[i];
+        for (var j = 0; j < c.t.length; j++) if (!q || (c.n + ' ' + c.t[j]).toLowerCase().indexOf(q) >= 0) rows.push('<button type="button" data-n="' + esc(c.t[j]) + '">' + esc(c.n || T('(no name)', '(নাম নেই)')) + '<small>' + esc(c.t[j]) + '</small></button>');
+      }
+      ls.innerHTML = rows.join('') || '<small>' + esc(T('Nothing found', 'কিছু পাওয়া যায়নি')) + '</small>';
+    }
+    draw();
+    var qi = o.querySelector('#scsCtQ'); if (qi) qi.addEventListener('input', draw);
+    var fi = o.querySelector('#scsCtF');
+    if (fi) fi.addEventListener('change', function () {
+      var files = [].slice.call(fi.files); if (!files.length) return;
+      Promise.all(files.map(function (f) { return f.text(); })).then(function (txt) {
+        var got = vcf(txt.join('\n'));
+        if (!got.length) return alert(T('No phone number found in that file.', 'ওই ফাইলে কোনো ফোন নাম্বার পাওয়া যায়নি।'));
+        if (got.length === 1 && got[0].t.length === 1) { closeSheet(); put(el, got[0].t[0]); return; }
+        if (got.length === 1) { sheet(el, got); return; }
+        got.sort(function (a, b) { return a.n.localeCompare(b.n); }); keep(got); sheet(el);
+      });
+    });
+    o.addEventListener('click', function (e) {
+      if (e.target === o) return closeSheet();
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.hasAttribute('data-n')) { closeSheet(); put(el, b.getAttribute('data-n')); return; }
+      var k = b.getAttribute('data-c');
+      if (k === 'x') closeSheet();
+      else if (k === 'clear') { keep([]); sheet(el); }
+      else if (k === 'paste') {
+        var manual = function () { var v = prompt(T('Paste the number here', 'নাম্বারটা এখানে পেস্ট করুন'), ''); if (v) { closeSheet(); put(el, v); } };
+        if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(function (v) { var m = String(v || '').match(/\+?[\d০-৯][\d০-৯\s-]{6,}/); if (!m) return manual(); closeSheet(); put(el, m[0]); }, manual);
+        else manual();
+      }
+    });
+  }
+  function pick(el) {
+    if (navigator.contacts && navigator.contacts.select) {
+      navigator.contacts.select(['name', 'tel'], { multiple: false }).then(function (r) {
+        var c = r && r[0]; if (!c) return;
+        var nums = (c.tel || []).map(tidy).filter(Boolean).filter(function (x, i, a) { return a.indexOf(x) === i; });
+        if (nums.length === 1) put(el, nums[0]);
+        else if (nums.length) sheet(el, [{ n: (c.name || [''])[0], t: nums }]);
+      }).catch(function () { sheet(el); });
+    } else sheet(el);
+  }
+  function place() {
+    if (!btn || !cur || !cur.isConnected) return hide();
+    var r = cur.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > innerHeight) return hide();
+    var x = r.right - 34;
+    if (r.width < 130) x = Math.min(innerWidth - 34, r.right + 2);
+    btn.style.left = x + 'px'; btn.style.top = (r.top + (r.height - 28) / 2) + 'px';
+  }
+  function hide() { if (btn) { btn.remove(); btn = null; } }
+  function show(el) {
+    css(); hide(); cur = el;
+    if (!el.getAttribute('autocomplete') || el.getAttribute('autocomplete') === 'off') el.setAttribute('autocomplete', 'tel');
+    if (!el.getAttribute('inputmode')) el.setAttribute('inputmode', 'tel');
+    btn = document.createElement('button'); btn.type = 'button'; btn.id = 'scsCtBtn'; btn.textContent = '📇';
+    btn.title = T('Take from contacts', 'কন্টাক্ট থেকে নিন'); btn.setAttribute('aria-label', btn.title);
+    btn.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); });
+    btn.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); });
+    btn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); var el2 = cur; hide(); pick(el2); });
+    document.body.appendChild(btn); place();
+  }
+  document.addEventListener('focusin', function (e) { clearTimeout(hideT); if (isPhone(e.target)) show(e.target); else if (e.target !== btn) hide(); });
+  document.addEventListener('focusout', function () { clearTimeout(hideT); hideT = setTimeout(function () { if (document.activeElement !== cur && document.activeElement !== btn) hide(); }, 250); });
+  window.addEventListener('scroll', function () { if (btn) place(); }, true);
+  window.addEventListener('resize', function () { if (btn) place(); });
+  window.SCS_CONTACTS = { isPhone: isPhone, parse: vcf, pick: pick };
+})();
