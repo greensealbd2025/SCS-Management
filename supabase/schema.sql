@@ -5713,5 +5713,10 @@ begin
 end $$;
 revoke execute on function public.scs_backup_sig(text) from public, anon;
 
+-- =====================================================================
+--  v78: Daily Visit — প্রজেক্টের ধরন (Industry / Private Project / Other); ক্লায়েন্ট লিস্ট এটা দিয়ে ভাগ হয়। বারবার Run করলেও সমস্যা নেই।
+-- =====================================================================
+alter table public.visit_entries add column if not exists project_type text not null default '';
+
 create or replace function public.scs_schema_version() returns int
-language sql immutable as $$ select 43; $$;
+language sql immutable as $$ select 44; $$;
