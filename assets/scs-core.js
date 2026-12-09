@@ -38,7 +38,7 @@
   (function () {
     if (window.__scsDP) return;
     var s = document.createElement('script');
-    s.src = (SCS.base || '/') + 'assets/scs-datepick.js?v=202612081000';
+    s.src = (SCS.base || '/') + 'assets/scs-datepick.js?v=202612090300';
     (document.head || document.documentElement).appendChild(s);
   })();
   /** '/admin.html' -> সাইটের base অনুযায়ী ঠিক ঠিকানা (GitHub Pages: '/repo/admin.html') */
@@ -2008,7 +2008,7 @@
   /* অ্যাপগুলোর নিজের ব্যাকআপ · রিস্টোর · রিসেট যেমন ছিল তেমনই থাকে (Apps Script এর JSON ফাইল সেখানেই রিস্টোর হয়) */
 
   /* ---------------- ব্যাকআপ · রিস্টোর · রিসেট (সব অ্যাপে একই) — assets/scs-backup.js ---------------- */
-  SCS.BACKUP_V = '20';
+  SCS.BACKUP_V = '202612090200';
   SCS.openBackup = function (appKey, tab) {
     var go = function () { return window.SCSBackup.open(appKey || '', tab); };
     if (window.SCSBackup) return Promise.resolve(go());
@@ -2578,6 +2578,9 @@
     var t = (el.getAttribute('type') || 'text').toLowerCase();
     if (t !== 'text' && t !== 'tel' && t !== 'number') return false;
     if (el.closest('#scsCt,[data-scs-nocontact]')) return false;
+    /* v67: ইমেইল বা মোবাইল ঘর (নিজের লেখা/প্লেসহোল্ডারে ইমেইল আছে) শুধু ফোনের ঘর নয় — নাম্বার কিবোর্ড জোর করে বসানো যাবে না */
+    var own = [el.getAttribute('placeholder'), el.getAttribute('name'), el.id, el.getAttribute('aria-label'), el.labels && el.labels[0] ? el.labels[0].textContent : ''];
+    if (own.some(function (x) { return /e-?mail|ইমেইল|ইমেল|@/i.test(String(x || '')); })) return false;
     var h = hints(el);
     if (h.some(function (x) { return NOT.test(x); })) return false;
     return t === 'tel' || el.getAttribute('inputmode') === 'tel' || h.some(function (x) { return PH.test(String(x).trim()); });

@@ -51,7 +51,7 @@
     <div id="authMsg"></div>
 
     <form id="fLogin" autocomplete="on">
-      <div class="field"><label class="l" for="liEmail" data-i="Email or mobile number|ইমেইল বা মোবাইল নম্বর"></label><input class="in-f" id="liEmail" autocomplete="username" placeholder="you@example.com / 01XXXXXXXXX" required /></div>
+      <div class="field"><label class="l" for="liEmail" data-i="Email or mobile number|ইমেইল বা মোবাইল নম্বর"></label><input class="in-f" id="liEmail" type="text" inputmode="email" enterkeyhint="next" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" data-scs-nocontact placeholder="you@example.com / 01XXXXXXXXX" required /></div>
       <div class="field"><label class="l" for="liPass" data-i="Password|পাসওয়ার্ড"></label><input class="in-f" id="liPass" type="password" autocomplete="current-password" required /></div>
       <button class="btn p w" type="submit" data-i="Log in|লগইন করুন"></button>
       <div class="center" style="margin-top:14px;display:flex;justify-content:center;gap:18px;flex-wrap:wrap">
@@ -64,7 +64,7 @@
     <form id="fSmsLogin" class="hidden">
       <h2 class="h2" data-i="Log in with a code|কোড দিয়ে লগইন"></h2>
       <div class="field"><label class="l" for="slPhone" data-i="Mobile number (SMS) or email on your account|অ্যাকাউন্টের মোবাইল নম্বর (SMS) বা ইমেইল"></label>
-        <div style="display:flex;gap:8px"><input class="in-f" id="slPhone" placeholder="01XXXXXXXXX / you@example.com" /><button class="btn g" type="button" id="slSend" style="flex:none" data-i="Send code|কোড পাঠান"></button></div></div>
+        <div style="display:flex;gap:8px"><input class="in-f" id="slPhone" type="text" inputmode="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" data-scs-nocontact placeholder="01XXXXXXXXX / you@example.com" /><button class="btn g" type="button" id="slSend" style="flex:none" data-i="Send code|কোড পাঠান"></button></div></div>
       <div class="field"><label class="l" for="slCode" data-i="6-digit code|৬ সংখ্যার কোড"></label><input class="in-f otp" id="slCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" /></div>
       <button class="btn p w" type="submit" data-i="Log in|লগইন করুন"></button>
       <div class="center" style="margin-top:14px"><button type="button" class="link" data-back data-i="← Back to log in|← লগইনে ফিরুন"></button></div>
@@ -171,7 +171,7 @@
 
 <script src="assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="assets/scs-core.js"></script>
+<script src="assets/scs-core.js?v=202612090300"></script>
 <script>
 /* হোমের ব্যাকগ্রাউন্ড: Admin Console > Branding থেকে বাছাই
  *  space = রাতের মহাকাশ · solar = হালকা সৌরজগৎ · classic = প্রথমের রঙিন আলো (সবচেয়ে হালকা) · auto = কম্পিউটারে মহাকাশ, ফোনে classic */
@@ -230,7 +230,8 @@
     if (!CH.sms && CH.email) { su.ch = 'email'; paintSuTabs(); }
   }).catch(function () {});
   /** মোবাইল বা ইমেইল দেখে কোন চ্যানেল */
-  function idBody(v) { v = String(v || '').trim(); return /@/.test(v) ? { channel: 'email', email: v } : { channel: 'sms', phone: v }; }
+  function normId(v) { return String(v || '').replace(/[\u200b-\u200d\u2060\ufeff]/g, '').replace(/[০-৯]/g, function (c) { return '০১২৩৪৫৬৭৮৯'.indexOf(c); }).trim(); }   /* v67: বাংলা সংখ্যা ও অদৃশ্য অক্ষর (কপি-পেস্ট) সামলানো */
+  function idBody(v) { v = normId(v); return /@/.test(v) ? { channel: 'email', email: v } : { channel: 'sms', phone: v }; }
   document.querySelectorAll('[data-back]').forEach(function (b) { b.onclick = function () { authTab('login'); }; });
   function busy(form, on) { form.querySelectorAll('button').forEach(function (b) { b.disabled = on; }); }
   function isPhone(v) { return /^(\+?88)?01[3-9]\d{8}$/.test(String(v || '').replace(/[\s-]/g, '')); }
@@ -239,7 +240,7 @@
   /* ---------- login: email or mobile + password ---------- */
   $('fLogin').onsubmit = function (e) {
     e.preventDefault(); var f = e.target; busy(f, true); msg('authMsg', '');
-    var id = $('liEmail').value.trim(), pass = $('liPass').value;
+    var id = normId($('liEmail').value), pass = $('liPass').value;
     var p;
     if (isPhone(id)) {
       p = sms({ action: 'loginPassword', phone: id, password: pass }).then(function (r) { return sb.auth.setSession(r.session); })
@@ -254,7 +255,7 @@
 
   /* ---------- login with SMS code ---------- */
   $('slSend').onclick = function () {
-    var ph = $('slPhone').value.trim();
+    var ph = normId($('slPhone').value);
     if (!isPhone(ph) && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(ph)) { msg('authMsg', T('Enter your mobile number (01XXXXXXXXX) or email.', 'মোবাইল নম্বর (01XXXXXXXXX) বা ইমেইল দিন।'), 'bad'); return; }
     $('slSend').disabled = true; msg('authMsg', '');
     sms(Object.assign({ action: 'send', purpose: 'login' }, idBody(ph))).then(function (r) {
@@ -279,7 +280,7 @@
   document.querySelectorAll('#suTabs button').forEach(function (b) { b.onclick = function () { su.ch = b.dataset.ch; paintSuTabs(); msg('authMsg', ''); }; });
   function suSendBody(d) { return su.ch === 'email' ? { action: 'send', purpose: 'signup', channel: 'email', email: d.email } : { action: 'send', purpose: 'signup', channel: 'sms', phone: d.phone }; }
   function suData() {
-    return { full_name: $('suName').value.trim(), phone: $('suPhone').value.replace(/[\s-]/g, ''), email: $('suEmail').value.trim(), password: $('suPass').value };
+    return { full_name: $('suName').value.trim(), phone: normId($('suPhone').value).replace(/[\s-]/g, ''), email: $('suEmail').value.trim(), password: $('suPass').value };
   }
   function emailSignup(d, f) {
     if (!d.email) { busy(f, false); msg('authMsg', T('SMS codes are not set up yet, so an email is needed for now. Enter your email, or ask the admin to set up SMS.', 'SMS কোড এখনো সেট হয়নি, তাই আপাতত ইমেইল লাগবে। ইমেইল দিন, অথবা অ্যাডমিনকে SMS সেট করতে বলুন।'), 'bad'); return Promise.resolve(); }
@@ -364,7 +365,7 @@
   }
   $('fForgot').onsubmit = function (e) {
     e.preventDefault(); var f = e.target;
-    fg.email = $('fgEmail').value.trim(); fg.phone = $('fgPhone').value.trim();
+    fg.email = normId($('fgEmail').value); fg.phone = normId($('fgPhone').value);
     if (fg.mode === 'email' && !fg.email) { msg('authMsg', T('Enter your email.', 'ইমেইল দিন।'), 'bad'); return; }
     if (fg.mode === 'sms' && !fg.phone) { msg('authMsg', T('Enter your mobile number.', 'মোবাইল নম্বর দিন।'), 'bad'); return; }
     busy(f, true); msg('authMsg', '');

@@ -33,12 +33,17 @@
 </header>
 
 <main class="wrap">
+  <div class="toolbar" id="vwBar" style="margin-bottom:10px">
+    <button class="btn p" type="button" id="vwLog" style="flex:none" data-i="📋 Who did what|📋 কে কী করেছে"></button>
+    <button class="btn g" type="button" id="fDelBtn" style="flex:none" data-i="🗑 Trash (deleted items)|🗑 ট্র্যাশ (মোছা জিনিস)"></button>
+  </div>
+  <div class="card pad hidden" id="trashBox"></div>
+  <div id="logBox">
   <div class="toolbar">
     <select id="fApp" class="in-f" style="flex:none;min-width:190px"></select>
     <select id="fAct" class="in-f" style="flex:none;min-width:120px">
       <option value="" data-i="All actions|সব কাজ"></option><option value="Add" data-i="Add (new)|Add (নতুন)"></option><option value="Edit" data-i="Edit|Edit (এডিট)"></option><option value="Delete" data-i="Delete|Delete (ডিলিট)"></option><option value="Restore" data-i="Restore|ফেরানো"></option>
     </select>
-    <button class="btn g s" type="button" id="fDelBtn" style="flex:none" data-i="🗑 Deleted items (restore)|🗑 মুছে ফেলা জিনিস (ফেরান)"></button>
     <select id="fEnt" class="in-f" style="flex:none;min-width:140px"></select>
     <input id="fFrom" type="date" class="in-f" style="flex:none" title="From" />
     <input id="fTo" type="date" class="in-f" style="flex:none" title="To" />
@@ -59,13 +64,14 @@
   <p class="small" id="info" style="margin:-4px 0 12px"></p>
   <div class="card" id="list"><div class="spin"></div></div>
   <div class="more hidden" id="moreBox"><button class="btn g" id="moreBtn" type="button" data-i="Load more|আরও দেখুন"></button></div>
+  </div>
 </main>
 
 <script src="assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="assets/scs-core.js"></script>
 <script src="assets/activity-diff.js"></script>
-<script src="assets/scs-trash.js?v=202612081700"></script>
+<script src="assets/scs-trash.js?v=202612082100"></script>
 <script>
 (function () {
   'use strict';
@@ -129,9 +135,11 @@
     'visit_entries', 'purchase_companies', 'purchase_entries', 'sys_settings', 'apps', 'app_access', 'notif_rules', 'brand_assets'];
   function canUndo(h) {
     if (!st.me || ['Add', 'Edit', 'Delete'].indexOf(h.action) < 0) return false;
-    if (!st.me.isSuper && Date.now() - new Date(h.at).getTime() > 86400000) return false;   // v75: ১ দিনের পরে শুধু Super Admin
     var admin = st.me.isSuper || (h.app_key !== 'core' && SCS.roleFor(st.me, h.app_key) === 'admin');
-    if (!/^sheet:/.test(h.table_name || '')) return admin && TABLES.indexOf(h.table_name) >= 0;
+    // v76: ফেরানোর সময় — Super Admin ৭ দিন · অ্যাপ Admin ৩ দিন · ইউজার ১ দিন (শুধু নিজের)
+    if (!admin && h.actor_id !== st.me.id) return false;
+    if (Date.now() - new Date(h.at).getTime() > (st.me.isSuper ? 7 : admin ? 3 : 1) * 86400000) return false;
+    if (!/^sheet:/.test(h.table_name || '')) return TABLES.indexOf(h.table_name) >= 0 && (admin || (h.action === 'Delete' && !/_(settings|signatures)$/.test(h.table_name)));
     var meta = h.action === 'Add' ? h.new_data : h.old_data;
     if (!meta || meta.__key === undefined || !meta.__row) return false;
     return admin || h.actor_id === st.me.id;
@@ -213,7 +221,16 @@
   });
   $('fQ').addEventListener('input', function () { clearTimeout(st.timer); st.timer = setTimeout(reload, 350); });
   $('moreBtn').addEventListener('click', more);
-  $('fDelBtn').addEventListener('click', function () { $('fAct').value = $('fAct').value === 'Delete' ? '' : 'Delete'; reload(); });
+  /* v76: Trash — শুধু কী মোছা হয়েছে আর ফেরত আনার বোতাম */
+  function view(trash) {
+    if (trash && !st.me) return;
+    $('logBox').classList.toggle('hidden', trash); $('trashBox').classList.toggle('hidden', !trash);
+    $('fDelBtn').className = 'btn ' + (trash ? 'p' : 'g'); $('vwLog').className = 'btn ' + (trash ? 'g' : 'p');
+    if (trash) SCSTrash.mount($('trashBox'), { me: st.me, app: params.get('app') || '' }); else reload();
+  }
+  if (ADMINV) $('vwBar').classList.add('hidden');   // Admin Console এ Trash আলাদা পাতা
+  $('fDelBtn').addEventListener('click', function () { view(true); });
+  $('vwLog').addEventListener('click', function () { view(false); });
   /* "সব ফেরত": পাতায় যতটা দেখা যাচ্ছে শুধু ততটা না — একই কাজের বাকিগুলোও (একই মানুষ, একই সময়) */
   function sameJob(ids, redo) {
     var items = st.items.filter(function (x) { return ids.indexOf(x.id) >= 0; });

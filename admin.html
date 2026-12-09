@@ -323,13 +323,13 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
 <script src="assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="assets/scs-core.js"></script>
-<script src="assets/scs-trash.js?v=202612081700"></script>
+<script src="assets/scs-trash.js?v=202612082100"></script>
 <script>
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var T = SCS.t, esc = SCS.esc, sb = SCS.sb;
-  var SCHEMA_NEED = 41;
+  var SCHEMA_NEED = 43;
   var st = { status: 'all', q: '', profiles: [], access: [], apps: [], pins: {}, me: null, keep: {}, flash: '' };
   var tt = null;
   function toast(t) { var e = $('toast'); e.textContent = t; e.classList.remove('hidden'); clearTimeout(tt); tt = setTimeout(function () { e.classList.add('hidden'); }, 3200); }
@@ -351,7 +351,7 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
     if (k === 'notif') loadNotif();
     if (k === 'backup') loadBackup();
     if (k === 'emp') empOpen();
-    if (k === 'trash') SCS.loadMe().then(function (me) { if (me && me.isSuper) SCSTrash.mount($('trashBody')); });
+    if (k === 'trash') SCS.loadMe().then(function (me) { if (me && me.isSuper) SCSTrash.mount($('trashBody'), { console: true, me: me }); });
     if (k === 'tools' && !$('actFrame').getAttribute('src')) $('actFrame').setAttribute('src', SCS.url('/activity.html') + '?embed=1&admin=1');
   }
   document.querySelectorAll('#tabs button').forEach(function (b) { b.onclick = function () { tab(b.dataset.tab); }; });

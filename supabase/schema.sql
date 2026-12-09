@@ -4825,7 +4825,10 @@ begin
      or to_regclass('public.' || tbl) is null then
     raise exception 'This kind of entry cannot be restored. / এই ধরনের লগ থেকে ফেরানো যায় না।';
   end if;
-  if not (public.is_super_admin() or (a.app_key <> 'core' and public.has_app(a.app_key, 'admin'))) then
+  -- v76: সাধারণ ইউজার টেবিলের অ্যাপে শুধু নিজের মোছা জিনিস ফেরায় (অ্যাপের জমা / অনুমোদনের নিয়ম যেন না ভাঙে)
+  if not (public.is_super_admin() or (a.app_key <> 'core' and public.has_app(a.app_key, 'admin'))
+      or (a.action = 'Delete' and a.actor_id = uid and public.has_app(a.app_key) and tbl !~ '_(settings|signatures)$'
+          and not (p_redo and tbl = 'visit_entries'))) then
     raise exception 'Only the app Admin or Super Admin can do this. / শুধু অ্যাপের Admin বা Super Admin পারবেন।';
   end if;
   op := case when a.action = 'Edit' then 'update' when (a.action = 'Delete') <> p_redo then 'insert' else 'delete' end;
@@ -5155,3 +5158,560 @@ end $$;
 
 create or replace function public.scs_schema_version() returns int
 language sql immutable as $$ select 38; $$;
+
+-- =====================================================================
+--  v73: SCS Daily Visit — একবার সাবমিট করা রিপোর্ট সাধারণ ইউজার ডিলিট করতে পারে না
+--   * ফেরত (Send back) দিলে ইউজার শুধু সংশোধন করে আবার সাবমিট করতে পারে
+-- =====================================================================
+alter table public.visit_entries add column if not exists returned_at timestamptz;
+
+create or replace function public.visit_entries_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare p public.profiles;
+begin
+  if current_setting('scs.restoring', true) = '1' or auth.uid() is null then return new; end if;
+  if tg_op = 'INSERT' then
+    new.user_id := auth.uid(); new.status := 'Draft'; new.submitted_at := null;
+    new.read_at := null; new.read_by := null; new.read_by_name := ''; new.returned_at := null;
+    select * into p from public.profiles where id = new.user_id;
+    new.visitor_name := coalesce(nullif(trim(p.full_name), ''), p.email, '');
+    new.visitor_designation := coalesce(p.designation, '');
+    new.visitor_emp_id := coalesce(p.employee_id, '');
+    perform pg_advisory_xact_lock(hashtext('visit-serial:' || new.user_id::text));
+    select coalesce(max(serial), 0) + 1 into new.serial from public.visit_entries where user_id = new.user_id;
+  else
+    new.user_id := old.user_id; new.visitor_name := old.visitor_name;
+    new.visitor_designation := old.visitor_designation; new.visitor_emp_id := old.visitor_emp_id;
+    new.serial := old.serial;
+    -- সাবমিট করা রিপোর্ট খসড়া হয় শুধু "ফেরত দিন" এ; তখন চিহ্ন বসে আর থেকে যায়
+    if old.status = 'Submitted' and new.status = 'Draft' then new.returned_at := now();
+    else new.returned_at := old.returned_at; end if;
+    if new.status = 'Submitted' and old.status = 'Draft' then new.submitted_at := now();
+    elsif new.status = 'Draft' then new.submitted_at := null;
+    else new.submitted_at := old.submitted_at; end if;
+    if new.status = 'Draft' then
+      new.read_at := null; new.read_by := null; new.read_by_name := '';
+    elsif coalesce(current_setting('scs.visit_read', true), '') <> '1' then
+      new.read_at := old.read_at; new.read_by := old.read_by; new.read_by_name := old.read_by_name;
+    end if;
+  end if;
+  if new.status = 'Submitted' and trim(new.project_name) = '' then
+    raise exception 'Project name is required. / প্রজেক্টের নাম দিন।';
+  end if;
+  return new;
+end $$;
+
+drop policy if exists scs_visit_delete on public.visit_entries;
+create policy scs_visit_delete on public.visit_entries for delete to authenticated
+  using (public.has_app('daily-report') and (
+    (user_id = auth.uid() and status = 'Draft' and (returned_at is null or public.has_app('daily-report', 'admin')))
+    or (status = 'Submitted' and public.has_app('daily-report', 'admin'))));
+
+create or replace function public.scs_schema_version() returns int
+language sql immutable as $$ select 39; $$;
+
+-- =====================================================================
+--  v74: বড় ডকুমেন্ট সেভে "canceling statement due to statement timeout"
+--   * লগইন করা ইউজারের এক একটা কাজের সময়সীমা ৮ সেকেন্ড থেকে ৩০ সেকেন্ড (বারবার চালালে ক্ষতি নেই)
+-- =====================================================================
+do $$ begin
+  execute 'alter role authenticated set statement_timeout = ''30s''';
+exception when others then raise notice 'statement_timeout not changed: %', sqlerrm;
+end $$;
+notify pgrst, 'reload config';
+
+create or replace function public.scs_schema_version() returns int
+language sql immutable as $$ select 40; $$;
+
+-- =====================================================================
+--  v75: Trash — ডিলিট হওয়া সব কিছু এখানে জমে (নিজে থেকে মোছে না)
+--   * ফেরত আনা / চিরতরে মোছা: শুধু Super Admin (Admin Console > Trash) + অ্যাডমিন পিন
+--   * Activity Log থেকে আন্ডু / রিডু: ইউজার ও অ্যাপ Admin শুধু ১ দিন পর্যন্ত; Super Admin সবসময়
+-- =====================================================================
+create table if not exists public.scs_trash (
+  id          bigint generated always as identity primary key,
+  at          timestamptz not null default now(),
+  app_key     text not null,
+  kind        text not null,               -- table | row | sheet
+  table_name  text not null,
+  entity      text,
+  record_ref  text,
+  data        jsonb not null,
+  info        jsonb,
+  actor_id    uuid,
+  actor_name  text,
+  batch       bigint not null default txid_current(),
+  restored_at timestamptz,
+  restored_by uuid
+);
+create index if not exists scs_trash_list on public.scs_trash (at desc) where restored_at is null;
+create index if not exists scs_trash_app on public.scs_trash (app_key, table_name, record_ref);
+alter table public.scs_trash enable row level security;
+-- অ্যাপের ভেতরের হিসাবের শিট (DB History, লগ, ব্যাকআপ, সেটিং …) Trash এ আসে না / দেখায় না
+create or replace function public.scs_trash_noise(p_table text) returns boolean
+language sql immutable as $$
+  select p_table ~* '^sheet:.*(history|হিস্ট্রি|লগ|ব্যাকআপ|backup|audit|activity|presence|session|cache|recycle|trash|settings?|config|counter|sequence)'
+      or p_table ~* '^sheet:(.*[ _])?(logs?|hist|locks?|titles|deleted)([ _].*)?$';
+$$;
+-- কে কত দিনের মধ্যে ফেরাতে পারবে: Super Admin ৭ দিন (সবার) · অ্যাপের Admin ৩ দিন (ওই অ্যাপের) · ইউজার ১ দিন (শুধু নিজের)
+create or replace function public.scs_restore_window(p_app text, p_actor uuid) returns interval
+language sql stable security definer set search_path = public as $$
+  select case
+    when public.is_super_admin() then interval '7 days'
+    when p_app <> 'core' and public.has_app(p_app, 'admin') then interval '3 days'
+    when p_actor = auth.uid() and (p_app = 'core' or public.has_app(p_app)) then interval '1 day'
+  end;
+$$;
+revoke execute on function public.scs_restore_window(text, uuid) from public, anon;
+grant execute on function public.scs_restore_window(text, uuid) to authenticated;
+drop policy if exists scs_trash_read on public.scs_trash;
+create policy scs_trash_read on public.scs_trash for select to authenticated
+  using (not public.scs_trash_noise(table_name) and public.scs_restore_window(app_key, actor_id) is not null);
+
+-- টেবিলের অ্যাপ: মোছা রো টা হুবহু (ছবিসহ) Trash এ
+create or replace function public.scs_trash_tg() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare j jsonb := to_jsonb(old);
+begin
+  if current_setting('scs.restoring', true) = '1' then return old; end if;
+  insert into public.scs_trash (app_key, kind, table_name, entity, record_ref, data, info, actor_id, actor_name)
+  values (tg_argv[0], 'table', tg_table_name, tg_argv[1], left(coalesce(j ->> tg_argv[2], ''), 200), j, public.scs_mask_secrets(j), auth.uid(),
+          (select coalesce(nullif(full_name, ''), email) from public.profiles where id = auth.uid()));
+  return old;
+end $$;
+
+do $$
+declare x text[];
+begin
+  foreach x slice 1 in array array[
+    ['chem_products', 'chemical-order', 'Product', 'name'], ['chem_sellers', 'chemical-order', 'Seller', 'name'],
+    ['chem_orders', 'chemical-order', 'Order', 'order_no'], ['att_employees', 'attendance', 'Employee', 'name'],
+    ['att_records', 'attendance', 'Attendance', 'date'], ['mr_month_data', 'monthly-report', 'Monthly Report', 'month'],
+    ['leave_employees', 'leave', 'Employee', 'name'], ['leave_applications', 'leave', 'Leave', 'id'],
+    ['leave_signatures', 'leave', 'Signature', 'name'], ['visit_entries', 'daily-report', 'Visit Report', 'project_name'],
+    ['purchase_companies', 'product-purchase', 'Company', 'name'], ['purchase_entries', 'product-purchase', 'Purchase', 'product_name'],
+    ['brand_assets', 'core', 'Asset', 'name'], ['profile_documents', 'core', 'Document', 'title']]
+  loop
+    if to_regclass('public.' || x[1]) is null then continue; end if;
+    execute format('drop trigger if exists zy_trash on public.%I', x[1]);
+    execute format('create trigger zy_trash after delete on public.%I for each row execute function public.scs_trash_tg(%L, %L, %L)', x[1], x[2], x[3], x[4]);
+  end loop;
+end $$;
+
+-- শিটের অ্যাপ: gas_commit — আগের কাজই, সাথে মোছা রো / শিট Trash এ
+create or replace function public.gas_commit(p_app text, p_sheets jsonb, p_props jsonb, p_audit jsonb, p_via text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare s jsonb; p jsonb; a jsonb; cur bigint; out jsonb := '{}'::jsonb; v bigint; ch text[]; r jsonb;
+  v_uid uuid := auth.uid(); v_email text; v_name text;
+begin
+  if not public.has_app(p_app) then
+    if p_via is null or not public.gas_can(p_app, true, p_via) then raise exception 'No access to this app'; end if;
+    p_props := '[]'::jsonb;
+  end if;
+  select email, coalesce(nullif(full_name, ''), email) into v_email, v_name from public.profiles where id = v_uid;
+  for s in select * from jsonb_array_elements(coalesce(p_sheets, '[]'::jsonb)) loop
+    select version into cur from public.gas_sheets where app_key = p_app and name = s ->> 'name' for update;
+    if coalesce(cur, 0) <> coalesce((s ->> 'base')::bigint, 0) then
+      raise exception 'SCS_CONFLICT %', s ->> 'name';
+    end if;
+    ch := null;
+    if jsonb_typeof(s -> 'chunks') = 'array' then
+      ch := array(select jsonb_array_elements_text(s -> 'chunks'));
+      if exists (select 1 from unnest(ch) as x(hh) where not exists (
+          select 1 from public.gas_chunks g where g.app_key = p_app and g.name = s ->> 'name' and g.h = x.hh)) then
+        raise exception 'SCS_CONFLICT % (missing part)', s ->> 'name';
+      end if;
+    end if;
+    if coalesce((s ->> 'deleted')::boolean, false) then
+      if not public.scs_trash_noise('sheet:' || (s ->> 'name')) then
+      insert into public.scs_trash (app_key, kind, table_name, entity, record_ref, data, info, actor_id, actor_name)
+      select p_app, 'sheet', 'sheet:' || g.name, g.name, g.name, coalesce(public.gas_sheet_data(p_app, g.name), '[]'::jsonb),
+             jsonb_build_object('__idx', g.idx, '__meta', g.meta), v_uid, coalesce(v_name, 'System')
+        from public.gas_sheets g where g.app_key = p_app and g.name = s ->> 'name';
+      end if;
+      delete from public.gas_sheets where app_key = p_app and name = s ->> 'name';
+      delete from public.gas_chunks where app_key = p_app and name = s ->> 'name';
+      v := coalesce(cur, 0) + 1;
+    elsif cur is null then
+      insert into public.gas_sheets (app_key, name, idx, data, meta, version, updated_by, chunks)
+      values (p_app, s ->> 'name', coalesce((s ->> 'idx')::int, 0), case when ch is null then coalesce(s -> 'data', '[]'::jsonb) else '[]'::jsonb end,
+              coalesce(s -> 'meta', '{}'::jsonb), 1, v_uid, ch);
+      v := 1;
+    else
+      update public.gas_sheets set
+        data = case when ch is not null then '[]'::jsonb else coalesce(s -> 'data', data) end,
+        chunks = case when ch is not null then ch when s ? 'data' then null else chunks end,
+        meta = coalesce(s -> 'meta', meta), idx = coalesce((s ->> 'idx')::int, idx), version = version + 1, updated_at = now(), updated_by = v_uid
+      where app_key = p_app and name = s ->> 'name' returning version into v;
+    end if;
+    perform public.gas_chunks_gc(p_app, s ->> 'name');
+    insert into public.gas_versions (app_key, name, version, updated_at, updated_by) values (p_app, s ->> 'name', v, now(), v_uid)
+    on conflict (app_key, name) do update set version = excluded.version, updated_at = now(), updated_by = v_uid;
+    out := out || jsonb_build_object(s ->> 'name', v);
+  end loop;
+  for p in select * from jsonb_array_elements(coalesce(p_props, '[]'::jsonb)) loop
+    if (p ->> 'scope') <> 'script' and (p ->> 'scope') <> 'user:' || v_uid::text then continue; end if;
+    if p -> 'value' is null or jsonb_typeof(p -> 'value') = 'null' then
+      delete from public.gas_props where app_key = p_app and scope = p ->> 'scope' and key = p ->> 'key';
+    else
+      insert into public.gas_props (app_key, scope, key, value, updated_at, updated_by) values (p_app, p ->> 'scope', p ->> 'key', p ->> 'value', now(), v_uid)
+      on conflict (app_key, scope, key) do update set value = excluded.value, updated_at = now(), updated_by = v_uid;
+    end if;
+  end loop;
+  if jsonb_array_length(coalesce(p_props, '[]'::jsonb)) > 0 then
+    insert into public.gas_versions (app_key, name, version, updated_at, updated_by) values (p_app, '#props', 1, now(), v_uid)
+    on conflict (app_key, name) do update set version = public.gas_versions.version + 1, updated_at = now(), updated_by = v_uid;
+  end if;
+  for a in select * from jsonb_array_elements(coalesce(p_audit, '[]'::jsonb)) limit 5000 loop
+    insert into public.audit_log (app_key, table_name, entity, record_ref, action, old_data, new_data, changed_fields, actor_id, actor_email, actor_name)
+    values (p_app, 'sheet:' || coalesce(a ->> 'sheet', ''), coalesce(a ->> 'entity', a ->> 'sheet'), left(coalesce(a ->> 'ref', ''), 200),
+            coalesce(a ->> 'action', 'Edit'), public.scs_mask_secrets(a -> 'before'), public.scs_mask_secrets(a -> 'after'),
+            case when jsonb_typeof(a -> 'fields') = 'array' then array(select jsonb_array_elements_text(a -> 'fields')) else null end,
+            v_uid, v_email, coalesce(v_name, 'System'));
+    if a ->> 'action' = 'Delete' and not coalesce((a ->> 'moved')::boolean, false) then
+      r := coalesce(a -> 'full', a -> 'before' -> '__row');
+      if jsonb_typeof(r) = 'array' and not public.scs_trash_noise('sheet:' || coalesce(a ->> 'sheet', '')) then
+        insert into public.scs_trash (app_key, kind, table_name, entity, record_ref, data, info, actor_id, actor_name)
+        values (p_app, 'row', 'sheet:' || coalesce(a ->> 'sheet', ''), coalesce(a ->> 'entity', a ->> 'sheet'), left(coalesce(a ->> 'ref', ''), 200),
+                r, public.scs_mask_secrets((a -> 'before') - '__row'), v_uid, coalesce(v_name, 'System'));
+      end if;
+    end if;
+  end loop;
+  return out;
+end $$;
+revoke execute on function public.gas_commit(text, jsonb, jsonb, jsonb, text) from public, anon;
+
+create or replace function public.scs_trash_pin_ok(p_app text, p_pin text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.app_pins where pin = p_pin
+    and (app_key = p_app or not exists (select 1 from public.app_pins where app_key = p_app)));
+$$;
+revoke execute on function public.scs_trash_pin_ok(text, text) from public, anon, authenticated;
+
+-- একটা জিনিস ফেরানো (ভেতরের কাজ)
+create or replace function public.scs_trash_put_back(p_id bigint) returns void
+language plpgsql security definer set search_path = public as $$
+declare t public.scs_trash; s public.gas_sheets; sh text; tbl text; cols text; cond text; ex boolean; parent bigint;
+  row_ jsonb; cd jsonb; ch text[]; h2 text; v bigint; uid uuid := auth.uid();
+begin
+  select * into t from public.scs_trash where id = p_id for update;
+  if t.id is null or t.restored_at is not null then return; end if;
+  if t.kind = 'table' then
+    tbl := t.table_name;
+    if to_regclass('public.' || tbl) is null then raise exception 'Table not found'; end if;
+    row_ := public.scs_unmask(t.data, '{}'::jsonb);
+    if tbl = 'purchase_entries' and not exists (select 1 from public.purchase_companies where id::text = row_ ->> 'company_id') then
+      select id into parent from public.scs_trash where table_name = 'purchase_companies' and restored_at is null and data ->> 'id' = row_ ->> 'company_id' order by id desc limit 1;
+      if parent is not null then perform public.scs_trash_put_back(parent); end if;
+    end if;
+    select string_agg(format('x.%I::text = %L', att.attname, row_ ->> att.attname::text), ' and ') into cond
+      from pg_index i join pg_attribute att on att.attrelid = i.indrelid and att.attnum = any (i.indkey)
+     where i.indrelid = to_regclass('public.' || tbl) and i.indisprimary;
+    ex := false;
+    if cond is not null then execute format('select exists (select 1 from public.%I x where %s)', tbl, cond) into ex; end if;
+    if not ex then
+      select string_agg(quote_ident(attname), ', ' order by attnum) into cols from pg_attribute
+       where attrelid = to_regclass('public.' || tbl) and attnum > 0 and not attisdropped and attgenerated = '' and row_ ? attname::text;
+      perform set_config('scs.restoring', '1', true);
+      begin
+        execute format('insert into public.%I (%s)%s select %s from jsonb_populate_record(null::public.%I, $1)', tbl, cols,
+          case when exists (select 1 from pg_attribute where attrelid = to_regclass('public.' || tbl) and attidentity = 'a') then ' overriding system value' else '' end,
+          cols, tbl) using row_;
+      exception
+        when unique_violation then raise exception 'Another entry with the same name / number is already there. / একই নাম বা নম্বরের আরেকটা এন্ট্রি আছে।';
+        when foreign_key_violation then raise exception 'Restore what it belongs to first. / যার অংশ ছিল সেটা আগে ফেরত আনুন।';
+      end;
+      perform set_config('scs.restoring', '0', true);
+    end if;
+  else
+    sh := substr(t.table_name, 7);
+    select * into s from public.gas_sheets where app_key = t.app_key and name = sh for update;
+    if t.kind = 'sheet' then
+      if s.app_key is not null then raise exception 'A sheet with this name is already there. / এই নামের শিট আগেই আছে।'; end if;
+      insert into public.gas_sheets (app_key, name, idx, data, meta, version, updated_by)
+      values (t.app_key, sh, coalesce((t.info ->> '__idx')::int, 0), t.data, coalesce(t.info -> '__meta', '{}'::jsonb), 1, uid);
+      v := 1;
+    else
+      if s.app_key is null then raise exception 'Restore its sheet first: % / আগে শিটটা ফেরত আনুন', sh; end if;
+      ch := s.chunks;
+      if ch is null or cardinality(ch) = 0 then
+        if not exists (select 1 from jsonb_array_elements(s.data) e where e = t.data) then
+          update public.gas_sheets set data = data || jsonb_build_array(t.data) where app_key = t.app_key and name = sh;
+        end if;
+      elsif not exists (select 1 from public.gas_chunks g cross join lateral jsonb_array_elements(g.data) e
+                        where g.app_key = t.app_key and g.name = sh and g.h = any (ch) and e = t.data) then
+        select data into cd from public.gas_chunks where app_key = t.app_key and name = sh and h = ch[cardinality(ch)];
+        cd := coalesce(cd, '[]'::jsonb) || jsonb_build_array(t.data);
+        h2 := 'u' || substr(md5(random()::text || clock_timestamp()::text), 1, 15) || jsonb_array_length(cd)::text;
+        insert into public.gas_chunks (app_key, name, h, data) values (t.app_key, sh, h2, cd);
+        ch[cardinality(ch)] := h2;
+        update public.gas_sheets set chunks = ch where app_key = t.app_key and name = sh;
+      end if;
+      update public.gas_sheets set version = version + 1, updated_at = now(), updated_by = uid
+       where app_key = t.app_key and name = sh returning version into v;
+    end if;
+    insert into public.gas_versions (app_key, name, version, updated_at, updated_by) values (t.app_key, sh, v, now(), uid)
+    on conflict (app_key, name) do update set version = excluded.version, updated_at = now(), updated_by = uid;
+  end if;
+  update public.scs_trash set restored_at = now(), restored_by = uid where id = p_id;
+  update public.audit_log set undone_at = now(), undone_by = uid
+   where app_key = t.app_key and table_name = t.table_name and action = 'Delete' and at = t.at and undone_at is null
+     and case when t.kind = 'table' then old_data ->> 'id' is not distinct from t.data ->> 'id' else record_ref is not distinct from t.record_ref end;
+end $$;
+revoke execute on function public.scs_trash_put_back(bigint) from public, anon, authenticated;
+
+create or replace function public.scs_trash_restore(p_ids bigint[], p_pin text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare t record; n int := 0; bad jsonb := '[]'::jsonb; uid uuid := auth.uid(); win interval;
+begin
+  if uid is null then raise exception 'Sign in first'; end if;
+  for t in select id, at, app_key, actor_id, entity, record_ref from public.scs_trash where id = any (p_ids) and restored_at is null order by id loop
+    win := public.scs_restore_window(t.app_key, t.actor_id);
+    if win is null then raise exception 'You can restore only what you deleted. / শুধু নিজের মোছা জিনিস ফেরাতে পারবেন।'; end if;
+    if t.at < now() - win then
+      bad := bad || jsonb_build_object('id', t.id, 'ref', t.record_ref, 'error', 'Time is over / সময় শেষ');
+      continue;
+    end if;
+    if (public.is_super_admin() or (t.app_key <> 'core' and public.has_app(t.app_key, 'admin'))) and not public.scs_trash_pin_ok(t.app_key, coalesce(p_pin, '')) then
+      raise exception 'Wrong admin PIN / ভুল অ্যাডমিন পিন';
+    end if;
+    begin
+      perform public.scs_trash_put_back(t.id);
+      n := n + 1;
+    exception when others then
+      bad := bad || jsonb_build_object('id', t.id, 'ref', t.record_ref, 'error', sqlerrm);
+    end;
+  end loop;
+  if n > 0 then
+    insert into public.audit_log (app_key, table_name, entity, record_ref, action, new_data, actor_id, actor_email, actor_name)
+    select 'core', 'scs_trash', 'Trash', n::text, 'Restore', jsonb_build_object('note', n || ' item(s) restored from Trash'), uid, p.email, coalesce(nullif(p.full_name, ''), p.email)
+      from public.profiles p where p.id = uid;
+  end if;
+  delete from public.scs_trash where restored_at < now() - interval '30 days';
+  return jsonb_build_object('restored', n, 'failed', bad);
+end $$;
+revoke execute on function public.scs_trash_restore(bigint[], text) from public, anon;
+grant execute on function public.scs_trash_restore(bigint[], text) to authenticated;
+
+-- চিরতরে মোছা (ফেরানো যাবে না); ফেরত দেয় মোছা ডাটা — সাথে জড়িত ফাইল ব্রাউজার থেকে মোছার জন্য
+create or replace function public.scs_trash_purge(p_ids bigint[], p_pin text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare t record; out jsonb := '[]'::jsonb; n int := 0; uid uuid := auth.uid();
+begin
+  if not public.is_super_admin() then raise exception 'Super Admin only'; end if;
+  for t in select id, app_key, table_name, data from public.scs_trash where id = any (p_ids) loop
+    if not public.scs_trash_pin_ok(t.app_key, p_pin) then raise exception 'Wrong admin PIN / ভুল অ্যাডমিন পিন'; end if;
+    out := out || jsonb_build_object('table', t.table_name, 'data', t.data);
+    delete from public.scs_trash where id = t.id;
+    n := n + 1;
+  end loop;
+  if n > 0 then
+    insert into public.audit_log (app_key, table_name, entity, record_ref, action, new_data, actor_id, actor_email, actor_name)
+    select 'core', 'scs_trash', 'Trash', n::text, 'Delete', jsonb_build_object('note', n || ' item(s) deleted for ever'), uid, p.email, coalesce(nullif(p.full_name, ''), p.email)
+      from public.profiles p where p.id = uid;
+  end if;
+  return out;
+end $$;
+revoke execute on function public.scs_trash_purge(bigint[], text) from public, anon;
+grant execute on function public.scs_trash_purge(bigint[], text) to authenticated;
+
+-- Activity Log আন্ডু / রিডু: ইউজার শুধু নিজের (১ দিন) · অ্যাপ Admin ৩ দিন · Super Admin ৭ দিন; Trash এর সাথে মিল রাখা
+create or replace function public.scs_audit_apply(p_id bigint, p_redo boolean) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare a public.audit_log; r jsonb; x record; win interval;
+begin
+  select * into a from public.audit_log where id = p_id for update;
+  if a.id is null then raise exception 'Log entry not found. / লগ পাওয়া যায়নি।'; end if;
+  win := public.scs_restore_window(a.app_key, a.actor_id);
+  if win is null then raise exception 'You can undo only your own work. / শুধু নিজের করা কাজ ফেরাতে পারবেন।'; end if;
+  if a.at < now() - win then
+    raise exception 'Time is over for this. / এটা ফেরানোর সময় শেষ।';
+  end if;
+  if p_redo and a.undone_at is null then raise exception 'Nothing to redo. / রিডু করার কিছু নেই।'; end if;
+  if not p_redo and a.undone_at is not null then raise exception 'Already restored. / আগেই ফেরানো হয়েছে।'; end if;
+  if a.action not in ('Add', 'Edit', 'Delete') then raise exception 'This entry cannot be restored. / এই লগ থেকে ফেরানো যায় না।'; end if;
+  if a.table_name not like 'sheet:%' then
+    r := public.scs_audit_apply_table(p_id, p_redo);
+  else
+    r := public.scs_audit_apply_sheet(p_id, p_redo);
+    if a.action = 'Delete' and rtrim(coalesce(a.record_ref, ''), '′') !~ '^(#|$)' then
+      for x in select id from public.audit_log
+          where id <> a.id and app_key = a.app_key and action = 'Delete' and table_name like 'sheet:%' and actor_id is not distinct from a.actor_id
+            and rtrim(coalesce(record_ref, ''), '′') = rtrim(a.record_ref, '′') and at between a.at - interval '5 seconds' and a.at + interval '5 seconds'
+            and (undone_at is not null) = p_redo
+          order by id loop
+        begin perform public.scs_audit_apply_sheet(x.id, p_redo); exception when others then null; end;
+      end loop;
+    end if;
+  end if;
+  if a.action = 'Delete' then
+    update public.scs_trash t set restored_at = case when p_redo then null else now() end, restored_by = case when p_redo then null else auth.uid() end
+     where t.app_key = a.app_key and t.at = a.at
+       and case when a.table_name like 'sheet:%' then rtrim(coalesce(t.record_ref, ''), '′') = rtrim(coalesce(a.record_ref, ''), '′')
+                else t.table_name = a.table_name and t.data ->> 'id' is not distinct from a.old_data ->> 'id' end;
+  end if;
+  return r;
+end $$;
+revoke execute on function public.scs_audit_apply(bigint, boolean) from public, anon;
+grant execute on function public.scs_audit_apply(bigint, boolean) to authenticated;
+
+-- আগে যা মোছা হয়েছে আর লগে এখনো আছে, সেগুলো একবার Trash এ তোলা
+do $$
+begin
+  if not exists (select 1 from public.sys_settings where key = 'trash_backfill_v75') then
+    insert into public.scs_trash (at, app_key, kind, table_name, entity, record_ref, data, info, actor_id, actor_name, batch)
+    select at, app_key, case when table_name like 'sheet:%' then 'row' else 'table' end, table_name, entity, record_ref,
+           case when table_name like 'sheet:%' then old_data -> '__row' else old_data end, old_data - '__row', actor_id, actor_name,
+           extract(epoch from at)::bigint
+      from public.audit_log
+     where action = 'Delete' and undone_at is null
+       and ((table_name like 'sheet:%' and jsonb_typeof(old_data -> '__row') = 'array')
+         or table_name in ('chem_products', 'chem_sellers', 'chem_orders', 'att_employees', 'att_records', 'mr_month_data', 'leave_employees',
+                           'leave_applications', 'leave_signatures', 'visit_entries', 'purchase_companies', 'purchase_entries', 'brand_assets'))
+     order by id;
+    insert into public.sys_settings (key, value) values ('trash_backfill_v75', 'true'::jsonb) on conflict (key) do nothing;
+  end if;
+end $$;
+
+create or replace function public.scs_schema_version() returns int
+language sql immutable as $$ select 42; $$;
+
+-- =====================================================================
+--  v77: ব্যাকআপ — প্রতিটা অ্যাপের নিজের টেবিলও (Daily Visit, Product Purchase…) অ্যাপের ব্যাকআপে আসে,
+--       অ্যাপ থেকেই রিস্টোর হয়; ব্যাকআপ শেষে গোনা মিলিয়ে দেখা (scs_backup_expect). বারবার Run করলেও সমস্যা নেই।
+-- =====================================================================
+-- কোন অ্যাপের কোন টেবিল (GAS অ্যাপের ডাটা gas_* এ থাকে — এগুলো আলাদা টেবিলের অ্যাপ/পুরনো টেবিল)
+create or replace function public.scs_backup_app_tables(p_app text) returns text[]
+language sql immutable as $$
+  select case p_app
+    when 'daily-report'     then array['visit_entries']
+    when 'product-purchase' then array['purchase_companies', 'purchase_entries']
+    when 'attendance'       then array['att_employees', 'att_monthly_summary', 'att_records', 'att_settings']
+    when 'leave'            then array['leave_employees', 'leave_applications', 'leave_settings', 'leave_signatures']
+    when 'chemical-order'   then array['chem_products', 'chem_sellers', 'chem_orders', 'chem_settings']
+    when 'monthly-report'   then array['mr_month_data', 'mr_settings']
+    else array[]::text[] end;
+$$;
+
+-- অ্যাপের টেবিলের তালিকা ও রো সংখ্যা
+create or replace function public.scs_backup_app_tables_info(p_app text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare t text; out jsonb := '[]'::jsonb; c bigint;
+begin
+  if p_app is null or p_app = '*' or not public.scs_bk_can(p_app) then raise exception 'Admin access required for this app'; end if;
+  foreach t in array public.scs_backup_app_tables(p_app) loop
+    continue when not exists (select 1 from pg_tables where schemaname = 'public' and tablename = t);
+    execute format('select count(*) from public.%I', t) into c;
+    out := out || jsonb_build_array(jsonb_build_object('t', t, 'n', c));
+  end loop;
+  return out;
+end $$;
+revoke execute on function public.scs_backup_app_tables_info(text) from public, anon;
+grant execute on function public.scs_backup_app_tables_info(text) to authenticated;
+
+-- অ্যাপের টেবিলের একটা পাতা
+create or replace function public.scs_backup_app_table_page(p_app text, p_table text, p_offset int, p_limit int) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v jsonb;
+begin
+  if p_app is null or p_app = '*' or not public.scs_bk_can(p_app) then raise exception 'Admin access required for this app'; end if;
+  if not (p_table = any (public.scs_backup_app_tables(p_app))) then raise exception 'Not a table of this app: %', p_table; end if;
+  execute format('select coalesce(jsonb_agg(to_jsonb(t)), ''[]''::jsonb) from (select * from public.%I order by 1 offset $1 limit $2) t', p_table)
+    into v using greatest(0, p_offset), least(greatest(1, p_limit), 5000);
+  return v;
+end $$;
+revoke execute on function public.scs_backup_app_table_page(text, text, int, int) from public, anon;
+grant execute on function public.scs_backup_app_table_page(text, text, int, int) to authenticated;
+
+-- অ্যাপের টেবিলে রিস্টোর: ব্যাকআপের রো বসে (একই id থাকলে ব্যাকআপের মতো হয়ে যায়); ব্যাকআপের পরে যোগ হওয়া রো মুছে না
+create or replace function public.scs_backup_restore_app(p_app text, p_table text, p_rows jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare pk text[]; cols text[]; sets text; n int := 0; sqlx text;
+begin
+  if p_app is null or p_app = '*' or not public.scs_bk_can(p_app) or auth.uid() is null then raise exception 'Admin access required for this app'; end if;
+  if not (p_table = any (public.scs_backup_app_tables(p_app))) then raise exception 'Not a table of this app: %', p_table; end if;
+  if not exists (select 1 from pg_tables where schemaname = 'public' and tablename = p_table) then return jsonb_build_object('rows', 0, 'skipped', 'table not in this database'); end if;
+  if jsonb_typeof(p_rows) is distinct from 'array' or jsonb_array_length(p_rows) = 0 then return jsonb_build_object('rows', 0); end if;
+  select array_agg(a.attname::text order by a.attnum) into pk
+    from pg_index i join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any (i.indkey)
+   where i.indrelid = ('public.' || quote_ident(p_table))::regclass and i.indisprimary;
+  select array_agg(a.attname::text order by a.attnum) into cols
+    from pg_attribute a where a.attrelid = ('public.' || quote_ident(p_table))::regclass and a.attnum > 0 and not a.attisdropped and a.attgenerated::text not in ('s', 'v');
+  perform set_config('scs.restoring', '1', true);
+  if pk is null then
+    sqlx := format('insert into public.%I overriding system value select * from jsonb_populate_recordset(null::public.%I, $1) on conflict do nothing', p_table, p_table);
+  else
+    select string_agg(format('%I = excluded.%I', c, c), ', ') into sets from unnest(cols) c where not (c = any (pk));
+    sqlx := format('insert into public.%I overriding system value select * from jsonb_populate_recordset(null::public.%I, $1) on conflict (%s) do %s',
+                   p_table, p_table, (select string_agg(format('%I', k), ', ') from unnest(pk) k),
+                   case when coalesce(sets, '') = '' then 'nothing' else 'update set ' || sets end);
+  end if;
+  execute sqlx using p_rows;
+  get diagnostics n = row_count;
+  perform set_config('scs.restoring', '0', true);
+  return jsonb_build_object('rows', n);
+exception when others then
+  perform set_config('scs.restoring', '0', true);
+  raise;
+end $$;
+revoke execute on function public.scs_backup_restore_app(text, text, jsonb) from public, anon;
+grant execute on function public.scs_backup_restore_app(text, text, jsonb) to authenticated;
+
+-- ব্যাকআপ / রিস্টোর মিলিয়ে দেখার জন্য: এখন ডাটাবেসে কতগুলো শিট, ফাইল, টেবিলের রো আছে
+create or replace function public.scs_backup_expect(p_scope text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare t text; c bigint; tb jsonb := '{}'::jsonb; sh bigint; fl bigint;
+begin
+  if not public.scs_bk_can(p_scope) then raise exception 'Admin access required for this app'; end if;
+  if coalesce(p_scope, '*') = '*' then
+    select count(*) into sh from public.gas_sheets where app_key in (select key from public.apps);
+    select count(*) into fl from public.gas_files where app_key in (select key from public.apps);
+    for t in select (x ->> 't') from jsonb_array_elements(public.scs_backup_tables()) x loop
+      execute format('select count(*) from public.%I', t) into c;
+      tb := tb || jsonb_build_object(t, c);
+    end loop;
+  else
+    select count(*) into sh from public.gas_sheets where app_key = p_scope;
+    select count(*) into fl from public.gas_files where app_key = p_scope;
+    foreach t in array public.scs_backup_app_tables(p_scope) loop
+      continue when not exists (select 1 from pg_tables where schemaname = 'public' and tablename = t);
+      execute format('select count(*) from public.%I', t) into c;
+      tb := tb || jsonb_build_object(t, c);
+    end loop;
+  end if;
+  return jsonb_build_object('sheets', sh, 'files', fl, 'tables', tb);
+end $$;
+revoke execute on function public.scs_backup_expect(text) from public, anon;
+grant execute on function public.scs_backup_expect(text) to authenticated;
+
+-- "পরিবর্তন নেই" যাচাই: অ্যাপের নিজের টেবিলের পরিবর্তনও ধরে (আগে শুধু শিট/ফাইল/সেটিং ধরত — Daily Visit / Product Purchase বদলালেও "পরিবর্তন নেই" ভাবত)
+-- নতুন অংশটা দ্বিতীয় অংশের সাথে '~' দিয়ে জোড়া, তাই রিসেটের যাচাই (প্রথম দুই অংশ) এটাও দেখে
+create or replace function public.scs_backup_sig(p_scope text) returns text
+language plpgsql stable security definer set search_path = public as $$
+declare t text; a text; nat text := ''; r text; apps text[];
+begin
+  apps := case when coalesce(p_scope, '*') = '*' then array(select key from public.apps) else array[p_scope] end;
+  foreach a in array apps loop
+    foreach t in array public.scs_backup_app_tables(a) loop
+      continue when not exists (select 1 from pg_tables where schemaname = 'public' and tablename = t);
+      if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = t and column_name = 'updated_at') then
+        execute format('select count(*) || '':'' || coalesce(max(updated_at)::text, '''') from public.%I', t) into r;
+      else
+        execute format('select count(*)::text from public.%I', t) into r;
+      end if;
+      nat := nat || case when nat = '' then '' else ',' end || r;
+    end loop;
+  end loop;
+  return case when coalesce(p_scope, '*') = '*' then
+      coalesce((select max(id)::text from public.audit_log), '0') || '|' || coalesce((select max(updated_at)::text from public.gas_versions), '') || '|' ||
+      coalesce((select count(*) || ':' || coalesce(max(updated_at)::text, '') from public.gas_files), '') || case when nat = '' then '' else '~' || nat end
+    else
+      coalesce((select count(*) || ':' || coalesce(max(updated_at)::text, '') from public.gas_versions where app_key = p_scope), '') || '|' ||
+      coalesce((select count(*) || ':' || coalesce(max(updated_at)::text, '') from public.gas_files where app_key = p_scope), '') || case when nat = '' then '' else '~' || nat end || '|' ||
+      coalesce((select count(*) || ':' || coalesce(max(updated_at)::text, '') from public.gas_props where app_key = p_scope and scope = 'script'), '')
+  end;
+end $$;
+revoke execute on function public.scs_backup_sig(text) from public, anon;
+
+create or replace function public.scs_schema_version() returns int
+language sql immutable as $$ select 43; $$;

@@ -728,7 +728,8 @@ async function bkReceiver(cfg, payload) {
  *  প্রতিটা Drive/ডাটাবেস কল কয়েকবার চেষ্টা করে। ফাইলটা একাধিক gzip অংশ জোড়া — gunzip/7-Zip সরাসরি খোলে,
  *  আর SCS রিস্টোর (assets/scs-backup.js) অংশগুলো আলাদা করে পড়ে। */
 const BK_ALIGN = 256 * 1024;          // Drive: শেষ টুকরো ছাড়া সব টুকরো ২৫৬ KB এর গুণিতক
-const BK_RAW = 12 * 1024 * 1024;      // এক ধাপে সর্বোচ্চ কাঁচা ডাটা
+const BK_RAW = 8 * 1024 * 1024;       // এক ধাপে সর্বোচ্চ কাঁচা ডাটা (v77: ছোট ধাপ — মেমরি/সময়ের সীমায় আটকায় না)
+const BK_NATIVE = ['daily-report', 'product-purchase'];   // ডাটা নিজের টেবিলে (gas_* এ নয়) — এই টেবিলের তালিকা না পেলে ব্যাকআপ ফাঁকা হয়ে যাবে, তাই ভুল দেখানো হয়
 const BK_TIME = 45000;                // এক ধাপে সর্বোচ্চ সময়
 const BK_FATAL = /wrong token|not connected|session expired|did not answer correctly/i;
 const bkSleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -779,15 +780,24 @@ async function bkStart(scope, kind, runId) {
   let appName = scope === '*' ? 'All apps' : sys ? 'System' : scope;
   if (scope !== '*' && !sys) { const [a] = await sbR('/rest/v1/apps?key=eq.' + enc(scope) + '&select=name') || []; if (a && a.name) appName = a.name; }
   const stamp = new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 19).replace(/[:T]/g, '-');
-  const prefix = part ? 'SCS-ALL-' + (sys ? 'SYSTEM' : scope) + '-' : 'SCS-' + (scope === '*' ? 'ALL' : scope) + '-';
+  // v77: প্রতিটা অ্যাপের ব্যাকআপ তার নিজের সাব-ফোল্ডারে ("SCS Backup - <অ্যাপের নাম>"), সিস্টেম ফাইল "SCS Backup - System" এ
+  const prefix = part ? 'SCS-' + (sys ? 'SYSTEM' : scope) + '-auto-' : 'SCS-' + (scope === '*' ? 'ALL' : scope) + '-';
   const name = prefix + stamp + '.scsbackup.gz';
-  const sub = part ? 'SCS Backup - All apps' : 'SCS Backup - ' + appName;
+  const sub = sys ? 'SCS Backup - System' : 'SCS Backup - ' + appName;
+  // অ্যাপের নিজের টেবিল (Daily Visit, Product Purchase…) — অ্যাপের ব্যাকআপে এগুলোও যায়
+  let tapp = '';
+  if (scope !== '*' && !sys) {
+    try { const tl = await sbR('/rest/v1/rpc/scs_backup_app_tables_info', { method: 'POST', body: { p_app: scope } }) || []; if (tl.length) tapp = scope; }
+    catch (e) { if (BK_NATIVE.includes(scope)) throw new Error('Run the latest supabase/schema.sql (v43) in Supabase — the tables of this app are not in the backup yet. ' + String((e && e.message) || e).slice(0, 160)); }
+  }
+  let expect = {};
+  try { expect = await sbR('/rest/v1/rpc/scs_backup_expect', { method: 'POST', body: { p_scope: sys ? '*' : scope } }) || {}; } catch { /* মিলিয়ে দেখা ছাড়াই চলবে */ }
   const begin = await bkTry(() => bkReceiver(drv, { op: 'begin', folderId: drv.folderId, sub, name, mime: 'application/gzip' }));
   const st = {
     id: runId || Date.now(), runId, scope, kind, key, sig: sig || '', name, sub, prefix, keepPrefix: part ? prefix : prefix + '2',
-    sid: begin.sid, offset: 0, buf: '', apps, tables: scope === '*' || sys, steps: 0, errs: 0, kicks: 0,
+    sid: begin.sid, offset: 0, buf: '', apps, tables: scope === '*' || sys || !!tapp, tapp, expect, steps: 0, errs: 0, kicks: 0,
     cur: { head: false, ai: 0, ph: 0, si: 0, ci: 0, fi: 0, bp: 0, fe: false, ti: 0, tp: 0, done: false },
-    counts: { sheets: 0, props: 0, files: 0, tables: 0, lines: 0 }, created_at: new Date().toISOString()
+    counts: { sheets: 0, props: 0, files: 0, tables: 0, lines: 0, missing: 0, trows: {} }, created_at: new Date().toISOString()
   };
   await bkSave(st);
   return st;
@@ -832,7 +842,7 @@ async function bkUnit(st, K, emit) {
       .then((x) => (x.status >= 500 ? Promise.reject(new Error('Storage ' + x.status)) : x)));
     if (!r.ok) {
       try { await r.body?.cancel(); } catch { /* */ }
-      if (c.bp === 0) { await emit(r.status === 416 ? { t: 'blob', app, id: f.id, part: 0, parts: 1, b64: '' } : { t: 'blob', app, id: f.id, part: 0, parts: 1, missing: true }); next(); return; }
+      if (c.bp === 0) { if (r.status !== 416) st.counts.missing = (st.counts.missing || 0) + 1; await emit(r.status === 416 ? { t: 'blob', app, id: f.id, part: 0, parts: 1, b64: '' } : { t: 'blob', app, id: f.id, part: 0, parts: 1, missing: true }); next(); return; }
       throw new Error('File read failed (' + r.status + '): ' + f.path);
     }
     let bytes = new Uint8Array(await r.arrayBuffer()), total;
@@ -845,11 +855,15 @@ async function bkUnit(st, K, emit) {
     return;
   }
   if (st.tables) {
-    if (!K.tables) K.tables = await sbR('/rest/v1/rpc/scs_backup_tables', { method: 'POST', body: {} }) || [];
+    // v77: অ্যাপের ব্যাকআপে (st.tapp) সেই অ্যাপের নিজের টেবিল; সব/সিস্টেম ফাইলে সিস্টেমের টেবিল
+    if (!K.tables) K.tables = st.tapp ? await sbR('/rest/v1/rpc/scs_backup_app_tables_info', { method: 'POST', body: { p_app: st.tapp } }) || [] : await sbR('/rest/v1/rpc/scs_backup_tables', { method: 'POST', body: {} }) || [];
     if (c.ti < K.tables.length) {
       const t = K.tables[c.ti];
-      const rows = await sbR('/rest/v1/rpc/scs_backup_table_page', { method: 'POST', body: { p_table: t.t, p_offset: c.tp * 2000, p_limit: 2000 } }) || [];
-      await emit({ t: 'table', name: t.t, part: c.tp, rows });
+      const rows = await sbR(st.tapp ? '/rest/v1/rpc/scs_backup_app_table_page' : '/rest/v1/rpc/scs_backup_table_page',
+        { method: 'POST', body: st.tapp ? { p_app: st.tapp, p_table: t.t, p_offset: c.tp * 2000, p_limit: 2000 } : { p_table: t.t, p_offset: c.tp * 2000, p_limit: 2000 } }) || [];
+      await emit(st.tapp ? { t: 'table', app: st.tapp, name: t.t, part: c.tp, rows } : { t: 'table', name: t.t, part: c.tp, rows });
+      st.counts.trows = st.counts.trows || {};
+      st.counts.trows[t.t] = (st.counts.trows[t.t] || 0) + rows.length;
       if (rows.length < 2000) { c.ti++; c.tp = 0; st.counts.tables++; } else c.tp++;
       return;
     }
@@ -889,20 +903,46 @@ async function bkStep(st, drv) {
     await w.close(); await col;
   } catch (e) { try { await w.abort(e); } catch { /* */ } throw e; }
   st.buf = b64(cat(unb64(st.buf), ...out)); st.steps++;
-  await bkSave(st).catch(() => {});                   // বাইট পাঠানোর আগে অবস্থা লিখে রাখা (থেমে গেলে এখান থেকে)
+  /* v77: আগে Drive এ পাঠানো, তারপর অবস্থা লেখা (প্রতিটা টুকরো পাঠানোর পরই লেখা হয়)। আগে পুরো ধাপের বাইট (১০+ MB) ডাটাবেসের একটা সারিতে লিখে রাখা হতো —
+   * ফাইল/ডাটা একটু বড় হলেই সেই লেখা আটকে ব্যাকআপ ব্যর্থ হতো। এখন ডাটাবেসে শুধু ছোট বাকি অংশটুকু থাকে।
+   * Drive এ কিছু পাঠানোর আগে ব্যর্থ হলে সংরক্ষিত পুরনো অবস্থা থেকে ধাপটা আবার বানানো হয়। */
   const done = await bkFlush(st, drv, st.cur.done);
+  if (!st.cur.done) await bkSave(st);                 // ধাপ এগোল — ছোট অবস্থা লেখা
   st.errs = 0;
   return done;
 }
 /** শেষ: পুরনো ফাইল মোছা, History সবুজ, সেটিং আপডেট */
+/** v77: ব্যাকআপ শেষে গোনা মিলিয়ে দেখা — ডাটাবেসে যতগুলো শিট / ফাইল / টেবিল-রো ছিল, ফাইলে সবগুলো এসেছে কি না। কম হলে লাল (সবুজ দেখিয়ে ফাঁকি নয়) */
+async function bkVerify(st) {
+  const ex = st.expect || {}, sys = st.scope === '#system', c = st.counts || {}, bad = [];
+  let now = {};
+  try { now = await sbR('/rest/v1/rpc/scs_backup_expect', { method: 'POST', body: { p_scope: sys ? '*' : st.scope } }) || {}; } catch { return ''; }
+  const low = (got, a, b) => (typeof a === 'number' || typeof b === 'number') && got < Math.min(typeof a === 'number' ? a : Infinity, typeof b === 'number' ? b : Infinity);
+  if (!sys) {
+    if (low(c.sheets || 0, ex.sheets, now.sheets)) bad.push('sheets ' + (c.sheets || 0) + ' of ' + Math.min(ex.sheets ?? Infinity, now.sheets ?? Infinity));
+    if (low(c.files || 0, ex.files, now.files)) bad.push('files ' + (c.files || 0) + ' of ' + Math.min(ex.files ?? Infinity, now.files ?? Infinity));
+  }
+  if (st.tables) {
+    const names = new Set([...Object.keys(ex.tables || {}), ...Object.keys(now.tables || {})]);
+    for (const t of names) {
+      const got = (c.trows || {})[t] || 0;
+      if (low(got, (ex.tables || {})[t], (now.tables || {})[t])) bad.push(t + ' ' + got + ' of ' + Math.min((ex.tables || {})[t] ?? Infinity, (now.tables || {})[t] ?? Infinity));
+    }
+  }
+  return bad.join('; ');
+}
 async function bkFinish(st, drv, done) {
+  const problem = await bkVerify(st);
+  if (problem) { await bkFail(st, st.scope, st.kind, st.runId, new Error('Backup file is INCOMPLETE (' + problem + ') — run it again. / ব্যাকআপ অসম্পূর্ণ — আবার চালান।')); return done; }
   let removed = 0;
   const [cfgRow] = await sb('/rest/v1/sys_settings?key=eq.' + enc(st.key) + '&select=value').catch(() => []) || [];
   const cfg = (cfgRow && cfgRow.value) || {};
   const keep = Number(cfg.keep) || 0;
   if (keep > 0) { try { removed = (await bkTry(() => bkReceiver(drv, { op: 'keep', folderId: drv.folderId, sub: st.sub, prefix: st.keepPrefix, keep }))).removed || 0; } catch { /* পুরনো মোছা না গেলেও ব্যাকআপ ঠিক আছে */ } }
   const auto = st.kind === 'auto-all', rowScope = auto ? '*' : st.scope;
-  await bkRunRow(st.runId, rowScope, st.kind, { ok: true, file: (auto ? '(' + st.scope + ') ' : '') + st.name, size: st.offset, error: null });
+  const cn = st.counts || {}, rowsTotal = Object.values(cn.trows || {}).reduce((a, b) => a + Number(b || 0), 0);
+  const note = ' ✓ ' + (cn.sheets || 0) + ' sheets, ' + (cn.files || 0) + ' files' + (rowsTotal ? ', ' + rowsTotal + ' table rows' : '') + (cn.missing ? ' (' + cn.missing + ' file(s) missing in storage)' : '') + ' → ' + st.sub;
+  await bkRunRow(st.runId, rowScope, st.kind, { ok: true, file: (auto ? '(' + st.scope + ') ' : '') + st.name + note, size: st.offset, error: null });
   const patch = { ...cfg, last_ok: new Date().toISOString(), last_file: st.name, last_size: st.offset, last_err: '', removed };
   if (!auto) patch.last_sig = st.sig;
   await sb('/rest/v1/sys_settings?key=eq.' + enc(st.key), { method: 'PATCH', prefer: 'return=minimal', body: { value: patch } }).catch(() => {});

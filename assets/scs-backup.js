@@ -186,12 +186,55 @@
   }
 
   /** ব্যাকআপ ফাইল বানানো (ডাউনলোড ও Drive দুটোতেই একই ফাইল) */
+  /* v77: অ্যাপের নিজের টেবিল (Daily Visit, Product Purchase…) — অ্যাপের ব্যাকআপে এগুলোও যায় */
+  var NATIVE = ['daily-report', 'product-purchase'];   // ডাটা নিজের টেবিলে (gas_* এ নয়)
+  function appTablesEmit(app, W, prog, counts) {
+    return rpc('scs_backup_app_tables_info', { p_app: app }).catch(function (e) {
+      if (NATIVE.indexOf(app) >= 0) throw new Error(T('Run the latest supabase/schema.sql (v43) in Supabase first — the tables of this app are not in the backup yet. ', 'আগে Supabase এ নতুন supabase/schema.sql (v43) চালান — এই অ্যাপের টেবিল এখনো ব্যাকআপে আসছে না। ') + SCS.err(e));
+      return [];
+    }).then(function (list) {
+      var c = Promise.resolve();
+      (list || []).forEach(function (t) {
+        c = c.then(function () {
+          prog(T('Table: ', 'টেবিল: ') + t.t);
+          var off = 0, part = 0;
+          counts.tables++; counts.trows = counts.trows || {};
+          function page() {
+            return retry(function () { return rpc('scs_backup_app_table_page', { p_app: app, p_table: t.t, p_offset: off, p_limit: 2000 }); }).then(function (rows) {
+              rows = rows || [];
+              counts.trows[t.t] = (counts.trows[t.t] || 0) + rows.length;
+              return W.line({ t: 'table', app: app, name: t.t, part: part, rows: rows }).then(function () { off += 2000; part++; if (rows.length === 2000) return page(); });
+            });
+          }
+          return page();
+        });
+      });
+      return c;
+    });
+  }
+  /** v77: ব্যাকআপ শেষে গোনা মিলিয়ে দেখা — ডাটাবেসে যা ছিল ফাইলে সব এসেছে কি না (কম হলে ফাইল দেওয়া হয় না) */
+  function verifyBuild(scope, ex0, counts) {
+    return rpc('scs_backup_expect', { p_scope: scope }).then(function (now) {
+      ex0 = ex0 || {}; var bad = [];
+      var low = function (got, a, b) { var m = Math.min(typeof a === 'number' ? a : Infinity, typeof b === 'number' ? b : Infinity); return m !== Infinity && got < m; };
+      if (scope !== '*') {
+        if (low(counts.sheets || 0, ex0.sheets, now.sheets)) bad.push(T('sheets ', 'শিট ') + counts.sheets + '/' + Math.min(ex0.sheets, now.sheets));
+        if (low(counts.files || 0, ex0.files, now.files)) bad.push(T('files ', 'ফাইল ') + counts.files + '/' + Math.min(ex0.files, now.files));
+      }
+      var names = {}; Object.keys(ex0.tables || {}).concat(Object.keys(now.tables || {})).forEach(function (k) { names[k] = 1; });
+      Object.keys(names).forEach(function (k) { var got = (counts.trows || {})[k] || 0; if (low(got, (ex0.tables || {})[k], (now.tables || {})[k])) bad.push(k + ' ' + got + '/' + Math.min((ex0.tables || {})[k], (now.tables || {})[k])); });
+      if (bad.length) throw new Error(T('The backup is INCOMPLETE (', 'ব্যাকআপ অসম্পূর্ণ (') + bad.join(', ') + T('). Nothing was saved — try again.', ')। কিছু সেভ হয়নি — আবার চেষ্টা করুন।'));
+    }, function (e) { if (/incomplete|অসম্পূর্ণ/i.test(String(e && e.message))) throw e; /* মিলিয়ে দেখার ফাংশন না থাকলে (পুরনো SQL) ব্যাকআপ চলবে */ });
+  }
   function buildBackup(scope, prog) {
     if (typeof CompressionStream === 'undefined') return Promise.reject(new Error(T('This browser is too old for backups. Use the latest Chrome / Edge.', 'এই ব্রাউজারে ব্যাকআপ হয় না। নতুন Chrome / Edge ব্যবহার করুন।')));
-    var W = makeWriter(), counts = { sheets: 0, props: 0, files: 0, tables: 0 };
+    var W = makeWriter(), counts = { sheets: 0, props: 0, files: 0, tables: 0, trows: {} }, ex0 = null;
     var apps = scope === '*' ? appsList() : [scope];
-    var p = W.line({ format: 'scs-backup', v: 3, scope: scope, apps: apps, created_at: new Date().toISOString(), by: (SCS.me && SCS.me.email) || '', note: 'Restore: open the app > Settings ⚙ > Backup · Restore · Reset > Restore.' });
+    var p = rpc('scs_backup_expect', { p_scope: scope }).then(function (e) { ex0 = e; }, function () { ex0 = null; }).then(function () {
+      return W.line({ format: 'scs-backup', v: 3, scope: scope, apps: apps, created_at: new Date().toISOString(), by: (SCS.me && SCS.me.email) || '', note: 'Restore: open the app > Settings ⚙ > Backup · Restore · Reset > Restore.' });
+    });
     apps.forEach(function (a) { p = p.then(function () { prog(T('App: ', 'অ্যাপ: ') + appName(a)); return emitApp(a, W, prog, counts); }); });
+    if (scope !== '*') p = p.then(function () { return appTablesEmit(scope, W, prog, counts); });
     if (scope === '*') {
       p = p.then(function () { return rpc('scs_backup_tables'); }).then(function (tables) {
         var c = Promise.resolve();
@@ -200,8 +243,9 @@
             prog(T('Table: ', 'টেবিল: ') + t.t);
             var off = 0, part = 0;
             function page() {
-              return rpc('scs_backup_table_page', { p_table: t.t, p_offset: off, p_limit: 2000 }).then(function (rows) {
+              return retry(function () { return rpc('scs_backup_table_page', { p_table: t.t, p_offset: off, p_limit: 2000 }); }).then(function (rows) {
                 rows = rows || [];
+                counts.trows[t.t] = (counts.trows[t.t] || 0) + rows.length;
                 return W.line({ t: 'table', name: t.t, part: part, rows: rows }).then(function () { off += 2000; part++; if (rows.length === 2000) return page(); });
               });
             }
@@ -213,7 +257,7 @@
       });
     }
     var fname = 'SCS-' + (scope === '*' ? 'ALL' : scope) + '-' + SCS.fmt(new Date(), 'yyyy-MM-dd_HH-mm-ss') + '.scsbackup.gz';
-    return p.then(function () { return W.line({ t: 'end', counts: counts }); }).then(function () { return W.close(); }).then(function (res) {
+    return p.then(function () { return verifyBuild(scope, ex0, counts); }).then(function () { return W.line({ t: 'end', counts: counts }); }).then(function () { return W.close(); }).then(function (res) {
       return { blob: res.blob, size: res.size, file: fname, counts: counts };
     });
   }
@@ -307,12 +351,12 @@
     return sniff(file).then(function (sn) {
       if (sn.kind === 'ndjson') {
         var ix = { kind: 'ndjson', head: sn.head, apps: {}, tables: {} }, read = 0;
-        var A = function (a) { return ix.apps[a] || (ix.apps[a] = { sheets: {}, order: [], props: 0, hasProps: false, files: 0 }); };
+        var A = function (a) { return ix.apps[a] || (ix.apps[a] = { sheets: {}, order: [], props: 0, hasProps: false, files: 0, tables: {} }); };
         return eachLine(file, function (o) {
           if (o.t === 'sheet') { var ap = A(o.app); if (!ap.sheets[o.name]) { ap.sheets[o.name] = { rows: 0, parts: o.parts, idx: o.idx }; ap.order.push(o.name); } ap.sheets[o.name].rows += (o.rows || []).length; }
           else if (o.t === 'props') { A(o.app).props += (o.items || []).length; A(o.app).hasProps = true; }
           else if (o.t === 'file') { A(o.app).files++; }
-          else if (o.t === 'table') { ix.tables[o.name] = (ix.tables[o.name] || 0) + (o.rows || []).length; }
+          else if (o.t === 'table') { ix.tables[o.name] = (ix.tables[o.name] || 0) + (o.rows || []).length; if (o.app) { var at = A(o.app).tables; at[o.name] = (at[o.name] || 0) + (o.rows || []).length; } }
           else if (o.t === 'end') ix.complete = true;
         }, function (b) { read += b; prog && prog(T('Reading the file… ', 'ফাইল পড়া হচ্ছে… ') + mb(read)); }).then(function () { return ix; });
       }
@@ -416,7 +460,7 @@
       return c4.then(function () { return res; });
     }
     // নতুন ধরন: লাইন ধরে ধরে (মেমরিতে একবারে একটা শিট/ফাইল)
-    var cur = null, blobs = {}, fileRows = {}, done = {}, propsBy = {}, tablesOut = {};
+    var cur = null, blobs = {}, fileRows = {}, done = {}, propsBy = {}, tablesOut = {}, filesN = {}, missingN = 0;
     function flushSheet() {
       if (!cur) return Promise.resolve();
       var s = cur; cur = null;
@@ -447,15 +491,22 @@
         if (o.t === 'file' && want(o.app, 'files')) {
           var row = Object.assign({}, o.row, { app_key: app });
           if (row.path && o.app !== app) row.path = row.path.replace(/^gas\/[^/]+\//, 'gas/' + app + '/');
-          fileRows[o.row.id] = row; prog(T('File: ', 'ফাইল: ') + (row.name || row.id));
+          fileRows[o.row.id] = row; filesN[app] = (filesN[app] || 0) + 1; prog(T('File: ', 'ফাইল: ') + (row.name || row.id));
           return retry(function () { return SCS.q(sb().from('gas_files').upsert(row, { onConflict: 'id' })); });
         }
+        if (o.t === 'blob' && o.missing && fileRows[o.id]) missingN++;
         if (o.t === 'blob' && fileRows[o.id] && !o.missing) {
           (blobs[o.id] = blobs[o.id] || [])[o.part] = unb64(o.b64 || '');
           if (blobs[o.id].filter(Boolean).length === o.parts) {
             var fr = fileRows[o.id], blob = new Blob(blobs[o.id], { type: fr.mime || 'application/octet-stream' }); delete blobs[o.id];
             return retry(function () { return sb().storage.from('scs-files').upload(fr.path, blob, { upsert: true, contentType: fr.mime || 'application/octet-stream' }).then(function (r) { if (r.error) throw r.error; }); });
           }
+        }
+        if (o.t === 'table' && o.app) {   // v77: অ্যাপের নিজের টেবিল (Daily Visit, Product Purchase…) — অ্যাপ থেকেই রিস্টোর
+          if (scope !== '*' && o.app !== scope) return;   // অন্য অ্যাপের ব্যাকআপ এই অ্যাপে বসালে তার টেবিল বসে না
+          if (!(sel.full || (sel.tables && sel.tables[o.name]))) return;
+          prog(T('Table: ', 'টেবিল: ') + o.name);
+          return retry(function () { return rpc('scs_backup_restore_app', { p_app: target(o.app), p_table: o.name, p_rows: o.rows || [] }); }).then(function (r) { tablesOut[o.name] = (tablesOut[o.name] || 0) + (Number(r && r.rows) || 0); });
         }
         if (o.t === 'table' && (sel.full || (sel.tables && sel.tables[o.name])) && scope === '*') {
           prog(T('Table: ', 'টেবিল: ') + o.name);
@@ -473,8 +524,33 @@
           return rpc('gas_restore_finish', { p_app: a, p_names: done[a] || [], p_full: full, p_props: propsBy[a] || (want(src, 'props') ? [] : null), p_note: note });
         });
       });
-      return c.then(function () { return { sheets: done, tables: tablesOut }; });
+      return c.then(function () { return { sheets: done, tables: tablesOut, files: filesN, missing: missingN, apps: apps }; });
     });
+  }
+
+  /** v77: রিস্টোরের পর মিলিয়ে দেখা — ফাইলের শিট / ফাইল / টেবিল-রো এখন ডাটাবেসে সত্যিই আছে কি না। { ok, text } */
+  function verifyRestore(scope, ix, sel, res) {
+    if (!res || !res.sheets) return Promise.resolve(null);
+    var apps = res.apps || [scope], c = Promise.resolve(), bad = [], sum = { sheets: 0, files: 0, rows: 0 };
+    apps.forEach(function (a) {
+      c = c.then(function () {
+        var names = res.sheets[a] || [];
+        return rpc('scs_backup_expect', { p_scope: a }).then(function (now) {
+          sum.sheets += names.length; sum.files += (res.files && res.files[a]) || 0;
+          if (sel.full ? now.sheets !== names.length : now.sheets < names.length) bad.push(appName(a) + ': ' + T('sheets ', 'শিট ') + now.sheets + '/' + names.length);
+          var wantF = (res.files && res.files[a]) || 0; if (wantF && now.files < wantF) bad.push(appName(a) + ': ' + T('files ', 'ফাইল ') + now.files + '/' + wantF);
+          var ft = (ix.apps[scope === '*' ? a : Object.keys(ix.apps)[0]] || {}).tables || {};
+          Object.keys(ft).forEach(function (tn) {
+            if (!(tn in (res.tables || {}))) return;
+            sum.rows += ft[tn];
+            if ((now.tables || {})[tn] < ft[tn]) bad.push(tn + ' ' + ((now.tables || {})[tn] || 0) + '/' + ft[tn]);
+          });
+        });
+      });
+    });
+    return c.then(function () {
+      return { ok: !bad.length, sum: sum, bad: bad, missing: res.missing || 0 };
+    }, function () { return null; });   // মিলিয়ে দেখার ফাংশন না থাকলে (পুরনো SQL) শুধু রিস্টোরের ফল
   }
 
   /* ------------------------------------------------------------ প্যানেল (UI) */
@@ -551,7 +627,7 @@
       h += '<div class="card"><h3>⏱ ' + T('Automatic backup to Google Drive', 'Google Drive এ অটো ব্যাকআপ') + '</h3>';
       if (!i.drive) h += '<div class="msg info">' + (i.super ? T('Connect Google Drive first: Admin Console > Backup > Google Drive connection.', 'আগে Google Drive যুক্ত করুন: Admin Console > Backup > Google Drive সংযোগ।') : T('Google Drive is not connected yet. Ask the Super Admin to connect it (Admin Console > Backup).', 'Google Drive এখনো যুক্ত হয়নি। Super Admin কে বলুন (Admin Console > Backup)।')) + '</div>';
       h += '<label class="sw"><input type="checkbox" id="bkOn"' + (on ? ' checked' : '') + '><span><b>' + T('Auto backup ON', 'অটো ব্যাকআপ চালু') + '</b><br><span class="mut">' + T('A full (lifetime) backup goes to your Drive folder automatically.', 'নির্দিষ্ট সময় পরপর পুরো (লাইফটাইম) ব্যাকআপ নিজে থেকে Drive ফোল্ডারে যাবে।') +
-          (isAll ? '<br>' + T('All apps: each app goes as its own file (plus one System file) into "SCS Backup - All apps" — so even big data never gets stuck. Restore them here one by one.', 'সব অ্যাপ: প্রতিটা অ্যাপ আলাদা ফাইলে (সাথে একটা System ফাইল) "SCS Backup - All apps" ফোল্ডারে যায় — তাই ডাটা বড় হলেও আটকায় না। রিস্টোর এখান থেকে একটা একটা করে।') : '') + '</span></span></label>' +
+          (isAll ? '<br>' + T('All apps: each app goes as its own file into its OWN Drive folder ("SCS Backup - [app name]"), plus one System file in "SCS Backup - System" — so even big data never gets stuck. Restore them here one by one.', 'সব অ্যাপ: প্রতিটা অ্যাপ আলাদা ফাইলে নিজের আলাদা Drive ফোল্ডারে ("SCS Backup - [অ্যাপের নাম]") যায়, আর System ফাইল "SCS Backup - System" এ — তাই ডাটা বড় হলেও আটকায় না। রিস্টোর এখান থেকে একটা একটা করে।') : '') + '</span></span></label>' +
         '<div class="row"><span>' + T('Every', 'প্রতি') + '</span><input class="in" id="bkN" type="number" min="1" style="width:84px" value="' + esc(c.n || 1) + '">' +
         '<select class="in" id="bkU">' + [['m', T('minutes', 'মিনিট')], ['h', T('hours', 'ঘণ্টা')], ['d', T('days', 'দিন')]].map(function (u) { return '<option value="' + u[0] + '"' + ((c.unit || 'd') === u[0] ? ' selected' : '') + '>' + u[1] + '</option>'; }).join('') + '</select>' +
         '<span class="mut">(' + T('minimum 5 minutes', 'কমপক্ষে ৫ মিনিট') + ')</span></div>' +
@@ -606,8 +682,10 @@
           ap.order.forEach(function (n) { h += '<label class="sw"><input type="checkbox" data-sel="sheet" data-app="' + esc(a) + '" data-name="' + esc(n) + '" checked><span>📄 <b>' + esc(n) + '</b> <span class="mut">· ' + ap.sheets[n].rows + T(' rows', ' রো') + '</span></span></label>'; });
           if (ap.hasProps) h += '<label class="sw"><input type="checkbox" data-sel="props" data-app="' + esc(a) + '" checked><span>⚙️ <b>' + T('App settings', 'অ্যাপের সেটিং') + '</b> <span class="mut">· ' + ap.props + '</span></span></label>';
           if (ap.files) h += '<label class="sw"><input type="checkbox" data-sel="files" data-app="' + esc(a) + '" checked><span>📎 <b>' + T('Files', 'ফাইল') + '</b> <span class="mut">· ' + ap.files + '</span></span></label>';
+          Object.keys(ap.tables || {}).forEach(function (tn) { h += '<label class="sw"><input type="checkbox" data-sel="table" data-name="' + esc(tn) + '" checked><span>🗂 <b>' + esc(tn) + '</b> <span class="mut">· ' + ap.tables[tn] + T(' rows', ' রো') + '</span></span></label>'; });
         });
-        var tb = Object.keys(ix.tables || {});
+        var appTb = {}; Object.keys(ix.apps).forEach(function (a) { Object.keys(ix.apps[a].tables || {}).forEach(function (tn) { appTb[tn] = 1; }); });
+        var tb = Object.keys(ix.tables || {}).filter(function (tn) { return !appTb[tn]; });
         if (tb.length && isAll) { h += '<div style="padding:8px 0 2px;font-weight:800">🛡 ' + T('System (accounts, access, logs, settings)', 'সিস্টেম (অ্যাকাউন্ট, অ্যাক্সেস, লগ, সেটিং)') + '</div>'; tb.forEach(function (t) { h += '<label class="sw"><input type="checkbox" data-sel="table" data-name="' + esc(t) + '" checked><span><b>' + esc(t) + '</b> <span class="mut">· ' + ix.tables[t] + '</span></span></label>'; }); }
         h += '</div>';
       }
@@ -741,9 +819,14 @@
         SCS.confirmBox(T('Restore', 'রিস্টোর'), q, T('Restore', 'রিস্টোর'), true).then(function (ok) {
           if (!ok) return;
           setBusy(T('Restoring…', 'রিস্টোর হচ্ছে…'));
-          restore(P.file, P.ix, scope, sel, setBusy).then(function () {
-            done('✅ ' + T('Restore finished. Open apps refresh by themselves.', 'রিস্টোর শেষ। খোলা অ্যাপগুলো নিজে থেকে নতুন ডাটা নেবে।'));
-            load();
+          restore(P.file, P.ix, scope, sel, setBusy).then(function (res) {
+            setBusy(T('Checking that everything came back…', 'সব ফিরে এসেছে কি না মিলিয়ে দেখা হচ্ছে…'));
+            return verifyRestore(scope, P.ix, sel, res).then(function (v) {
+              var tail = v ? (v.ok ? ' ✓ ' + T('Checked: ', 'মিলিয়ে দেখা হয়েছে: ') + v.sum.sheets + T(' sheets, ', ' শিট, ') + v.sum.files + T(' files', ' ফাইল') + (v.sum.rows ? ', ' + v.sum.rows + T(' table rows', ' টেবিল-রো') : '') + '.' : '') : '';
+              if (v && !v.ok) { done('⚠ ' + T('Restore ran, but these do not match the file: ', 'রিস্টোর চলেছে, কিন্তু ফাইলের সাথে মিলছে না: ') + esc(v.bad.join(', ')) + '<br>' + T('Run the restore again; if it stays, send this message to the developer.', 'আবার রিস্টোর চালান; তবু থাকলে এই বার্তা ডেভেলপারকে পাঠান।'), 'bad'); load(); return; }
+              done('✅ ' + T('Restore finished. Open apps refresh by themselves.', 'রিস্টোর শেষ। খোলা অ্যাপগুলো নিজে থেকে নতুন ডাটা নেবে।') + tail + (v && v.missing ? '<br>⚠ ' + v.missing + T(' file(s) were already missing when the backup was made.', 'টা ফাইল ব্যাকআপ নেওয়ার সময়ই স্টোরেজে ছিল না।') : ''));
+              load();
+            });
           }).catch(function (e) { done(esc(SCS.err(e)) + '<br>' + T('Nothing is lost: run the restore again.', 'কিছু হারায়নি: আবার রিস্টোর চালান।'), 'bad'); });
         });
       }
@@ -798,5 +881,5 @@
     Panel(sh.querySelector('.bd'), scope || '*', tab0);
   }
 
-  window.SCSBackup = { open: open, mount: function (el, scope) { return Panel(el, scope || '*'); }, _: { splitChunks: splitChunks, strHash: strHash, indexBackup: indexBackup, legacyIndex: legacyIndex, eachLine: eachLine } };
+  window.SCSBackup = { open: open, mount: function (el, scope) { return Panel(el, scope || '*'); }, _: { splitChunks: splitChunks, strHash: strHash, indexBackup: indexBackup, legacyIndex: legacyIndex, eachLine: eachLine, build: buildBackup, restore: restore, verifyRestore: verifyRestore } };
 })();
