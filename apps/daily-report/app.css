@@ -69,7 +69,7 @@
 .dv-gr{display:flex;gap:6px;align-items:center;margin-bottom:5px}.dv-gr select{flex:none;width:112px;height:32px}.dv-gr input{flex:1;min-width:0}
 .dv-addg{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}
 .dv-costin{max-width:320px}
-@media (max-width:639px){.dv-nav.g4{grid-template-columns:repeat(4,minmax(0,1fr))}.dv-nav.g5{grid-template-columns:repeat(5,minmax(0,1fr))}.dv-nav button{white-space:normal;text-align:center}}
+@media (max-width:639px){.dv-nav.g4{grid-template-columns:repeat(4,minmax(0,1fr))}.dv-nav.g5{grid-template-columns:repeat(5,minmax(0,1fr))}.dv-nav.g6{grid-template-columns:repeat(3,minmax(0,1fr))}.dv-nav button{white-space:normal;text-align:center}}
 @media print{.dv-day>header,.dv-pill{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 
 /* v71: স্পষ্ট ঘর আর বর্ডার */
@@ -92,3 +92,6 @@
 @media print{.dv-seen{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 .dv-del{color:#be123c!important;border-color:#fda4af!important}
 .dv-del:hover{background:#ffe4e6!important}
+
+/* Client List (রঙ বাকি রিপোর্টের মতো — .dv-t) */
+.cl-t{min-width:640px}.cl-t th{text-align:center}.cl-t td.c{text-align:center;white-space:nowrap}.cl-t .cl-c{margin-bottom:6px}.cl-t .cl-c small{color:#64748b}.cl-t .cl-r{white-space:pre-wrap}.cl-tel{display:inline-block;color:#be185d;font-weight:700;text-decoration:none;padding:1px 0}.cl-tel:hover{text-decoration:underline}.dark .cl-tel{color:#f9a8d4}.cl-more{margin-top:4px;font-size:11px;font-weight:700;color:#be185d;cursor:pointer;background:none;border:0;padding:0}.cl-h{margin-top:6px;border-top:1px dashed #94a3b8;padding-top:4px;font-size:12px}.cl-h>div{margin-bottom:6px}@media print{.cl-t{min-width:0}}

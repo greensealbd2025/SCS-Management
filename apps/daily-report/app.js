@@ -34,7 +34,7 @@
   var Y0 = +today().slice(0, 4), M0 = +today().slice(5, 7);
   function newFilter() { return { mode: 'month', date: today(), from: today().slice(0, 8) + '01', to: today(), y: Y0, m: M0, mon: 0, who: '', q: '', sort: 'new', view: 'cards', max: 100 }; }
   var S = {
-    tab: 'dash', addTab: 'edit', day: today(), mine: [], drafts: [], sub: null, edit: null, busy: false,
+    tab: 'dash', cl: { type: 'Industry', q: '', open: '' }, addTab: 'edit', day: today(), mine: [], drafts: [], sub: null, edit: null, busy: false,
     dash: { mode: 'month', y: Y0, m: M0, date: today() },
     all: newFilter(), adm: newFilter(), admOpen: false, cost: { mode: 'month', y: Y0, m: M0, open: '' },
     dark: localStorage.getItem('scs_visit_dark') === '1'
@@ -158,7 +158,7 @@
       '</div></div></header>';
   }
   function navHtml() {
-    var list = [['dash', 'dash', T('Dashboard', 'ড্যাশবোর্ড')], ['add', 'add', T('Add Visit', 'ভিজিট যোগ')], ['all', 'list', T('All Visit Reports', 'সব ভিজিট রিপোর্ট')], ['cost', 'chart', T('Cost Summary', 'খরচের সামারি')]];
+    var list = [['dash', 'dash', T('Dashboard', 'ড্যাশবোর্ড')], ['add', 'add', T('Add Visit', 'ভিজিট যোগ')], ['all', 'list', T('All Visit Reports', 'সব ভিজিট রিপোর্ট')], ['cost', 'chart', T('Cost Summary', 'খরচের সামারি')], ['cl', 'users', T('Client List', 'ক্লায়েন্ট লিস্ট')]];
     if (SCS.role === 'admin') list.push(['adm', 'shield', T('Admin', 'অ্যাডমিন')]);
     var btns = list.map(function (x) {
       return '<button type="button" data-tab="' + x[0] + '" class="flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-3 py-1.5 rounded-xl text-[10.5px] leading-tight sm:text-xs md:text-sm whitespace-nowrap font-semibold transition-all cursor-pointer active:scale-95 ' +
@@ -195,6 +195,7 @@
     if (S.tab === 'dash') b.innerHTML = '<div class="space-y-5" id="dashbox"></div>';
     else if (S.tab === 'add') b.innerHTML = '<div class="space-y-2 w-full">' + (S.addTab === 'edit' ? addShell() : '<div id="draftbox" class="space-y-2"></div>') + '</div>';
     else if (S.tab === 'cost') b.innerHTML = '<div class="space-y-2 w-full" id="costbox"></div>';
+    else if (S.tab === 'cl') b.innerHTML = '<div class="space-y-2 w-full" id="clbox"></div>';
     else b.innerHTML = '<div class="space-y-2 w-full"><div id="tools"></div><div id="list" class="space-y-2"></div></div>';
     paint();
   }
@@ -204,6 +205,7 @@
     if (S.tab === 'dash') paintDash();
     else if (S.tab === 'add') { if (S.addTab === 'edit') paintAdd(); else paintDrafts(); }
     else if (S.tab === 'cost') paintCost();
+    else if (S.tab === 'cl') paintClients();
     else paintList();
     var a = document.activeElement;
     if (S.tab === 'dash' || S.tab === 'all' || S.tab === 'cost') { var y = document.querySelector('[data-x="navy"]'); if (y && a !== y) y.innerHTML = yearOptions(navObj().y); }
@@ -320,15 +322,16 @@
   }
 
   /* ================= ভিজিট যোগ ================= */
-  var FIELDS = ['project_name', 'address', 'contact_name', 'contact_designation', 'contact_mobile', 'visit_time', 'visit_area', 'details'];
+  var FIELDS = ['project_name', 'project_type', 'address', 'contact_name', 'contact_designation', 'contact_mobile', 'visit_time', 'visit_area', 'details'];
   var FORM = null;   // না-সেভ করা লেখা: ট্যাব বদলালেও থাকে
-  function blank() { return { project_name: '', address: '', contact_name: '', contact_designation: '', contact_mobile: '', visit_time: nowHM(), visit_area: '', details: '', guests: [], ent_cost: '' }; }
+  function blank() { return { project_name: '', project_type: '', address: '', contact_name: '', contact_designation: '', contact_mobile: '', visit_time: nowHM(), visit_area: '', details: '', guests: [], ent_cost: '' }; }
   /* প্রত্যেকের নিজের ধারাবাহিক সিরিয়াল (ডাটাবেস নিজেই বসায়; এখানে শুধু আগাম দেখানো) */
   function nextSerial() { return (S.sub || []).filter(function (v) { return v.user_id === ME.id; }).concat(S.drafts, S.mine).reduce(function (m, v) { return Math.max(m, Number(v.serial) || 0); }, 0) + 1; }
   function field(k, label, o) {
     o = o || {};
     var a = ' id="f_' + k + '" data-f="' + k + '" data-scs-lib="no" maxlength="' + (o.area ? 4000 : 300) + '" autocomplete="' + (o.contact ? 'tel' : 'off') + '"' + (o.contact ? ' data-scs-nocontact' : '') + (o.list ? ' list="' + o.list + '"' : '');
     if (o.contact) return '<div class="' + (o.cls || '') + '">' + lbl(label) + '<div class="flex items-center gap-1.5"><input type="tel"' + a + ' value="' + h(FORM[k]) + '" inputmode="tel" class="' + inputCls() + '" /><button type="button" data-act="pickct" class="' + BI + ' shrink-0" style="padding:8px 10px;font-size:15px;line-height:1" title="' + T('Take the number from your phone contacts', 'ফোনের কন্টাক্ট থেকে নাম্বার নিন') + '">📇</button></div></div>';
+    if (o.select) return '<div class="' + (o.cls || '') + '">' + lbl(label + (o.req ? ' <span class="text-pink-600">*</span>' : '')) + '<select id="f_' + k + '" data-f="' + k + '" class="' + inputCls() + '"><option value="">' + T('— Select —', '— বাছুন —') + '</option>' + o.select.map(function (x) { return '<option value="' + x[0] + '"' + (FORM[k] === x[0] ? ' selected' : '') + '>' + T(x[0], x[1]) + '</option>'; }).join('') + '</select></div>';
     var inp = o.area ? '<textarea' + a + ' rows="4" class="' + inputCls() + '">' + h(FORM[k]) + '</textarea>' : '<input type="' + (o.type || 'text') + '"' + a + ' value="' + h(FORM[k]) + '"' + (o.mode ? ' inputmode="' + o.mode + '"' : '') + ' class="' + inputCls() + '" />';
     return '<div class="' + (o.cls || '') + '">' + lbl(label + (o.req ? ' <span class="text-pink-600">*</span>' : '')) + inp + '</div>';
   }
@@ -341,7 +344,8 @@
       '<div class="s2">' + lbl(T('Serial No (auto)', 'সিরিয়াল (অটো)')) + '<div id="autosl" class="dv-autosl"></div></div>' +
       field('project_name', T('Project Name', 'প্রজেক্টের নাম'), { cls: 's6', req: true, list: 'dlProj' }) +
       field('visit_time', T('Visiting Time', 'ভিজিটের সময়'), { type: 'time' }) +
-      field('address', T('Address / Location', 'ঠিকানা / লোকেশন'), { cls: 's12', list: 'dlAddr' }) +
+      field('address', T('Address / Location', 'ঠিকানা / লোকেশন'), { cls: 's6', list: 'dlAddr' }) +
+      field('project_type', T('Project Type', 'প্রজেক্টের ধরন'), { cls: 's6', select: PTYPES, req: true }) +
       field('contact_name', T('Client / Contact Person Name', 'ক্লায়েন্ট / কন্টাক্ট পারসনের নাম')) +
       field('contact_designation', T('Designation', 'পদবি')) +
       field('contact_mobile', T('Contact Number', 'কন্টাক্ট নম্বর'), { contact: true }) + '<div id="phsug" class="s12"></div>' +
@@ -467,7 +471,7 @@
     var dr = v.status === 'Draft', gs = guestsOf(v), cost = costOf(v);
     var cell = function (label, val, cls) { return '<div class="dv-c ' + (cls || '') + '"><span>' + label + '</span><b>' + (val || '<i>—</i>') + '</b></div>'; };
     var tel = v.contact_mobile ? '<a href="tel:' + h(String(v.contact_mobile).replace(/[^\d+]/g, '')) + '">' + h(v.contact_mobile) + '</a>' : '';
-    return '<div class="dv-v"><div class="dv-vh"><span class="dv-no" title="' + T('Serial', 'সিরিয়াল') + '">' + h(v.serial) + '</span><div class="dv-pn"><span>' + T('Project', 'প্রজেক্ট') + '</span><b>' + h(v.project_name) + '</b></div>' +
+    return '<div class="dv-v"><div class="dv-vh"><span class="dv-no" title="' + T('Serial', 'সিরিয়াল') + '">' + h(v.serial) + '</span><div class="dv-pn"><span>' + T('Project', 'প্রজেক্ট') + '</span><b>' + h(v.project_name) + '</b></div>' + (v.project_type ? chip(ptLabel(v.project_type), 'bg-sky-100 text-sky-700') : '') +
       '<span class="dv-time">' + (v.visit_time ? h(time12(v.visit_time)) : '') + '</span>' + (dr ? (v.returned_at ? chip(T('Sent back — correct & resubmit', 'ফেরত এসেছে — ঠিক করে আবার সাবমিট করুন'), 'bg-rose-100 text-rose-700') : chip(T('Draft', 'খসড়া'), 'bg-amber-100 text-amber-700')) : '') + (v.read_at ? '<span class="dv-seen" title="' + seenTitle(v) + '">✓</span>' : '') + (actions ? '<span class="dv-acts no-print">' + actions + '</span>' : '') + '</div>' +
       '<div class="dv-g">' + cell(T('Address / Location', 'ঠিকানা / লোকেশন'), h(addrText(v))) +
       cell(T('Client / Contact person', 'ক্লায়েন্ট / কন্টাক্ট পারসন'), h(v.contact_name) + (v.contact_designation ? ' <small>' + h(v.contact_designation) + '</small>' : '')) + cell(T('Mobile', 'মোবাইল'), tel) + '</div>' +
@@ -495,6 +499,7 @@
     var row = {};
     FIELDS.forEach(function (k) { row[k] = String(FORM[k] == null ? '' : FORM[k]).trim(); });
     if (!row.project_name) { SCS.toast(T('Enter the project name.', 'প্রজেক্টের নাম দিন।')); $('f_project_name').focus(); return; }
+    if (!row.project_type) { SCS.toast(T('Select the project type (Industry / Private Project / Other).', 'প্রজেক্টের ধরন বাছুন (ইন্ডাস্ট্রি / প্রাইভেট প্রজেক্ট / অন্যান্য)।')); $('f_project_type').focus(); return; }
     if (S.edit && S.editDay && S.editDay !== S.edit.visit_date) row.visit_date = S.editDay;
     if (!S.edit) row.serial = nextSerial();    var guests = (FORM.guests || []).map(function (g) { return { role: g.role || 'Other', name: String(g.name || '').trim() }; }).filter(function (g) { return g.name; });
     var cost = Math.max(0, Math.round((parseFloat(FORM.ent_cost) || 0) * 100) / 100);
@@ -508,7 +513,7 @@
       SCS.toast(T('Saved. Submit at the end of the day.', 'সেভ হয়েছে। দিন শেষে সাবমিট করবেন।'));
       return refresh();
     }).catch(function (e) {
-      if (/guests|ent_cost/.test(SCS.err(e) + ' ' + ((e && e.message) || ''))) SCS.toast(T('Not saved: the database update is pending. Ask the admin to run the new SQL (Admin Console).', 'সেভ হয়নি: ডাটাবেস আপডেট বাকি। অ্যাডমিনকে নতুন SQL চালাতে বলুন (Admin Console)।'));
+      if (/guests|ent_cost|project_type/.test(SCS.err(e) + ' ' + ((e && e.message) || ''))) SCS.toast(T('Not saved: the database update is pending. Ask the admin to run the new SQL (Admin Console).', 'সেভ হয়নি: ডাটাবেস আপডেট বাকি। অ্যাডমিনকে নতুন SQL চালাতে বলুন (Admin Console)।'));
       else fail(e);
     }).then(function () { S.busy = false; if ($('save')) $('save').disabled = false; });
   }
@@ -675,6 +680,74 @@
       darkBar(T('Total cost', 'মোট খরচ'), h(r.label), money(sumCost(rows)), distinct(rows, K.who) + ' ' + T('person(s)', 'জন')) +
       (rows.length ? '<div class="' + BOX + ' p-2">' + costTable(rows) + (c.mode === 'year' ? '' : '<p class="text-[11px] text-slate-400 mt-1">' + T('Click a name to see the details. Only submitted visits are counted.', 'বিস্তারিত দেখতে নামে ক্লিক করুন। শুধু সাবমিট করা ভিজিট ধরা হয়।') + '</p>') + '</div>' : empty(T('No entertainment cost in this period.', 'এই সময়ে কোনো আপ্যায়ন খরচ নেই।')));
   }
+  /* ================= ক্লায়েন্ট লিস্ট (সাবমিট করা রিপোর্ট থেকে): ইন্ডাস্ট্রি · প্রাইভেট প্রজেক্ট · অন্যান্য ================= */
+  var PTYPES = [['Industry', 'ইন্ডাস্ট্রি'], ['Private Project', 'প্রাইভেট প্রজেক্ট'], ['Other', 'অন্যান্য']];
+  function ptLabel(k) { var x = PTYPES.filter(function (a) { return a[0] === k; })[0]; return x ? T(x[0], x[1]) : ''; }
+  function typeOf(v) { return PTYPES.some(function (a) { return a[0] === v.project_type; }) ? v.project_type : 'Other'; }   // ধরন ছাড়া পুরনো রিপোর্ট "অন্যান্য" এ
+  function dmy(d) { return d ? d.slice(8, 10) + '.' + d.slice(5, 7) + '.' + d.slice(2, 4) : ''; }
+  function clientList(type) {
+    var m = new Map();
+    (S.sub || []).filter(function (v) { return typeOf(v) === type && norm(v.project_name); }).forEach(function (v) { var k = norm(v.project_name); if (!m.has(k)) m.set(k, []); m.get(k).push(v); });
+    var rows = Array.from(m.entries()).map(function (e) {
+      var list = e[1].sort(function (a, b) { return (b.visit_date + ' ' + (b.visit_time || '')).localeCompare(a.visit_date + ' ' + (a.visit_time || '')) || (b.serial - a.serial); });
+      var seen = {}, cons = [], addr = '';
+      list.forEach(function (v) {
+        if (!addr) addr = addrText(v);
+        if (!(v.contact_name || v.contact_mobile)) return;
+        var k = norm(v.contact_name) + '|' + phoneKey(v.contact_mobile); if (seen[k]) return; seen[k] = 1; cons.push(v);
+      });
+      var rem = list.filter(function (v) { return String(v.details || '').trim(); });
+      return { key: e[0], name: list[0].project_name, addr: addr, cons: cons.slice(0, 5), list: list, rem: rem, last: list[0].visit_date };
+    }).sort(function (a, b) { return b.last.localeCompare(a.last) || cmp(a.name, b.name); });
+    var s = norm(S.cl.q);
+    return s ? rows.filter(function (r) { return norm([r.name, r.addr, r.cons.map(function (c) { return c.contact_name + ' ' + c.contact_mobile; }).join(' '), r.rem.map(function (v) { return v.details; }).join(' ')].join(' ')).indexOf(s) >= 0; }) : rows;
+  }
+  function clHead(type) { return [T('Sl. No', 'ক্রমিক'), (type === 'Industry' ? T('Industry Name & Address', 'ইন্ডাস্ট্রির নাম ও ঠিকানা') : T('Project Name & Address', 'প্রজেক্টের নাম ও ঠিকানা')), T('Contact Person Name & Mobile', 'কন্টাক্ট পারসনের নাম ও মোবাইল'), T('Remarks', 'মন্তব্য'), T('Last Update & Date', 'সর্বশেষ আপডেটের তারিখ')]; }
+  /* এক ঘরে একাধিক নম্বর থাকলে প্রতিটা আলাদা চাপা যায় → ফোনে সরাসরি কল */
+  function telLinks(s) {
+    return String(s).split(/[,;\/\n]+|\s{2,}/).map(function (x) { return x.trim(); }).filter(Boolean).map(function (x) {
+      var d = x.replace(/[^\d+]/g, ''); return d.length >= 6 ? '<a class="cl-tel" href="tel:' + h(d) + '">📞 ' + h(x) + '</a>' : h(x);
+    }).join('<br>');
+  }
+  function clConHtml(r, tel) {
+    return r.cons.map(function (c) {
+      return '<div class="cl-c">' + (c.contact_name ? h(c.contact_name) : '') + (c.contact_designation ? ' <small>(' + h(c.contact_designation) + ')</small>' : '') + (c.contact_mobile ? '<br>' + (tel ? telLinks(c.contact_mobile) : h(c.contact_mobile)) : '') + '</div>';
+    }).join('');
+  }
+  function clTable(rows, type, forPrint) {
+    return '<table class="dv-t cl-t"><thead><tr>' + clHead(type).map(function (x) { return '<th>' + h(x) + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.map(function (r, i) {
+      var open = !forPrint && S.cl.open === r.key, last = r.rem[0];
+      var hist = open ? '<div class="cl-h">' + r.rem.map(function (v) { return '<div><b>' + h(dmy(v.visit_date)) + '</b> · ' + h(person(v).name) + '<br>' + h(v.details) + '</div>'; }).join('') + '</div>' : '';
+      return '<tr><td class="c">' + (i + 1) + '</td><td><b>' + h(r.name) + '</b>' + (r.addr ? '<br>' + h(r.addr) : '') + '</td><td>' + clConHtml(r, !forPrint) + '</td><td class="cl-r">' + (last ? h(last.details) : '') +
+        (!forPrint && r.rem.length > 1 ? '<br><button type="button" data-act="clopen" data-id="' + h(r.key) + '" class="cl-more no-print">' + (open ? '▴ ' : '▾ ') + r.rem.length + ' ' + T('remarks — see all', 'টি মন্তব্য — সব দেখুন') + '</button>' : '') + hist + '</td><td class="c"><b>' + h(dmy(r.last)) + '</b><br><small>' + r.list.length + ' ' + T('visit(s)', 'ভিজিট') + '</small></td></tr>';
+    }).join('') + '</tbody></table>';
+  }
+  function paintClients(keep) {
+    var box = $('clbox'); if (!box) return;
+    var type = S.cl.type, rows = clientList(type);
+    if (!keep || !$('cltable')) {
+      box.innerHTML = '<div class="' + BOX + ' px-2.5 py-2"><div class="flex flex-wrap items-center gap-2">' + seg('cltype', PTYPES.map(function (x) { return [x[0], T(x[0], x[1])]; }), type) +
+        '<input type="search" data-x="clq" data-scs-lib="no" value="' + h(S.cl.q) + '" placeholder="' + T('Search name, address, mobile…', 'নাম, ঠিকানা, মোবাইল খুঁজুন…') + '" class="' + inputCls('flex-1 min-w-[140px] max-w-xs') + '" />' +
+        '<span id="clcount" class="text-[11px] font-bold text-slate-500"></span><span class="ml-auto flex gap-1.5"><button type="button" data-act="clprint" class="' + BO + '">' + ic('print') + T('Print', 'প্রিন্ট') + '</button><button type="button" data-act="clcsv" class="' + BO + '">' + ic('down') + 'CSV</button></span></div></div><div id="cltable" class="' + BOX + ' p-2 overflow-x-auto"></div>';
+    }
+    $('clcount').textContent = rows.length + ' ' + T('client(s)', 'টি ক্লায়েন্ট') + ' · ' + T('from submitted reports', 'সাবমিট করা রিপোর্ট থেকে');
+    $('cltable').innerHTML = rows.length ? clTable(rows, type) : empty(T('No client here yet. Clients appear from submitted visit reports.', 'এখানে এখনো কেউ নেই। সাবমিট করা ভিজিট রিপোর্ট থেকে ক্লায়েন্ট আসে।'));
+    document.querySelectorAll('[data-act="cltype"]').forEach(function (b) { var on = b.getAttribute('data-k') === type; b.className = b.className.replace(/bg-white dark:bg-slate-900 text-pink-600 shadow-xs|text-slate-500 hover:text-slate-800 dark:hover:text-slate-200/, on ? 'bg-white dark:bg-slate-900 text-pink-600 shadow-xs' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'); });
+  }
+  function printClients() {
+    var type = S.cl.type, rows = clientList(type); if (!rows.length) return SCS.toast(T('Nothing to print.', 'প্রিন্ট করার কিছু নেই।'));
+    printHtml('<div class="ph"><h1>Swarup Construction Solution</h1><p><b>' + h(ptLabel(type) + ' ' + T('List', 'লিস্ট')) + '</b></p><p>' + h(niceDay(today())) + ' · ' + rows.length + ' ' + T('client(s)', 'টি ক্লায়েন্ট') + '</p></div>' + clTable(rows, type, true));
+  }
+  function clientsCsv() {
+    var type = S.cl.type, rows = clientList(type); if (!rows.length) return SCS.toast(T('Nothing to download.', 'ডাউনলোডের কিছু নেই।'));
+    var cell = function (x) { var s = String(x == null ? '' : x); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+    var lines = [['SL', 'Name', 'Address', 'Contact Person', 'Designation', 'Mobile', 'Remarks (latest)', 'Last Update', 'Visits']].concat(rows.map(function (r, i) {
+      var c = r.cons[0] || {};
+      return [i + 1, r.name, r.addr, c.contact_name || '', c.contact_designation || '', c.contact_mobile || '', r.rem[0] ? r.rem[0].details : '', r.last, r.list.length];
+    })).map(function (r) { return r.map(cell).join(','); });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })); a.download = 'client-list-' + type.replace(/\s+/g, '-').toLowerCase() + '-' + today() + '.csv';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+  }
   function printList() {
     var f = cur(), rows = sortRows(filtered(f), f.sort); if (!rows.length) return SCS.toast(T('Nothing to print.', 'প্রিন্ট করার কিছু নেই।'));
     var who = f.who ? ((PEOPLE[f.who] || {}).full_name || '') : T('All visitors', 'সব ভিজিটর');
@@ -708,9 +781,9 @@
   function csv() {
     var f = cur(), rows = sortRows(filtered(f), f.sort); if (!rows.length) return SCS.toast(T('Nothing to download.', 'ডাউনলোডের কিছু নেই।'));
     var cell = function (x) { var s = String(x == null ? '' : x); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
-    var lines = [['SL', 'Date', 'Time', 'Visited By', 'Designation', 'Serial', 'Project Name', 'Address', 'Contact Person', 'Contact Designation', 'Contact Number', 'What Happened', 'Present', 'Entertainment Cost', 'Read / Accepted']].concat(rows.map(function (v, i) {
+    var lines = [['SL', 'Date', 'Time', 'Visited By', 'Designation', 'Serial', 'Project Name', 'Project Type', 'Address', 'Contact Person', 'Contact Designation', 'Contact Number', 'What Happened', 'Present', 'Entertainment Cost', 'Read / Accepted']].concat(rows.map(function (v, i) {
       var p = person(v);
-      return [i + 1, v.visit_date, time12(v.visit_time), p.name, p.desig, v.serial, v.project_name, addrText(v), v.contact_name, v.contact_designation, v.contact_mobile, v.details, guestText(v), costOf(v) || '', v.read_at ? 'Yes' : ''];
+      return [i + 1, v.visit_date, time12(v.visit_time), p.name, p.desig, v.serial, v.project_name, v.project_type || '', addrText(v), v.contact_name, v.contact_designation, v.contact_mobile, v.details, guestText(v), costOf(v) || '', v.read_at ? 'Yes' : ''];
     })).map(function (r) { return r.map(cell).join(','); });
     var r = rangeOf(f), a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
@@ -753,6 +826,10 @@
     if (act === 'costshift') { if (S.cost.mode === 'year') S.cost.y += n; else stepMonth(S.cost, n); return render(); }
     if (act === 'costopen') { S.cost.open = S.cost.open === id ? '' : id; return paintCost(); }
     if (act === 'costprint') return printCost();
+    if (act === 'cltype') { S.cl.type = k; S.cl.open = ''; return paintClients(); }
+    if (act === 'clopen') { S.cl.open = S.cl.open === id ? '' : id; return paintClients(true); }
+    if (act === 'clprint') return printClients();
+    if (act === 'clcsv') return clientsCsv();
     if (act === 'gadd') { FORM.guests = FORM.guests || []; if (FORM.guests.length < 30) FORM.guests.push({ role: k, name: '' }); paintGuests(); var gi = document.querySelector('[data-g="' + (FORM.guests.length - 1) + '"][data-gf="name"]'); return gi && gi.focus(); }
     if (act === 'gdel') { FORM.guests.splice(+k, 1); return paintGuests(); }
     /* ড্যাশবোর্ড */
@@ -805,6 +882,7 @@
     if (k) { FORM[k] = el.value; if (k === 'contact_mobile') paintSug(false, true); return; }
     var gf = el.getAttribute && el.getAttribute('data-gf');
     if (gf) { var g = (FORM.guests || [])[+el.getAttribute('data-g')]; if (g) g[gf] = el.value; return; }
+    if (el.getAttribute && el.getAttribute('data-x') === 'clq') { S.cl.q = el.value; return paintClients(true); }
     if (el.getAttribute && el.getAttribute('data-x') === 'q') { cur().q = el.value; cur().max = 100; paintRows(); }
   }
   function change(e) {
