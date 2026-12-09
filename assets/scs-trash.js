@@ -66,6 +66,22 @@
   var NICE = { Q_Index: ['Document', 'ডকুমেন্ট'], Q_Data: ['Document', 'ডকুমেন্ট'], Q_Companies: ['Folder', 'ফোল্ডার'] };
   function nice(r) { var n = NICE[r.entity]; return n ? T(n[0], n[1]) : String(r.entity || '').replace(/^[A-Z]{1,3}_/, '').replace(/_/g, ' '); }
 
+  /* v81: সহজ ভাষায় — "এই ফাইল / ডকুমেন্ট / ফোল্ডার ডিলিট করা হয়েছে"; ভেতরের টেবিল-কলামের নাম আর দেখানো হয় না */
+  function pick(o, keys) {
+    for (var i = 0; i < keys.length; i++) { var v = o[keys[i]]; if (v != null && typeof v !== 'object') { v = String(v).trim(); if (v && !/^[0-9a-f-]{30,}$/i.test(v) && !/^[a-z]?[a-z0-9]{10,}$/i.test(v) || /^(SCS|Q|B)[A-Z0-9-]+$/i.test(v)) return v.slice(0, 80); } }
+    return '';
+  }
+  function friendly(r) {
+    var o = r.info || {}, e = String(r.entity || ''), ic = '🧩', kind = '', name = '', extra = [];
+    var pretty = e.replace(/^[A-Z]{1,3}_/, '').replace(/_/g, ' ');
+    if (r.kind === 'sheet') { ic = '🗂'; kind = T('Section deleted', 'অংশ ডিলিট করা হয়েছে'); name = pretty; }
+    else if (e === 'Q_Index') { ic = '📄'; kind = T('Document deleted', 'ডকুমেন্ট ডিলিট করা হয়েছে'); name = pick(o, ['QuoteNo', 'No']); extra = [pick(o, ['Subject', 'Company']), pick(o, ['Project'])]; }
+    else if (e === 'PDF_Files') { ic = '📎'; kind = T('File deleted', 'ফাইল ডিলিট করা হয়েছে'); name = pick(o, ['Name']); extra = [pick(o, ['Folder'])]; }
+    else if (e === 'Q_Companies' || e === 'PDF_Folders') { ic = '📁'; kind = T('Folder deleted', 'ফোল্ডার ডিলিট করা হয়েছে'); name = pick(o, ['Name', 'Company']) || (/^[\w ]{1,60}$/.test(r.record_ref || '') ? r.record_ref : ''); }
+    else if (r.kind === 'table') { ic = '🗑'; kind = T(e + ' deleted', e + ' ডিলিট করা হয়েছে'); name = pick(o, ['name', 'title', 'project_name', 'product_name', 'order_no']) || (/^[^#]{1,60}$/.test(r.record_ref || '') && !/^[0-9a-f-]{30,}$/i.test(r.record_ref || '') ? r.record_ref : ''); }
+    else { kind = T('Item deleted', 'এন্ট্রি ডিলিট করা হয়েছে'); name = pick(o, ['Name', 'Title', 'Subject', 'Project', 'Company', 'No', 'ID']); extra = [pretty]; }
+    return { ic: ic, kind: kind, name: name, extra: extra.filter(Boolean).join(' · ') };
+  }
   function load(add) {
     if (!add) { st.rows = []; st.sel = {}; }
     var q = sb.from('scs_trash').select(COLS).is('restored_at', null).order('id', { ascending: false }).range(st.rows.length, st.rows.length + PAGE - 1);
@@ -101,7 +117,7 @@
       if (g.items.every(function (r) { return r.table_name === 'sheet:Q_Data'; })) return false;   // ভেতরের টুকরো, আলাদা কিছু নয়
       if (!CON && timeLeft(lead(g)) <= 0) return false;
       if (!q) return true;
-      return g.items.some(function (r) { return (describe(r) + ' ' + r.record_ref + ' ' + r.entity + ' ' + r.actor_name + ' ' + appName(r.app_key)).toLowerCase().indexOf(q) >= 0; });
+      return g.items.some(function (r) { var f = friendly(r); return (f.kind + ' ' + f.name + ' ' + f.extra + ' ' + r.record_ref + ' ' + r.actor_name + ' ' + appName(r.app_key)).toLowerCase().indexOf(q) >= 0; });
     });
   }
   function draw() {
@@ -114,11 +130,11 @@
     box.querySelector('#trMore').style.display = st.more ? '' : 'none';
     if (!list.length) { el.innerHTML = '<div class="empty">' + T('Nothing here to bring back.', 'ফেরত আনার মতো কিছু নেই।') + '</div>'; return; }
     el.innerHTML = list.map(function (g) {
-      var r = lead(g), d = describe(r), name = r.record_ref && !/^[0-9a-f-]{30,}$|^[a-z]?[a-z0-9]{10,}$|^#/i.test(r.record_ref) ? r.record_ref : '';
+      var r = lead(g), fr = friendly(r);
       var left = timeLeft(r);
       return '<div class="tr-row">' + (CON ? '<input type="checkbox" data-trk="' + esc(g.key) + '"' + (st.sel[g.key] ? ' checked' : '') + ' aria-label="Select">' : '') +
-        '<div class="tr-main"><b>' + esc(nice(r)) + (name ? ' — ' + esc(name) : '') + '</b>' +
-        (d ? '<small>' + esc(d) + '</small>' : '') +
+        '<div class="tr-main"><b>' + fr.ic + ' ' + esc(fr.kind) + (fr.name ? ' — ' + esc(fr.name) : '') + '</b>' +
+        (fr.extra ? '<small>' + esc(fr.extra) + '</small>' : '') +
         '<small>' + esc(appName(r.app_key)) + ' · 🕘 ' + esc(SCS.fmt(r.at, 'd MMM yyyy, HH:mm')) + ' · ' + T('deleted by ', 'মুছেছেন ') + esc(r.actor_name || T('System', 'সিস্টেম')) + ' · <b>' + esc(leftText(left)) + '</b></small></div>' +
         '<div class="tr-acts">' + (left > 0 ? '<button type="button" class="btn p s" data-trres="' + esc(g.key) + '">♻️ ' + T('Restore', 'ফেরত আনুন') + '</button>' : '') +
         (CON ? '<button type="button" class="btn g s" data-scsdel data-trdel="' + esc(g.key) + '" title="' + T('Delete for ever', 'চিরতরে মুছুন') + '">🗑</button>' : '') + '</div></div>';

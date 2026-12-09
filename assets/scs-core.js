@@ -38,7 +38,7 @@
   (function () {
     if (window.__scsDP) return;
     var s = document.createElement('script');
-    s.src = (SCS.base || '/') + 'assets/scs-datepick.js?v=202612090400';
+    s.src = (SCS.base || '/') + 'assets/scs-datepick.js?v=202612090700';
     (document.head || document.documentElement).appendChild(s);
   })();
   /** '/admin.html' -> সাইটের base অনুযায়ী ঠিক ঠিকানা (GitHub Pages: '/repo/admin.html') */
@@ -2017,7 +2017,7 @@
   /* অ্যাপগুলোর নিজের ব্যাকআপ · রিস্টোর · রিসেট যেমন ছিল তেমনই থাকে (Apps Script এর JSON ফাইল সেখানেই রিস্টোর হয়) */
 
   /* ---------------- ব্যাকআপ · রিস্টোর · রিসেট (সব অ্যাপে একই) — assets/scs-backup.js ---------------- */
-  SCS.BACKUP_V = '202612090400';
+  SCS.BACKUP_V = '202612090700';
   SCS.openBackup = function (appKey, tab) {
     var go = function () { return window.SCSBackup.open(appKey || '', tab); };
     if (window.SCSBackup) return Promise.resolve(go());

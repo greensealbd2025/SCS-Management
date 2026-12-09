@@ -24,13 +24,23 @@
       '.scsdp select.d{flex:1 1 3.5em;width:3.5em;min-width:3.5em}.scsdp select.m{flex:3 1 6.6em;width:6.6em;min-width:6.6em}.scsdp select.y{flex:1.4 1 4.6em;width:4.6em;min-width:4.6em}' +
       '.scsdp:not(.full) select{flex-grow:0}' +
       '#scsdpop{position:fixed;z-index:2147483000;background:#fff;color:#111;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 12px 36px rgba(0,0,0,.28);padding:10px;font:13px/1.3 system-ui,sans-serif}' +
+      '.scsdcb{border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#111;padding:2px 7px;cursor:pointer;font-size:14px;line-height:1.4;flex:0 0 auto}' +
+      '#scsdcal{position:fixed;z-index:2147483000;background:#fff;color:#111;border:1px solid #cbd5e1;border-radius:14px;box-shadow:0 12px 36px rgba(0,0,0,.28);padding:10px;width:264px;font:13px/1.3 system-ui,sans-serif}' +
+      '#scsdcal button{font:inherit;color:#111;border:0;background:transparent;border-radius:8px;cursor:pointer;padding:0}#scsdcal button:disabled{opacity:.3;cursor:default}' +
+      '#scsdcal .hd{display:flex;gap:4px;align-items:center;margin-bottom:6px}#scsdcal .hd button{height:32px;min-width:32px;background:#f1f5f9;font-weight:700}#scsdcal .hd .ttl{flex:1;padding:0 4px;white-space:nowrap;font-size:12.5px}' +
+      '#scsdcal .wk,#scsdcal .gd{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}#scsdcal .wk i{font-style:normal;font-size:11px;color:#64748b;padding:3px 0}' +
+      '#scsdcal .gd button{height:32px}#scsdcal .gd button:hover:not(:disabled),#scsdcal .gm button:hover,#scsdcal .gy button:hover{background:#e0f2fe}#scsdcal .td{outline:1.5px solid #e91e63}' +
+      '#scsdcal .on{background:#e91e63!important;color:#fff!important;font-weight:700}' +
+      '#scsdcal .gm{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}#scsdcal .gm button{height:40px}' +
+      '#scsdcal .gy{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;max-height:210px;overflow:auto;position:relative}#scsdcal .gy button{height:34px}' +
+      '#scsdcal .ft{display:flex;justify-content:flex-end;gap:6px;margin-top:8px}#scsdcal .ft button{padding:6px 10px;border:1px solid #cbd5e1;background:#f8fafc}' +
       '#scsdpop .r{display:flex;gap:4px;margin-bottom:8px}#scsdpop select{padding:5px 6px;border:1px solid #cbd5e1;border-radius:6px;font:inherit;background:#fff;color:#111}' +
       '#scsdpop button{padding:5px 10px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;color:#111;font:inherit;cursor:pointer}#scsdpop button.pk{background:#0ea5e9;border-color:#0ea5e9;color:#fff}';
     document.head.appendChild(s);
   }
   function opts(first, from, to, label) { var h = '<option value="">' + first + '</option>', i; for (i = from; i <= to; i++) h += '<option value="' + i + '">' + (label ? label(i) : i) + '</option>'; return h; }
-  function fill(dS, mS, yS, p) {
-    var t = todayParts(), y0 = Math.min(2010, p && p.y ? p.y : 2010), y1 = Math.max(t.y + 10, p && p.y ? p.y : 0);
+  function fill(dS, mS, yS, p, minY) {
+    var t = todayParts(), y0 = Math.min(minY || 2010, p && p.y ? p.y : (minY || 2010)), y1 = Math.max(t.y + 10, p && p.y ? p.y : 0);
     if (dS) dS.innerHTML = opts('Day', 1, 31);
     mS.innerHTML = opts('Month', 1, 12, function (i) { return MON[i - 1]; });
     yS.innerHTML = opts('Year', y0, y1);
@@ -64,7 +74,7 @@
     var own = Object.getOwnPropertyDescriptor(inp, 'value') || pd;
     var sync = function () {
       var p = isoParts(pd.get.call(inp));
-      fill(dS, mS, yS, p); show(dS, mS, yS, p);
+      fill(dS, mS, yS, p, inp.hasAttribute('data-cal') ? 2000 : 0); show(dS, mS, yS, p);
       boxes.forEach(function (s) { s.disabled = !!(inp.disabled || inp.readOnly); });
     };
     Object.defineProperty(inp, 'value', { configurable: true, get: function () { return pd.get.call(inp); }, set: function (v) { own.set.call(inp, v); sync(); } });
@@ -80,8 +90,83 @@
     w.addEventListener('input', function (e) { e.stopPropagation(); }, true);
     w.addEventListener('click', function (e) { e.stopPropagation(); });
     new MutationObserver(sync).observe(inp, { attributes: true, attributeFilter: ['disabled', 'readonly', 'value'] });
+    /* data-cal: a 📅 button opens a calendar — day grid; tap the month name for all months, the year for all years */
+    if (inp.hasAttribute('data-cal') && !monthOnly) {
+      var cb = document.createElement('button'); cb.type = 'button'; cb.className = 'scsdcb'; cb.textContent = '📅'; cb.title = 'Calendar'; cb.setAttribute('aria-label', 'Calendar'); cb.setAttribute('data-nodate', '');
+      w.appendChild(cb);
+      cb.addEventListener('click', function (e) {
+        e.stopPropagation(); e.preventDefault();
+        if (inp.disabled || inp.readOnly) return;
+        openCal(cb, inp.getAttribute('min'), inp.getAttribute('max'), pd.get.call(inp), function (v) {
+          if (v === pd.get.call(inp)) return;
+          inp.value = v;
+          inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+      });
+    }
     sync();
     if (wide) room(w);
+  }
+  /* ---------- calendar popup (only for inputs marked data-cal) ---------- */
+  function openCal(anchor, minIso, maxIso, curIso, cb) {
+    css();
+    var old = document.getElementById('scsdcal'); if (old) old.remove();
+    var t = todayParts(), sel = isoParts(curIso), mn = isoParts(minIso), mx = isoParts(maxIso);
+    var key = function (y, m, d) { return y * 10000 + m * 100 + d; };
+    var kmin = mn && mn.d ? key(mn.y, mn.m, mn.d) : 0, kmax = mx && mx.d ? key(mx.y, mx.m, mx.d) : 99999999;
+    var st = { y: (sel || t).y, m: (sel || t).m, mode: 'd' }, y0 = 2000, y1 = Math.max(t.y + 10, st.y);
+    var el = document.createElement('div'); el.id = 'scsdcal'; el.setAttribute('data-nodate', '');
+    document.body.appendChild(el);
+    function draw() {
+      var h = '<div class="hd"><button type="button" data-a="prev" aria-label="Previous">‹</button>' +
+        '<button type="button" class="ttl" data-a="mon">' + MON[st.m - 1] + ' ▾</button><button type="button" class="ttl" data-a="yr">' + st.y + ' ▾</button>' +
+        '<button type="button" data-a="next" aria-label="Next">›</button></div>';
+      if (st.mode === 'd') {
+        h += '<div class="wk"><i>Su</i><i>Mo</i><i>Tu</i><i>We</i><i>Th</i><i>Fr</i><i>Sa</i></div><div class="gd">';
+        var first = new Date(st.y, st.m - 1, 1).getDay(), n = dim(st.y, st.m), i;
+        for (i = 0; i < first; i++) h += '<span></span>';
+        for (i = 1; i <= n; i++) {
+          var k = key(st.y, st.m, i), off = k < kmin || k > kmax;
+          h += '<button type="button" data-d="' + i + '"' + (off ? ' disabled' : '') + ' class="' + (sel && sel.y === st.y && sel.m === st.m && sel.d === i ? 'on ' : '') + (t.y === st.y && t.m === st.m && t.d === i ? 'td' : '') + '">' + i + '</button>';
+        }
+        h += '</div>';
+      } else if (st.mode === 'm') {
+        h += '<div class="gm">' + MON.map(function (nm, i) { return '<button type="button" data-m="' + (i + 1) + '" class="' + (i + 1 === st.m ? 'on' : '') + '">' + nm + '</button>'; }).join('') + '</div>';
+      } else {
+        h += '<div class="gy" id="scsdcalY">'; for (var y = y0; y <= y1; y++) h += '<button type="button" data-y="' + y + '" class="' + (y === st.y ? 'on' : '') + '">' + y + '</button>'; h += '</div>';
+      }
+      h += '<div class="ft"><button type="button" data-a="today">Today</button><button type="button" data-a="x">Cancel</button></div>';
+      el.innerHTML = h;
+      if (st.mode === 'y') { var on = el.querySelector('.gy .on'); if (on && on.scrollIntoView) { var box = el.querySelector('.gy'); box.scrollTop = on.offsetTop - box.clientHeight / 2 + 16; } }
+    }
+    function place() {
+      var r = anchor.getBoundingClientRect(), w = el.offsetWidth, hh = el.offsetHeight;
+      var x = Math.max(6, Math.min(r.left, innerWidth - w - 6)), y = r.bottom + 4; if (y + hh > innerHeight - 6) y = Math.max(6, r.top - hh - 4);
+      el.style.left = x + 'px'; el.style.top = y + 'px';
+    }
+    var close = function () { el.remove(); document.removeEventListener('mousedown', away, true); document.removeEventListener('keydown', esc, true); };
+    var away = function (e) { if (!el.contains(e.target) && e.target !== anchor) close(); };
+    var esc = function (e) { if (e.key === 'Escape') close(); };
+    el.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var b = e.target.closest('button'); if (!b || b.disabled) return;
+      var a = b.getAttribute('data-a');
+      if (a === 'x') return close();
+      if (a === 'today') { var k2 = key(t.y, t.m, t.d); if (k2 < kmin || k2 > kmax) return; close(); return cb(t.y + '-' + p2(t.m) + '-' + p2(t.d)); }
+      if (a === 'mon') { st.mode = st.mode === 'm' ? 'd' : 'm'; draw(); return; }
+      if (a === 'yr') { st.mode = st.mode === 'y' ? 'd' : 'y'; draw(); return; }
+      if (a === 'prev' || a === 'next') {
+        var s = a === 'prev' ? -1 : 1;
+        if (st.mode === 'y') { st.y = Math.max(y0, Math.min(y1, st.y + s * 12)); } else if (st.mode === 'm') st.y += s;
+        else { st.m += s; if (st.m < 1) { st.m = 12; st.y--; } if (st.m > 12) { st.m = 1; st.y++; } }
+        draw(); return;
+      }
+      if (b.hasAttribute('data-m')) { st.m = +b.getAttribute('data-m'); st.mode = 'd'; draw(); return; }
+      if (b.hasAttribute('data-y')) { st.y = +b.getAttribute('data-y'); st.mode = 'd'; draw(); return; }
+      if (b.hasAttribute('data-d')) { var dd = +b.getAttribute('data-d'); close(); cb(st.y + '-' + p2(st.m) + '-' + p2(dd)); }
+    });
+    draw(); place();
+    setTimeout(function () { document.addEventListener('mousedown', away, true); document.addEventListener('keydown', esc, true); }, 0);
   }
   /* সরু দুই-তিন কলামের ফর্মে দিন-মাস-বছর ভেঙে নিচে নামত — তখন তারিখের ঘরটা পুরো সারি নেয় */
   function room(w) {
