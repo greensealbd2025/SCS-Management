@@ -287,7 +287,7 @@
       '<div class="flex flex-wrap items-center gap-2">' + btnPink('newvisit', T('New Visit Entry', 'নতুন ভিজিট'), 'add') + '</div></div>' +
       /* আজকের অংশ */
       '<div class="rounded-3xl p-4 md:p-6 bg-slate-900 bg-gradient-to-br from-slate-900 via-slate-850 to-slate-900 text-white shadow-xl border border-slate-700/60"><div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-slate-700/70"><div class="flex items-center gap-2.5"><div class="w-3 h-3 rounded-full bg-emerald-400 animate-pulse"></div><div><h2 class="text-base sm:text-lg font-black tracking-tight flex flex-wrap items-center gap-2"><span>' + (isToday ? T("Today's Live Visit Overview", 'আজকের লাইভ ভিজিট') : T('Visit Overview', 'ভিজিটের চিত্র') + ' — ' + h(niceDay(d.date))) + '</span><span class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">LIVE</span></h2><p class="text-xs text-slate-400">' + T('Submitted visits of the day', 'ওই দিনের সাবমিট করা ভিজিট') + '</p></div></div>' +
-      '<div class="flex items-center gap-2 bg-slate-800/90 border border-slate-700 px-3 py-1.5 rounded-2xl">' + ic('cal', 'w-4 h-4 text-pink-400') + '<span class="text-xs text-slate-400 font-semibold">' + T('Date:', 'তারিখ:') + '</span><input type="date" data-x="dashdate" value="' + d.date + '" class="bg-transparent text-xs font-bold text-white focus:outline-hidden cursor-pointer" style="color-scheme:dark" /></div></div>' +
+      '<div class="flex items-center gap-2 bg-slate-800/90 border border-slate-700 px-3 py-1.5 rounded-2xl">' + ic('cal', 'w-4 h-4 text-pink-400') + '<span class="text-xs text-slate-400 font-semibold">' + T('Date:', 'তারিখ:') + '</span><input type="date" data-cal data-x="dashdate" value="' + d.date + '" class="bg-transparent text-xs font-bold text-white focus:outline-hidden cursor-pointer" style="color-scheme:dark" /></div></div>' +
       '<div class="grid grid-cols-3 gap-2 sm:gap-3 mt-4">' +
       tile(isToday ? T("Today's Visits", 'আজকের ভিজিট') : T('Visits', 'ভিজিট'), day.length, T('Submitted', 'সাবমিট'), 'blue', 'todayall') +
       tile(T('Projects Visited', 'প্রজেক্ট ভিজিট'), distinct(day, K.proj), T('Projects', 'প্রজেক্ট'), 'sky', 'todayall') +
@@ -327,7 +327,8 @@
   function nextSerial() { return (S.sub || []).filter(function (v) { return v.user_id === ME.id; }).concat(S.drafts, S.mine).reduce(function (m, v) { return Math.max(m, Number(v.serial) || 0); }, 0) + 1; }
   function field(k, label, o) {
     o = o || {};
-    var a = ' id="f_' + k + '" data-f="' + k + '" data-scs-lib="no" maxlength="' + (o.area ? 4000 : 300) + '" autocomplete="off"' + (o.list ? ' list="' + o.list + '"' : '');
+    var a = ' id="f_' + k + '" data-f="' + k + '" data-scs-lib="no" maxlength="' + (o.area ? 4000 : 300) + '" autocomplete="' + (o.contact ? 'tel' : 'off') + '"' + (o.contact ? ' data-scs-nocontact' : '') + (o.list ? ' list="' + o.list + '"' : '');
+    if (o.contact) return '<div class="' + (o.cls || '') + '">' + lbl(label) + '<div class="flex items-center gap-1.5"><input type="tel"' + a + ' value="' + h(FORM[k]) + '" inputmode="tel" class="' + inputCls() + '" /><button type="button" data-act="pickct" class="' + BI + ' shrink-0" style="padding:8px 10px;font-size:15px;line-height:1" title="' + T('Take the number from your phone contacts', 'ফোনের কন্টাক্ট থেকে নাম্বার নিন') + '">📇</button></div></div>';
     var inp = o.area ? '<textarea' + a + ' rows="4" class="' + inputCls() + '">' + h(FORM[k]) + '</textarea>' : '<input type="' + (o.type || 'text') + '"' + a + ' value="' + h(FORM[k]) + '"' + (o.mode ? ' inputmode="' + o.mode + '"' : '') + ' class="' + inputCls() + '" />';
     return '<div class="' + (o.cls || '') + '">' + lbl(label + (o.req ? ' <span class="text-pink-600">*</span>' : '')) + inp + '</div>';
   }
@@ -335,7 +336,7 @@
     if (!FORM) FORM = blank();
     var p = person({ user_id: ME.id });
     return '<div class="' + BOX + ' px-2.5 py-2"><div class="flex flex-wrap items-center gap-2">' + avatar(p) + '<div class="min-w-0 mr-auto"><div class="text-sm font-black">' + h(p.name) + '</div><div class="text-[11px] text-slate-500 dark:text-slate-400">' + h([p.desig, p.emp].filter(Boolean).join(' · ') || T('Visitor', 'ভিজিটর')) + '</div></div>' +
-      shifter('day', niceDay(S.day)) + '<input type="date" data-x="day" value="' + S.day + '" max="' + today() + '" class="' + SEL + '" /></div></div>' +
+      shifter('day', niceDay(formDay())) + '<input type="date" data-x="day" data-cal value="' + formDay() + '" max="' + today() + '" class="' + SEL + '" /></div></div>' +
       '<form id="form" class="' + BOX + ' px-2.5 py-2" autocomplete="off"><div class="flex items-center gap-1.5 mb-2"><div class="w-1.5 h-1.5 rounded-full bg-pink-600"></div><span id="ftitle" class="text-[11px] font-bold text-slate-700 dark:text-slate-200"></span></div><div class="dv-form">' +
       '<div class="s2">' + lbl(T('Serial No (auto)', 'সিরিয়াল (অটো)')) + '<div id="autosl" class="dv-autosl"></div></div>' +
       field('project_name', T('Project Name', 'প্রজেক্টের নাম'), { cls: 's6', req: true, list: 'dlProj' }) +
@@ -343,14 +344,42 @@
       field('address', T('Address / Location', 'ঠিকানা / লোকেশন'), { cls: 's12', list: 'dlAddr' }) +
       field('contact_name', T('Client / Contact Person Name', 'ক্লায়েন্ট / কন্টাক্ট পারসনের নাম')) +
       field('contact_designation', T('Designation', 'পদবি')) +
-      field('contact_mobile', T('Contact Number', 'কন্টাক্ট নম্বর'), { type: 'tel', mode: 'tel' }) +
+      field('contact_mobile', T('Contact Number', 'কন্টাক্ট নম্বর'), { contact: true }) + '<div id="phsug" class="s12"></div>' +
       field('details', T('What happened there', 'সেখানে গিয়ে কী হলো'), { cls: 's12', area: true }) +
       '</div>' + entHtml() + '<datalist id="dlProj"></datalist><datalist id="dlAddr"></datalist><div class="flex flex-wrap justify-end gap-2 mt-2"><button type="button" data-act="clear" class="' + BO + '">' + T('Clear', 'মুছে নতুন') + '</button><button type="submit" id="save" class="' + BP + '"></button></div></form>' +
       '<div id="dayline"></div><div id="list" class="space-y-2"></div>';
   }
+  /* ---------- ফোন নাম্বার দিলে আগের রিপোর্টের প্রজেক্ট / ঠিকানা ইত্যাদি দেখানো ও বসানো ---------- */
+  function phoneKey(s) { var d = String(s || '').replace(/[০-৯]/g, function (c) { return '০১২৩৪৫৬৭৮৯'.indexOf(c); }).replace(/\D/g, ''); return d.replace(/^(00)?88(?=01)/, ''); }
+  function suggestFor(phone) {
+    var d = phoneKey(phone); if (d.length < 7) return [];
+    var seen = {}, out = [];
+    var all = (S.sub || []).concat(S.drafts || [], S.mine || []).filter(function (v) { return v.contact_mobile && v.project_name; }).sort(function (a, b) { return String(b.visit_date).localeCompare(String(a.visit_date)); });
+    all.forEach(function (v) {
+      var s = phoneKey(v.contact_mobile); if (!(s === d || (d.length < 11 && s.indexOf(d) === 0))) return;
+      var key = [v.project_name, v.address, v.contact_name, v.contact_designation].map(function (x) { return String(x || '').trim().toLowerCase(); }).join('|');
+      if (seen[key]) return; seen[key] = 1;
+      out.push({ project_name: v.project_name, address: addrText(v), contact_name: v.contact_name || '', contact_designation: v.contact_designation || '', phone: v.contact_mobile, day: v.visit_date });
+    });
+    return out.slice(0, 6);
+  }
+  function paintSug(afterPick, typed) {
+    var box = $('phsug'); if (!box) return;
+    var list = afterPick ? [] : suggestFor(FORM.contact_mobile); S.sug = list;
+    // একটাই মিল থাকলে আর প্রজেক্ট/ঠিকানা ফাঁকা থাকলে নিজে থেকেই বসে যায় (নতুন ভিজিটে); পরে চাইলে বদলানো যায়
+    if (typed && list.length === 1 && !S.edit && !String(FORM.project_name || '').trim() && !String(FORM.address || '').trim()) {
+      var g = list[0]; ['project_name', 'address', 'contact_name', 'contact_designation'].forEach(function (x) { if (!String(FORM[x] || '').trim() && g[x]) FORM[x] = g[x]; });
+      fillForm(); S.sug = []; box.innerHTML = '<div class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">✓ ' + T('Filled from your earlier report of this number — you can edit.', 'এই নাম্বারের আগের রিপোর্ট থেকে বসেছে — চাইলে বদলান।') + '</div>'; return;
+    }
+    box.innerHTML = list.length ? '<div class="text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">' + T('Earlier reports with this number — tap to fill:', 'এই নাম্বারের আগের রিপোর্ট — চাপ দিলে ভরে যাবে:') + '</div><div class="flex flex-col gap-1">' + list.map(function (g, i) {
+      return '<button type="button" data-act="sugpick" data-k="' + i + '" class="text-left px-2.5 py-1.5 rounded-xl border border-pink-200 dark:border-pink-900 bg-pink-50 dark:bg-pink-950/40 text-xs cursor-pointer"><b>' + h(g.project_name) + '</b>' + (g.address ? ' · ' + h(g.address) : '') + '<div class="text-[10px] text-slate-500">' + h([g.contact_name, g.contact_designation, niceDay(g.day)].filter(Boolean).join(' · ')) + '</div></button>';
+    }).join('') + '</div>' : '';
+  }
+  /* সম্পাদনার সময় তারিখ বদলালে শুধু তারিখটাই বদলায় — লেখা মোছে না; সেভের সময় খসড়াটা নতুন তারিখে চলে যায় */
+  function formDay() { return (S.edit && S.editDay) || S.day; }
   function formTitle() {
     if (!$('ftitle')) return;
-    $('ftitle').textContent = S.edit ? T('Edit visit', 'ভিজিট সংশোধন') : T('New Visit', 'নতুন ভিজিট') + ' — ' + niceDay(S.day);
+    $('ftitle').textContent = S.edit ? T('Edit visit', 'ভিজিট সংশোধন') + ' — ' + niceDay(formDay()) : T('New Visit', 'নতুন ভিজিট') + ' — ' + niceDay(S.day);
     if ($('autosl')) $('autosl').textContent = S.edit ? S.edit.serial : (S.sub ? nextSerial() : '…');
     $('save').innerHTML = ic('check') + '<span>' + (S.edit ? T('Save changes', 'পরিবর্তন সেভ করুন') : T('Save visit', 'ভিজিট সেভ করুন')) + '</span>';
   }
@@ -376,7 +405,8 @@
     var dr = S.mine.filter(function (v) { return v.status === 'Draft'; }).length;
     $('dayline').innerHTML = '<div class="flex flex-wrap items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-900 text-white"><span class="text-[11px] font-bold uppercase">' + T('Visits of the day', 'এই দিনের ভিজিট') + '</span><span class="text-[11px] px-1.5 py-0.5 rounded-md bg-white/10 font-bold">' + h(niceDay(S.day)) + '</span><span class="ml-auto font-mono font-black text-lg">' + S.mine.length + '</span><span class="text-[11px] font-bold">' + dr + ' ' + T('draft', 'খসড়া') + ' · ' + (S.mine.length - dr) + ' ' + T('submitted', 'সাবমিট') + '</span>' +
       (dr ? '<button type="button" data-act="submit" data-d="' + S.day + '" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer">' + ic('check') + T('Submit this day’s report', 'এই দিনের রিপোর্ট সাবমিট') + '</button>' : '') + '</div>';
-    $('list').innerHTML = S.mine.length ? S.mine.map(function (v) { return visitCard(v, ownActions(v)); }).join('') : empty(T('No visit saved for this day. Fill in the form above and press “Save visit”.', 'এই দিনে কোনো ভিজিট সেভ করা নেই। উপরের ফর্ম পূরণ করে “ভিজিট সেভ করুন” চাপুন।'));
+    $('list').innerHTML = S.mine.length ? dayGroups(S.mine).map(function (g) { return dayCard(g, ownActions); }).join('') : empty(T('No visit saved for this day. Fill in the form above and press “Save visit”.', 'এই দিনে কোনো ভিজিট সেভ করা নেই। উপরের ফর্ম পূরণ করে “ভিজিট সেভ করুন” চাপুন।'));
+    paintSug();
   }
   var BI = 'p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-pink-600 hover:border-pink-400 cursor-pointer';
   function ownActions(v) {
@@ -456,7 +486,7 @@
   function visitCard(v, actions) { return '<div class="dv-day one ' + BOX + '">' + visitBlock(v, actions) + '</div>'; }
   function setDay(d) {
     if (!d || d > today()) return;
-    if (S.edit) { S.edit = null; FORM = blank(); }
+    if (S.edit) { S.editDay = d; render(); return; }   // খসড়া সম্পাদনা: লেখা থাকে, শুধু তারিখ বদলায়
     S.day = d; S.mine = []; render(); refresh();
   }
   function dirtyForm() { return FORM && (['project_name', 'address', 'contact_name', 'contact_designation', 'contact_mobile', 'visit_area', 'details', 'ent_cost'].some(function (k) { return String(FORM[k] || '').trim(); }) || (FORM.guests || []).some(function (g) { return String(g.name || '').trim(); })); }
@@ -465,6 +495,7 @@
     var row = {};
     FIELDS.forEach(function (k) { row[k] = String(FORM[k] == null ? '' : FORM[k]).trim(); });
     if (!row.project_name) { SCS.toast(T('Enter the project name.', 'প্রজেক্টের নাম দিন।')); $('f_project_name').focus(); return; }
+    if (S.edit && S.editDay && S.editDay !== S.edit.visit_date) row.visit_date = S.editDay;
     if (!S.edit) row.serial = nextSerial();    var guests = (FORM.guests || []).map(function (g) { return { role: g.role || 'Other', name: String(g.name || '').trim() }; }).filter(function (g) { return g.name; });
     var cost = Math.max(0, Math.round((parseFloat(FORM.ent_cost) || 0) * 100) / 100);
     if (guests.length || cost || (S.edit && (guestsOf(S.edit).length || costOf(S.edit)))) { row.guests = guests; row.ent_cost = cost; }
@@ -472,7 +503,8 @@
     var job = S.edit ? q(sb.from(TB).update(row).eq('id', S.edit.id).eq('status', 'Draft'))
       : q(sb.from(TB).insert(Object.assign({ user_id: ME.id, visit_date: S.day, status: 'Draft', visitor_name: ME.name }, row)));
     job.then(function () {
-      S.edit = null; FORM = blank(); fillForm();
+      if (S.edit && row.visit_date && row.visit_date !== S.day) { S.day = row.visit_date; S.mine = []; }
+      S.edit = null; S.editDay = null; FORM = blank(); render();
       SCS.toast(T('Saved. Submit at the end of the day.', 'সেভ হয়েছে। দিন শেষে সাবমিট করবেন।'));
       return refresh();
     }).catch(function (e) {
@@ -538,7 +570,7 @@
   }
   function toolsHtml(f, rows) {
     var r = rangeOf(f), adm = S.tab === 'adm';
-    var dateInp = function (x, v) { return '<input type="date" data-x="' + x + '" value="' + v + '" class="' + SEL + '" />'; };
+    var dateInp = function (x, v) { return '<input type="date" data-cal data-x="' + x + '" value="' + v + '" class="' + SEL + '" />'; };
     var pick = '';
     if (f.mode === 'date') pick = shifter('fshift', r.label) + dateInp('date', f.date);
     else if (f.mode === 'range') pick = dateInp('from', f.from) + '<span class="text-[11px] text-slate-400">—</span>' + dateInp('to', f.to);
@@ -738,11 +770,13 @@
     if (act === 'goyear') return openAll({ mode: 'year', y: +(b.getAttribute('data-y') || d.y) });
     /* ভিজিট যোগ */
     if (act === 'addtab') { S.addTab = k; return render(); }
-    if (act === 'day') return setDay(shiftDay(S.day, n));
-    if (act === 'clear') { S.edit = null; FORM = blank(); return fillForm(); }
+    if (act === 'day') return setDay(shiftDay(formDay(), n));
+    if (act === 'clear') { S.edit = null; S.editDay = null; FORM = blank(); fillForm(); return paintSug(); }
+    if (act === 'pickct') { var ci = $('f_contact_mobile'); if (window.SCS_CONTACTS && ci) { SCS_CONTACTS.pick(ci); } else if (ci) ci.focus(); return; }
+    if (act === 'sugpick') { var sg = (S.sug || [])[+k]; if (!sg) return; ['project_name', 'address', 'contact_name', 'contact_designation'].forEach(function (x) { if (sg[x]) FORM[x] = sg[x]; }); fillForm(); return paintSug(true); }
     if (act === 'edit') {
       v = find(S.drafts, id); if (!v) return;
-      S.edit = v; FORM = {}; FIELDS.forEach(function (x) { FORM[x] = v[x]; }); FORM.address = addrText(v); FORM.visit_area = ''; FORM.guests = guestsOf(v).map(function (g) { return { role: g.role, name: g.name }; }); FORM.ent_cost = costOf(v) || ''; S.addTab = 'edit';
+      S.edit = v; S.editDay = null; FORM = {}; FIELDS.forEach(function (x) { FORM[x] = v[x]; }); FORM.address = addrText(v); FORM.visit_area = ''; FORM.guests = guestsOf(v).map(function (g) { return { role: g.role, name: g.name }; }); FORM.ent_cost = costOf(v) || ''; S.addTab = 'edit';
       var other = S.day !== v.visit_date; S.day = v.visit_date; if (other) S.mine = S.drafts.filter(function (x) { return x.visit_date === S.day; });
       render(); window.scrollTo(0, 0); return other ? refresh() : 0;
     }
@@ -750,7 +784,7 @@
       v = find(S.drafts, id); if (!v) return;
       return SCS.confirmBox(T('Delete this draft?', 'খসড়াটা ডিলিট করবেন?'), v.project_name, T('Yes, delete', 'হ্যাঁ, ডিলিট করুন'), true).then(function (ok) {
         if (!ok) return;
-        q(sb.from(TB).delete().eq('id', v.id).eq('status', 'Draft')).then(function () { if (S.edit && S.edit.id === v.id) { S.edit = null; FORM = blank(); fillForm(); } return refresh(); }).catch(fail);
+        q(sb.from(TB).delete().eq('id', v.id).eq('status', 'Draft')).then(function () { if (S.edit && S.edit.id === v.id) { S.edit = null; S.editDay = null; FORM = blank(); fillForm(); } return refresh(); }).catch(fail);
       });
     }
     if (act === 'submit') return submitDay(b.getAttribute('data-d'));
@@ -768,7 +802,7 @@
   }
   function input(e) {
     var el = e.target, k = el.getAttribute && el.getAttribute('data-f');
-    if (k) { FORM[k] = el.value; return; }
+    if (k) { FORM[k] = el.value; if (k === 'contact_mobile') paintSug(false, true); return; }
     var gf = el.getAttribute && el.getAttribute('data-gf');
     if (gf) { var g = (FORM.guests || [])[+el.getAttribute('data-g')]; if (g) g[gf] = el.value; return; }
     if (el.getAttribute && el.getAttribute('data-x') === 'q') { cur().q = el.value; cur().max = 100; paintRows(); }

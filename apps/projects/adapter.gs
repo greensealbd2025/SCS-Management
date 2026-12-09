@@ -20,7 +20,8 @@ mkToken_ = function (role) { return role === 'admin' && SCS_GAS.isAdmin() ? 'scs
 tokenRole_ = function (t) {
   t = String(t || '');
   if (t === 'scs-admin') return SCS_GAS.isAdmin() ? 'admin' : 'user';
-  return t === 'scs-user' ? 'user' : '';
+  /* v80: ডিলিট ইত্যাদিতে পিনের জায়গায় "scs-account" বা ফাঁকা যায় — অ্যাকাউন্টই যথেষ্ট (আগে "PIN required to delete this bill" আসত) */
+  return (t === 'scs-user' || t === 'scs-account' || t === '') ? 'user' : '';
 };
 changeAdminPin = function () {
   throw new Error('Change the admin PIN in SCS Management → Admin Console → Apps & admin PINs. / অ্যাডমিন পিন Admin Console থেকে বদলান।');

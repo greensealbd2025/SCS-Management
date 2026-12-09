@@ -8,7 +8,7 @@ var __scsPinRole = pinRole_;
 pinRole_ = function (pin) {
   pin = String(pin == null ? '' : pin);
   if (SCS_GAS.isAdminPin(pin)) return 'admin';
-  if (pin === 'scs-account') return 'user';
+  if (pin === 'scs-account' || pin === '') return 'user';   // v80: পিন ছাড়া ডাক (ডিলিট ইত্যাদি) — SCS অ্যাকাউন্টই যথেষ্ট, PIN required আর আসে না
   var r = __scsPinRole.apply(this, arguments);
   return r === 'admin' ? '' : r;                 // অ্যাপের পুরনো অ্যাডমিন পিন আর চলে না
 };
