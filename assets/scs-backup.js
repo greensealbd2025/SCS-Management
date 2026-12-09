@@ -28,14 +28,14 @@
     h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
     return ('0000000' + (h2 >>> 0).toString(16)).slice(-8) + ('0000000' + (h1 >>> 0).toString(16)).slice(-8);
   }
-  function splitChunks(rowStrs) {
+  function splitChunks(rowStrs, maxSz) {
     var out = [], a = 0, size = 0;
     for (var i = 0; i < rowStrs.length; i++) {
       var s = rowStrs[i]; size += s.length + 1;
-      var cut = size >= CHUNK_MAX || (size >= CHUNK_MINSZ && parseInt(strHash(s.length + '|' + s.slice(-160)).slice(-2), 16) % 8 === 0);
+      var cut = size >= (maxSz || CHUNK_MAX) || (size >= CHUNK_MINSZ && parseInt(strHash(s.length + '|' + s.slice(-160)).slice(-2), 16) % 8 === 0);
       if (cut || i === rowStrs.length - 1) {
         var body = '[' + rowStrs.slice(a, i + 1).join(',') + ']';
-        out.push({ h: strHash(body) + (i + 1 - a).toString(36), body: body });
+        out.push({ h: strHash(body) + (i + 1 - a).toString(36), body: body, a: a, n: i + 1 - a });
         a = i + 1; size = 0;
       }
     }
@@ -59,10 +59,13 @@
       });
     });
   }
-  function retry(fn, n) {
+  /** v79: সময়সীমা পার / নেটওয়ার্ক / গেটওয়ে ত্রুটি — এগুলোতে ছোট করে আবার চেষ্টা করা যায় */
+  function isTimeout(e) { return /timeout|timed out|time out|canceling statement|too large|payload|failed to fetch|network|load failed|5\d\d|gateway|overload|too many/i.test(String(e && e.message || e)); }
+  function retry(fn, n, cap) {
     return fn().catch(function (e) {
-      if ((n || 0) >= 3 || /access|permission|not allowed|required|wrong|ভুল/i.test(String(e && e.message))) throw e;
-      return new Promise(function (r) { setTimeout(r, 1200 * ((n || 0) + 1)); }).then(function () { return retry(fn, (n || 0) + 1); });
+      var max = cap != null ? cap : isTimeout(e) ? 6 : 3;
+      if ((n || 0) >= max || /access|permission|not allowed|required|wrong|ভুল/i.test(String(e && e.message))) throw e;
+      return new Promise(function (r) { setTimeout(r, Math.min(15000, 1200 * Math.pow(1.7, n || 0))); }).then(function () { return retry(fn, (n || 0) + 1, cap); });
     });
   }
   function appsList() { return ((SCS.me && SCS.me.apps) || []).map(function (a) { return a.key; }); }
@@ -391,16 +394,24 @@
   }
 
   /* ------------------------------------------------------------ রিস্টোর */
-  function putSheetRows(app, name, rows, chunks) {
-    var strs = rows.map(function (r) { return JSON.stringify(r); });
-    var list = splitChunks(strs), c = Promise.resolve();
+  /* v79: বড় শিট ছোট ছোট অংশে (১.২ MB) পাঠানো; কোনো অংশে সময়সীমা পার হলে সেটা আরও ছোট করে (অর্ধেক অর্ধেক) আবার পাঠানো — তাই ৫৪ MB বা ২০০ MB হলেও আটকায় না */
+  var PART_MAX = 1200000, partCur = PART_MAX;   // partCur: সময়সীমা পার হলে কমে, পরের অংশগুলো শুরু থেকেই ছোট
+  function putStrs(app, name, strs, chunks, maxSz) {
+    var list = splitChunks(strs, maxSz), c = Promise.resolve();
     list.forEach(function (ch) {
       c = c.then(function () {
         var body = '{"p_app":' + JSON.stringify(app) + ',"p_name":' + JSON.stringify(name) + ',"p_h":"' + ch.h + '","p_data":' + ch.body + '}';
-        return retry(function () { return rawRpc('gas_put_chunk', body); }).then(function () { chunks.push(ch.h); });
+        var canSplit = ch.n > 1 && maxSz > 60000;   // ভাঙা যায় — একবার আবার চেষ্টা, তারপর অর্ধেক করা
+        return retry(function () { return rawRpc('gas_put_chunk', body); }, 0, canSplit ? 1 : null).then(function () { chunks.push(ch.h); }, function (e) {
+          if (isTimeout(e) && ch.n > 1 && maxSz > 60000) { partCur = Math.min(partCur, Math.max(60000, Math.floor(maxSz / 2))); return putStrs(app, name, strs.slice(ch.a, ch.a + ch.n), chunks, Math.floor(maxSz / 2)); }
+          throw e;
+        });
       });
     });
     return c;
+  }
+  function putSheetRows(app, name, rows, chunks) {
+    return putStrs(app, name, rows.map(function (r) { return JSON.stringify(r); }), chunks, partCur);
   }
   function sheetSize(rows) { var n = 0; for (var i = 0; i < rows.length; i++) { n += JSON.stringify(rows[i]).length + 1; if (n > CHUNK_FROM) return n; } return n; }
   function finishSheet(app, name, idx, meta, rows, chunks) {

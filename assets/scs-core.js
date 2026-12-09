@@ -38,7 +38,7 @@
   (function () {
     if (window.__scsDP) return;
     var s = document.createElement('script');
-    s.src = (SCS.base || '/') + 'assets/scs-datepick.js?v=202612090300';
+    s.src = (SCS.base || '/') + 'assets/scs-datepick.js?v=202612090400';
     (document.head || document.documentElement).appendChild(s);
   })();
   /** '/admin.html' -> সাইটের base অনুযায়ী ঠিক ঠিকানা (GitHub Pages: '/repo/admin.html') */
@@ -411,11 +411,20 @@
         if (/^scs_/.test(k) && !/lang|theme/.test(k)) localStorage.removeItem(k);
       });
     } catch (e) {}
+    /* v79: কোনো ধাপ আটকে গেলে বা সার্ভার সাড়া না দিলেও লগআউট শেষ হবে — লগইনের চাবি নিজে মুছে তবেই পাতা বদলায়
+     * (আগে signOut আটকালে/ব্যর্থ হলে চাবি থেকে যেত, পাতা বদলে আবার লগইন দেখাত) */
+    function lim(pr, ms) { return Promise.race([Promise.resolve(pr).catch(function () {}), new Promise(function (r) { setTimeout(r, ms); })]); }
     var p = Promise.resolve();
     try { if (SCS.push && SCS.push.forget) p = SCS.push.forget(); } catch (e) {}
     var win = SCS.shell() ? window.top : window;   // হোমের ভেতরে খোলা অ্যাপ থেকে লগআউট -> পুরো পেজ
-    return p.catch(function () {}).then(function () { return sb ? sb.auth.signOut() : null; })
-      .then(function () { win.location.href = SCS.url('/'); }, function () { win.location.href = SCS.url('/'); });
+    function wipe() {
+      try { Object.keys(localStorage).forEach(function (k) { if (/^(scs-management-auth|sb-)/.test(k)) localStorage.removeItem(k); }); } catch (e) {}
+      try { Object.keys(sessionStorage).forEach(function (k) { if (/^(scs-management-auth|sb-)/.test(k)) sessionStorage.removeItem(k); }); } catch (e) {}
+    }
+    function go() { wipe(); win.location.href = SCS.url('/'); }
+    return lim(p, 1500)
+      .then(function () { return sb ? lim(sb.auth.signOut({ scope: 'local' }), 2500) : null; })
+      .then(go, go);
   };
   SCS.backToPortal = function () { location.href = SCS.url('/'); };
 
@@ -2008,7 +2017,7 @@
   /* অ্যাপগুলোর নিজের ব্যাকআপ · রিস্টোর · রিসেট যেমন ছিল তেমনই থাকে (Apps Script এর JSON ফাইল সেখানেই রিস্টোর হয়) */
 
   /* ---------------- ব্যাকআপ · রিস্টোর · রিসেট (সব অ্যাপে একই) — assets/scs-backup.js ---------------- */
-  SCS.BACKUP_V = '202612090200';
+  SCS.BACKUP_V = '202612090400';
   SCS.openBackup = function (appKey, tab) {
     var go = function () { return window.SCSBackup.open(appKey || '', tab); };
     if (window.SCSBackup) return Promise.resolve(go());
