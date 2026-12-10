@@ -461,7 +461,7 @@
     }
     return '<nav class="no-print w-full bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 transition-colors shadow-xs"><div class="w-full px-2 sm:px-3 lg:px-4"><div class="flex flex-row flex-wrap items-center justify-between gap-1.5 py-1"><div class="flex items-center flex-wrap gap-1.5">' +
       btn('dash', v === 'dash', 'dash', L('Dashboard', 'ড্যাশবোর্ড')) +
-      btn('purchase', v === 'purchase' || v === 'company', 'cart', L('Purchase', 'পারচেস')) +
+      btn('purchase', v === 'purchase' || v === 'company', 'cart', L('Product Purchase', 'প্রোডাক্ট পারচেস')) +
       btn('history', v === 'history', 'list', L('Purchase Summary', 'পারচেস সামারি')) + '</div>' +
       (v === 'dash' ? '' : '<div class="flex items-center flex-wrap gap-1.5">' + periodPicker('gper', S.gper, [['day', L('Day', 'দিন')], ['month', L('Month', 'মাস')], ['year', L('Year', 'বছর')], ['life', L('Lifetime', 'লাইফটাইম')]]) + '</div>') +
       '</div></div>' + sub + '</nav>';
@@ -647,11 +647,21 @@
     /* একই তারিখের কয়েক সারিতে একটাই পেমেন্ট হলে সেটা ওই তারিখের শেষ সারিতে হিসাব হয় (পেমেন্টের ঘর মার্জ হয়ে দেখায়) */
     var cnt = {}, pc = {}, last = {};
     out.forEach(function (row) { cnt[row.d] = (cnt[row.d] || 0) + 1; if (row.pay) pc[row.d] = (pc[row.d] || 0) + 1; last[row.d] = row; });
-    var bal = 0, held = 0;
+    /* সেই দিনের পেমেন্ট উপর থেকে ক্রমে সারিগুলোর বাকি শোধ করে: পুরো টাকা দিলে প্রতিটা সারিতেই বাকি 0, আংশিক দিলে যেখানে টাকা ফুরায় সেখান থেকে বাকি; বেশি দিলে শেষ সারিতে অগ্রিম */
+    var gpay = {};
+    out.forEach(function (row) { if (cnt[row.d] > 1 && pc[row.d] === 1) row.recs.forEach(function (e) { gpay[row.d] = r2((gpay[row.d] || 0) + n(e.payment)); }); });
+    var bal = 0, gross = 0;
     out.forEach(function (row, i) {
       var defer = cnt[row.d] > 1 && pc[row.d] === 1;
-      row.recs.forEach(function (e) { bal = r2(bal + n(e.amount) - n(e.return_amount)); if (defer) held = r2(held + n(e.payment)); else bal = r2(bal - n(e.payment)); });
-      if (defer && last[row.d] === row) { bal = r2(bal - held); held = 0; }
+      if (defer) {
+        row.recs.forEach(function (e) { gross = r2(gross + n(e.amount) - n(e.return_amount)); });
+        var P = gpay[row.d] || 0;
+        bal = last[row.d] === row ? r2(gross - P) : r2(gross - Math.min(P, Math.max(gross, 0)));
+        if (last[row.d] === row) gross = bal;
+      } else {
+        row.recs.forEach(function (e) { bal = r2(bal + n(e.amount) - n(e.return_amount) - n(e.payment)); });
+        gross = bal;
+      }
       row.sl = i + 1; row.bal = bal; row.mergePay = defer;
     });
     return out;
@@ -677,6 +687,7 @@
       var b = x.buy || {}, p = x.pay || {}, r = x.ret || {};
       var date = seen[x.d] ? '' : '<td rowspan="' + count[x.d] + '" class="' + TD + ' text-center font-bold">' + dmy(x.d) + '</td>'; seen[x.d] = 1;
       /* একই তারিখে একটাই পেমেন্ট হলে পেমেন্টের তারিখ ও বিবরণ পুরো তারিখের সারিগুলো জুড়ে এক ঘরে (মার্জ) */
+      var balCells = '<td class="' + TDN + ' text-rose-600 font-bold">' + fmt(dueOf(x.bal)) + '</td><td class="' + TDN + ' text-purple-700 dark:text-purple-400">' + blank0(advOf(x.bal)) + '</td>';
       var payCells, payAmt, first = !pseen[x.d];
       if (x.mergePay && count[x.d] > 1 && pays[x.d] === 1) {
         var gp = R.rows.filter(function (y) { return y.d === x.d && y.pay; })[0].pay, rs = '<td rowspan="' + count[x.d] + '" class="' + TD;
@@ -686,7 +697,7 @@
         payAmt = '<td class="' + TDN + ' text-emerald-700 dark:text-emerald-400">' + blank0(p.payment) + '</td>';
         payCells = '<td class="' + TD + ' text-center">' + dmy(p.payment_date) + '</td><td class="' + TD + ' w">' + esc(p.payment_details) + '</td>';
       }
-      return '<tr class="hover:bg-pink-50 dark:hover:bg-slate-800"><td class="' + TD + ' text-center">' + x.sl + '</td>' + date + '<td class="' + TD + ' w font-bold">' + nameCell(x.buy, x.ret) + '</td><td class="' + TDN + '">' + blank0(b.qty) + '</td><td class="' + TDN + '">' + blank0(b.rate) + '</td><td class="' + TDN + '">' + blank0(b.amount) + '</td>' + payAmt + '<td class="' + TDN + '">' + blank0(r.return_amount) + (n(r.return_qty) ? '<span class="pp-sub">' + L('Qty ', 'পরিমাণ ') + fmt(r.return_qty) + '</span>' : '') + '</td><td class="' + TDN + ' text-rose-600 font-bold">' + fmt(dueOf(x.bal)) + '</td><td class="' + TDN + ' text-purple-700 dark:text-purple-400">' + blank0(advOf(x.bal)) + '</td>' + payCells + '<td class="' + TD + ' w">' + esc(remarkOf(x)) + '</td></tr>';
+      return '<tr class="hover:bg-pink-50 dark:hover:bg-slate-800"><td class="' + TD + ' text-center">' + x.sl + '</td>' + date + '<td class="' + TD + ' w font-bold">' + nameCell(x.buy, x.ret) + '</td><td class="' + TDN + '">' + blank0(b.qty) + '</td><td class="' + TDN + '">' + blank0(b.rate) + '</td><td class="' + TDN + '">' + blank0(b.amount) + '</td>' + payAmt + '<td class="' + TDN + '">' + blank0(r.return_amount) + (n(r.return_qty) ? '<span class="pp-sub">' + L('Qty ', 'পরিমাণ ') + fmt(r.return_qty) + '</span>' : '') + '</td>' + balCells + payCells + '<td class="' + TD + ' w">' + esc(remarkOf(x)) + '</td></tr>';
     }).join('');
     var foot = '<td colspan="3" class="' + TD + ' text-right uppercase tracking-wider">Grand Total =</td><td class="' + TDN + '">' + fmt(T.qty) + '</td><td class="' + TD + '"></td><td class="' + TDN + '">' + fmt(T.amount) + '</td><td class="' + TDN + '">' + fmt(T.payment) + '</td><td class="' + TDN + '">' + fmt(T.ret) + '</td><td class="' + TDN + ' text-rose-600">' + fmt(dueOf(R.closing)) + '</td><td class="' + TDN + ' text-purple-700 dark:text-purple-400">' + fmt(advOf(R.closing)) + '</td><td class="' + TD + '" colspan="' + (cols - 10) + '"></td>';
     var under = wordsBox([[L('Total Purchase', 'মোট ক্রয়'), T.amount], [L('Total Payment', 'মোট পেমেন্ট'), T.payment], [L('Total Return', 'মোট ফেরত'), T.ret], [L('Due', 'বাকি'), dueOf(R.closing)], [L('Advanced Payment', 'অগ্রিম'), advOf(R.closing)]]);
