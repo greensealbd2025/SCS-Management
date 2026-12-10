@@ -216,7 +216,7 @@
   /* ---------- মডাল ---------- */
   function modal(title, body, wide) {
     /* wide === 'full': প্রায় পুরো স্ক্রিন (এন্ট্রি হিস্ট্রি) — টেবিল ভিতরে স্ক্রল, হেডার আটকে */
-    $('modal').innerHTML = '<div class="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/60 backdrop-blur-xs"><div' + (wide === 'full' ? ' style="max-width:min(1700px,98vw)"' : '') + ' class="w-full ' + (wide === 'full' ? 'pp-full' : wide ? 'max-w-2xl' : 'max-w-md') + ' max-h-[92vh] overflow-y-auto rounded-3xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl text-slate-900 dark:text-slate-100">' +
+    $('modal').innerHTML = '<div class="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/60 backdrop-blur-xs"><div' + (wide === 'full' ? ' style="max-width:min(1700px,98vw)"' : wide === 'xl' ? ' style="max-width:min(1280px,97vw)"' : '') + ' class="w-full ' + (wide === 'full' ? 'pp-full' : wide === 'xl' ? 'pp-xl' : wide ? 'max-w-2xl' : 'max-w-md') + ' max-h-[92vh] overflow-y-auto rounded-3xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl text-slate-900 dark:text-slate-100">' +
       '<div class="flex items-center justify-between mb-4"><h3 class="text-base font-black">' + title + '</h3><button type="button" data-a="mclose" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer text-slate-500">' + ic('x', 'w-4 h-4') + '</button></div>' + body + '</div></div>';
     var f = $('modal').querySelector('[autofocus]'); if (f) setTimeout(function () { f.focus(); }, 40);
   }
@@ -225,6 +225,9 @@
   function leaveModal() { var back = S.back; S.back = false; closeModal(); if (back) histModal(); }
   var fld = function (label, inner, cls) { return '<div class="' + (cls || '') + '"><label class="' + LBL + '">' + label + '</label>' + inner + '</div>'; };
   var inp = function (name, val, type, extra) { return '<input name="' + name + '" type="' + (type || 'text') + '" value="' + esc(val == null ? '' : val) + '" class="' + INP + '" data-scs-lib="no" autocomplete="off" ' + (extra || '') + '>'; };
+  /* তারিখ: একটাই ঘর — চাপলে ক্যালেন্ডার, টাইপও করা যায়; পাশে "আজ" / "গতকাল" */
+  var dateIn = function (name, val, extra) { return inp(name, val, 'date', 'data-nodp onclick="try{this.showPicker()}catch(e){}" ' + (extra || '')); };
+  var dbox = function (name, val, extra) { return '<div class="pp-dbox">' + dateIn(name, val, extra) + '<button type="button" data-a="pdset" data-v="' + name + '|0" class="pp-dq">' + L('Today', 'আজ') + '</button><button type="button" data-a="pdset" data-v="' + name + '|-1" class="pp-dq">' + L('Yesterday', 'গতকাল') + '</button></div>'; };
   var num = function (name, val, extra) { return inp(name, n(val) ? val : '', 'number', 'min="0" step="any" inputmode="decimal" placeholder="0" ' + (extra || '')); };
   var formButtons = function (again) {
     return '<div class="flex justify-end flex-wrap gap-2 mt-4"><button type="button" data-a="mclose" class="' + BTN_S + '">' + L('Cancel', 'বাতিল') + '</button>' +
@@ -266,11 +269,11 @@
     var due0 = dueOf(balanceOf(cid)), payVal = opt && opt.pay ? opt.pay : e.id || kind !== 'pay' ? e.payment : (due0 > 0 ? due0 : '');
     /* একসাথে অনেক প্রোডাক্ট: পেমেন্ট প্রতি সারিতে আলাদা; তারিখ ও বিবরণ সবার জন্য একটাই */
     var payMulti = '<div id="pp-due" class="col-span-2 pp-due"></div>' +
-      fld(L('PAYMENT DATE', 'পেমেন্টের তারিখ'), inp('payment_date', '', 'date')) +
+      fld(L('PAYMENT DATE', 'পেমেন্টের তারিখ'), dbox('payment_date', '')) +
       fld(L('PAYMENT DETAILS', 'পেমেন্টের বিবরণ'), inp('payment_details', '', 'text', 'list="pp-paydet" placeholder="' + L('Bank, cheque no, cash…', 'ব্যাংক, চেক নং, নগদ…') + '"')) + payDetUI(cid);
     var pay = '<div id="pp-due" class="col-span-2 pp-due"></div>' +
       fld(L('PAYMENT (৳)', 'পেমেন্ট (৳)'), num('payment', payVal, kind === 'pay' ? 'autofocus onfocus="this.select()"' : 'onfocus="this.select()"')) +
-      fld(L('PAYMENT DATE', 'পেমেন্টের তারিখ'), inp('payment_date', e.payment_date || (kind === 'pay' ? e.purchase_date : opt && opt.pay ? today() : ''), 'date')) +
+      fld(L('PAYMENT DATE', 'পেমেন্টের তারিখ'), dbox('payment_date', e.payment_date || (kind === 'pay' ? e.purchase_date : opt && opt.pay ? today() : ''))) +
       fld(L('PAYMENT DETAILS', 'পেমেন্টের বিবরণ'), inp('payment_details', e.payment_details, 'text', 'list="pp-paydet" placeholder="' + L('Bank, cheque no, cash…', 'ব্যাংক, চেক নং, নগদ…') + '"'), 'col-span-2') + payDetUI(cid);
     var prod = fld(L('PRODUCT NAME *', 'প্রোডাক্টের নাম *'), inp('product_name', e.product_name, 'text', 'required autofocus list="pp-prods"'), 'col-span-2') +
       '<datalist id="pp-prods">' + products(cid).map(function (p) { return '<option value="' + esc(p.name) + '" data-rate="' + p.rate + '">'; }).join('') + '</datalist><div id="pp-chips" class="col-span-2 pp-chips"></div>';
@@ -278,12 +281,12 @@
     var remark = fld(L('REMARK', 'মন্তব্য'), inp('remark', e.remark), 'col-span-2');
     var body;
     if (kind === 'pay') body = pay + remark;
-    else if (kind === 'ret') body = fld(L('RETURN DATE *', 'ফেরতের তারিখ *'), inp('purchase_date', e.purchase_date, 'date', 'required'), 'col-span-2') + prod + ret + remark;
+    else if (kind === 'ret') body = fld(L('RETURN DATE *', 'ফেরতের তারিখ *'), dbox('purchase_date', e.purchase_date, 'required'), 'col-span-2') + prod + ret + remark;
     else if (!e.id) {
       /* নতুন ক্রয়: এক তারিখে একসাথে অনেক প্রোডাক্ট (প্রতিটা সারি আলাদা এন্ট্রি হয়ে সেভ হয়) */
-      S.prow = 0;
-      body = fld(L('PURCHASE DATE *', 'ক্রয়ের তারিখ *'), inp('purchase_date', e.purchase_date, 'date', 'required'), 'col-span-2') +
-        '<div class="col-span-2"><div class="pp-rh"><span>' + L('PRODUCT NAME *', 'প্রোডাক্টের নাম *') + '</span><span>' + L('QTY', 'পরিমাণ') + '</span><span>' + L('RATE (৳)', 'দর (৳)') + '</span><span>' + L('VAT/TAX (৳)', 'ভ্যাট/ট্যাক্স (৳)') + '</span><span>' + L('AMOUNT (৳)', 'টাকা (৳)') + '</span><span>' + L('PAYMENT', 'পেমেন্ট') + '</span><span></span></div>' +
+      S.prow = 0; S.pdTop = e.purchase_date;
+      body = fld(L('PURCHASE DATE * — every row gets it; change a row’s own date if it is different', 'ক্রয়ের তারিখ * — সব সারিতে বসে; কোনো প্রোডাক্ট অন্য দিনের হলে সেই সারির তারিখ বদলান'), dbox('purchase_date', e.purchase_date, 'required'), 'col-span-2') +
+        '<div class="col-span-2"><div class="pp-rh"><span>' + L('DATE', 'তারিখ') + '</span><span>' + L('PRODUCT NAME *', 'প্রোডাক্টের নাম *') + '</span><span>' + L('QTY', 'পরিমাণ') + '</span><span>' + L('RATE (৳)', 'দর (৳)') + '</span><span>' + L('VAT/TAX (৳)', 'ভ্যাট/ট্যাক্স (৳)') + '</span><span>' + L('AMOUNT (৳)', 'টাকা (৳)') + '</span><span>' + L('PAYMENT', 'পেমেন্ট') + '</span><span></span></div>' +
         '<div id="pp-rows">' + [0, 1, 2].map(function (i) { return prodRow(i); }).join('') + '</div>' +
         '<div class="flex flex-wrap items-center gap-2 mt-1.5"><button type="button" data-a="addrow" class="' + BTN_S + '">' + ic('plus') + '<span>' + L('Add another product', 'আরেকটা প্রোডাক্ট') + '</span></button>' +
         '<label class="flex items-center gap-1 text-[11px] font-bold text-slate-500" title="' + L('Fills VAT/Tax in every row from Qty × Rate', 'প্রতিটা সারিতে পরিমাণ × দর থেকে ভ্যাট/ট্যাক্স বসে') + '">' + L('VAT/Tax % for all', 'সবার ভ্যাট/ট্যাক্স %') + '<input name="vat_pct" type="number" min="0" step="any" inputmode="decimal" placeholder="%" class="' + INP + '" style="width:64px" data-scs-lib="no" autocomplete="off"></label>' +
@@ -294,7 +297,7 @@
         head(L('Return product (optional)', 'প্রোডাক্ট ফেরত (ঐচ্ছিক)')) + ret + remark;
     }
     else {
-      body = fld(L('PURCHASE DATE *', 'ক্রয়ের তারিখ *'), inp('purchase_date', e.purchase_date, 'date', 'required'), 'col-span-2') + prod +
+      body = fld(L('PURCHASE DATE *', 'ক্রয়ের তারিখ *'), dbox('purchase_date', e.purchase_date, 'required'), 'col-span-2') + prod +
         fld(L('QTY', 'পরিমাণ'), num('qty', e.qty)) +
         fld(L('RATE (৳)', 'দর (৳)'), num('rate', e.rate)) +
         fld(L('VAT / TAX %', 'ভ্যাট / ট্যাক্স %'), num('vat_pct', '')) +
@@ -304,7 +307,7 @@
         head(L('Return product (optional)', 'প্রোডাক্ট ফেরত (ঐচ্ছিক)')) + ret + remark;
     }
     modal(title, '<form id="enform" data-id="' + esc(e.id || '') + '" data-cid="' + esc(cid) + '" data-kind="' + kind + '" class="grid grid-cols-2 gap-3">' + body +
-      '<div id="pp-prev" class="col-span-2 text-xs font-bold rounded-xl px-3 py-2 bg-slate-100 dark:bg-slate-800"></div><div class="col-span-2">' + formButtons(!e.id) + '</div></form>', true);
+      '<div id="pp-prev" class="col-span-2 text-xs font-bold rounded-xl px-3 py-2 bg-slate-100 dark:bg-slate-800"></div><div class="col-span-2">' + formButtons(!e.id) + '</div></form>', !e.id && kind !== 'pay' && kind !== 'ret' ? 'xl' : true);
     preview();
     chips(e.product_name);
   }
@@ -312,7 +315,8 @@
   function prodRow(i, v) {
     v = v || {};
     var cell = function (k, val, extra) { return '<input name="' + k + '_' + i + '" data-row="' + i + '" type="' + (k === 'product_name' ? 'text' : 'number') + '" value="' + esc(val == null ? '' : val) + '" class="' + INP + '" data-scs-lib="no" autocomplete="off" ' + (k === 'product_name' ? 'list="pp-prods" placeholder="' + L('Product', 'প্রোডাক্ট') + ' ' + (i + 1) + '"' : 'min="0" step="any" inputmode="decimal" placeholder="0"') + ' ' + (extra || '') + '>'; };
-    return '<div class="pp-row" data-row="' + i + '">' + cell('product_name', v.product_name, i === 0 ? 'autofocus' : '') + cell('qty', v.qty) + cell('rate', v.rate) + cell('vat', v.vat) + cell('amount', v.amount) +
+    var top = $('enform') && $('enform').elements.purchase_date ? $('enform').elements.purchase_date.value : S.pdTop;
+    return '<div class="pp-row" data-row="' + i + '"><input name="pdate_' + i + '" data-row="' + i + '" type="date" data-nodp value="' + esc(v.date || top || '') + '" class="' + INP + ' pp-rd" data-scs-lib="no" onclick="try{this.showPicker()}catch(e){}" title="' + L('Purchase date of this product', 'এই প্রোডাক্টের ক্রয়ের তারিখ') + '">' + cell('product_name', v.product_name, i === 0 ? 'autofocus' : '') + cell('qty', v.qty) + cell('rate', v.rate) + cell('vat', v.vat) + cell('amount', v.amount) +
       cell('payment', v.payment, 'data-payrow title="' + L('Click: this product’s full price fills in. Paying part? Type the amount.', 'চাপলে এই প্রোডাক্টের পুরো দাম বসে। আংশিক দিলে নিজের অঙ্ক লিখুন।') + '"').replace('placeholder="0"', 'placeholder="' + L('Pay', 'পেমেন্ট') + '"') +
       '<button type="button" data-a="delrow" data-v="' + i + '" title="' + L('Remove row', 'সারি বাদ') + '" class="pp-rx">' + ic('x', 'w-3.5 h-3.5') + '</button></div>';
   }
@@ -374,6 +378,11 @@
     var f = el.form, nm = el.name; if (!f || f.id !== 'enform') return;
     var E = f.elements;
     if (/^payment_\d+$/.test(nm || '')) return preview();
+    /* উপরের তারিখ বদলালে যেসব সারির তারিখ আলাদা করে বদলানো হয়নি সেগুলোও বদলায় */
+    if (nm === 'purchase_date' && $('pp-rows')) {
+      rowIdx(f).forEach(function (i) { var d = E['pdate_' + i]; if (d && (!d.value || d.value === S.pdTop)) d.value = el.value; });
+      S.pdTop = el.value; return preview();
+    }
     /* ভ্যাট/ট্যাক্স %: পরিমাণ × দর থেকে ভ্যাটের টাকা, তারপর টাকা = পরিমাণ × দর + ভ্যাট */
     if (nm === 'vat_pct') {
       var pc = n(el.value), sets = $('pp-rows') ? rowIdx(f).map(function (i) { return '_' + i; }) : [''];
@@ -446,7 +455,8 @@
           if (!nm2 && !q && !rt && !am && !pm && !vt) return;
           if (!nm2) { bad = bad || L('Row ' + (list.length + 1) + ': enter the product name.', (list.length + 1) + ' নম্বর সারিতে প্রোডাক্টের নাম দিন।'); return; }
           /* প্রতিটা প্রোডাক্টের পেমেন্ট তার নিজের এন্ট্রিতে; তারিখ ও বিবরণ সবার এক */
-          list.push({ company_id: row.company_id, purchase_date: row.purchase_date, product_name: nm2, qty: q, rate: rt || (q && am ? Math.round((am - vt) / q * 10000) / 10000 : 0), vat: vt, amount: am || r2(q * rt + vt), payment: pm, payment_details: pm ? row.payment_details : '', payment_date: pm ? (row.payment_date || row.purchase_date) : null, remark: row.remark, return_qty: 0, return_amount: 0 });
+          var pdt = str('pdate_' + i) || row.purchase_date;
+          list.push({ company_id: row.company_id, purchase_date: pdt, product_name: nm2, qty: q, rate: rt || (q && am ? Math.round((am - vt) / q * 10000) / 10000 : 0), vat: vt, amount: am || r2(q * rt + vt), payment: pm, payment_details: pm ? row.payment_details : '', payment_date: pm ? (row.payment_date || pdt) : null, remark: row.remark, return_qty: 0, return_amount: 0 });
         });
         if (bad) return SCS.toast(bad);
         if (!list.length) return SCS.toast(L('Enter at least one product.', 'অন্তত একটা প্রোডাক্ট দিন।'));
@@ -1070,6 +1080,12 @@
     if (a === 'payall') { var fa = $('enform'); if (fa) { rowIdx(fa).forEach(function (i) { var am = fa.elements['amount_' + i]; if (am && n(am.value)) fa.elements['payment_' + i].value = am.value; }); preview(); } return; }
     if (a === 'payrow') { var pe = D.entries.filter(function (x) { return x.id === id; })[0]; if (pe) entryForm(pe, null, { pay: r2(n(pe.amount) - n(pe.return_amount)) }); return; }
     if (a === 'payfull') { var fp = $('enform'); if (fp && fp.elements.payment) { fp.elements.payment.value = v; if (fp.elements.payment_date && !fp.elements.payment_date.value) fp.elements.payment_date.value = fp.elements.purchase_date ? fp.elements.purchase_date.value : today(); preview(); fp.elements.payment.focus(); } return; }
+    if (a === 'pdset') {
+        var pq = String(v).split('|'), fq = $('enform'), eq = fq && fq.elements[pq[0]]; if (!eq) return;
+        var dq = new Date(today() + 'T12:00:00'); dq.setDate(dq.getDate() + (+pq[1] || 0));
+        eq.value = dq.getFullYear() + '-' + pad(dq.getMonth() + 1) + '-' + pad(dq.getDate());
+        eq.dispatchEvent(new Event('input', { bubbles: true })); eq.dispatchEvent(new Event('change', { bubbles: true })); return;
+      }
     if (a === 'addrow') { var nx = addRows(1); var fe = $('enform'); if (fe && nx >= 0) { S.prow = nx; fe.elements['product_name_' + nx].focus(); } return; }
     if (a === 'delrow') {
       var fr = $('enform'), rr = fr && fr.querySelector('.pp-row[data-row="' + v + '"]'); if (!rr) return;
