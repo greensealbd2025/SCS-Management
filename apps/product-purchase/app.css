@@ -67,3 +67,8 @@
 /* প্রতি প্রোডাক্টের পেমেন্ট */
 .pp-row input[data-payrow]{border-color:#86efac;background:#f0fdf4}.dark .pp-row input[data-payrow]{border-color:#166534;background:#052e16}
 .pp-paybtn{padding:2px 10px;border-radius:999px;border:1px solid #86efac;background:#f0fdf4;color:#15803d;font-family:inherit;font-size:11px;font-weight:800;cursor:pointer}.pp-paybtn:hover{background:#16a34a;border-color:#16a34a;color:#fff}
+/* v91: চোখ আইকন (SL ঘরের ভিতরে), এন্ট্রি দেখা, বড় এন্ট্রি হিস্ট্রি */
+.pp-eye{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-right:3px;border-radius:6px;color:#94a3b8;vertical-align:middle;cursor:pointer}.pp-eye:hover{background:#fce7f3;color:#db2777}.dark .pp-eye:hover{background:#1e293b}
+.pp-view{border:1px solid #e2e8f0;border-radius:14px;padding:10px 12px;margin-bottom:10px}.dark .pp-view{border-color:#334155}
+.pp-vg{display:grid;grid-template-columns:minmax(120px,auto) 1fr;gap:4px 14px;font-size:12.5px}.pp-vk{color:#64748b;font-weight:600}.pp-vv{word-break:break-word}
+.pp-full .scs-tsc{max-height:calc(92vh - 210px)}
