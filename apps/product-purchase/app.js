@@ -246,7 +246,10 @@
     var name = { buy: L('Product Purchase', 'প্রোডাক্ট ক্রয়'), pay: L('Payment', 'পেমেন্ট'), ret: L('Return Product', 'প্রোডাক্ট ফেরত') }[kind];
     var title = (e.id ? L('Edit', 'সংশোধন') : L('Add', 'যোগ')) + ': ' + name + ' — ' + esc(c.name);
     var head = function (t) { return '<div class="col-span-2 text-[11px] font-extrabold uppercase tracking-wide text-slate-500 pt-1 border-t border-slate-200 dark:border-slate-700">' + t + '</div>'; };
-    var pay = fld(L('PAYMENT (৳)', 'পেমেন্ট (৳)'), num('payment', e.payment, kind === 'pay' ? 'autofocus' : '')) +
+    /* নতুন পেমেন্টে এখনকার বাকি টাকা নিজে বসে; আংশিক দিলে মুছে নিজের অঙ্ক লিখুন */
+    var due0 = dueOf(balanceOf(cid)), payVal = e.id || kind !== 'pay' ? e.payment : (due0 > 0 ? due0 : '');
+    var pay = '<div id="pp-due" class="col-span-2 pp-due"></div>' +
+      fld(L('PAYMENT (৳)', 'পেমেন্ট (৳)'), num('payment', payVal, kind === 'pay' ? 'autofocus onfocus="this.select()"' : 'onfocus="this.select()"')) +
       fld(L('PAYMENT DATE', 'পেমেন্টের তারিখ'), inp('payment_date', e.payment_date || (kind === 'pay' ? e.purchase_date : ''), 'date')) +
       fld(L('PAYMENT DETAILS', 'পেমেন্টের বিবরণ'), inp('payment_details', e.payment_details, 'text', 'placeholder="' + L('Bank, cheque no, cash…', 'ব্যাংক, চেক নং, নগদ…') + '"'), 'col-span-2');
     var prod = fld(L('PRODUCT NAME *', 'প্রোডাক্টের নাম *'), inp('product_name', e.product_name, 'text', 'required autofocus list="pp-prods"'), 'col-span-2') +
@@ -323,7 +326,13 @@
       var tb = $('pp-tot'); if (tb) tb.textContent = cnt + ' ' + L('product(s)', 'টি প্রোডাক্ট') + ' · ' + L('Total', 'মোট') + ' ' + money(r2(tot));
       val = function (k) { return k === 'amount' ? r2(tot) : f.elements[k] ? n(f.elements[k].value) : 0; };
     }
-    var bal = r2(balanceOf(f.getAttribute('data-cid')) - (old ? n(old.amount) - n(old.return_amount) - n(old.payment) : 0) + val('amount') - val('return_amount') - val('payment'));
+    var owe = r2(balanceOf(f.getAttribute('data-cid')) - (old ? n(old.amount) - n(old.return_amount) - n(old.payment) : 0) + val('amount') - val('return_amount'));
+    var bal = r2(owe - val('payment'));
+    var db = $('pp-due');
+    if (db) db.innerHTML = owe > 0 ? '<span>' + ($('pp-rows') || f.elements.amount ? L('Due incl. this purchase', 'এই ক্রয়সহ মোট বাকি') : L('Current due', 'এখন বাকি')) + ': <b class="text-rose-600">' + money(owe) + '</b></span>' +
+      (val('payment') === owe ? '<span class="pp-due-ok">✓ ' + L('Full amount', 'পুরো টাকা') + '</span>' : '<button type="button" data-a="payfull" data-v="' + owe + '" class="pp-due-btn">' + L('Pay full ', 'পুরোটা দিন ') + money(owe) + '</button>') +
+      '<span class="pp-due-tip">' + L('Partial? Just type the amount you are paying.', 'আংশিক দিলে শুধু যত টাকা দিচ্ছেন সেটা লিখুন।') + '</span>'
+      : owe < 0 ? '<span>' + L('Advanced already', 'আগেই অগ্রিম') + ': <b class="text-purple-700">' + money(-owe) + '</b></span>' : '<span>' + L('No due now', 'এখন কোনো বাকি নেই') + '</span>';
     box.innerHTML = L('After saving', 'সেভ করার পরে') + ': ' + (bal < 0 ? '<span class="text-emerald-600">' + L('Advanced payment', 'অগ্রিম') + ' ' + money(-bal) + '</span>' : '<span class="text-rose-600">' + L('Due', 'বাকি') + ' ' + money(bal) + '</span>');
   }
   function autoCalc(el) {
@@ -635,8 +644,16 @@
       row.recs.push(e);
     });
     out.sort(function (a, b) { return a.d.localeCompare(b.d); });
-    var bal = 0;
-    out.forEach(function (row, i) { row.recs.forEach(function (e) { bal = r2(bal + n(e.amount) - n(e.return_amount) - n(e.payment)); }); row.sl = i + 1; row.bal = bal; });
+    /* একই তারিখের কয়েক সারিতে একটাই পেমেন্ট হলে সেটা ওই তারিখের শেষ সারিতে হিসাব হয় (পেমেন্টের ঘর মার্জ হয়ে দেখায়) */
+    var cnt = {}, pc = {}, last = {};
+    out.forEach(function (row) { cnt[row.d] = (cnt[row.d] || 0) + 1; if (row.pay) pc[row.d] = (pc[row.d] || 0) + 1; last[row.d] = row; });
+    var bal = 0, held = 0;
+    out.forEach(function (row, i) {
+      var defer = cnt[row.d] > 1 && pc[row.d] === 1;
+      row.recs.forEach(function (e) { bal = r2(bal + n(e.amount) - n(e.return_amount)); if (defer) held = r2(held + n(e.payment)); else bal = r2(bal - n(e.payment)); });
+      if (defer && last[row.d] === row) { bal = r2(bal - held); held = 0; }
+      row.sl = i + 1; row.bal = bal; row.mergePay = defer;
+    });
     return out;
   }
   /** দেখানোর সারি: দিন / মাস / বছর বাছলে আগের জের আলাদা; সার্চ শুধু সারি লুকায়, ব্যালেন্স বদলায় না */
@@ -654,12 +671,22 @@
     var R = ledgerRows(cid), T = R.T, cols = COLS.length;
     var head = thRow(COLS.map(function (c, i) { return [c, i === 2 || i === 11 || i === 12 ? 'text-left' : i === 8 ? 'text-rose-300' : i === 9 ? 'text-purple-200' : '']; }));
     var opening = R.open ? '<tr class="bg-amber-50 dark:bg-amber-950/20 font-bold"><td class="' + TD + '" colspan="8">' + L('Previous balance', 'আগের জের') + '</td><td class="' + TDN + ' text-rose-600">' + fmt(dueOf(R.open)) + '</td><td class="' + TDN + ' text-purple-700 dark:text-purple-400">' + fmt(advOf(R.open)) + '</td><td class="' + TD + '" colspan="' + (cols - 10) + '"></td></tr>' : '';
-    var count = {}, seen = {};
-    R.rows.forEach(function (x) { count[x.d] = (count[x.d] || 0) + 1; });
+    var count = {}, seen = {}, pays = {}, pseen = {};
+    R.rows.forEach(function (x) { count[x.d] = (count[x.d] || 0) + 1; if (x.pay) pays[x.d] = (pays[x.d] || 0) + 1; });
     var rows = R.rows.map(function (x) {
       var b = x.buy || {}, p = x.pay || {}, r = x.ret || {};
       var date = seen[x.d] ? '' : '<td rowspan="' + count[x.d] + '" class="' + TD + ' text-center font-bold">' + dmy(x.d) + '</td>'; seen[x.d] = 1;
-      return '<tr class="hover:bg-pink-50 dark:hover:bg-slate-800"><td class="' + TD + ' text-center">' + x.sl + '</td>' + date + '<td class="' + TD + ' w font-bold">' + nameCell(x.buy, x.ret) + '</td><td class="' + TDN + '">' + blank0(b.qty) + '</td><td class="' + TDN + '">' + blank0(b.rate) + '</td><td class="' + TDN + '">' + blank0(b.amount) + '</td><td class="' + TDN + ' text-emerald-700 dark:text-emerald-400">' + blank0(p.payment) + '</td><td class="' + TDN + '">' + blank0(r.return_amount) + (n(r.return_qty) ? '<span class="pp-sub">' + L('Qty ', 'পরিমাণ ') + fmt(r.return_qty) + '</span>' : '') + '</td><td class="' + TDN + ' text-rose-600 font-bold">' + fmt(dueOf(x.bal)) + '</td><td class="' + TDN + ' text-purple-700 dark:text-purple-400">' + blank0(advOf(x.bal)) + '</td><td class="' + TD + ' text-center">' + dmy(p.payment_date) + '</td><td class="' + TD + ' w">' + esc(p.payment_details) + '</td><td class="' + TD + ' w">' + esc(remarkOf(x)) + '</td></tr>';
+      /* একই তারিখে একটাই পেমেন্ট হলে পেমেন্টের তারিখ ও বিবরণ পুরো তারিখের সারিগুলো জুড়ে এক ঘরে (মার্জ) */
+      var payCells, payAmt, first = !pseen[x.d];
+      if (x.mergePay && count[x.d] > 1 && pays[x.d] === 1) {
+        var gp = R.rows.filter(function (y) { return y.d === x.d && y.pay; })[0].pay, rs = '<td rowspan="' + count[x.d] + '" class="' + TD;
+        payAmt = first ? '<td rowspan="' + count[x.d] + '" class="' + TDN + ' text-emerald-700 dark:text-emerald-400 align-middle">' + blank0(gp.payment) + '</td>' : '';
+        payCells = first ? rs + ' text-center">' + dmy(gp.payment_date) + '</td>' + rs + ' w">' + esc(gp.payment_details) + '</td>' : ''; pseen[x.d] = 1;
+      } else {
+        payAmt = '<td class="' + TDN + ' text-emerald-700 dark:text-emerald-400">' + blank0(p.payment) + '</td>';
+        payCells = '<td class="' + TD + ' text-center">' + dmy(p.payment_date) + '</td><td class="' + TD + ' w">' + esc(p.payment_details) + '</td>';
+      }
+      return '<tr class="hover:bg-pink-50 dark:hover:bg-slate-800"><td class="' + TD + ' text-center">' + x.sl + '</td>' + date + '<td class="' + TD + ' w font-bold">' + nameCell(x.buy, x.ret) + '</td><td class="' + TDN + '">' + blank0(b.qty) + '</td><td class="' + TDN + '">' + blank0(b.rate) + '</td><td class="' + TDN + '">' + blank0(b.amount) + '</td>' + payAmt + '<td class="' + TDN + '">' + blank0(r.return_amount) + (n(r.return_qty) ? '<span class="pp-sub">' + L('Qty ', 'পরিমাণ ') + fmt(r.return_qty) + '</span>' : '') + '</td><td class="' + TDN + ' text-rose-600 font-bold">' + fmt(dueOf(x.bal)) + '</td><td class="' + TDN + ' text-purple-700 dark:text-purple-400">' + blank0(advOf(x.bal)) + '</td>' + payCells + '<td class="' + TD + ' w">' + esc(remarkOf(x)) + '</td></tr>';
     }).join('');
     var foot = '<td colspan="3" class="' + TD + ' text-right uppercase tracking-wider">Grand Total =</td><td class="' + TDN + '">' + fmt(T.qty) + '</td><td class="' + TD + '"></td><td class="' + TDN + '">' + fmt(T.amount) + '</td><td class="' + TDN + '">' + fmt(T.payment) + '</td><td class="' + TDN + '">' + fmt(T.ret) + '</td><td class="' + TDN + ' text-rose-600">' + fmt(dueOf(R.closing)) + '</td><td class="' + TDN + ' text-purple-700 dark:text-purple-400">' + fmt(advOf(R.closing)) + '</td><td class="' + TD + '" colspan="' + (cols - 10) + '"></td>';
     var under = wordsBox([[L('Total Purchase', 'মোট ক্রয়'), T.amount], [L('Total Payment', 'মোট পেমেন্ট'), T.payment], [L('Total Return', 'মোট ফেরত'), T.ret], [L('Due', 'বাকি'), dueOf(R.closing)], [L('Advanced Payment', 'অগ্রিম'), advOf(R.closing)]]);
@@ -756,8 +783,8 @@
     if (!c) { S.view = 'purchase'; return purchaseView(); }
     var es = D.entries.filter(function (e) { return e.company_id === c.id; }), s = sum(es.filter(inPeriod)), b = balanceOf(c.id);
     var mini = function (label, val, color) { return '<div class="rounded-2xl px-3 py-2 ' + CARD + ' shadow-xs"><div class="text-[11px] font-bold uppercase text-slate-500">' + label + '</div><div class="text-base sm:text-lg font-black ' + color + '">' + val + '</div></div>'; };
-    return '<div class="space-y-2"><div class="no-print flex items-center flex-wrap gap-2 px-3 py-2 rounded-xl border-2 border-amber-300 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-800"><button type="button" data-a="nav" data-v="purchase" class="flex items-center gap-1 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-pink-600 cursor-pointer">' + ic('cl') + L('All companies', 'সব কোম্পানি') + '</button><span class="text-slate-400">/</span><span class="flex items-center gap-1.5 text-sm font-black">' + ic('build', 'w-4 h-4 text-amber-600') + esc(c.name) + '</span><span class="text-[11px] text-slate-500">' + esc([c.address, c.contact_person, c.mobile].filter(Boolean).join(' · ')) + '</span>' +
-      '<div class="flex items-center flex-wrap gap-1.5 ml-auto"><button type="button" data-a="hist" class="' + BTN_S + '">' + ic('history') + '<span>' + L('Entry History', 'এন্ট্রি হিস্ট্রি') + '</span></button><button type="button" data-a="addE" class="' + BTN_P + '">' + ic('plus') + '<span>' + L('Add Entry', 'অ্যাড এন্ট্রি') + '</span></button></div></div>' +
+    return '<div class="space-y-2"><div class="no-print flex items-center flex-wrap gap-2 px-3 py-2 rounded-xl ' + CARD + ' shadow-xs"><button type="button" data-a="nav" data-v="purchase" class="flex items-center gap-1 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-pink-600 cursor-pointer">' + ic('cl') + L('All companies', 'সব কোম্পানি') + '</button><span class="text-slate-400">/</span><span class="flex items-center gap-1.5 text-sm font-black">' + ic('build', 'w-4 h-4 text-amber-600') + esc(c.name) + '</span><span class="text-[11px] text-slate-500">' + esc([c.address, c.contact_person, c.mobile].filter(Boolean).join(' · ')) + '</span>' +
+      '<div class="flex items-center flex-wrap gap-1.5 ml-auto"><button type="button" data-a="addE" class="' + BTN_P + '">' + ic('plus') + '<span>' + L('Add Entry', 'অ্যাড এন্ট্রি') + '</span></button><button type="button" data-a="hist" class="' + BTN_S + '">' + ic('history') + '<span>' + L('Entry History', 'এন্ট্রি হিস্ট্রি') + '</span></button></div></div>' +
       '<div class="grid grid-cols-2 md:grid-cols-5 gap-2">' + mini(L('Purchase', 'ক্রয়'), money(s.amount), 'text-blue-600') + mini(L('Payment', 'পেমেন্ট'), money(s.payment), 'text-emerald-600') + mini(L('Return', 'ফেরত'), money(s.ret), 'text-orange-600') + mini(L('Due now', 'এখন বাকি'), money(dueOf(b)), 'text-rose-600') + mini(L('Advanced payment', 'অগ্রিম'), money(advOf(b)), 'text-purple-700') + '</div>' +
       '<div class="' + CARD + ' rounded-xl p-2 shadow-xs"><div class="flex items-center flex-wrap gap-2 mb-2"><div class="w-1.5 h-1.5 rounded-full bg-pink-600"></div><h2 class="text-sm font-bold">' + L('PURCHASE DETAILS', 'ক্রয়ের বিবরণ') + '</h2><span class="' + PILL + '">' + esc(periodLabel()) + '</span><input data-f="lq" data-scs-lib="no" value="' + esc(S.lq) + '" placeholder="' + L('Search…', 'সার্চ…') + '" class="no-print ml-auto px-2 py-1 border border-slate-300 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 text-[11px]"></div><div id="ledbody">' + ledgerTable(c.id) + '</div></div>' +
       panel(pTitle(L('Product-wise summary', 'প্রোডাক্ট-ভিত্তিক সারাংশ')), productTable(es.filter(inPeriod))) + '</div>';
@@ -945,6 +972,7 @@
       return histModal();
     }
     if (a === 'hhdel') return hhDelete();
+    if (a === 'payfull') { var fp = $('enform'); if (fp && fp.elements.payment) { fp.elements.payment.value = v; if (fp.elements.payment_date && !fp.elements.payment_date.value) fp.elements.payment_date.value = fp.elements.purchase_date ? fp.elements.purchase_date.value : today(); preview(); fp.elements.payment.focus(); } return; }
     if (a === 'addrow') { var nx = addRows(1); var fe = $('enform'); if (fe && nx >= 0) { S.prow = nx; fe.elements['product_name_' + nx].focus(); } return; }
     if (a === 'delrow') {
       var fr = $('enform'), rr = fr && fr.querySelector('.pp-row[data-row="' + v + '"]'); if (!rr) return;
