@@ -2729,3 +2729,81 @@
   window.addEventListener('resize', function () { if (btn) place(); });
   window.SCS_CONTACTS = { isPhone: isPhone, parse: vcf, pick: pick };
 })();
+
+/* ===== v91: সব টেবিলে হেডার আটকে থাকে — টেবিলের ভিতরে স্ক্রল, বাইরে পুরো পেজ =====
+   টেবিল যে পাশে-স্ক্রল (overflow-x) বক্সে আছে, সেটার উচ্চতা স্ক্রিনের সমান পর্যন্ত; বেশি সারি হলে বক্সের ভিতরেই উপর-নিচ স্ক্রল,
+   thead এর সারিগুলো বক্সের উপরে আটকে থাকে। ছোট টেবিলে কিছুই বদলায় না। প্রিন্টে পুরো টেবিল। কোনো টেবিলে না চাইলে class="scs-notsc"। */
+(function () {
+  if (window.__scsTsc || !window.MutationObserver || !document.documentElement) return;
+  window.__scsTsc = true;
+  var st = document.createElement('style'); st.id = 'scs-tsc-css';
+  st.textContent = '.scs-tsc{max-height:calc(100vh - 64px);max-height:calc(100dvh - 64px);overflow:auto!important}' +
+    '.scs-tsc>table>thead>tr>th,.scs-tsc>table>thead>tr>td{position:sticky;z-index:3;background-clip:padding-box}' +
+    '.scs-tsc>table>thead>tr>th.scs-tsc-bg{background:#fff}.dark .scs-tsc>table>thead>tr>th.scs-tsc-bg{background:#0f172a}' +
+    '@media print{.scs-tsc{max-height:none!important;overflow:visible!important}.scs-tsc>table>thead>tr>th{position:static!important}}' +
+    /* সব অ্যাপে এক রকম: বড় এন্ট্রি হিস্ট্রি (.scs-full), সারির ছোট চোখ (.scs-eye), এন্ট্রি দেখার ঘর (.scs-view) */
+    '.scs-full{max-width:min(1700px,98vw)!important;width:100%!important}.scs-full .scs-tsc{max-height:calc(92vh - 230px);max-height:calc(92dvh - 230px)}.scs-pn-full .scs-lt-wrap{max-height:calc(100vh - 230px)!important;max-height:calc(100dvh - 230px)!important}' +
+    '.scs-eye{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-right:3px;border-radius:6px;color:#94a3b8;vertical-align:middle;cursor:pointer;background:none;border:0;padding:0}.scs-eye svg{width:12px;height:12px;pointer-events:none}.scs-eye:hover{background:#fce7f3;color:#db2777}.dark .scs-eye:hover{background:#1e293b}@media print{.scs-eye{display:none!important}}' +
+    '.scs-view{border:1px solid #e2e8f0;border-radius:14px;padding:10px 12px;margin-bottom:10px}.dark .scs-view{border-color:#334155}.scs-vg{display:grid;grid-template-columns:minmax(120px,auto) 1fr;gap:4px 14px;font-size:12.5px}.scs-vk{color:#64748b;font-weight:600}.scs-vv{word-break:break-word;white-space:pre-line}';
+  /* এন্ট্রি দেখার ছোট উইন্ডো: পাশে "এডিট" চাপলে অ্যাপের নিজের এডিট বাটনের মতো একটা বাটন ওই সারির পাশে বানিয়ে চাপা হয়,
+     তাই অ্যাপের নিজের এডিট (পিন সহ) চলে। attrs = { 'data-act': 'hedit', 'data-id': '…' } */
+  window.SCS_ENTRY_VIEW = function (from, title, pairs, attrs) {
+    var T = function (en, bn) { return (window.SCS && SCS.lang === 'bn') || document.documentElement.lang === 'bn' ? bn : en; };
+    var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var old = document.getElementById('scsEntryView'); if (old) old.remove();
+    var box = document.createElement('div'); box.id = 'scsEntryView';
+    box.setAttribute('style', 'position:fixed;inset:0;z-index:9990;background:rgba(2,6,23,.6);display:flex;align-items:center;justify-content:center;padding:12px');
+    var dark = document.documentElement.classList.contains('dark');
+    box.innerHTML = '<div style="width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:22px;padding:18px;background:' + (dark ? '#0f172a' : '#fff') + ';color:' + (dark ? '#f1f5f9' : '#0f172a') + ';box-shadow:0 20px 50px rgba(0,0,0,.35)">' +
+      '<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><b style="font-size:15px">' + title + '</b><span style="flex:1"></span>' +
+      (attrs ? '<button type="button" data-ev="edit" style="padding:6px 14px;border-radius:12px;background:#db2777;color:#fff;font-size:12px;font-weight:800;border:0;cursor:pointer">✎ ' + T('Edit', 'এডিট') + '</button>' : '') +
+      '<button type="button" data-ev="close" aria-label="Close" style="padding:4px 10px;border-radius:10px;border:1px solid #cbd5e1;background:none;color:inherit;cursor:pointer">✕</button></div>' +
+      '<div class="scs-view"><div class="scs-vg">' + (pairs || []).filter(function (p) { return p && p[1] !== '' && p[1] != null; }).map(function (p) { return '<div class="scs-vk">' + esc(p[0]) + '</div><div class="scs-vv">' + p[1] + '</div>'; }).join('') + '</div></div></div>';
+    var close = function () { box.remove(); document.removeEventListener('keydown', key); };
+    var key = function (e) { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', key);
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-ev]');
+      if (e.target === box || (b && b.getAttribute('data-ev') === 'close')) return close();
+      if (b && b.getAttribute('data-ev') === 'edit') {
+        close();
+        if (typeof attrs === 'function') return attrs();
+        var host = (from && from.parentNode) || document.body, t = document.createElement('button'); t.type = 'button'; t.style.display = 'none';
+        Object.keys(attrs).forEach(function (k) { t.setAttribute(k, attrs[k]); });
+        host.appendChild(t); t.click(); if (t.parentNode) t.parentNode.removeChild(t);
+      }
+    });
+    document.body.appendChild(box);
+  };
+  window.SCS_EYE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  (document.head || document.documentElement).appendChild(st);
+  var clear = function (c) { return !c || c === 'transparent' || /rgba\(0, 0, 0, 0\)/.test(c); };
+  function boxOf(t) {
+    var p = t.parentElement;
+    for (var i = 0; p && i < 3; i++, p = p.parentElement) {
+      if (p.classList.contains('scs-tsc')) return p;
+      var ox = getComputedStyle(p).overflowX;
+      if (ox === 'auto' || ox === 'scroll') return p.children.length <= 3 ? p : null;
+    }
+    return null;
+  }
+  function fix(t) {
+    if (t.classList.contains('scs-notsc') || t.closest('#print-area,.scs-notsc')) return;
+    var head = t.tHead; if (!head || !head.rows.length || !t.tBodies.length) return;
+    var box = boxOf(t); if (!box) return;
+    if (!box.classList.contains('scs-tsc')) box.classList.add('scs-tsc');
+    var top = 0;
+    [].forEach.call(head.rows, function (r) {
+      [].forEach.call(r.cells, function (c) {
+        c.style.top = top + 'px';
+        if (!c._scsBg) { c._scsBg = 1; var bg = getComputedStyle(c).backgroundColor; if (clear(bg)) { var rb = getComputedStyle(r).backgroundColor, hb = getComputedStyle(head).backgroundColor; if (!clear(rb)) c.style.backgroundColor = rb; else if (!clear(hb)) c.style.backgroundColor = hb; else c.classList.add('scs-tsc-bg'); } }
+      });
+      top += r.offsetHeight;
+    });
+  }
+  var due = false;
+  function scan() { due = false; [].forEach.call(document.querySelectorAll('table'), function (t) { try { fix(t); } catch (e) {} }); }
+  function soon() { if (due) return; due = true; setTimeout(scan, 120); }
+  function start() { scan(); new MutationObserver(soon).observe(document.body, { childList: true, subtree: true }); window.addEventListener('resize', soon); }
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();

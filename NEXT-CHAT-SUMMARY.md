@@ -300,6 +300,40 @@
 - দ্বিতীয় Activity Log বাদ; ⚙ মেনুর কেন্দ্রীয় লগই থাকে। Projects / Product Purchase এর Entry History লগ ট্যাব রাখা হয়েছে।
 - Daily Expense `scsSignFor_`: সুপার অ্যাডমিনের সই অ্যাকাউন্ট/ID/একই নামের যে কোনো চাবি থেকে খোঁজে। অন্য কর্মীর নামে বানানো ভাউচারে সেই কর্মীর নাম ও সই-ই থাকে।
 
+## ৪র. v77 (2026-12-09) — SQL না, Edge না; আপলোড assets, apps, index.html
+- লগইন ঘর (`liEmail`, `slPhone`): `assets/scs-core.js` এর কন্টাক্ট হেল্পার (`isPhone`) এখন নিজের placeholder/label এ email/@ থাকলে ঘরটাকে ফোন-ঘর ধরে না; `index.html` এ `inputmode="email"`, `data-scs-nocontact`, `autocapitalize="none"`। `normId()` বাংলা সংখ্যা ও অদৃশ্য অক্ষর ঠিক করে।
+
+## ৪ল. v78 (2026-12-09) — **SQL লাগে (ভার্সন ৪৩)**, Edge `scs-api` আবার Deploy; আপলোড assets, admin.html, apps, supabase
+- ব্যাকআপ: নতুন SQL `scs_backup_app_tables / _info / _table_page / scs_backup_restore_app / scs_backup_expect`, `scs_backup_sig` এ অ্যাপের টেবিল যোগ। `assets/scs-backup.js` (`appTablesEmit`, `verifyBuild`, `verifyRestore`), Edge `bkStart/bkUnit/bkStep/bkVerify/bkFinish` বদলেছে। অটো-অল ফাইল অ্যাপের নিজের সাব-ফোল্ডারে। আসল Supabase/Drive এ পরীক্ষা হয়নি — শুধু ব্রাউজারে নকল ডাটাবেস দিয়ে ব্যাকআপ→রিস্টোর ঘুরিয়ে দেখা (বড় শিট, ৭ MB ফাইল, টেবিল)।
+
+## ৪ম. v79 (2026-12-09) — SQL/Edge লাগে না; আপলোড assets + html
+- `SCS.signOut` (scs-core.js): push.forget ও signOut সময়সীমা দিয়ে (১.৫s/২.৫s), `signOut({scope:"local"})`, তারপর `scs-management-auth`/`sb-*` চাবি নিজে মুছে redirect। `scs-backup.js`: `isTimeout`, `retry(fn,n,cap)`, `putStrs` (অংশ ১.২ MB, timeout হলে অর্ধেক, `partCur` মনে রাখে)। ব্রাউজারে নকল ডাটাবেস দিয়ে পরীক্ষা (আটকে থাকা signOut; timeout দিলে অর্ধেক করে ১২০০ রো ঠিক ক্রমে ফেরত)। আসল Supabase এ ৫৪ MB ফাইল পরীক্ষা হয়নি।
+
+## ৪য়. v80 (2026-12-09) — SQL/Edge লাগে না; আপলোড apps + assets + html
+- `apps/quotation|workspace/adapter.gs`: `pinRole_` এ ফাঁকা বা `scs-account` → user। `apps/projects/adapter.gs`: `tokenRole_` এ `scs-account` ও ফাঁকা → user (বিলের ভেতরের pinRole_ বাইরে থেকে বদলানো যায় না, তাই tokenRole_ দিয়ে)। নকল ডাটাবেসে Final ডকুমেন্ট/বিল ফাঁকা ও scs-account পিনে ডিলিট পরীক্ষা পাস।
+
+## ৪ঃ. v81 (2026-12-09) — SQL/Edge লাগে না
+- `apps/daily-report/app.js` (formDay/editDay, paintSug/suggestFor, pickct, dayGroups in Add tab), `assets/scs-datepick.js` (`data-cal` ক্যালেন্ডার `openCal`), `assets/scs-trash.js` (`friendly`). Quotation/Workspace/Bill এ ডিলিট আগেই Trash এ যায় (gas_commit); শুধু প্রদর্শন সহজ করা হয়েছে। নকল ডাটাবেসে পরীক্ষা: খসড়ায় তারিখ বদল (লেখা থাকে), ফোন মিলিয়ে অটোফিল, ক্যালেন্ডারে মাস/বছর বাছা। আসল Trash পাতা ও ফোনের কন্টাক্ট বাছাই পরীক্ষা হয়নি।
+
+## ৪ঃঃ. v82 (2026-12-09) — SQL ভার্সন 44 লাগে
+- `visit_entries.project_type` (text, default ''); `apps/daily-report/app.js`: PTYPES, ফর্মের select, ট্যাব `cl` (clientList/clTable/paintClients/printClients/clientsCsv), `app.css` এ `.cl-t`। ধরন ছাড়া পুরনো রিপোর্ট Other এ। গ্রুপ = প্রজেক্ট নামের normalize। নকল ডাটাবেসে পরীক্ষা হয়েছে; আসল Supabase এ SQL Run এর পর পরীক্ষা বাকি।
+
+## ৪ঃঃঃ. v83–v84 (2026-12-09/10) — SQL লাগে না
+- v83: Client List রঙ .dv-t (গোলাপি), নম্বর 	elLinks() → tel: লিংক।
+- v84: product-purchase prodRow/addRows/pasteRows/rowIdx, নতুন buy ফর্মে বহু সারি → insert(list); daily-report pasteHtml/parseProject/parseContact/applyPaste (data-pz)। নকল ডাটাবেসে পরীক্ষা হয়েছে।
+
+## ৪ঃঃঃঃ. v85 (2026-12-10) — SQL লাগে না
+- daily-report: ফর্ম FIELDS = pblock/cblock (blockField); সেভে project_name = ঘর ১ পুরো লেখা, contact_name = ঘর ২ পুরো লেখা, contact_mobile = ভেতরের নম্বর (শুধু খোঁজা), address/designation ফাঁকা। দেখানো: projBlock/conBlock/blockHtml (PH_RE দিয়ে tel লিংক), গ্রুপিং projName (প্রথম লাইন)। Client List এ clvisit → visitFromClient। নকল ডাটাবেসে পরীক্ষা হয়েছে।
+
+## ৪ঃঃঃঃঃ. v86 (2026-12-10) — SQL লাগে না
+- product-purchase: mergedLedger এ একই তারিখে >১ সারি ও ঠিক ১টা পেমেন্ট সারি হলে row.mergePay — পেমেন্ট শেষ সারিতে ব্যালেন্সে কাটে; ledgerTable এ PAYMENT/PAYMENT DATE/PAYMENT DETAILS rowspan। entryForm এ `#pp-due` (preview() ভরে: owe, "পুরোটা দিন" data-a="payfull"), নতুন pay ফর্মে payment = এখনকার বাকি, onfocus select। companyView বার: CARD স্টাইল, Add Entry আগে। app.js?v=202612101330, app.css?v=202612101300। নকল ডাটাবেসে পরীক্ষা হয়েছে।
+- v87 (v88 এ বাদ): DUE/ADVANCED rowspan — ইউজার চায়নি।
+- v88: DUE প্রতি সারিতে। mergedLedger: mergePay গ্রুপে gpay[d] = দিনের মোট পেমেন্ট; প্রতি সারিতে gross (আগের জের + ক্রয় − ফেরত), bal = gross − min(P, max(gross,0)), শেষ সারিতে gross − P (অগ্রিম হলে)। নেভ মেনু "Product Purchase"। app.js?v=202612101600।
+- v89: prodRow এ `payment_i` (data-payrow; ফাঁকা অবস্থায় click → amount বসে, select)। নতুন multi-buy ফর্মে payMulti (শুধু payment_date + payment_details, `#pp-due` এ data-a="payall")। preview() multi শাখা আলাদা ও return করে। submit: প্রতি সারির payment নিজের এন্ট্রিতে। mergedLedger: day-merge শুধু যখন একমাত্র পেমেন্ট নিজের প্রোডাক্টের দামের চেয়ে বেশি (dayPay, pc['~'+d])। ledger এ বাকি সারিতে data-a="payrow" → entryForm(e, null, {pay}) (তৃতীয় প্যারামিটার opt)। app.js/css ?v=202612101700। নকল ডাটাবেসে পরীক্ষা হয়েছে।
+- v90: payMethods(cid)/payDetUI(cid) → `#pp-paydet` datalist + চিপ (data-a="paydet"), দুই payment_details ঘরে। histModal টেবিল ১৫ কলাম (recLine/recMoney আর হিস্ট্রি সারিতে ব্যবহার হয় না, লগে হয়)। app.js?v=202612101800।
+- v91: scs-core.js শেষে `__scsTsc` মডিউল — table যার thead আছে আর ৩ ধাপের মধ্যে overflow-x auto/scroll বক্স, সেই বক্সে `.scs-tsc` (max-height 100vh−64px, overflow auto), thead সেল sticky (একাধিক সারিতে top হিসাব), স্বচ্ছ হলে ব্যাকগ্রাউন্ড বসায়; `#print-area`/`.scs-notsc` বাদ; প্রিন্টে বন্ধ। সব html এ scs-core.js?v=202612101900। product-purchase: eyeBtn(recs)/viewEntries(ids) (data-a="viewen"), modal(...,'full') + `.pp-full .scs-tsc`, S.hh.sort ('new'/'old', data-f="hhsort")। app.js/css ?v=202612101900।
+- v92: scs-core এ `.scs-full`, `.scs-eye`, `.scs-view/.scs-vg`, `.scs-pn-full .scs-lt-wrap`, `window.SCS_EYE_SVG`, `window.SCS_ENTRY_VIEW(fromEl, titleHtml, [[label, html]], attrs|fn)` — এডিট চাপলে attrs দিয়ে অ্যাপের নিজের বাটন বানিয়ে from এর পাশে click (অ্যাপের ডেলিগেশন চলে), fn হলে সেটা চলে। patches.json এ নতুন প্যাচ (শেষে যোগ): projects ১০টা (pjEye/pjView, data-a="pjview", modal 'full', S.hsort), worker-attendance ৬টা (waEye/waView inline onclick, hf().so), monthly-report ৫টা (ScsEntryHistory এ so/ty useState, full:true, চোখ → setAsk({kind:'edit'}))। collection এ আগেই 👁 (data-a="view") + ehShell পুরো স্ক্রিন + sort ছিল। সব html এ scs-core.js?v=202612102100 (বিল্ডের পরে হাতে বসানো)। নকল ডাটায় পরীক্ষা: projects ও worker-attendance পুরো; monthly-report এ ডাটা ছিল না — শুধু বড় প্যানেল ও সাজানোর অপশন দেখা হয়েছে।
+
 ## ৫. এখনকার অবস্থা
 
 - ১২টা অ্যাপ রিবিল্ড করা। লোকাল টেস্টে সবগুলো চালু হয়।
@@ -350,3 +384,47 @@
 - নতুন কোনো ছবি বাছাইয়ের জায়গা যোগ করলে `SCS.assetOf(file)` দিয়ে একই ভাবে বাঁধতে হবে।
 - Daily Expense / Collection / Worker Attendance এর স্ক্রিনের লোগো আসলে Admin Console এর Company logo।
 - টেস্ট শুধু টেস্ট মোডে (নকল লিংক); আসল Supabase থেকে লাইব্রেরির ফাইল টানা আর ফোনে পরীক্ষা হয়নি।
+
+## v70 (2026-12-08) — তারিখ, কমপ্যাক্ট হেডার, দ্রুত খোলা, Daily Visit খরচ (SQL Run লাগে: ভার্সন 37)
+- Submit Workorder সিগনেচার ডেট: `apps/submit-workorder/adapter.js` শেষ ব্লক (`g.sdt`), Word এক্সপোর্ট patches.json।
+- Quotation / Workspace / Submit Workorder / Projects(bill): হেডার CSS ও ভার্সন/সার্চ লুকানো `adapter-pre.js` এ; সাইন-ইন লেখা বাদ patches.json এ।
+- ইঞ্জিন: `runtime.js` শিটের `version@updated_at` মিললে ডিভাইসের কপি ব্যবহার করে; `host.js` Code.gs/adapter.gs আগাম নামায় ও ?v ধরে ক্যাশ করে — তাই **Code.gs / adapter.gs বদলালে অ্যাপের index.html এ host.js এর ?v বদলাতেই হবে**।
+- Daily Visit: `visit_entries.guests` (jsonb [{role,name}]), `ent_cost`; RPC `visit_cost_month('YYYY-MM')`; app.js এ dayGroups / dayCard / paintCost।
+- Monthly Report: `adapter.gs` হাজিরার রো তে `visitCost` বসায়, app.js patch `engConExpense` / `engConVisit`। ভিজিট খরচ থাকলে হাতে লেখা অঙ্কের জায়গায় সেটাই বসে। হাজিরায় নাম না থাকলে স্যালারি শিটে খরচ আসে না।
+- যা টেস্ট হয়নি: আসল সার্ভারে লোডের গতি, SQL (Postgres নেই), আসল হাজিরা ডাটা দিয়ে Monthly Salary।
+
+## v71 (2026-12-08) — **SQL লাগে (ভার্সন ৩৮)**, Edge না; আপলোড apps, assets, admin.html, sw.js, supabase
+- quotation এখন **`Apps Script Source\SCS Workspeace`** থেকে বিল্ড হয় (আগের SCS Quotation থেকে নয়); quotation / workspace / submit-workorder এর adapter.js / adapter.gs প্রায় একই — একটায় বদলালে বাকিগুলোতেও দিন।
+- Bill (apps/projects/bill-extra.js): ⚙ / ⋮, হেডার ডিজাইনার (cfg.hdrLayout), PDF Files, মার্জিন প্যানেল।
+- নিয়ম: user access থাকলে কোথাও অ্যাডমিন পিন চাওয়া হবে না; পিন শুধু Admin মেনুতে। এডিটর অ্যাপে Final ডকুমেন্টও ইউজার এডিট/ডিলিট করতে পারে (লগে থাকে)। অ্যাডমিন ছাড়া করা যায় না (পিনও নেই): Chemical history ডিলিট, সাবমিট করা Daily Expense ডিলিট, Product Purchase ডিলিট। Monthly Report এর আগের মাসের লক আগের মতোই।
+- assets/scs-core.js: আবছা লেখা গাঢ় করা (`__scsClear`; বাদ দিতে `data-scs-noclear`), মোবাইল ঘরে কন্টাক্ট বোতাম (`__scsContacts`; বাদ দিতে `data-scs-nocontact`)।
+- Daily Visit: সিরিয়াল ডাটাবেস বসায় (প্রত্যেকের ১,২,৩…; আগেরটা `serial_before_v71` এ), `visit_mark_read` RPC, Admin ট্যাব শুধু Admin Console এর ভেতরে (ফেরত / ডিলিট সেখান থেকে)।
+- যাচাই হয়নি: আসল Supabase এ নতুন SQL, আসল ফোন / iPhone / Mac এ কন্টাক্ট, আসল প্রিন্টার, Bill এ আসল PDF আপলোড।
+
+## v72 (2026-12-08) — SQL না; আপলোড apps/daily-report
+- স্থায়ী নিয়ম: প্রতিটি অ্যাপে অন্তত Super Admin যেন ভুল এন্ট্রি ডিলিট করতে পারে (অথবা অ্যাডমিন পিন দিয়ে অ্যাডমিন অংশে)। Daily Visit এ এখন কার্ডেই Delete / Send back।
+
+## v73 (2026-12-08) — **SQL লাগে (ভার্সন ৩৯)**; আপলোড apps/daily-report, admin.html, supabase
+- নিয়ম: সাধারণ ইউজার সাবমিট করা বা ফেরত আসা (returned_at) রিপোর্ট ডিলিট করতে পারবে না। Super Admin সব পারে। অ্যাপের Admin অনুমতি = শুধু সেই অ্যাপের Admin অংশ ও তার ভেতরের কাজ (v71 এর "Admin ট্যাব নেই" আর v72 এর পিন বোতাম আর খাটে না)।
+
+## v74 (2026-12-08) — editor apps: formatting kept inside elements
+- New shared file `assets/scs-richtext.js`, loaded by quotation/workspace/submit-workorder `adapter.js` and projects `bill-extra.js` (rebuilt all four).
+- Rich text of plain fields (terms title/items, sig fields, in-words label, header labels) stored in `el.rt`; plain values unchanged. Word export still uses plain text.
+- Autosave no longer blurs the field being typed in; re-render while typing flushes first; silent remote reload waits while typing.
+- SQL v40: `authenticated` statement_timeout = 30s. Which query timed out on the user's real Supabase is NOT confirmed. If the toast still appears, ask which app/action and look at Supabase > Logs > Postgres.
+
+## v75 (2026-12-08) — Trash
+- SQL v41: table `scs_trash` (+ `zy_trash` delete triggers, `gas_commit` redefined to copy deleted rows/sheets), RPCs `scs_trash_restore/purge(ids, pin)` (super admin), `scs_audit_apply` limited to 1 day for non-super. One-time backfill from audit_log deletes.
+- `assets/scs-trash.js`: Admin Console > Trash UI and the admin-PIN popup (also used by activity.html). `runtime.js` sends the full deleted row (`full`) in the audit.
+- Interpretation of "admin 1 din porjonto": app admins / users can undo-redo for 24h; only Super Admin after that and for Trash. Confirm with user if they meant something else.
+- Not in Trash: user accounts, settings values, app "Reset" of sheet apps, files deleted before v75.
+- NOT tested: the SQL on a real Postgres/Supabase. UI tested with mock only.
+
+
+## v76 (2026-12-08) - Simple Trash + restore windows
+- Schema version 42 (not yet run on real Supabase). Edge deploy: no.
+- Restore windows: user 1 day (own only, no PIN), app admin 3 days (that app, PIN), super admin 7 days (all, PIN). Enforced in SQL (`scs_restore_window`, RLS on scs_trash, scs_trash_restore, scs_audit_apply).
+- activity.html has a Trash view (assets/scs-trash.js `mount(el, {me, app})`); admin console uses `{console: true}` (select, delete for ever).
+- Internal sheets (history/log/backup/settings...) are hidden from Trash (`scs_trash_noise`).
+- Items older than 7 days stay until super admin deletes them for ever.
+- Tested only with mock Supabase.
