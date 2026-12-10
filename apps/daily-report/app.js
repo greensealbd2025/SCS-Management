@@ -341,6 +341,7 @@
     return '<div class="' + BOX + ' px-2.5 py-2"><div class="flex flex-wrap items-center gap-2">' + avatar(p) + '<div class="min-w-0 mr-auto"><div class="text-sm font-black">' + h(p.name) + '</div><div class="text-[11px] text-slate-500 dark:text-slate-400">' + h([p.desig, p.emp].filter(Boolean).join(' · ') || T('Visitor', 'ভিজিটর')) + '</div></div>' +
       shifter('day', niceDay(formDay())) + '<input type="date" data-x="day" data-cal value="' + formDay() + '" max="' + today() + '" class="' + SEL + '" /></div></div>' +
       '<form id="form" class="' + BOX + ' px-2.5 py-2" autocomplete="off"><div class="flex items-center gap-1.5 mb-2"><div class="w-1.5 h-1.5 rounded-full bg-pink-600"></div><span id="ftitle" class="text-[11px] font-bold text-slate-700 dark:text-slate-200"></span></div><div class="dv-form">' +
+      pasteHtml() +
       '<div class="s2">' + lbl(T('Serial No (auto)', 'সিরিয়াল (অটো)')) + '<div id="autosl" class="dv-autosl"></div></div>' +
       field('project_name', T('Project Name', 'প্রজেক্টের নাম'), { cls: 's6', req: true, list: 'dlProj' }) +
       field('visit_time', T('Visiting Time', 'ভিজিটের সময়'), { type: 'time' }) +
@@ -352,6 +353,47 @@
       field('details', T('What happened there', 'সেখানে গিয়ে কী হলো'), { cls: 's12', area: true }) +
       '</div>' + entHtml() + '<datalist id="dlProj"></datalist><datalist id="dlAddr"></datalist><div class="flex flex-wrap justify-end gap-2 mt-2"><button type="button" data-act="clear" class="' + BO + '">' + T('Clear', 'মুছে নতুন') + '</button><button type="submit" id="save" class="' + BP + '"></button></div></form>' +
       '<div id="dayline"></div><div id="list" class="space-y-2"></div>';
+  }
+  /* ---------- এক্সেল / শিটের ঘর থেকে কপি-পেস্ট: (১) প্রজেক্ট নাম + ঠিকানা  (২) কন্টাক্টের নাম + পদবি + মোবাইল ---------- */
+  function pasteHtml() {
+    var ta = function (k, label, ph) { return '<div class="s6">' + lbl(label) + '<textarea data-pz="' + k + '" data-scs-lib="no" rows="3" maxlength="1500" placeholder="' + h(ph) + '" class="' + inputCls() + '"></textarea></div>'; };
+    return '<div class="s12 dv-paste"><div class="text-[11px] font-bold text-pink-700 dark:text-pink-300 mb-1">📋 ' + T('Quick paste (optional) — copy a cell from Excel / Sheet and paste here; the boxes below fill by themselves and you can still edit them.', 'দ্রুত পেস্ট (ইচ্ছা হলে) — এক্সেল / শিটের ঘর কপি করে এখানে পেস্ট করুন; নিচের ঘরগুলো নিজে থেকে ভরে যাবে, পরে বদলানো যাবে।') + '</div><div class="dv-form" style="margin:0">' +
+      ta('proj', T('Project name & address', 'প্রজেক্টের নাম ও ঠিকানা'), 'M/S Khalek Enterprise.\nDhonuhaji Road, Painadi,\nSiddhirgonj, Narayanganj.') +
+      ta('ct', T('Contact person: designation, name & mobile', 'কন্টাক্ট পারসন: পদবি, নাম ও মোবাইল'), 'M.D\nMd. Helal Uddin\n01766-115566') + '</div></div>';
+  }
+  var isPhoneLine = function (s) { var d = String(s).replace(/[০-৯]/g, function (c) { return '০১২৩৪৫৬৭৮৯'.indexOf(c); }); return /^[\s\d+\-().\/,;]+$/.test(d) && d.replace(/\D/g, '').length >= 7; };
+  var cleanEnd = function (s) { return String(s || '').replace(/\s+/g, ' ').trim().replace(/[,;:]+$/, '').trim(); };
+  /** প্রথম লাইন = প্রজেক্ট/কোম্পানির নাম, বাকি লাইন = ঠিকানা। এক লাইনে থাকলে প্রথম কমার আগে নাম। */
+  function parseProject(text) {
+    var lines = String(text || '').replace(/\r/g, '').split('\n').map(cleanEnd).filter(Boolean);
+    if (!lines.length) return null;
+    if (lines.length === 1) { var i = lines[0].indexOf(','); return i > 0 ? { project_name: cleanEnd(lines[0].slice(0, i)).replace(/\.$/, ''), address: cleanEnd(lines[0].slice(i + 1)) } : { project_name: lines[0].replace(/\.$/, ''), address: '' }; }
+    return { project_name: lines[0].replace(/\.$/, ''), address: lines.slice(1).join(', ').replace(/,\s*,/g, ',') };
+  }
+  var DESIG = /^(m\.?\s?d\.?|md\s*sir|owner|proprietor|chairman|director|managing director|ceo|coo|cfo|g\.?\s?m\.?|a\.?\s?g\.?\s?m\.?|d\.?\s?g\.?\s?m\.?|manager.*|asst\.?.*|assistant.*|deputy.*|senior.*|sr\.?.*|jr\.?.*|junior.*|project\s*(eng.*|manager|in.?charge|director)|site\s*(eng.*|manager|in.?charge|supervisor)|eng\.?|engr\.?|engineer.*|civil\s*eng.*|supervisor|foreman|contractor|sub.?contractor|consultant|architect|executive.*|officer.*|admin.*|hr.*|purchase.*|purses.*|head\s*office.*|head\s*of.*|in.?charge|store.*|accounts?.*|security.*|guard|care\s*taker|caretaker|partner|chief.*|president|secretary|mistri|mason|agent|staff)$/i;
+  var NAMEISH = /^(md|mohammad|muhammad|mohammed|mst|mrs?|ms|miss|sk|haji|hafaz|hafez|dr|alhaj)\b/i;
+  /** পদবি, নাম, মোবাইল — যেকোনো ক্রমে; "Eng.Md.Abu-Hanif" এর মতো এক লাইনে পদবি+নাম হলেও আলাদা হয় */
+  function parseContact(text) {
+    var raw = String(text || '').replace(/\r/g, '').trim(); if (!raw || /^n\/?a\.?$/i.test(raw)) return null;
+    var lines = raw.split('\n').map(cleanEnd).filter(Boolean);
+    if (lines.length === 1 && /[,;]/.test(lines[0])) lines = lines[0].split(/[,;](?![^(]*\))/).map(cleanEnd).filter(Boolean);
+    var phones = [], desig = [], name = [], extra = [];
+    lines.forEach(function (l) {
+      if (isPhoneLine(l)) { l.split(/[,;\/]+/).map(cleanEnd).filter(Boolean).forEach(function (x) { phones.push(x); }); return; }
+      if (/^n\/?a\.?$/i.test(l)) return;
+      var m = /^(eng(?:r|ineer)?\.?|m\.d\.?|md\.?(?=\s*:)|owner|manager|g\.m\.?)\s*[:\-]?\s*((?:md\.?|mohammad|mst\.?|mr\.?).*)$/i.exec(l);
+      if (m && !desig.length && !name.length) { desig.push(cleanEnd(m[1])); name.push(cleanEnd(m[2])); return; }
+      if (phones.length && name.length) { extra.push(l); return; }             // ফোনের পরে আরেকজন (যেমন হেড অফিস)
+      if (!NAMEISH.test(l) && DESIG.test(l.replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim()) && !name.length) { desig.push(l); return; }
+      if (/^\(.*\)$/.test(l) && name.length) { desig.push(l.replace(/^\(|\)$/g, '')); return; }
+      name.push(l);
+    });
+    return { contact_name: name.join(' ') + (extra.length ? ' / ' + extra.join(' ') : ''), contact_designation: desig.join(', '), contact_mobile: phones.join(', ') };
+  }
+  function applyPaste(kind, text) {
+    var r = kind === 'proj' ? parseProject(text) : parseContact(text); if (!r) return;
+    Object.keys(r).forEach(function (k) { if (r[k] === '' && kind === 'ct') return; FORM[k] = r[k]; var el = $('f_' + k); if (el) el.value = r[k]; });
+    if (kind === 'ct' && r.contact_mobile) paintSug(false, false);
   }
   /* ---------- ফোন নাম্বার দিলে আগের রিপোর্টের প্রজেক্ট / ঠিকানা ইত্যাদি দেখানো ও বসানো ---------- */
   function phoneKey(s) { var d = String(s || '').replace(/[০-৯]/g, function (c) { return '০১২৩৪৫৬৭৮৯'.indexOf(c); }).replace(/\D/g, ''); return d.replace(/^(00)?88(?=01)/, ''); }
@@ -387,7 +429,7 @@
     if ($('autosl')) $('autosl').textContent = S.edit ? S.edit.serial : (S.sub ? nextSerial() : '…');
     $('save').innerHTML = ic('check') + '<span>' + (S.edit ? T('Save changes', 'পরিবর্তন সেভ করুন') : T('Save visit', 'ভিজিট সেভ করুন')) + '</span>';
   }
-  function fillForm() { FIELDS.forEach(function (k) { var el = $('f_' + k); if (el) el.value = FORM[k] == null ? '' : FORM[k]; }); var c = $('f_ent_cost'); if (c) c.value = FORM.ent_cost || ''; paintGuests(); formTitle(); }
+  function fillForm() { FIELDS.forEach(function (k) { var el = $('f_' + k); if (el) el.value = FORM[k] == null ? '' : FORM[k]; }); var c = $('f_ent_cost'); if (c) c.value = FORM.ent_cost || ''; if (!FORM.project_name && !FORM.contact_name && !FORM.contact_mobile) document.querySelectorAll('[data-pz]').forEach(function (x) { x.value = ''; }); paintGuests(); formTitle(); }
   function entHtml() {
     return '<fieldset class="dv-entf"><legend>' + T('Present at the visit & entertainment cost', 'ভিজিটে উপস্থিত ব্যক্তি ও আপ্যায়ন খরচ') + '</legend><div id="guestbox">' + guestRows() + '</div>' +
       '<div class="dv-addg">' + ROLES.map(function (r) { return '<button type="button" data-act="gadd" data-k="' + r[0] + '" class="' + BO + '">+ ' + T(r[0], r[1]) + '</button>'; }).join('') + '</div>' +
@@ -880,6 +922,8 @@
   function input(e) {
     var el = e.target, k = el.getAttribute && el.getAttribute('data-f');
     if (k) { FORM[k] = el.value; if (k === 'contact_mobile') paintSug(false, true); return; }
+    var pz = el.getAttribute && el.getAttribute('data-pz');
+    if (pz) return applyPaste(pz, el.value);
     var gf = el.getAttribute && el.getAttribute('data-gf');
     if (gf) { var g = (FORM.guests || [])[+el.getAttribute('data-g')]; if (g) g[gf] = el.value; return; }
     if (el.getAttribute && el.getAttribute('data-x') === 'clq') { S.cl.q = el.value; return paintClients(true); }
