@@ -9,8 +9,8 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="../../assets/scs-core.js?v=202612110200"></script>
 
-<script src="adapter-pre.js?v=202612101751"></script>
-<script src="../../assets/gas/host.js?v=202612101751" data-app="quotation" data-server="adapter.gs"></script>
+<script src="adapter-pre.js?v=202612101944"></script>
+<script src="../../assets/gas/host.js?v=202612101944" data-app="quotation" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -10031,9 +10031,8 @@ renderCompanies = function () {
         mains.map(function (g, i) { return '<tr data-co-act="ws:open:' + i + '" style="cursor:pointer"><td>' + (i + 1) + '</td><td><b style="text-transform:uppercase">📁 ' + esc(wsFolderLabel(g.name)) + '</b></td><td>' + wsDeepSubs(g, '') + '</td><td style="text-align:right">' + g.rows.length + '</td>' + '' + '</tr>'; }).join('') + '</tbody></table></div>';
     }
     if (mains.length && COV.view !== 'list' || mains.length && window.innerWidth <= 760) {
-      h += '<div class="wsgrid">' + mains.map(function (g, i) {
-        return '<div class="wscard" data-co-act="ws:open:' + i + '"><div class="wsn">' + ic('folder') + '<span>' + esc(wsFolderLabel(g.name)) + '</span></div><div class="muted">' + wsChildren(g, '').length + ' ' + esc(L('sub-folder(s)', 'সাব-ফোল্ডার')) + ' · ' + g.rows.length + ' ' + esc(L('document(s)', 'ডকুমেন্ট')) + '</div></div>';
-      }).join('') + '</div>';
+      var bigV = COV.view === 'cards';
+      h += '<div class="wsgrid ' + (bigV ? 'cd' : 'tl') + '">' + mains.map(function (g, i) { return wsfCard(g, '', 'ws:open:' + i, bigV, wsFolderLabel(g.name)); }).join('') + '</div>';
     }
   } else {
     var g = tree[CV.co] || { name: CV.co, paths: {}, rows: [] };
@@ -10050,7 +10049,7 @@ renderCompanies = function () {
         ib('ws:newSub', 'folder', L('New sub-folder', 'নতুন সাব-ফোল্ডার')) + ib('ws:ren', 'pen', L('Rename this folder', 'এই ফোল্ডারের নাম বদল')) + ib('ws:del', 'trash', L('Delete this folder', 'এই ফোল্ডার ডিলিট'), 'dn')) +
       ib('ws:upl', 'cloud', L('Upload this folder to Google Drive', 'এই ফোল্ডার গুগল ড্রাইভে আপলোড')) + '</div></div>';
     var kids = wsChildren(g, CV.pj); WS.subs = kids;
-    if (kids.length) h += '<div class="wschips">' + kids.map(function (p, i) { return '<button class="wschip" data-co-act="ws:sub:' + i + '">' + ic('folder') + '<b>' + esc(wsLeaf(p)) + '</b><span>' + wsCount(g, p) + '</span></button>'; }).join('') + '</div>';
+    if (kids.length) h += wsfSubs(g, kids);
     var rows = sortRows(g.rows.filter(function (r) { return wsNorm(r.project) === CV.pj && matchRow(r, CV.rq); }));
     h += '<div class="wsdocbar"><span class="wsdoct">' + ic('file') + esc(L('Documents', 'ডকুমেন্ট')) + ' <span class="badge f">' + rows.length + '</span></span><input class="inp" id="rq" placeholder="' + esc(L('Search in this folder…', 'এই ফোল্ডারে খুঁজুন…')) + '" value="' + esc(CV.rq || '') + '">' +
       '<select class="inp" id="cosort"><option value="serial"' + (CVV.sort === 'serial' ? ' selected' : '') + '>' + esc(L('Serial', 'সিরিয়াল')) + '</option><option value="date"' + (CVV.sort === 'date' ? ' selected' : '') + '>' + esc(L('Date', 'তারিখ')) + '</option><option value="total"' + (CVV.sort === 'total' ? ' selected' : '') + '>' + esc(L('Amount', 'অ্যামাউন্ট')) + '</option><option value="status"' + (CVV.sort === 'status' ? ' selected' : '') + '>' + esc(L('Status', 'স্ট্যাটাস')) + '</option></select>' +
@@ -10079,7 +10078,16 @@ function wsfCss() {
   var st = document.createElement('style'); st.id = 'wsfCss';
   st.textContent = '.wsf-ck{display:inline-flex;flex:none;width:17px;height:17px;border:1.6px solid #94a3b8;border-radius:5px;align-items:center;justify-content:center;font-size:11px;font-weight:900;margin-right:7px;vertical-align:middle;cursor:pointer;background:var(--card,#fff);color:#fff}.wsf-ck.on{background:#db2777;border-color:#db2777}.wsf-ck.on:after{content:"✓"}' +
     '.wsf-dots{display:inline-flex;flex:none;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;cursor:pointer;font-size:19px;line-height:1;font-weight:900;color:#64748b;vertical-align:middle}.wsf-dots:hover{background:rgba(219,39,119,.12);color:#db2777}' +
-    '.wscard{position:relative}.wscard>.wsf-dots{position:absolute;top:6px;right:6px}.wscard>.wsf-ck{position:absolute;top:12px;right:40px;margin:0}.wschip .wsf-dots{width:22px;height:22px;font-size:16px;margin-left:2px}.wschip .wsf-ck{margin-right:5px}' +
+    '.wschip .wsf-dots{width:22px;height:22px;font-size:16px;margin-left:2px}.wschip .wsf-ck{margin-right:5px}' +
+    '.wscard{position:relative;min-width:0}.wscard .wsn{display:flex;align-items:center;gap:8px;min-width:0}.wscard .wsnm{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.25}' +
+    '.wscard .wsf-ck{margin:0 4px;width:19px;height:19px;display:none}.wscard:hover .wsf-ck,.wscard .wsf-ck.on,.wsf-mode .wscard .wsf-ck{display:inline-flex}.wscard:hover .wsn>.i,.wscard.wsf-on .wsn>.i,.wsf-mode .wscard .wsn>.i{display:none}@media (hover:none){.wscard .wsf-ck{display:inline-flex}.wscard .wsn>.i{display:none}}.wscard .wsf-dots{margin:-4px -6px -4px -4px;width:24px;flex:none;align-self:flex-start}.wsgrid.cd .wscard .wsf-ck{width:24px;height:24px;margin:0 5px}' +
+    '.wscard.wsf-on{border-color:#db2777!important;box-shadow:0 0 0 2px rgba(219,39,119,.35);background:rgba(219,39,119,.06)}tr.wsf-on>td{background:rgba(219,39,119,.08)!important}.wschip.wsf-on{border-color:#db2777;background:rgba(219,39,119,.1)}' +
+    '.wsgrid.tl{grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:8px}.wsgrid.tl .wscard{padding:10px;gap:4px}.wsgrid.tl .wsn{font-size:13px}.wsgrid.tl .wsn .i{width:22px;height:22px}.wsgrid.tl .wsmeta{font-size:11.5px;padding-left:2px}' +
+    '.wsgrid.cd{grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px}.wsgrid.cd .wscard{padding:14px;gap:10px;border-top:4px solid #e5007d}.wsgrid.cd .wscard.sub{border-top-color:#0ea5e9}.wsgrid.cd .wsn{font-size:15px}.wsgrid.cd .wsn .i{width:34px;height:34px}' +
+    '.wsst{display:flex;flex-wrap:wrap;gap:6px;font-size:12px}.wsst span{padding:3px 9px;border-radius:999px;background:rgba(100,116,139,.12)}.wsst .ok{background:#dcfce7;color:#166534}.wsst .pd{background:#fef3c7;color:#92400e}' +
+    '.wspv{display:flex;flex-wrap:wrap;gap:4px;font-size:11.5px}.wspv span{border:1px dashed var(--line);border-radius:7px;padding:2px 7px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wspv0{font-size:12px}' +
+    '.wssubhd{display:flex;align-items:center;gap:6px;margin-top:12px;font-weight:700}.wssubhd .sp{flex:1}.wssubhd .btn.sm{padding:4px 7px}.wssubs{margin-top:6px}' +
+    '#wsfBar .hint{font-size:11.5px;opacity:.7;width:100%}' +
     '#wsfMenu{position:fixed;z-index:950;background:var(--card,#fff);color:var(--ink,#0f172a);border:1px solid var(--line,#e2e8f0);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.25);padding:4px;min-width:190px}#wsfMenu [data-wsf]{display:flex;gap:9px;align-items:center;width:100%;padding:9px 11px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;background:none;border:0;color:inherit;text-align:left}#wsfMenu [data-wsf]:hover{background:rgba(219,39,119,.1)}#wsfMenu .dn{color:#e11d48}#wsfMenu hr{border:0;border-top:1px solid var(--line,#e2e8f0);margin:3px 0}' +
     '#wsfBar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;padding:8px 10px;border-radius:12px;background:rgba(219,39,119,.08);border:1px solid rgba(219,39,119,.35);position:sticky;top:0;z-index:30}#wsfBar b{margin-right:auto}' +
     '@media print{.wsf-ck,.wsf-dots,#wsfBar,#wsfMenu{display:none!important}}';
@@ -10090,7 +10098,7 @@ function wsfAttach(el, k, kind) {
   var ck = '<span class="wsf-ck' + (WSF.sel[k] ? ' on' : '') + '" data-wsf="ck" data-k="' + esc(k) + '" title="' + esc(L('Select', 'সিলেক্ট')) + '"></span>';
   var dots = '<span class="wsf-dots" data-scsdel data-wsf="dots" data-k="' + esc(k) + '" role="button" title="' + esc(L('More: open, rename, move, delete', 'আরও: খুলুন, নাম বদল, সরান, ডিলিট')) + '">⋮</span>';
   if (kind === 'tr') { el.cells[0].insertAdjacentHTML('afterbegin', ck); el.insertAdjacentHTML('beforeend', '<td style="width:34px;text-align:center">' + dots + '</td>'); }
-  else if (kind === 'card') el.insertAdjacentHTML('beforeend', ck + dots);
+  else if (kind === 'card') { var hd = el.querySelector('.wsn') || el; hd.insertAdjacentHTML('afterbegin', ck); hd.insertAdjacentHTML('beforeend', dots); el.classList.toggle('wsf-on', !!WSF.sel[k]); }
   else { el.insertAdjacentHTML('afterbegin', ck); el.insertAdjacentHTML('beforeend', dots); }
 }
 function wsfDecorate() {
@@ -10105,7 +10113,7 @@ function wsfDecorate() {
   } else if (CV.co !== '(NO COMPANY)') {
     b.querySelectorAll('[data-co-act^="ws:sub:"]').forEach(function (el) {
       var p = (WS.subs || [])[+el.getAttribute('data-co-act').split(':')[2]]; if (p == null) return;
-      wsfAttach(el, wsfKey(CV.co, wsNorm(p)), 'chip');
+      wsfAttach(el, wsfKey(CV.co, wsNorm(p)), el.classList.contains('wscard') ? 'card' : 'chip');
     });
   }
   wsfBar();
@@ -10113,17 +10121,21 @@ function wsfDecorate() {
 function wsfBar() {
   var b = $('companiesBody'); if (!b) return;
   var n = Object.keys(WSF.sel).length, bar = $('wsfBar');
+  document.body.classList.toggle('wsf-mode', n > 0);
   if (!n) { if (bar) bar.remove(); return; }
   if (!bar) {
     bar = document.createElement('div'); bar.id = 'wsfBar'; bar.className = 'no-print';
-    var at = b.querySelector('.wschips') || b.querySelector('.tbl-wrap') || b.querySelector('.wsgrid');
+    var at = b.querySelector('.wssubhd') || b.querySelector('.wschips') || b.querySelector('.tbl-wrap') || b.querySelector('.wsgrid');
     if (at) at.parentNode.insertBefore(bar, at); else b.appendChild(bar);
   }
-  bar.innerHTML = '<b>' + n + ' ' + esc(L('folder(s) selected', 'টি ফোল্ডার সিলেক্ট')) + '</b>' +
+  var sk = Object.keys(WSF.sel), nd = 0; sk.forEach(function (kk) { nd += wsfDocs(wsfParse(kk)).length; });
+  bar.innerHTML = '<b>' + n + ' ' + esc(L('folder(s) selected', 'টি ফোল্ডার সিলেক্ট')) + ' · ' + nd + ' ' + esc(L('document(s)', 'টি ডকুমেন্ট')) + '</b>' +
+    (n === 1 ? '<button class="btn sm" data-scsdel data-wsf="open" data-k="' + esc(sk[0]) + '">📂 ' + esc(L('Open', 'খুলুন')) + '</button><button class="btn sm" data-scsdel data-wsf="ren" data-k="' + esc(sk[0]) + '">✏️ ' + esc(L('Rename', 'নাম বদল')) + '</button>' : '') +
     '<button class="btn sm" data-wsf="ball">☑ ' + esc(L('Select all', 'সব সিলেক্ট')) + '</button>' +
     '<button class="btn sm" data-wsf="bmv">⇄ ' + esc(L('Move', 'সরান')) + '</button>' +
     '<button class="btn sm dn" data-scsdel data-wsf="bdel" style="color:#e11d48">🗑 ' + esc(L('Delete', 'ডিলিট')) + '</button>' +
-    '<button class="btn sm" data-wsf="bclr">✕ ' + esc(L('Clear', 'বাতিল')) + '</button>';
+    '<button class="btn sm" data-wsf="bclr">✕ ' + esc(L('Clear', 'বাতিল')) + '</button>' +
+    '<div class="hint">' + esc(L('While selecting, a click on a folder selects it (it does not open). Esc = clear.', 'সিলেক্ট চলার সময় ফোল্ডারে চাপলে সেটা সিলেক্ট হয় (খোলে না)। Esc = বাতিল।')) + '</div>';
 }
 function wsfCloseMenu() { var m = $('wsfMenu'); if (m) m.remove(); }
 function wsfMenu(anchor, k) {
@@ -10240,14 +10252,21 @@ function wsfDelete(keys) {
 }
 document.addEventListener('click', function (e) {
   var x = e.target.closest && e.target.closest('[data-wsf]');
-  if (!x) { if (!(e.target.closest && e.target.closest('#wsfMenu'))) wsfCloseMenu(); return; }
+  if (!x) {
+    if (!(e.target.closest && e.target.closest('#wsfMenu'))) wsfCloseMenu();
+    /* সিলেক্ট চলার সময় (বা Ctrl / ⌘ চেপে) ফোল্ডারে চাপ = সিলেক্ট / বাদ, খোলে না */
+    var fk = e.target.closest && e.target.closest('#companiesBody [data-wsf-k]'), kk0 = fk && fk.getAttribute('data-wsf-k');
+    if (fk && kk0 !== '1' && (Object.keys(WSF.sel).length || e.ctrlKey || e.metaKey) && !e.target.closest('.wsacc')) { e.preventDefault(); e.stopPropagation(); wsfToggle(kk0); }
+    return;
+  }
   e.preventDefault(); e.stopPropagation();
   var a = x.getAttribute('data-wsf'), k = x.getAttribute('data-k');
   if (a === 'dots') return wsfMenu(x, k);
   wsfCloseMenu();
-  if (a === 'ck') { if (WSF.sel[k]) delete WSF.sel[k]; else WSF.sel[k] = 1; document.querySelectorAll('.wsf-ck[data-k]').forEach(function (c) { if (c.getAttribute('data-k') === k) c.classList.toggle('on', !!WSF.sel[k]); }); return wsfBar(); }
-  if (a === 'ball') { document.querySelectorAll('#companiesBody [data-wsf-k]').forEach(function (el) { var kk = el.getAttribute('data-wsf-k'); if (kk !== '1') WSF.sel[kk] = 1; }); document.querySelectorAll('#companiesBody .wsf-ck').forEach(function (c) { c.classList.add('on'); }); return wsfBar(); }
-  if (a === 'bclr') { WSF.sel = {}; document.querySelectorAll('#companiesBody .wsf-ck').forEach(function (c) { c.classList.remove('on'); }); return wsfBar(); }
+  if (a === 'sv') { COV.view = k; try { localStorage.setItem('scsw_cov', k); } catch (e2) {} return renderCompanies(); }
+  if (a === 'ck') return wsfToggle(k);
+  if (a === 'ball') { document.querySelectorAll('#companiesBody [data-wsf-k]').forEach(function (el) { var kk = el.getAttribute('data-wsf-k'); if (kk !== '1') WSF.sel[kk] = 1; }); return wsfPaint(); }
+  if (a === 'bclr') { WSF.sel = {}; return wsfPaint(); }
   if (a === 'bmv') return wsfMove(Object.keys(WSF.sel));
   if (a === 'bdel') return wsfDelete(Object.keys(WSF.sel));
   var f = wsfParse(k || '');
@@ -10257,6 +10276,52 @@ document.addEventListener('click', function (e) {
   if (a === 'del') return wsfDelete([k]);
 }, true);
 window.addEventListener('scroll', wsfCloseMenu, true);
+/* v97: টাইলস (ছোট) আর কার্ড (বড়, বিস্তারিত) আলাদা */
+function wsfCard(g, base, act, big, name) {
+  var kids = wsChildren(g, base), docs = base ? g.rows.filter(function (r) { return wsIn(r.project, base); }) : g.rows;
+  var deep = wsDeepSubs(g, base);
+  var head = '<div class="wsn">' + ic('folder') + '<span class="wsnm" title="' + esc(name) + '">' + esc(name) + '</span></div>';
+  var cls = 'wscard' + (base ? ' sub' : '') + (big ? ' big' : '');
+  if (!big) return '<div class="' + cls + '" data-co-act="' + act + '">' + head + '<div class="muted wsmeta">' + (kids.length ? kids.length + ' ' + esc(L('sub-folder(s)', 'সাব-ফোল্ডার')) + ' · ' : '') + docs.length + ' ' + esc(L('document(s)', 'ডকুমেন্ট')) + '</div></div>';
+  var fin = docs.filter(function (r) { return r.status === 'Final' || r.status === 'Saved'; }).length;
+  var pv = kids.slice(0, 4).map(function (p) { return '<span>📁 ' + esc(wsLeaf(p)) + '</span>'; }).join('') + (kids.length > 4 ? '<span>+' + (kids.length - 4) + '</span>' : '');
+  return '<div class="' + cls + '" data-co-act="' + act + '">' + head +
+    '<div class="wsst"><span>📁 <b>' + deep + '</b> ' + esc(L('sub-folder(s)', 'সাব-ফোল্ডার')) + '</span><span>📄 <b>' + docs.length + '</b> ' + esc(L('document(s)', 'ডকুমেন্ট')) + '</span>' +
+    (docs.length ? '<span class="ok" title="' + esc(L('Completed', 'সম্পন্ন')) + '">✅ ' + fin + '</span><span class="pd" title="' + esc(L('Unfinished', 'অসম্পূর্ণ')) + '">✏️ ' + (docs.length - fin) + '</span>' : '') + '</div>' +
+    (pv ? '<div class="wspv">' + pv + '</div>' : '<div class="muted wspv0">' + esc(L('No sub-folder', 'কোনো সাব-ফোল্ডার নেই')) + '</div>') + '</div>';
+}
+function wsfSubs(g, kids) {
+  var v = COV.view === 'cards' ? 'cards' : COV.view === 'list' ? 'list' : 'tiles';
+  var sb = function (x, ico, lab) { return '<button class="btn sm ' + (v === x ? 'pk' : '') + '" data-scsdel data-wsf="sv" data-k="' + x + '" title="' + esc(lab) + '">' + ic(ico) + '</button>'; };
+  var h = '<div class="wssubhd">' + ic('folder') + '<span>' + esc(L('Sub-folders', 'সাব-ফোল্ডার')) + ' <span class="badge f">' + kids.length + '</span></span><span class="sp"></span>' +
+    sb('list', 'list', L('Small chips', 'ছোট চিপ')) + sb('tiles', 'grid', L('Tiles', 'টাইলস')) + sb('cards', 'file', L('Cards (details)', 'কার্ড (বিস্তারিত)')) + '</div>';
+  if (v === 'list') return h + '<div class="wschips">' + kids.map(function (p, i) { return '<button class="wschip" data-co-act="ws:sub:' + i + '">' + ic('folder') + '<b>' + esc(wsLeaf(p)) + '</b><span>' + wsCount(g, p) + '</span></button>'; }).join('') + '</div>';
+  return h + '<div class="wsgrid wssubs ' + (v === 'cards' ? 'cd' : 'tl') + '">' + kids.map(function (p, i) { return wsfCard(g, p, 'ws:sub:' + i, v === 'cards', wsLeaf(p)); }).join('') + '</div>';
+}
+function wsfPaint() {
+  document.querySelectorAll('#companiesBody [data-wsf-k]').forEach(function (el) { var kk = el.getAttribute('data-wsf-k'); if (kk !== '1') el.classList.toggle('wsf-on', !!WSF.sel[kk]); });
+  document.querySelectorAll('#companiesBody .wsf-ck[data-k]').forEach(function (c) { c.classList.toggle('on', !!WSF.sel[c.getAttribute('data-k')]); });
+  document.body.classList.toggle('wsf-mode', Object.keys(WSF.sel).length > 0);
+  wsfBar();
+}
+function wsfToggle(k) { if (WSF.sel[k]) delete WSF.sel[k]; else WSF.sel[k] = 1; wsfPaint(); }
+/* ডান-ক্লিক = ⋮ মেনু; ফোনে চেপে ধরে রাখা = সিলেক্ট; Esc = সিলেক্ট বাতিল */
+document.addEventListener('contextmenu', function (e) {
+  var fk = e.target.closest && e.target.closest('#companiesBody [data-wsf-k]'); if (!fk || fk.getAttribute('data-wsf-k') === '1') return;
+  var d = fk.querySelector('.wsf-dots'); if (!d) return; e.preventDefault(); wsfMenu(d, fk.getAttribute('data-wsf-k'));
+});
+(function () {
+  var tm = null, hit = null;
+  document.addEventListener('touchstart', function (e) {
+    var fk = e.target.closest && e.target.closest('#companiesBody [data-wsf-k]'); if (!fk || fk.getAttribute('data-wsf-k') === '1' || e.target.closest('[data-wsf]')) return;
+    hit = fk; clearTimeout(tm);
+    tm = setTimeout(function () { tm = null; if (hit) { wsfToggle(hit.getAttribute('data-wsf-k')); hit.__wsfLong = Date.now(); try { navigator.vibrate && navigator.vibrate(30); } catch (e2) {} } }, 550);
+  }, { passive: true });
+  var stop = function () { clearTimeout(tm); tm = null; };
+  document.addEventListener('touchmove', stop, { passive: true }); document.addEventListener('touchend', stop, { passive: true });
+  document.addEventListener('click', function (e) { var fk = e.target.closest && e.target.closest('#companiesBody [data-wsf-k]'); if (fk && fk.__wsfLong && Date.now() - fk.__wsfLong < 800) { fk.__wsfLong = 0; e.preventDefault(); e.stopPropagation(); } }, true);
+})();
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && Object.keys(WSF.sel).length && !document.querySelector('.modal-bg,.modal.show,#wsfMenu')) { WSF.sel = {}; wsfPaint(); } });
 
 function wsGo(co, pj) { CV.co = co || null; CV.pj = co ? wsNorm(pj || '') : ''; renderCompanies(); try { var b = $('companiesBody'); if (b && b.scrollIntoView) window.scrollTo(0, 0); } catch (e) {} }
 function wsNameModal(title, ph, val, cb) {
@@ -10550,5 +10615,5 @@ pickGroupProject = function (title, cb) {
 
 </script>
 <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202612101751"></script></body>
+<script src="adapter.js?v=202612101944"></script></body>
 </html>
