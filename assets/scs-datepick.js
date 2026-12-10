@@ -23,6 +23,7 @@
       '.scsdp.plain select{padding:3px 4px;border:1px solid #cbd5e1;border-radius:6px;background:transparent}' +
       '.scsdp select.d{flex:1 1 3.5em;width:3.5em;min-width:3.5em}.scsdp select.m{flex:3 1 6.6em;width:6.6em;min-width:6.6em}.scsdp select.y{flex:1.4 1 4.6em;width:4.6em;min-width:4.6em}' +
       '.scsdp:not(.full) select{flex-grow:0}' +
+      '.scsdt{display:flex;align-items:center;gap:4px;width:100%;min-width:0}.scsdt .scsdt-i{flex:1 1 auto;min-width:0;width:auto}.scsdt .scsdt-i.bad{border-color:#e11d48!important;background:#fff1f2!important;color:#9f1239!important}.scsdt .scsdcb{padding:5px 8px;font-size:15px}' +
       '#scsdpop{position:fixed;z-index:2147483000;background:#fff;color:#111;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 12px 36px rgba(0,0,0,.28);padding:10px;font:13px/1.3 system-ui,sans-serif}' +
       '.scsdcb{border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#111;padding:2px 7px;cursor:pointer;font-size:14px;line-height:1.4;flex:0 0 auto}' +
       '#scsdcal{position:fixed;z-index:2147483000;background:#fff;color:#111;border:1px solid #cbd5e1;border-radius:14px;box-shadow:0 12px 36px rgba(0,0,0,.28);padding:10px;width:264px;font:13px/1.3 system-ui,sans-serif}' +
@@ -58,6 +59,7 @@
     var cs = window.getComputedStyle ? getComputedStyle(inp) : null;
     if (cs && (cs.opacity === '0' || cs.visibility === 'hidden')) return;
     inp.__dp = 1; css();
+    if (type === 'date' && inp.hasAttribute('data-typed')) return typed(inp);
     var monthOnly = type === 'month';
     var wide = inp.offsetWidth > 230 || /\bw-full\b|\bw-\[100%\]/.test(inp.className);
     var w = document.createElement('span'); w.className = 'scsdp' + (wide ? ' full' : '');
@@ -106,6 +108,64 @@
     }
     sync();
     if (wide) room(w);
+  }
+  /* ---------- data-typed: one box "24 Apr 2026" — type it (24 4 26, 24/04/2026, 24 apr, 24042026, just 24) or tap 📅 ---------- */
+  function fmtTyped(v) { var p = isoParts(v); return p && p.d ? p2(p.d) + ' ' + MON[p.m - 1].slice(0, 3) + ' ' + p.y : ''; }
+  function parseTyped(s) {
+    s = String(s || '').trim().toLowerCase(); if (!s) return '';
+    var t = todayParts(), d, m, y, q;
+    if (/^\d{6}$|^\d{8}$/.test(s)) { d = +s.slice(0, 2); m = +s.slice(2, 4); y = +s.slice(4); }
+    else if ((q = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s))) { y = +q[1]; m = +q[2]; d = +q[3]; }
+    else {
+      q = s.replace(/(\d)([a-z])/g, '$1 $2').replace(/([a-z])(\d)/g, '$1 $2').split(/[\s\/\-.,]+/).filter(Boolean);
+      if (q.length < 1 || q.length > 3 || !/^\d{1,2}$/.test(q[0])) return null;
+      d = +q[0]; m = t.m; y = t.y;
+      if (q[1]) m = /^\d+$/.test(q[1]) ? +q[1] : (IDX[q[1].slice(0, 3)] + 1);
+      if (q[2]) { if (!/^\d{2}$|^\d{4}$/.test(q[2])) return null; y = +q[2]; }
+    }
+    if (y < 100) y += 2000;
+    if (!(m >= 1 && m <= 12) || !(y >= 1900 && y <= 2100) || !(d >= 1 && d <= dim(y, m))) return null;
+    return y + '-' + p2(m) + '-' + p2(d);
+  }
+  function typed(inp) {
+    var w = document.createElement('span'); w.className = 'scsdt'; w.setAttribute('data-nodate', '');
+    var tx = document.createElement('input'); tx.type = 'text'; tx.className = (inp.className || '') + ' scsdt-i';
+    tx.placeholder = 'DD Mon YYYY'; tx.autocomplete = 'off'; tx.setAttribute('data-scs-lib', 'no'); tx.setAttribute('inputmode', 'text');
+    tx.title = 'Type: 24 4 2026 · 24/04/26 · 24 apr · 24 (this month) — or tap 📅. ↑ ↓ = next / previous day';
+    var cb = document.createElement('button'); cb.type = 'button'; cb.className = 'scsdcb'; cb.textContent = '📅'; cb.title = 'Calendar'; cb.setAttribute('aria-label', 'Calendar');
+    w.appendChild(tx); w.appendChild(cb);
+    inp.parentNode.insertBefore(w, inp.nextSibling);
+    tx.required = inp.required; inp.removeAttribute('required'); inp.style.display = 'none'; inp.__dpWrap = w;
+    var own = Object.getOwnPropertyDescriptor(inp, 'value') || pd;
+    var bad = function (b) { tx.classList.toggle('bad', b); tx.setCustomValidity(b ? 'Date? e.g. 24 4 2026' : ''); };
+    var sync = function () { if (document.activeElement !== tx || !tx.value) tx.value = fmtTyped(pd.get.call(inp)); bad(false); tx.disabled = cb.disabled = !!(inp.disabled || inp.readOnly); };
+    Object.defineProperty(inp, 'value', { configurable: true, get: function () { return pd.get.call(inp); }, set: function (v) { own.set.call(inp, v); tx.value = fmtTyped(v); sync(); } });
+    var put = function (v) {
+      tx.value = fmtTyped(v); bad(false);
+      if (v === pd.get.call(inp)) return;
+      pd.set.call(inp, v);
+      inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    var commit = function () { var v = parseTyped(tx.value); if (v === null) { bad(true); return false; } put(v); return true; };
+    tx.addEventListener('input', function (e) { e.stopPropagation(); if (tx.classList.contains('bad') && parseTyped(tx.value) !== null) bad(false); });
+    tx.addEventListener('change', function (e) { e.stopPropagation(); commit(); });
+    tx.addEventListener('blur', commit);
+    tx.addEventListener('focus', function () { setTimeout(function () { try { tx.select(); } catch (e) {} }, 0); });
+    tx.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { if (!commit()) e.preventDefault(); return; }
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        e.preventDefault(); var p = isoParts(parseTyped(tx.value) || pd.get.call(inp)) || todayParts();
+        var dt = new Date(p.y, p.m - 1, (p.d || 1) + (e.key === 'ArrowUp' ? 1 : -1));
+        put(dt.getFullYear() + '-' + p2(dt.getMonth() + 1) + '-' + p2(dt.getDate())); tx.select();
+      }
+    });
+    cb.addEventListener('click', function (e) {
+      e.stopPropagation(); e.preventDefault();
+      if (inp.disabled || inp.readOnly) return;
+      openCal(tx, inp.getAttribute('min'), inp.getAttribute('max'), parseTyped(tx.value) || pd.get.call(inp), put);
+    });
+    new MutationObserver(sync).observe(inp, { attributes: true, attributeFilter: ['disabled', 'readonly'] });
+    sync();
   }
   /* ---------- calendar popup (only for inputs marked data-cal) ---------- */
   function openCal(anchor, minIso, maxIso, curIso, cb) {
