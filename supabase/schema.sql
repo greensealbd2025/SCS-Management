@@ -5720,3 +5720,11 @@ alter table public.visit_entries add column if not exists project_type text not 
 
 create or replace function public.scs_schema_version() returns int
 language sql immutable as $$ select 44; $$;
+
+-- =====================================================================
+--  v93: Product Purchase — প্রতিটা প্রোডাক্টে ভ্যাট / ট্যাক্স (টাকা)। amount = পরিমাণ × দর + ভ্যাট। বারবার Run করলেও সমস্যা নেই।
+-- =====================================================================
+alter table public.purchase_entries add column if not exists vat numeric not null default 0;
+
+create or replace function public.scs_schema_version() returns int
+language sql immutable as $$ select 45; $$;
