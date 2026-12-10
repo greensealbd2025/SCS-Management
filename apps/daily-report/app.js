@@ -631,8 +631,9 @@
       dayGroups(rows).map(function (g) {
         var p = person(g[0]), total = sumCost(g);
         return '<tr class="dv-grp"><td colspan="6"><div class="flex items-center gap-2">' + avatar(p, true) + '<b>' + h(p.name) + '</b><span>' + h([p.desig, p.emp].filter(Boolean).join(' · ')) + '</span><b>' + h(niceDay(g[0].visit_date) + ', ' + weekday(g[0].visit_date)) + '</b><span>' + g.length + ' ' + T('visit(s)', 'টি ভিজিট') + '</span>' + (g.every(function (v) { return v.read_at; }) ? '<span class="dv-seen">✓✓ ' + T('Accepted', 'গৃহীত') + '</span>' : '') + '</div></td><td class="r"><b>' + (total ? money(total) : '—') + '</b></td></tr>' +
-          g.map(function (v) {
-            return '<tr><td class="c">' + h(v.serial) + '</td><td style="white-space:nowrap">' + h(time12(v.visit_time)) + '</td><td>' + blockHtml(projBlock(v)) + '</td><td>' + blockHtml(conBlock(v), true) + '</td><td><div class="dv-pre" style="min-width:140px">' + h(v.details) + '</div></td><td>' + h(guestText(v)) + '</td><td class="r">' + (costOf(v) ? money(costOf(v)) : '') + '</td></tr>';
+          g.map(function (v, i) {
+            /* v93: প্রতিটা দিনের রিপোর্টে সিরিয়াল ১, ২, ৩… ক্রমে */
+            return '<tr><td class="c">' + (i + 1) + '</td><td style="white-space:nowrap">' + h(time12(v.visit_time)) + '</td><td>' + blockHtml(projBlock(v)) + '</td><td>' + blockHtml(conBlock(v), true) + '</td><td><div class="dv-pre" style="min-width:140px">' + h(v.details) + '</div></td><td>' + h(guestText(v)) + '</td><td class="r">' + (costOf(v) ? money(costOf(v)) : '') + '</td></tr>';
           }).join('');
       }).join('') + '<tr class="dv-tot"><td colspan="6">' + T('Total', 'মোট') + ' — ' + rows.length + ' ' + T('visit(s)', 'টি ভিজিট') + '</td><td class="r">' + money(sumCost(rows)) + '</td></tr></tbody></table></div>';
   }
@@ -771,6 +772,77 @@
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })); a.download = 'client-list-' + type.replace(/\s+/g, '-').toLowerCase() + '-' + today() + '.csv';
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
   }
+  /* ================= v93: প্রিন্ট প্যানেল — একদিন / মাস / বছর / তারিখের সীমা / সর্বমোট × সবাই বা একজন ব্যক্তি ================= */
+  var PP = null;
+  function ppF() { var a = PP.from <= PP.to; return { mode: PP.mode, date: PP.date, from: a ? PP.from : PP.to, to: a ? PP.to : PP.from, y: PP.y, m: PP.m, mon: PP.mon, who: PP.who, q: '' }; }
+  function ppRows() {
+    var dir = PP.order === 'new' ? -1 : 1, tm = function (v) { return String(v.visit_time || '99:99'); };
+    return filtered(ppF()).slice().sort(function (a, b) {
+      var d = dir * a.visit_date.localeCompare(b.visit_date), p = cmp(person(a).name, person(b).name);
+      return (PP.by === 'person' ? p || d : d || p) || (a.serial - b.serial) || tm(a).localeCompare(tm(b));
+    });
+  }
+  function ppWho() {
+    if (!PP.who) return T('All visitors', 'সব ভিজিটর');
+    var v0 = (S.sub || []).filter(function (x) { return x.user_id === PP.who; })[0];
+    return v0 ? person(v0).name : ((PEOPLE[PP.who] || {}).full_name || '');
+  }
+  function ppLabel() { return rangeOf(ppF()).label + ' · ' + ppWho(); }
+  function ppHtml() {
+    var dark = document.documentElement.classList.contains('dark');
+    var segB = function (a, list, cur0) {
+      return '<div style="display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;border-radius:10px;background:' + (dark ? '#1e293b' : '#f1f5f9') + '">' + list.map(function (x) {
+        var on = cur0 === x[0];
+        return '<button type="button" data-pp="' + a + '" data-v="' + x[0] + '" style="padding:5px 10px;border-radius:8px;border:0;cursor:pointer;font-size:12px;font-weight:700;' + (on ? 'background:#db2777;color:#fff' : 'background:none;color:' + (dark ? '#cbd5e1' : '#475569')) + '">' + x[1] + '</button>';
+      }).join('') + '</div>';
+    };
+    var row = function (label, html) { return '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px"><span style="min-width:96px;font-size:11px;font-weight:800;text-transform:uppercase;color:#64748b">' + label + '</span>' + html + '</div>'; };
+    var dInp = function (k, v) { return '<input type="date" data-pf="' + k + '" value="' + h(v) + '" max="' + today() + '" class="' + SEL + '">'; };
+    var pick = PP.mode === 'date' ? dInp('date', PP.date) : PP.mode === 'range' ? dInp('from', PP.from) + '<span>—</span>' + dInp('to', PP.to) :
+      PP.mode === 'month' ? '<select data-pf="m" class="' + SEL + '">' + monthOptions(PP.m) + '</select><select data-pf="y" class="' + SEL + '">' + yearOptions(PP.y) + '</select>' :
+      PP.mode === 'year' ? '<select data-pf="y" class="' + SEL + '">' + yearOptions(PP.y) + '</select><select data-pf="mon" class="' + SEL + '"><option value="0"' + (PP.mon ? '' : ' selected') + '>' + T('Full year', 'পুরো বছর') + '</option>' + monthOptions(PP.mon) + '</select>' : '';
+    var rows = ppRows();
+    return '<div style="width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:20px;padding:18px;background:' + (dark ? '#0f172a' : '#fff') + ';color:' + (dark ? '#f1f5f9' : '#0f172a') + ';box-shadow:0 20px 50px rgba(0,0,0,.35)">' +
+      '<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px"><b style="font-size:15px;display:flex;align-items:center;gap:6px">' + ic('print') + T('Print / PDF — Visit Report', 'প্রিন্ট / PDF — ভিজিট রিপোর্ট') + '</b><span style="flex:1"></span><button type="button" data-pp="close" aria-label="Close" style="padding:4px 10px;border-radius:10px;border:1px solid #cbd5e1;background:none;color:inherit;cursor:pointer">✕</button></div>' +
+      row(T('Period', 'সময়'), segB('mode', [['date', T('One day', 'একদিন')], ['month', T('Month', 'মাস')], ['year', T('Year', 'বছর')], ['range', T('Date range', 'তারিখের সীমা')], ['lifetime', T('Lifetime', 'সর্বমোট')]], PP.mode)) +
+      (pick ? row(PP.mode === 'date' ? T('Date', 'তারিখ') : PP.mode === 'range' ? T('From — to', 'থেকে — পর্যন্ত') : PP.mode === 'year' ? T('Year / month', 'বছর / মাস') : T('Month', 'মাস'), pick) : '') +
+      row(T('Person', 'ব্যক্তি'), '<select data-pf="who" class="' + SEL + ' dv-sel">' + whoOptions({ who: PP.who }) + '</select>') +
+      row(T('What', 'কী প্রিন্ট'), segB('kind', [['report', T('Visit report', 'ভিজিট রিপোর্ট')], ['count', T('Visit count', 'কার কয়টা ভিজিট')]], PP.kind)) +
+      (PP.kind === 'report' ? row(T('Arrange', 'সাজানো'), segB('by', [['date', T('By date', 'তারিখ অনুযায়ী')], ['person', T('By person', 'ব্যক্তি অনুযায়ী')]], PP.by) + segB('order', [['old', T('Oldest first', 'পুরনো আগে')], ['new', T('Newest first', 'নতুন আগে')]], PP.order)) : '') +
+      '<div style="margin-top:4px;padding:8px 12px;border-radius:12px;font-size:12.5px;background:' + (dark ? '#1e293b' : '#fdf2f8') + '">' + h(ppLabel()) + ' · <b>' + rows.length + '</b> ' + T('visit(s)', 'টি ভিজিট') + (rows.length ? '' : ' — ' + T('nothing to print', 'প্রিন্ট করার কিছু নেই')) + '</div>' +
+      '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button type="button" data-pp="close" class="' + BO + '">' + T('Cancel', 'বাতিল') + '</button><button type="button" data-pp="go" class="' + BP + '"' + (rows.length ? '' : ' disabled style="opacity:.5"') + '>' + ic('print') + T('Print / PDF', 'প্রিন্ট / PDF') + '</button></div></div>';
+  }
+  function printPanel() {
+    var f = cur(), t0 = today();
+    PP = { mode: /^(date|month|year|range|lifetime)$/.test(f.mode) ? f.mode : 'month', date: f.date || t0, from: f.from || t0, to: f.to || t0, y: f.y || +t0.slice(0, 4), m: f.m || +t0.slice(5, 7), mon: f.mode === 'year' ? f.mon || 0 : 0, who: f.who || '', order: 'old', by: 'date', kind: S.tab !== 'adm' && f.view === 'count' ? 'count' : 'report' };
+    var old = $('dvPrintPanel'); if (old) old.remove();
+    var box = document.createElement('div'); box.id = 'dvPrintPanel'; box.className = 'no-print';
+    box.setAttribute('style', 'position:fixed;inset:0;z-index:9000;background:rgba(2,6,23,.55);display:flex;align-items:center;justify-content:center;padding:12px');
+    var draw = function () { box.innerHTML = ppHtml(); };
+    var close = function () { box.remove(); document.removeEventListener('keydown', onKey); };
+    var onKey = function (e) { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', onKey);
+    box.addEventListener('click', function (e) {
+      if (e.target === box) return close();
+      var b = e.target.closest('[data-pp]'); if (!b) return;
+      e.stopPropagation();
+      var a = b.getAttribute('data-pp'), v = b.getAttribute('data-v');
+      if (a === 'close') return close();
+      if (a === 'go') { var rows = ppRows(); if (!rows.length) return SCS.toast(T('Nothing to print.', 'প্রিন্ট করার কিছু নেই।')); var label = ppLabel(), kind = PP.kind; close(); return ppPrint(rows, label, kind); }
+      PP[a] = v; draw();
+    });
+    box.addEventListener('change', function (e) {
+      var k = e.target.getAttribute('data-pf'); if (!k) return;
+      e.stopPropagation();
+      PP[k] = /^(y|m|mon)$/.test(k) ? +e.target.value : e.target.value; draw();
+    });
+    box.addEventListener('input', function (e) { e.stopPropagation(); });
+    document.body.appendChild(box); draw();
+  }
+  function ppPrint(rows, label, kind) {
+    printHtml('<div class="ph"><h1>Swarup Construction Solution</h1><p><b>' + T('Daily Visit Report', 'ডেইলি ভিজিট রিপোর্ট') + '</b></p><p>' + h(label) + '</p></div>' + (kind === 'count' ? countTable(rows) : reportTable(rows)) +
+      '<p style="margin-top:6px;font-weight:700;font-size:12px">' + T('Total visits', 'মোট ভিজিট') + ': ' + rows.length + ' · ' + T('Projects', 'প্রজেক্ট') + ': ' + distinct(rows, K.proj) + ' · ' + T('Visitors', 'ভিজিটর') + ': ' + distinct(rows, K.who) + '</p>');
+  }
   function printList() {
     var f = cur(), rows = sortRows(filtered(f), f.sort); if (!rows.length) return SCS.toast(T('Nothing to print.', 'প্রিন্ট করার কিছু নেই।'));
     var who = f.who ? ((PEOPLE[f.who] || {}).full_name || '') : T('All visitors', 'সব ভিজিটর');
@@ -895,7 +967,7 @@
     if (act === 'fview') { f.view = k; return paintList(); }
     if (act === 'fshift') { if (f.mode === 'date') f.date = shiftDay(f.date, n); else if (f.mode === 'year') { f.y += n; f.mon = 0; } else stepMonth(f, n); f.max = 100; if (S.tab === 'all') $('nav').innerHTML = navHtml(); return paintList(); }
     if (act === 'more') { f.max += 100; return paintRows(); }
-    if (act === 'print') return printList();
+    if (act === 'print') return printPanel();
     if (act === 'dayprint') return printDay(id);
     if (act === 'markread') return markRead(id);
     if (act === 'csv') return csv();

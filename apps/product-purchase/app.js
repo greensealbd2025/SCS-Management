@@ -100,8 +100,8 @@
   var dueOf = function (bal) { return bal > 0 ? bal : 0; };
   var advOf = function (bal) { return bal < 0 ? -bal : 0; };
   function sum(list) {
-    var T = { qty: 0, amount: 0, payment: 0, ret: 0, retQty: 0, count: list.length };
-    list.forEach(function (e) { T.qty += n(e.qty); T.amount += n(e.amount); T.payment += n(e.payment); T.ret += n(e.return_amount); T.retQty += n(e.return_qty); });
+    var T = { qty: 0, vat: 0, amount: 0, payment: 0, ret: 0, retQty: 0, count: list.length };
+    list.forEach(function (e) { T.qty += n(e.qty); T.vat += n(e.vat); T.amount += n(e.amount); T.payment += n(e.payment); T.ret += n(e.return_amount); T.retQty += n(e.return_qty); });
     return T;
   }
   function balances() {
@@ -283,9 +283,10 @@
       /* নতুন ক্রয়: এক তারিখে একসাথে অনেক প্রোডাক্ট (প্রতিটা সারি আলাদা এন্ট্রি হয়ে সেভ হয়) */
       S.prow = 0;
       body = fld(L('PURCHASE DATE *', 'ক্রয়ের তারিখ *'), inp('purchase_date', e.purchase_date, 'date', 'required'), 'col-span-2') +
-        '<div class="col-span-2"><div class="pp-rh"><span>' + L('PRODUCT NAME *', 'প্রোডাক্টের নাম *') + '</span><span>' + L('QTY', 'পরিমাণ') + '</span><span>' + L('RATE (৳)', 'দর (৳)') + '</span><span>' + L('AMOUNT (৳)', 'টাকা (৳)') + '</span><span>' + L('PAYMENT', 'পেমেন্ট') + '</span><span></span></div>' +
+        '<div class="col-span-2"><div class="pp-rh"><span>' + L('PRODUCT NAME *', 'প্রোডাক্টের নাম *') + '</span><span>' + L('QTY', 'পরিমাণ') + '</span><span>' + L('RATE (৳)', 'দর (৳)') + '</span><span>' + L('VAT/TAX (৳)', 'ভ্যাট/ট্যাক্স (৳)') + '</span><span>' + L('AMOUNT (৳)', 'টাকা (৳)') + '</span><span>' + L('PAYMENT', 'পেমেন্ট') + '</span><span></span></div>' +
         '<div id="pp-rows">' + [0, 1, 2].map(function (i) { return prodRow(i); }).join('') + '</div>' +
         '<div class="flex flex-wrap items-center gap-2 mt-1.5"><button type="button" data-a="addrow" class="' + BTN_S + '">' + ic('plus') + '<span>' + L('Add another product', 'আরেকটা প্রোডাক্ট') + '</span></button>' +
+        '<label class="flex items-center gap-1 text-[11px] font-bold text-slate-500" title="' + L('Fills VAT/Tax in every row from Qty × Rate', 'প্রতিটা সারিতে পরিমাণ × দর থেকে ভ্যাট/ট্যাক্স বসে') + '">' + L('VAT/Tax % for all', 'সবার ভ্যাট/ট্যাক্স %') + '<input name="vat_pct" type="number" min="0" step="any" inputmode="decimal" placeholder="%" class="' + INP + '" style="width:64px" data-scs-lib="no" autocomplete="off"></label>' +
         '<span id="pp-tot" class="ml-auto text-xs font-black"></span></div>' +
         '<p class="text-slate-400 mt-1" style="font-size:10.5px;line-height:1.35">' + L('Tip: copy rows from Excel / Sheets (Product · Qty · Rate · Amount) and paste into a product box — all rows fill at once. Empty rows are skipped.', 'টিপস: এক্সেল / শিট থেকে কয়েকটা সারি (প্রোডাক্ট · পরিমাণ · দর · টাকা) কপি করে প্রোডাক্টের ঘরে পেস্ট করলে সব সারি একসাথে ভরে যায়। ফাঁকা সারি বাদ পড়ে।') + '</p>' +
         '<datalist id="pp-prods">' + products(cid).map(function (p) { return '<option value="' + esc(p.name) + '" data-rate="' + p.rate + '">'; }).join('') + '</datalist><div id="pp-chips" class="pp-chips mt-1"></div></div>' +
@@ -296,7 +297,9 @@
       body = fld(L('PURCHASE DATE *', 'ক্রয়ের তারিখ *'), inp('purchase_date', e.purchase_date, 'date', 'required'), 'col-span-2') + prod +
         fld(L('QTY', 'পরিমাণ'), num('qty', e.qty)) +
         fld(L('RATE (৳)', 'দর (৳)'), num('rate', e.rate)) +
-        fld(L('AMOUNT (৳)', 'টাকা (৳)'), num('amount', e.amount), 'col-span-2') +
+        fld(L('VAT / TAX %', 'ভ্যাট / ট্যাক্স %'), num('vat_pct', '')) +
+        fld(L('VAT / TAX (৳)', 'ভ্যাট / ট্যাক্স (৳)'), num('vat', e.vat)) +
+        fld(L('AMOUNT (৳) — with VAT', 'টাকা (৳) — ভ্যাট সহ'), num('amount', e.amount), 'col-span-2') +
         head(L('Payment (optional)', 'পেমেন্ট (ঐচ্ছিক)')) + pay +
         head(L('Return product (optional)', 'প্রোডাক্ট ফেরত (ঐচ্ছিক)')) + ret + remark;
     }
@@ -309,7 +312,7 @@
   function prodRow(i, v) {
     v = v || {};
     var cell = function (k, val, extra) { return '<input name="' + k + '_' + i + '" data-row="' + i + '" type="' + (k === 'product_name' ? 'text' : 'number') + '" value="' + esc(val == null ? '' : val) + '" class="' + INP + '" data-scs-lib="no" autocomplete="off" ' + (k === 'product_name' ? 'list="pp-prods" placeholder="' + L('Product', 'প্রোডাক্ট') + ' ' + (i + 1) + '"' : 'min="0" step="any" inputmode="decimal" placeholder="0"') + ' ' + (extra || '') + '>'; };
-    return '<div class="pp-row" data-row="' + i + '">' + cell('product_name', v.product_name, i === 0 ? 'autofocus' : '') + cell('qty', v.qty) + cell('rate', v.rate) + cell('amount', v.amount) +
+    return '<div class="pp-row" data-row="' + i + '">' + cell('product_name', v.product_name, i === 0 ? 'autofocus' : '') + cell('qty', v.qty) + cell('rate', v.rate) + cell('vat', v.vat) + cell('amount', v.amount) +
       cell('payment', v.payment, 'data-payrow title="' + L('Click: this product’s full price fills in. Paying part? Type the amount.', 'চাপলে এই প্রোডাক্টের পুরো দাম বসে। আংশিক দিলে নিজের অঙ্ক লিখুন।') + '"').replace('placeholder="0"', 'placeholder="' + L('Pay', 'পেমেন্ট') + '"') +
       '<button type="button" data-a="delrow" data-v="' + i + '" title="' + L('Remove row', 'সারি বাদ') + '" class="pp-rx">' + ic('x', 'w-3.5 h-3.5') + '</button></div>';
   }
@@ -371,23 +374,34 @@
     var f = el.form, nm = el.name; if (!f || f.id !== 'enform') return;
     var E = f.elements;
     if (/^payment_\d+$/.test(nm || '')) return preview();
-    var rm = /^(product_name|qty|rate|amount)_(\d+)$/.exec(nm || '');
+    /* ভ্যাট/ট্যাক্স %: পরিমাণ × দর থেকে ভ্যাটের টাকা, তারপর টাকা = পরিমাণ × দর + ভ্যাট */
+    if (nm === 'vat_pct') {
+      var pc = n(el.value), sets = $('pp-rows') ? rowIdx(f).map(function (i) { return '_' + i; }) : [''];
+      sets.forEach(function (s) {
+        var q = E['qty' + s], rt = E['rate' + s], vt = E['vat' + s], am = E['amount' + s]; if (!vt || !am) return;
+        var base = q && rt && q.value && rt.value ? n(q.value) * n(rt.value) : r2(n(am.value) - n(vt.value)); if (!base) return;
+        vt.value = el.value === '' ? '' : r2(base * pc / 100); am.value = r2(base + n(vt.value));
+      });
+      return preview();
+    }
+    var rm = /^(product_name|qty|rate|vat|amount)_(\d+)$/.exec(nm || '');
     if (rm) {
       var s = '_' + rm[2], R = function (k) { return E[k + s]; }; nm = rm[1];
       if (nm === 'product_name' && !R('rate').value) {
         var o2 = [].filter.call(document.querySelectorAll('#pp-prods option'), function (x) { return x.value === el.value; })[0];
         if (o2 && n(o2.getAttribute('data-rate'))) { R('rate').value = o2.getAttribute('data-rate'); nm = 'rate'; }
       }
-      if ((nm === 'qty' || nm === 'rate') && R('qty').value && R('rate').value) R('amount').value = r2(n(R('qty').value) * n(R('rate').value));
-      if (nm === 'amount' && n(R('qty').value) && R('amount').value) R('rate').value = Math.round(n(R('amount').value) / n(R('qty').value) * 10000) / 10000;
+      if ((nm === 'qty' || nm === 'rate' || nm === 'vat') && R('qty').value && R('rate').value) R('amount').value = r2(n(R('qty').value) * n(R('rate').value) + n(R('vat').value));
+      if (nm === 'amount' && n(R('qty').value) && R('amount').value) R('rate').value = Math.round((n(R('amount').value) - n(R('vat').value)) / n(R('qty').value) * 10000) / 10000;
       return preview();
     }
     if (nm === 'product_name' && E.rate && !E.rate.value) {
       var o = [].filter.call(document.querySelectorAll('#pp-prods option'), function (x) { return x.value === el.value; })[0];
       if (o && n(o.getAttribute('data-rate'))) { E.rate.value = o.getAttribute('data-rate'); nm = 'rate'; }
     }
-    if ((nm === 'qty' || nm === 'rate') && E.qty && E.rate && E.qty.value && E.rate.value) E.amount.value = r2(n(E.qty.value) * n(E.rate.value));
-    if (nm === 'amount' && E.qty && n(E.qty.value) && E.amount.value) E.rate.value = Math.round(n(E.amount.value) / n(E.qty.value) * 10000) / 10000;
+    var vt0 = E.vat ? n(E.vat.value) : 0;
+    if ((nm === 'qty' || nm === 'rate' || nm === 'vat') && E.qty && E.rate && E.qty.value && E.rate.value) E.amount.value = r2(n(E.qty.value) * n(E.rate.value) + vt0);
+    if (nm === 'amount' && E.qty && n(E.qty.value) && E.amount.value) E.rate.value = Math.round((n(E.amount.value) - vt0) / n(E.qty.value) * 10000) / 10000;
     if (nm === 'return_qty' || (nm === 'product_name' && !E.rate && E.return_qty && E.return_qty.value)) {
       var rate = E.rate ? n(E.rate.value) : n(((products(f.getAttribute('data-cid')).filter(function (p) { return p.name.toLowerCase() === String(E.product_name.value).trim().toLowerCase(); })[0]) || {}).rate);
       if (rate) E.return_amount.value = E.return_qty.value ? r2(n(E.return_qty.value) * rate) : '';
@@ -428,21 +442,25 @@
         if (!row.purchase_date) return SCS.toast(L('Enter the purchase date.', 'ক্রয়ের তারিখ দিন।'));
         var list = [], bad = '';
         rowIdx(form).forEach(function (i) {
-          var nm2 = str('product_name_' + i), q = n(str('qty_' + i)), rt = n(str('rate_' + i)), am = n(str('amount_' + i)), pm = r2(n(str('payment_' + i)));
-          if (!nm2 && !q && !rt && !am && !pm) return;
+          var nm2 = str('product_name_' + i), q = n(str('qty_' + i)), rt = n(str('rate_' + i)), vt = r2(n(str('vat_' + i))), am = n(str('amount_' + i)), pm = r2(n(str('payment_' + i)));
+          if (!nm2 && !q && !rt && !am && !pm && !vt) return;
           if (!nm2) { bad = bad || L('Row ' + (list.length + 1) + ': enter the product name.', (list.length + 1) + ' নম্বর সারিতে প্রোডাক্টের নাম দিন।'); return; }
           /* প্রতিটা প্রোডাক্টের পেমেন্ট তার নিজের এন্ট্রিতে; তারিখ ও বিবরণ সবার এক */
-          list.push({ company_id: row.company_id, purchase_date: row.purchase_date, product_name: nm2, qty: q, rate: rt || (q && am ? Math.round(am / q * 10000) / 10000 : 0), amount: am || r2(q * rt), payment: pm, payment_details: pm ? row.payment_details : '', payment_date: pm ? (row.payment_date || row.purchase_date) : null, remark: row.remark, return_qty: 0, return_amount: 0 });
+          list.push({ company_id: row.company_id, purchase_date: row.purchase_date, product_name: nm2, qty: q, rate: rt || (q && am ? Math.round((am - vt) / q * 10000) / 10000 : 0), vat: vt, amount: am || r2(q * rt + vt), payment: pm, payment_details: pm ? row.payment_details : '', payment_date: pm ? (row.payment_date || row.purchase_date) : null, remark: row.remark, return_qty: 0, return_amount: 0 });
         });
         if (bad) return SCS.toast(bad);
         if (!list.length) return SCS.toast(L('Enter at least one product.', 'অন্তত একটা প্রোডাক্ট দিন।'));
         /* ফেরত (দিলে) প্রথম সারির সাথে */
         list[0].return_qty = n(str('return_qty')); list[0].return_amount = n(str('return_amount'));
+        /* ভ্যাট 0 হলে কলামটা পাঠানো হয় না — SQL (v45) না চালালেও ভ্যাট ছাড়া ক্রয় সেভ হয় */
+        list.forEach(function (x) { if (!x.vat) delete x.vat; });
         row = list[0]; savedN = list.length;
         job = SCS.q(sb.from(TE).insert(list));
       } else {
         row.purchase_date = str('purchase_date'); row.product_name = str('product_name');
-        ['qty', 'rate', 'amount', 'return_qty', 'return_amount'].forEach(function (k) { row[k] = n(str(k)); });
+        ['qty', 'rate', 'vat', 'amount', 'return_qty', 'return_amount'].forEach(function (k) { row[k] = n(str(k)); });
+        var old0 = D.entries.filter(function (x) { return x.id === id; })[0];
+        if (!row.vat && !(old0 && n(old0.vat))) delete row.vat;
         if (!row.purchase_date || !row.product_name) return SCS.toast(L('Enter the date and product name.', 'তারিখ ও প্রোডাক্টের নাম দিন।'));
         if (row.payment && !row.payment_date) row.payment_date = row.purchase_date;
       }
@@ -659,7 +677,7 @@
     modal(L('Manage', 'ম্যানেজ') + ' — ' + esc(c.name), '<p class="text-[11px] text-slate-500 -mt-2 mb-2">' + k + ' ' + L('entries', 'টি এন্ট্রি') + '</p><div class="space-y-2">' + row('editco', 'edit', L('Edit company', 'কোম্পানি সংশোধন')) + row('delco', 'trash', L('Delete company', 'কোম্পানি ডিলিট'), 'text-rose-600') + '</div>');
   }
   /* ---------- এক কোম্পানির ক্রয় হিসাব ---------- */
-  var COLS = ['SL', 'PURCHASE DATE', 'PRODUCT NAME', 'QTY', 'RATE', 'AMOUNT', 'PAYMENT', 'RETURN PRODUCT', 'DUE', 'ADVANCED PAYMENT', 'PAYMENT DATE', 'PAYMENT DETAILS', 'REMARK'];
+  var COLS = ['SL', 'PURCHASE DATE', 'PRODUCT NAME', 'QTY', 'RATE', 'VAT / TAX', 'AMOUNT', 'DATE TOTAL', 'PAYMENT', 'RETURN PRODUCT', 'DUE', 'ADVANCED PAYMENT', 'PAYMENT DATE', 'PAYMENT DETAILS', 'REMARK'];
   /** একই তারিখের এন্ট্রি এক সারিতে; একই ঘর দু'বার লাগলে (বা অন্য প্রোডাক্টের ফেরত) একই তারিখের পরের সারিতে */
   function mergedLedger(cid) {
     var byDate = {}, out = [];
@@ -713,10 +731,11 @@
   var remarkOf = function (row) { return row.recs.map(function (e) { return String(e.remark || '').trim(); }).filter(function (v, i, a) { return v && a.indexOf(v) === i; }).join(' · '); };
   function ledgerTable(cid) {
     var R = ledgerRows(cid), T = R.T, cols = COLS.length;
-    var head = thRow(COLS.map(function (c, i) { return [c, i === 2 || i === 11 || i === 12 ? 'text-left' : i === 8 ? 'text-rose-300' : i === 9 ? 'text-purple-200' : '']; }));
-    var opening = R.open ? '<tr class="bg-amber-50 dark:bg-amber-950/20 font-bold"><td class="' + TD + '" colspan="8">' + L('Previous balance', 'আগের জের') + '</td><td class="' + TDN + ' text-rose-600">' + fmt(dueOf(R.open)) + '</td><td class="' + TDN + ' text-purple-700 dark:text-purple-400">' + fmt(advOf(R.open)) + '</td><td class="' + TD + '" colspan="' + (cols - 10) + '"></td></tr>' : '';
+    var head = thRow(COLS.map(function (c, i) { return [c, i === 2 || i === 13 || i === 14 ? 'text-left' : i === 10 ? 'text-rose-300' : i === 11 ? 'text-purple-200' : '']; }));
+    var opening = R.open ? '<tr class="bg-amber-50 dark:bg-amber-950/20 font-bold"><td class="' + TD + '" colspan="10">' + L('Previous balance', 'আগের জের') + '</td><td class="' + TDN + ' text-rose-600">' + fmt(dueOf(R.open)) + '</td><td class="' + TDN + ' text-purple-700 dark:text-purple-400">' + fmt(advOf(R.open)) + '</td><td class="' + TD + '" colspan="' + (cols - 12) + '"></td></tr>' : '';
     var count = {}, seen = {}, pays = {}, pseen = {};
-    R.rows.forEach(function (x) { count[x.d] = (count[x.d] || 0) + 1; if (x.pay) pays[x.d] = (pays[x.d] || 0) + 1; });
+    var dtot = {};
+    R.rows.forEach(function (x) { count[x.d] = (count[x.d] || 0) + 1; if (x.pay) pays[x.d] = (pays[x.d] || 0) + 1; if (x.buy) dtot[x.d] = r2((dtot[x.d] || 0) + n(x.buy.amount)); });
     var rows = R.rows.map(function (x) {
       var b = x.buy || {}, p = x.pay || {}, r = x.ret || {};
       var date = seen[x.d] ? '' : '<td rowspan="' + count[x.d] + '" class="' + TD + ' text-center font-bold">' + dmy(x.d) + '</td>'; seen[x.d] = 1;
@@ -733,9 +752,9 @@
         payAmt = '<td class="' + TDN + ' text-emerald-700 dark:text-emerald-400">' + (blank0(p.payment) || payBtn) + '</td>';
         payCells = '<td class="' + TD + ' text-center">' + dmy(p.payment_date) + '</td><td class="' + TD + ' w">' + esc(p.payment_details) + '</td>';
       }
-      return '<tr class="hover:bg-pink-50 dark:hover:bg-slate-800"><td class="' + TD + ' text-center whitespace-nowrap">' + eyeBtn(x.recs) + x.sl + '</td>' + date + '<td class="' + TD + ' w font-bold">' + nameCell(x.buy, x.ret) + '</td><td class="' + TDN + '">' + blank0(b.qty) + '</td><td class="' + TDN + '">' + blank0(b.rate) + '</td><td class="' + TDN + '">' + blank0(b.amount) + '</td>' + payAmt + '<td class="' + TDN + '">' + blank0(r.return_amount) + (n(r.return_qty) ? '<span class="pp-sub">' + L('Qty ', 'পরিমাণ ') + fmt(r.return_qty) + '</span>' : '') + '</td>' + balCells + payCells + '<td class="' + TD + ' w">' + esc(remarkOf(x)) + '</td></tr>';
+      return '<tr class="hover:bg-pink-50 dark:hover:bg-slate-800"><td class="' + TD + ' text-center whitespace-nowrap">' + eyeBtn(x.recs) + x.sl + '</td>' + date + '<td class="' + TD + ' w font-bold">' + nameCell(x.buy, x.ret) + '</td><td class="' + TDN + '">' + blank0(b.qty) + '</td><td class="' + TDN + '">' + blank0(b.rate) + '</td><td class="' + TDN + '">' + blank0(b.vat) + '</td><td class="' + TDN + '">' + blank0(b.amount) + '</td>' + (date ? '<td rowspan="' + count[x.d] + '" class="' + TDN + ' font-black text-blue-700 dark:text-blue-400 align-middle">' + blank0(dtot[x.d]) + '</td>' : '') + payAmt + '<td class="' + TDN + '">' + blank0(r.return_amount) + (n(r.return_qty) ? '<span class="pp-sub">' + L('Qty ', 'পরিমাণ ') + fmt(r.return_qty) + '</span>' : '') + '</td>' + balCells + payCells + '<td class="' + TD + ' w">' + esc(remarkOf(x)) + '</td></tr>';
     }).join('');
-    var foot = '<td colspan="3" class="' + TD + ' text-right uppercase tracking-wider">Grand Total =</td><td class="' + TDN + '">' + fmt(T.qty) + '</td><td class="' + TD + '"></td><td class="' + TDN + '">' + fmt(T.amount) + '</td><td class="' + TDN + '">' + fmt(T.payment) + '</td><td class="' + TDN + '">' + fmt(T.ret) + '</td><td class="' + TDN + ' text-rose-600">' + fmt(dueOf(R.closing)) + '</td><td class="' + TDN + ' text-purple-700 dark:text-purple-400">' + fmt(advOf(R.closing)) + '</td><td class="' + TD + '" colspan="' + (cols - 10) + '"></td>';
+    var foot = '<td colspan="3" class="' + TD + ' text-right uppercase tracking-wider">Grand Total =</td><td class="' + TDN + '">' + fmt(T.qty) + '</td><td class="' + TD + '"></td><td class="' + TDN + '">' + fmt(T.vat) + '</td><td class="' + TDN + '">' + fmt(T.amount) + '</td><td class="' + TDN + ' text-blue-700 dark:text-blue-400">' + fmt(T.amount) + '</td><td class="' + TDN + '">' + fmt(T.payment) + '</td><td class="' + TDN + '">' + fmt(T.ret) + '</td><td class="' + TDN + ' text-rose-600">' + fmt(dueOf(R.closing)) + '</td><td class="' + TDN + ' text-purple-700 dark:text-purple-400">' + fmt(advOf(R.closing)) + '</td><td class="' + TD + '" colspan="' + (cols - 12) + '"></td>';
     var under = wordsBox([[L('Total Purchase', 'মোট ক্রয়'), T.amount], [L('Total Payment', 'মোট পেমেন্ট'), T.payment], [L('Total Return', 'মোট ফেরত'), T.ret], [L('Due', 'বাকি'), dueOf(R.closing)], [L('Advanced Payment', 'অগ্রিম'), advOf(R.closing)]]);
     return table(head, opening + rows || '', foot, cols, 'pp-led', under);
   }
@@ -764,7 +783,7 @@
       var tags = [hasBuy(e) ? 'purchase' : '', hasPay(e) ? 'payment' : '', hasRet(e) ? 'return' : ''].filter(Boolean).map(function (t) { return '<span class="text-[10px] px-1.5 py-0.5 rounded-full font-bold border ' + KIND[t][2] + '">' + L(KIND[t][0], KIND[t][1]) + '</span>'; }).join(' ');
       return '<div class="pp-view"><div class="flex items-center gap-2 mb-2">' + tags + '<button type="button" data-a="editen" data-id="' + esc(e.id) + '" class="ml-auto ' + BTN_P + '">' + ic('edit') + '<span>' + L('Edit', 'এডিট') + '</span></button></div><div class="pp-vg">' +
         line(L('Company', 'কোম্পানি'), esc(c.name || '')) + line(L('Purchase date', 'ক্রয়ের তারিখ'), dmy(e.purchase_date)) + line(L('Product', 'প্রোডাক্ট'), esc(e.product_name || ''), 'font-bold') +
-        line(L('Qty', 'পরিমাণ'), nz(e.qty)) + line(L('Rate', 'দর'), nz(e.rate)) + line(L('Amount', 'টাকা'), nz(e.amount), 'font-bold') +
+        line(L('Qty', 'পরিমাণ'), nz(e.qty)) + line(L('Rate', 'দর'), nz(e.rate)) + line(L('VAT / Tax', 'ভ্যাট / ট্যাক্স'), nz(e.vat)) + line(L('Amount', 'টাকা'), nz(e.amount), 'font-bold') +
         line(L('Payment', 'পেমেন্ট'), nz(e.payment), 'font-bold text-emerald-700') + line(L('Payment date', 'পেমেন্টের তারিখ'), n(e.payment) || e.payment_date ? dmy(e.payment_date) : '') + line(L('Payment method / details', 'পেমেন্ট মেথড / বিবরণ'), esc(e.payment_details || '')) +
         line(L('Return qty', 'ফেরত পরিমাণ'), nz(e.return_qty)) + line(L('Return amount', 'ফেরতের টাকা'), nz(e.return_amount), 'text-orange-600') + line(L('Remark', 'মন্তব্য'), esc(e.remark || '')) + '</div></div>';
     }).join('');
@@ -811,13 +830,13 @@
         var tags = [hasBuy(e) ? 'purchase' : '', hasPay(e) ? 'payment' : '', hasRet(e) ? 'return' : ''].filter(Boolean).map(function (t) { return '<span class="text-[10px] px-1.5 py-0.5 rounded-full font-bold border ' + KIND[t][2] + '">' + L(KIND[t][0], KIND[t][1]) + '</span>'; }).join(' ');
         return '<tr class="' + (S.marks[e.id] ? 'bg-rose-50 dark:bg-rose-950/30' : '') + '"><td class="' + TD + ' text-center"><input type="checkbox" data-f="hhmark" data-id="' + e.id + '"' + (S.marks[e.id] ? ' checked' : '') + ' class="w-4 h-4 cursor-pointer accent-rose-600"></td><td class="' + TD + ' text-center whitespace-nowrap">' + eyeBtn([e]) + (i + 1) + '</td><td class="' + TD + ' whitespace-nowrap">' + dmy(e.purchase_date) + '</td><td class="' + TD + ' text-center">' + tags + '</td>' +
           /* সব ঘর আলাদা কলামে: প্রোডাক্ট থেকে মন্তব্য পর্যন্ত */
-          '<td class="' + TD + ' font-bold whitespace-nowrap">' + esc(e.product_name || '') + '</td><td class="' + TDN + '">' + blank0(e.qty) + '</td><td class="' + TDN + '">' + blank0(e.rate) + '</td><td class="' + TDN + ' font-bold">' + blank0(e.amount) + '</td>' +
+          '<td class="' + TD + ' font-bold whitespace-nowrap">' + esc(e.product_name || '') + '</td><td class="' + TDN + '">' + blank0(e.qty) + '</td><td class="' + TDN + '">' + blank0(e.rate) + '</td><td class="' + TDN + '">' + blank0(e.vat) + '</td><td class="' + TDN + ' font-bold">' + blank0(e.amount) + '</td>' +
           '<td class="' + TDN + ' font-bold text-emerald-700 dark:text-emerald-400">' + blank0(e.payment) + '</td><td class="' + TD + ' whitespace-nowrap">' + (n(e.payment) || e.payment_date ? dmy(e.payment_date) : '') + '</td><td class="' + TD + '">' + esc(e.payment_details || '') + '</td>' +
           '<td class="' + TDN + '">' + blank0(e.return_qty) + '</td><td class="' + TDN + ' text-orange-600">' + blank0(e.return_amount) + '</td><td class="' + TD + '">' + esc(e.remark || '') + '</td><td class="' + TD + ' text-center whitespace-nowrap"><button type="button" data-a="editen" data-id="' + e.id + '" title="' + L('Edit', 'সংশোধন') + '" class="p-1 rounded-lg text-amber-700 hover:bg-amber-100 cursor-pointer">' + ic('edit') + '</button><button type="button" data-scsdel data-a="delen" data-id="' + e.id + '" title="' + L('Delete', 'ডিলিট') + '" class="p-1 rounded-lg text-rose-600 hover:bg-rose-100 cursor-pointer">' + ic('trash') + '</button></td></tr>';
       }).join('');
       body = '<div class="flex items-center flex-wrap gap-2 mb-2">' + seg('hhper', h.per, [['day', L('Day', 'দিন')], ['month', L('Month', 'মাস')], ['life', L('Lifetime', 'লাইফটাইম')]]) + pick + '<select data-f="hhsort" class="' + box + ' ml-auto">' + [['new', L('Newest first', 'নতুন আগে')], ['old', L('Oldest first', 'পুরনো আগে')]].map(function (x) { return '<option value="' + x[0] + '"' + ((h.sort || 'new') === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select><select data-f="hhtype" class="' + box + '">' + types + '</select></div>' +
         '<div class="flex items-center justify-between gap-2 mb-2"><span class="text-[11px] text-slate-500">' + list.length + ' ' + L('entries', 'টি এন্ট্রি') + '</span><button type="button" data-scsdel data-a="hhdel" ' + (k ? '' : 'disabled') + ' class="px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50">' + ic('trash') + '<span>' + L('Delete marked', 'মার্ক করা ডিলিট') + ' (' + k + ')</span></button></div>' +
-        table(thRow([['<input type="checkbox" data-f="hhall"' + (allOn ? ' checked' : '') + ' class="w-4 h-4 cursor-pointer accent-rose-600">', 'w-8'], ['SL', 'w-8'], [L('Purchase Date', 'ক্রয়ের তারিখ'), 'text-left'], [L('Type', 'ধরন')], [L('Product', 'প্রোডাক্ট'), 'text-left'], [L('Qty', 'পরিমাণ'), 'text-right'], [L('Rate', 'দর'), 'text-right'], [L('Amount', 'টাকা'), 'text-right'], [L('Payment', 'পেমেন্ট'), 'text-right'], [L('Payment Date', 'পেমেন্টের তারিখ'), 'text-left'], [L('Payment Method / Details', 'পেমেন্ট মেথড / বিবরণ'), 'text-left'], [L('Return Qty', 'ফেরত পরিমাণ'), 'text-right'], [L('Return Amount', 'ফেরতের টাকা'), 'text-right'], [L('Remark', 'মন্তব্য'), 'text-left'], [L('Edit / Delete', 'এডিট / ডিলিট')]]), rows, '', 15);
+        table(thRow([['<input type="checkbox" data-f="hhall"' + (allOn ? ' checked' : '') + ' class="w-4 h-4 cursor-pointer accent-rose-600">', 'w-8'], ['SL', 'w-8'], [L('Purchase Date', 'ক্রয়ের তারিখ'), 'text-left'], [L('Type', 'ধরন')], [L('Product', 'প্রোডাক্ট'), 'text-left'], [L('Qty', 'পরিমাণ'), 'text-right'], [L('Rate', 'দর'), 'text-right'], [L('VAT / Tax', 'ভ্যাট / ট্যাক্স'), 'text-right'], [L('Amount', 'টাকা'), 'text-right'], [L('Payment', 'পেমেন্ট'), 'text-right'], [L('Payment Date', 'পেমেন্টের তারিখ'), 'text-left'], [L('Payment Method / Details', 'পেমেন্ট মেথড / বিবরণ'), 'text-left'], [L('Return Qty', 'ফেরত পরিমাণ'), 'text-right'], [L('Return Amount', 'ফেরতের টাকা'), 'text-right'], [L('Remark', 'মন্তব্য'), 'text-left'], [L('Edit / Delete', 'এডিট / ডিলিট')]]), rows, '', 16);
     }
     modal(L('Entry History', 'এন্ট্রি হিস্ট্রি') + ' — ' + esc(c.name), '<p class="text-[10px] text-slate-500 -mt-2 mb-2">' + L('Only this company’s entries.', 'শুধু এই কোম্পানির এন্ট্রি।') + '</p>' + top + body, 'full');
     S.histOpen = true;
@@ -905,8 +924,8 @@
       '<div class="' + CARD + ' rounded-xl p-2 shadow-xs" id="hisbody">' + historyBody() + '</div></div>';
   }
   function csvHistory() {
-    var lines = [['SL', 'Date', 'Company', 'Product', 'Qty', 'Rate', 'Amount', 'Payment', 'Return Qty', 'Return Amount', 'Payment Date', 'Payment Details', 'Remark']];
-    historyList().forEach(function (e, i) { lines.push([i + 1, dmy(e.purchase_date), (company(e.company_id) || {}).name, e.product_name || 'Payment', n(e.qty), n(e.rate), n(e.amount), n(e.payment), n(e.return_qty), n(e.return_amount), dmy(e.payment_date), e.payment_details, e.remark]); });
+    var lines = [['SL', 'Date', 'Company', 'Product', 'Qty', 'Rate', 'VAT / Tax', 'Amount', 'Payment', 'Return Qty', 'Return Amount', 'Payment Date', 'Payment Details', 'Remark']];
+    historyList().forEach(function (e, i) { lines.push([i + 1, dmy(e.purchase_date), (company(e.company_id) || {}).name, e.product_name || 'Payment', n(e.qty), n(e.rate), n(e.vat), n(e.amount), n(e.payment), n(e.return_qty), n(e.return_amount), dmy(e.payment_date), e.payment_details, e.remark]); });
     download('SCS-Purchase entries ' + periodLabel(), lines);
   }
   function deleteMarked() {
@@ -936,10 +955,11 @@
   }
   function csvLedger() {
     var c = company(S.cid), R = ledgerRows(S.cid);
-    var lines = [COLS.slice(0, 7).concat(['RETURN QTY', 'RETURN AMOUNT'], COLS.slice(8))];
-    if (R.open) lines.push(['', '', 'Previous balance', '', '', '', '', '', '', dueOf(R.open), advOf(R.open), '', '', '']);
-    R.rows.forEach(function (x) { var b = x.buy || {}, p = x.pay || {}, r = x.ret || {}; lines.push([x.sl, dmy(x.d), x.buy ? b.product_name : x.ret ? r.product_name + ' (Return)' : 'Payment', n(b.qty), n(b.rate), n(b.amount), n(p.payment), n(r.return_qty), n(r.return_amount), dueOf(x.bal), advOf(x.bal), dmy(p.payment_date), p.payment_details || '', remarkOf(x)]); });
-    lines.push(['', '', 'GRAND TOTAL', R.T.qty, '', R.T.amount, R.T.payment, R.T.retQty, R.T.ret, dueOf(R.closing), advOf(R.closing), '', '', '']);
+    var lines = [COLS.slice(0, 9).concat(['RETURN QTY', 'RETURN AMOUNT'], COLS.slice(10))];
+    if (R.open) lines.push(['', '', 'Previous balance', '', '', '', '', '', '', '', '', dueOf(R.open), advOf(R.open), '', '', '']);
+    var dt = {}, dseen = {}; R.rows.forEach(function (x) { if (x.buy) dt[x.d] = r2((dt[x.d] || 0) + n(x.buy.amount)); });
+    R.rows.forEach(function (x) { var b = x.buy || {}, p = x.pay || {}, r = x.ret || {}, dd = dseen[x.d] ? '' : n(dt[x.d]); dseen[x.d] = 1; lines.push([x.sl, dmy(x.d), x.buy ? b.product_name : x.ret ? r.product_name + ' (Return)' : 'Payment', n(b.qty), n(b.rate), n(b.vat), n(b.amount), dd, n(p.payment), n(r.return_qty), n(r.return_amount), dueOf(x.bal), advOf(x.bal), dmy(p.payment_date), p.payment_details || '', remarkOf(x)]); });
+    lines.push(['', '', 'GRAND TOTAL', R.T.qty, '', R.T.vat, R.T.amount, R.T.amount, R.T.payment, R.T.retQty, R.T.ret, dueOf(R.closing), advOf(R.closing), '', '', '']);
     lines.push(['', '', 'In words (Total Purchase)', inWords(R.T.amount)]);
     lines.push(['', '', R.closing < 0 ? 'In words (Advanced)' : 'In words (Due)', inWords(Math.abs(R.closing))]);
     download('SCS-Purchase ' + c.name + ' ' + periodLabel(), lines);

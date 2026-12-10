@@ -7,10 +7,10 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612102100"></script>
+<script src="../../assets/scs-core.js?v=202612102300"></script>
 
-<script src="adapter-pre.js?v=202612081955"></script>
-<script src="../../assets/gas/host.js?v=202612090700" data-app="workspace" data-server="adapter.gs"></script>
+<script src="adapter-pre.js?v=202612101530"></script>
+<script src="../../assets/gas/host.js?v=202612101530" data-app="workspace" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -10065,7 +10065,198 @@ renderCompanies = function () {
   if (kid) { var qi = $(kid); if (qi) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); } }
   wsAfter();
 };
-function wsAfter() { try { setCellTitles(); } catch (e) {} try { decorateMarks(); } catch (e) {} }
+function wsAfter() { try { setCellTitles(); } catch (e) {} try { decorateMarks(); } catch (e) {} try { wsfDecorate(); } catch (e) {} }
+/* ===== v94: প্রতিটা ফোল্ডার / সাব-ফোল্ডারে ⋮ মেনু (খুলুন · নাম বদল · সরান · ডিলিট) আর টিক দিয়ে কয়েকটা একসাথে সরানো / ডিলিট =====
+   ফোল্ডার সরালে ভিতরের সব সাব-ফোল্ডার ও ডকুমেন্ট একই গঠনে সাথে যায়। ডকুমেন্ট থাকা ফোল্ডার ডিলিট: আগে ডকুমেন্টগুলো অন্য ফোল্ডারে সরিয়ে ডিলিট,
+   অথবা (অ্যাডমিন পিন) ডকুমেন্টসহ সব ডিলিট। */
+var WSF = { sel: {}, lvl: null };
+function wsfKey(co, pj) { return pj ? co + '|' + pj : co; }
+function wsfParse(k) { var i = k.indexOf('|'); return i < 0 ? { co: k, pj: '' } : { co: k.slice(0, i), pj: k.slice(i + 1) }; }
+function wsfName(f) { return f.pj ? wsLeaf(f.pj) : wsFolderLabel(f.co); }
+function wsfDocs(f) { return (S.list || []).filter(function (r) { return coKey(r) === f.co && wsIn(r.project, f.pj); }); }
+function wsfCss() {
+  if ($('wsfCss')) return;
+  var st = document.createElement('style'); st.id = 'wsfCss';
+  st.textContent = '.wsf-ck{display:inline-flex;flex:none;width:17px;height:17px;border:1.6px solid #94a3b8;border-radius:5px;align-items:center;justify-content:center;font-size:11px;font-weight:900;margin-right:7px;vertical-align:middle;cursor:pointer;background:var(--card,#fff);color:#fff}.wsf-ck.on{background:#db2777;border-color:#db2777}.wsf-ck.on:after{content:"✓"}' +
+    '.wsf-dots{display:inline-flex;flex:none;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;cursor:pointer;font-size:19px;line-height:1;font-weight:900;color:#64748b;vertical-align:middle}.wsf-dots:hover{background:rgba(219,39,119,.12);color:#db2777}' +
+    '.wscard{position:relative}.wscard>.wsf-dots{position:absolute;top:6px;right:6px}.wscard>.wsf-ck{position:absolute;top:12px;right:40px;margin:0}.wschip .wsf-dots{width:22px;height:22px;font-size:16px;margin-left:2px}.wschip .wsf-ck{margin-right:5px}' +
+    '#wsfMenu{position:fixed;z-index:950;background:var(--card,#fff);color:var(--ink,#0f172a);border:1px solid var(--line,#e2e8f0);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.25);padding:4px;min-width:190px}#wsfMenu [data-wsf]{display:flex;gap:9px;align-items:center;width:100%;padding:9px 11px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;background:none;border:0;color:inherit;text-align:left}#wsfMenu [data-wsf]:hover{background:rgba(219,39,119,.1)}#wsfMenu .dn{color:#e11d48}#wsfMenu hr{border:0;border-top:1px solid var(--line,#e2e8f0);margin:3px 0}' +
+    '#wsfBar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;padding:8px 10px;border-radius:12px;background:rgba(219,39,119,.08);border:1px solid rgba(219,39,119,.35);position:sticky;top:0;z-index:30}#wsfBar b{margin-right:auto}' +
+    '@media print{.wsf-ck,.wsf-dots,#wsfBar,#wsfMenu{display:none!important}}';
+  document.head.appendChild(st);
+}
+function wsfAttach(el, k, kind) {
+  if (el.getAttribute('data-wsf-k')) return; el.setAttribute('data-wsf-k', k);
+  var ck = '<span class="wsf-ck' + (WSF.sel[k] ? ' on' : '') + '" data-wsf="ck" data-k="' + esc(k) + '" title="' + esc(L('Select', 'সিলেক্ট')) + '"></span>';
+  var dots = '<span class="wsf-dots" data-scsdel data-wsf="dots" data-k="' + esc(k) + '" role="button" title="' + esc(L('More: open, rename, move, delete', 'আরও: খুলুন, নাম বদল, সরান, ডিলিট')) + '">⋮</span>';
+  if (kind === 'tr') { el.cells[0].insertAdjacentHTML('afterbegin', ck); el.insertAdjacentHTML('beforeend', '<td style="width:34px;text-align:center">' + dots + '</td>'); }
+  else if (kind === 'card') el.insertAdjacentHTML('beforeend', ck + dots);
+  else { el.insertAdjacentHTML('afterbegin', ck); el.insertAdjacentHTML('beforeend', dots); }
+}
+function wsfDecorate() {
+  var b = $('companiesBody'); if (!b) return; wsfCss();
+  var lvl = (CV.co || '') + '|' + (CV.pj || ''); if (WSF.lvl !== lvl) { WSF.sel = {}; WSF.lvl = lvl; }
+  if (!CV.co) {
+    b.querySelectorAll('[data-co-act^="ws:open:"]').forEach(function (el) {
+      var co = (WS.mains || [])[+el.getAttribute('data-co-act').split(':')[2]]; if (!co || co === '(NO COMPANY)') return;
+      wsfAttach(el, wsfKey(co, ''), el.tagName === 'TR' ? 'tr' : 'card');
+    });
+    var th = b.querySelector('table.list thead tr'); if (th && b.querySelector('tr[data-wsf-k]') && !th.getAttribute('data-wsf-k')) { th.setAttribute('data-wsf-k', '1'); th.insertAdjacentHTML('beforeend', '<th></th>'); }
+  } else if (CV.co !== '(NO COMPANY)') {
+    b.querySelectorAll('[data-co-act^="ws:sub:"]').forEach(function (el) {
+      var p = (WS.subs || [])[+el.getAttribute('data-co-act').split(':')[2]]; if (p == null) return;
+      wsfAttach(el, wsfKey(CV.co, wsNorm(p)), 'chip');
+    });
+  }
+  wsfBar();
+}
+function wsfBar() {
+  var b = $('companiesBody'); if (!b) return;
+  var n = Object.keys(WSF.sel).length, bar = $('wsfBar');
+  if (!n) { if (bar) bar.remove(); return; }
+  if (!bar) {
+    bar = document.createElement('div'); bar.id = 'wsfBar'; bar.className = 'no-print';
+    var at = b.querySelector('.wschips') || b.querySelector('.tbl-wrap') || b.querySelector('.wsgrid');
+    if (at) at.parentNode.insertBefore(bar, at); else b.appendChild(bar);
+  }
+  bar.innerHTML = '<b>' + n + ' ' + esc(L('folder(s) selected', 'টি ফোল্ডার সিলেক্ট')) + '</b>' +
+    '<button class="btn sm" data-wsf="ball">☑ ' + esc(L('Select all', 'সব সিলেক্ট')) + '</button>' +
+    '<button class="btn sm" data-wsf="bmv">⇄ ' + esc(L('Move', 'সরান')) + '</button>' +
+    '<button class="btn sm dn" data-scsdel data-wsf="bdel" style="color:#e11d48">🗑 ' + esc(L('Delete', 'ডিলিট')) + '</button>' +
+    '<button class="btn sm" data-wsf="bclr">✕ ' + esc(L('Clear', 'বাতিল')) + '</button>';
+}
+function wsfCloseMenu() { var m = $('wsfMenu'); if (m) m.remove(); }
+function wsfMenu(anchor, k) {
+  wsfCloseMenu();
+  var it = function (a, icon, label, cls) { return '<button type="button" data-scsdel data-wsf="' + a + '" data-k="' + esc(k) + '" class="' + (cls || '') + '">' + icon + '<span>' + esc(label) + '</span></button>'; };
+  var m = document.createElement('div'); m.id = 'wsfMenu';
+  m.innerHTML = '<div style="padding:6px 11px 4px;font-size:11px;font-weight:800;text-transform:uppercase;color:#64748b;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📁 ' + esc(wsfName(wsfParse(k))) + '</div>' +
+    it('open', '📂', L('Open', 'খুলুন')) + it('ren', '✏️', L('Rename', 'নাম বদল')) + it('mv', '⇄', L('Move to another folder', 'অন্য ফোল্ডারে সরান')) + it('ck', '☑', WSF.sel[k] ? L('Unselect', 'সিলেক্ট বাদ') : L('Select', 'সিলেক্ট')) + '<hr>' + it('del', '🗑', L('Delete', 'ডিলিট'), 'dn');
+  document.body.appendChild(m);
+  var r = anchor.getBoundingClientRect(), w = m.offsetWidth, hgt = m.offsetHeight;
+  m.style.left = Math.max(6, Math.min(r.right - w, window.innerWidth - w - 6)) + 'px';
+  m.style.top = (r.bottom + hgt + 8 > window.innerHeight ? Math.max(6, r.top - hgt - 4) : r.bottom + 4) + 'px';
+}
+function wsfDone(msg) { WSF.sel = {}; hideLoad(); if (msg) toast(msg, 'ok', 3500); return wsReload(); }
+function wsfFail(e) { hideLoad(); toast((e && e.message) || String(e), 'er', 7000); return wsReload(); }
+function wsfRename(f) {
+  askPin().then(function (pin) {
+    if (!pin) return;
+    if (!f.pj) return doRenameCompany(f.co, pin, function () { renderCompanies(); });
+    wsNameModal(L('Rename sub-folder', 'সাব-ফোল্ডারের নাম বদল'), '', wsLeaf(f.pj), function (name) {
+      var par = wsParent(f.pj), np = par ? par + ' / ' + name : name; if (np === f.pj) return;
+      mgRun(api('renameProject', f.co, f.pj, np, pin), L('Renamed', 'নাম বদলেছে')).then(function () { return wsReload(); }).catch(function () {});
+    });
+  });
+}
+/** একটা ফোল্ডার (সব সাব-ফোল্ডার ও ডকুমেন্টসহ) co / pj এর ভিতরে সরানো */
+function wsfMoveOne(f, co, pj, pin) {
+  var leaf = up(f.pj ? wsLeaf(f.pj) : f.co), base = wsNorm(pj ? pj + ' / ' + leaf : leaf);
+  if (f.pj && f.co === co) return api('renameProject', co, f.pj, base, pin);
+  var g = wsTree()[f.co] || { paths: {} };
+  var rel = function (p) { p = wsNorm(p || ''); if (!f.pj) return p ? base + ' / ' + p : base; return p === f.pj ? base : base + p.slice(f.pj.length); };
+  var c = regOf(co); if (!c) { c = { name: co, projects: [] }; S.reg.push(c); } c.projects = c.projects || [];
+  var add = function (p) { if (p && c.projects.indexOf(p) < 0) c.projects.push(p); };
+  add(base); Object.keys(g.paths || {}).filter(function (p) { return wsIn(p, f.pj); }).forEach(function (p) { add(rel(p)); });
+  var groups = {}; wsfDocs(f).forEach(function (r) { var np = rel(r.project); (groups[np] = groups[np] || []).push(r.id); });
+  var ks = Object.keys(groups), i = 0;
+  var next = function () {
+    if (i >= ks.length) return Promise.resolve();
+    var np = ks[i++], ids = groups[np];
+    return api('moveQuotations', JSON.stringify(ids), co, np, pin).catch(function (e) { if (!/missing|undefined|apply/i.test(e.message || '')) throw e; return moveSlow(ids, co, np, pin); }).then(next);
+  };
+  return Promise.resolve(saveReg()).then(next).then(function () { return f.pj ? api('deleteProjectEntry', f.co, f.pj, pin) : api('deleteCompanyEntry', f.co, pin); })
+    .then(function () { return api('getRegistry'); }).then(function (r) { if (r) S.reg = r; });
+}
+function wsfMove(keys) {
+  var fs = keys.map(wsfParse), docs = [];
+  fs.forEach(function (f) { docs = docs.concat(wsfDocs(f)); });
+  var hasFinal = docs.some(function (r) { return r.status === 'Final'; });
+  (hasFinal ? askAdmin() : askPin()).then(function (pin) {
+    if (!pin) return;
+    pickGroupProject(L('Move ', 'সরান ') + (fs.length > 1 ? fs.length + L(' folders', ' টি ফোল্ডার') : '“' + wsfName(fs[0]) + '”') + L(' into…', ' → কোথায়?'), function (co, pj) {
+      co = up(co); pj = wsNorm(pj || '');
+      for (var i = 0; i < fs.length; i++) {
+        var f = fs[i];
+        if (f.co === co && (!f.pj || wsIn(pj, f.pj))) { toast(L('A folder cannot be moved into itself.', 'ফোল্ডারকে তার নিজের ভিতরে সরানো যায় না।'), 'er', 4000); return; }
+      }
+      fs = fs.filter(function (f) { return !(f.pj && f.co === co && wsParent(f.pj) === pj); });
+      if (!fs.length) { toast(L('Already there.', 'আগে থেকেই ওখানে আছে।'), 'ok'); return; }
+      var k = 0;
+      var step = function () { if (k >= fs.length) return Promise.resolve(); showLoad(L('Moving ', 'সরানো হচ্ছে ') + (k + 1) + '/' + fs.length); return wsfMoveOne(fs[k++], co, pj, pin).then(function () { return reloadAll(); }).then(step); };
+      showLoad('…');
+      step().then(function () { ensureReg20(co, pj); CV.co = null; CV.pj = ''; return wsfDone(L('Moved → ', 'সরানো হয়েছে → ') + co + (pj ? ' / ' + pj : '')); }).then(function () { wsGo(co, pj); }).catch(wsfFail);
+    });
+  });
+}
+function wsfDelEntries(fs, pin) {
+  var k = 0;
+  var step = function () { if (k >= fs.length) return Promise.resolve(); var f = fs[k++]; return (f.pj ? api('deleteProjectEntry', f.co, f.pj, pin) : api('deleteCompanyEntry', f.co, pin)).then(step); };
+  return step().then(function () {
+    fs.forEach(function (f) { if (CV.co === f.co && (!f.pj || wsIn(CV.pj, f.pj))) { if (f.pj) CV.pj = wsParent(f.pj); else { CV.co = null; CV.pj = ''; } } });
+  });
+}
+function wsfDelete(keys) {
+  var fs = keys.map(wsfParse);
+  fs = fs.filter(function (f) { return !fs.some(function (o) { return o !== f && o.co === f.co && (!o.pj ? !!f.pj : f.pj && f.pj !== o.pj && wsIn(f.pj, o.pj)); }); });
+  var docs = []; fs.forEach(function (f) { docs = docs.concat(wsfDocs(f)); });
+  var names = fs.map(wsfName).join(', ');
+  if (!docs.length) return askPin().then(function (pin) {
+    if (!pin) return;
+    confirmBox(L('Delete folder “', 'ফোল্ডার ডিলিট করবেন “') + names + L('” and its empty sub-folders?', '” ও এর খালি সাব-ফোল্ডারগুলো?'), t('delete'), true).then(function (ok) {
+      if (!ok) return; showLoad('…');
+      wsfDelEntries(fs, pin).then(function () { return wsfDone(t('deleted')); }).catch(wsfFail);
+    });
+  });
+  var m = modal('<h3>🗑 ' + esc(L('Delete folder', 'ফোল্ডার ডিলিট')) + '</h3><p style="margin-top:8px">“<b>' + esc(names) + '</b>” ' + esc(L('has ', 'এর ভিতরে ')) + '<b>' + docs.length + '</b> ' + esc(L('document(s) (with its sub-folders). What should happen to them?', 'টি ডকুমেন্ট আছে (সাব-ফোল্ডারসহ)। এগুলোর কী হবে?')) + '</p>' +
+    '<div style="display:grid;gap:8px;margin-top:12px"><button class="btn pk" data-x="mv">⇄ ' + esc(L('Move the documents to another folder, then delete this folder', 'ডকুমেন্টগুলো অন্য ফোল্ডারে সরিয়ে তারপর ফোল্ডার ডিলিট')) + '</button>' +
+    '<button class="btn" data-x="all" style="color:#e11d48;border-color:#fecdd3">🗑 ' + esc(L('Delete the folder AND all ', 'ফোল্ডার আর ভিতরের সব ')) + docs.length + esc(L(' documents (Admin PIN)', ' টি ডকুমেন্ট ডিলিট (অ্যাডমিন পিন)')) + '</button></div>' +
+    '<div class="foot"><button class="btn" data-x="0">' + esc(t('cancel')) + '</button></div>');
+  m.box.addEventListener('click', function (e) {
+    var x = e.target.closest('[data-x]'); if (!x) return; var a = x.getAttribute('data-x'); m.close();
+    var ids = docs.map(function (r) { return r.id; });
+    if (a === 'mv') {
+      var hasFinal = docs.some(function (r) { return r.status === 'Final'; });
+      (hasFinal ? askAdmin() : askPin()).then(function (pin) {
+        if (!pin) return;
+        pickGroupProject(L('Move ', 'সরান ') + ids.length + L(' document(s) to…', ' টি ডকুমেন্ট → '), function (co, pj) {
+          co = up(co); pj = wsNorm(pj || '');
+          if (fs.some(function (f) { return f.co === co && (!f.pj || wsIn(pj, f.pj)); })) { toast(L('Choose a folder outside the one being deleted.', 'যে ফোল্ডার ডিলিট হচ্ছে তার বাইরের একটা ফোল্ডার বাছুন।'), 'er', 4500); return; }
+          showLoad('…');
+          api('moveQuotations', JSON.stringify(ids), co, pj, pin).catch(function (e) { if (!/missing|undefined|apply/i.test(e.message || '')) throw e; return moveSlow(ids, co, pj, pin); })
+            .then(function () { ensureReg20(co, pj); return wsfDelEntries(fs, pin); }).then(function () { return wsfDone(L('Documents moved, folder deleted', 'ডকুমেন্ট সরানো হয়েছে, ফোল্ডার ডিলিট হয়েছে')); }).catch(wsfFail);
+        });
+      });
+    }
+    if (a === 'all') askAdmin().then(function (pin) {
+      if (!pin) return;
+      confirmBox(L('Really delete ', 'সত্যিই ') + ids.length + L(' documents and the folder “', ' টি ডকুমেন্ট আর ফোল্ডার “') + names + L('”? This cannot be undone.', '” ডিলিট করবেন? এটা আর ফেরত আনা যাবে না।'), t('delete'), true).then(function (ok) {
+        if (!ok) return;
+        var i = 0, next = function () { if (i >= ids.length) return Promise.resolve(); showLoad(L('Deleting ', 'ডিলিট হচ্ছে ') + (i + 1) + '/' + ids.length); return api('deleteQuotation', ids[i++], pin).then(next); };
+        next().then(function () { return wsfDelEntries(fs, pin); }).then(function () { return wsfDone(t('deleted')); }).catch(wsfFail);
+      });
+    });
+  });
+}
+document.addEventListener('click', function (e) {
+  var x = e.target.closest && e.target.closest('[data-wsf]');
+  if (!x) { if (!(e.target.closest && e.target.closest('#wsfMenu'))) wsfCloseMenu(); return; }
+  e.preventDefault(); e.stopPropagation();
+  var a = x.getAttribute('data-wsf'), k = x.getAttribute('data-k');
+  if (a === 'dots') return wsfMenu(x, k);
+  wsfCloseMenu();
+  if (a === 'ck') { if (WSF.sel[k]) delete WSF.sel[k]; else WSF.sel[k] = 1; document.querySelectorAll('.wsf-ck[data-k]').forEach(function (c) { if (c.getAttribute('data-k') === k) c.classList.toggle('on', !!WSF.sel[k]); }); return wsfBar(); }
+  if (a === 'ball') { document.querySelectorAll('#companiesBody [data-wsf-k]').forEach(function (el) { var kk = el.getAttribute('data-wsf-k'); if (kk !== '1') WSF.sel[kk] = 1; }); document.querySelectorAll('#companiesBody .wsf-ck').forEach(function (c) { c.classList.add('on'); }); return wsfBar(); }
+  if (a === 'bclr') { WSF.sel = {}; document.querySelectorAll('#companiesBody .wsf-ck').forEach(function (c) { c.classList.remove('on'); }); return wsfBar(); }
+  if (a === 'bmv') return wsfMove(Object.keys(WSF.sel));
+  if (a === 'bdel') return wsfDelete(Object.keys(WSF.sel));
+  var f = wsfParse(k || '');
+  if (a === 'open') { CV.q = ''; return wsGo(f.co, f.pj); }
+  if (a === 'ren') return wsfRename(f);
+  if (a === 'mv') return wsfMove([k]);
+  if (a === 'del') return wsfDelete([k]);
+}, true);
+window.addEventListener('scroll', wsfCloseMenu, true);
 
 function wsGo(co, pj) { CV.co = co || null; CV.pj = co ? wsNorm(pj || '') : ''; renderCompanies(); try { var b = $('companiesBody'); if (b && b.scrollIntoView) window.scrollTo(0, 0); } catch (e) {} }
 function wsNameModal(title, ph, val, cb) {
@@ -10359,5 +10550,5 @@ pickGroupProject = function (title, cb) {
 
 </script>
 <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202612081955"></script></body>
+<script src="adapter.js?v=202612101530"></script></body>
 </html>
