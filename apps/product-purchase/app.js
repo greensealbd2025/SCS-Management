@@ -165,6 +165,20 @@
     return [coText(company(e.company_id)), e.product_name, dates(e.purchase_date), dates(e.payment_date), both(e.qty), both(e.rate), both(e.amount), both(e.payment), both(e.return_qty), both(e.return_amount), e.payment_details, e.remark, kind].join(' ').toLowerCase();
   };
   /** আগে কেনা সব প্রোডাক্টের নাম — এই কোম্পানিরগুলো আগে; সাথে শেষ দর */
+  /** আগে লেখা পেমেন্ট মেথড / বিবরণ — এই কোম্পানির আগে, তারপর বাকিগুলো; নতুনগুলো আগে */
+  function payMethods(cid) {
+    var seen = {}, mine = [], other = [];
+    D.entries.slice().sort(order).reverse().forEach(function (e) {
+      var v = String(e.payment_details || '').trim(), k = v.toLowerCase(); if (!v || seen[k]) return; seen[k] = 1;
+      (e.company_id === cid ? mine : other).push(v);
+    });
+    return mine.concat(other);
+  }
+  function payDetUI(cid) {
+    var list = payMethods(cid);
+    return '<datalist id="pp-paydet">' + list.map(function (v) { return '<option value="' + esc(v) + '">'; }).join('') + '</datalist>' +
+      (list.length ? '<div class="col-span-2 pp-chips">' + list.slice(0, 10).map(function (v) { return '<button type="button" data-a="paydet" data-v="' + esc(v) + '" class="pp-chip">' + esc(v) + '</button>'; }).join('') + '</div>' : '');
+  }
   function products(cid) {
     var m = {};
     D.entries.slice().sort(order).forEach(function (e) {
@@ -251,11 +265,11 @@
     /* একসাথে অনেক প্রোডাক্ট: পেমেন্ট প্রতি সারিতে আলাদা; তারিখ ও বিবরণ সবার জন্য একটাই */
     var payMulti = '<div id="pp-due" class="col-span-2 pp-due"></div>' +
       fld(L('PAYMENT DATE', 'পেমেন্টের তারিখ'), inp('payment_date', '', 'date')) +
-      fld(L('PAYMENT DETAILS', 'পেমেন্টের বিবরণ'), inp('payment_details', '', 'text', 'placeholder="' + L('Bank, cheque no, cash…', 'ব্যাংক, চেক নং, নগদ…') + '"'));
+      fld(L('PAYMENT DETAILS', 'পেমেন্টের বিবরণ'), inp('payment_details', '', 'text', 'list="pp-paydet" placeholder="' + L('Bank, cheque no, cash…', 'ব্যাংক, চেক নং, নগদ…') + '"')) + payDetUI(cid);
     var pay = '<div id="pp-due" class="col-span-2 pp-due"></div>' +
       fld(L('PAYMENT (৳)', 'পেমেন্ট (৳)'), num('payment', payVal, kind === 'pay' ? 'autofocus onfocus="this.select()"' : 'onfocus="this.select()"')) +
       fld(L('PAYMENT DATE', 'পেমেন্টের তারিখ'), inp('payment_date', e.payment_date || (kind === 'pay' ? e.purchase_date : opt && opt.pay ? today() : ''), 'date')) +
-      fld(L('PAYMENT DETAILS', 'পেমেন্টের বিবরণ'), inp('payment_details', e.payment_details, 'text', 'placeholder="' + L('Bank, cheque no, cash…', 'ব্যাংক, চেক নং, নগদ…') + '"'), 'col-span-2');
+      fld(L('PAYMENT DETAILS', 'পেমেন্টের বিবরণ'), inp('payment_details', e.payment_details, 'text', 'list="pp-paydet" placeholder="' + L('Bank, cheque no, cash…', 'ব্যাংক, চেক নং, নগদ…') + '"'), 'col-span-2') + payDetUI(cid);
     var prod = fld(L('PRODUCT NAME *', 'প্রোডাক্টের নাম *'), inp('product_name', e.product_name, 'text', 'required autofocus list="pp-prods"'), 'col-span-2') +
       '<datalist id="pp-prods">' + products(cid).map(function (p) { return '<option value="' + esc(p.name) + '" data-rate="' + p.rate + '">'; }).join('') + '</datalist><div id="pp-chips" class="col-span-2 pp-chips"></div>';
     var ret = fld(L('RETURN QTY', 'ফেরত পরিমাণ'), num('return_qty', e.return_qty)) + fld(L('RETURN AMOUNT (৳)', 'ফেরতের টাকা (৳)'), num('return_amount', e.return_amount));
@@ -771,11 +785,15 @@
       var list = hhList(), k = marked(list).length, allOn = list.length && list.every(function (e) { return S.marks[e.id]; });
       var rows = list.map(function (e, i) {
         var tags = [hasBuy(e) ? 'purchase' : '', hasPay(e) ? 'payment' : '', hasRet(e) ? 'return' : ''].filter(Boolean).map(function (t) { return '<span class="text-[10px] px-1.5 py-0.5 rounded-full font-bold border ' + KIND[t][2] + '">' + L(KIND[t][0], KIND[t][1]) + '</span>'; }).join(' ');
-        return '<tr class="' + (S.marks[e.id] ? 'bg-rose-50 dark:bg-rose-950/30' : '') + '"><td class="' + TD + ' text-center"><input type="checkbox" data-f="hhmark" data-id="' + e.id + '"' + (S.marks[e.id] ? ' checked' : '') + ' class="w-4 h-4 cursor-pointer accent-rose-600"></td><td class="' + TD + ' text-center">' + (i + 1) + '</td><td class="' + TD + ' whitespace-nowrap">' + dmy(e.purchase_date) + '</td><td class="' + TD + ' text-center">' + tags + '</td><td class="' + TD + '">' + recLine(e) + '</td><td class="' + TDN + ' font-bold whitespace-nowrap">' + recMoney(e) + '</td><td class="' + TD + ' text-center whitespace-nowrap"><button type="button" data-a="editen" data-id="' + e.id + '" title="' + L('Edit', 'সংশোধন') + '" class="p-1 rounded-lg text-amber-700 hover:bg-amber-100 cursor-pointer">' + ic('edit') + '</button><button type="button" data-scsdel data-a="delen" data-id="' + e.id + '" title="' + L('Delete', 'ডিলিট') + '" class="p-1 rounded-lg text-rose-600 hover:bg-rose-100 cursor-pointer">' + ic('trash') + '</button></td></tr>';
+        return '<tr class="' + (S.marks[e.id] ? 'bg-rose-50 dark:bg-rose-950/30' : '') + '"><td class="' + TD + ' text-center"><input type="checkbox" data-f="hhmark" data-id="' + e.id + '"' + (S.marks[e.id] ? ' checked' : '') + ' class="w-4 h-4 cursor-pointer accent-rose-600"></td><td class="' + TD + ' text-center">' + (i + 1) + '</td><td class="' + TD + ' whitespace-nowrap">' + dmy(e.purchase_date) + '</td><td class="' + TD + ' text-center">' + tags + '</td>' +
+          /* সব ঘর আলাদা কলামে: প্রোডাক্ট থেকে মন্তব্য পর্যন্ত */
+          '<td class="' + TD + ' font-bold whitespace-nowrap">' + esc(e.product_name || '') + '</td><td class="' + TDN + '">' + blank0(e.qty) + '</td><td class="' + TDN + '">' + blank0(e.rate) + '</td><td class="' + TDN + ' font-bold">' + blank0(e.amount) + '</td>' +
+          '<td class="' + TDN + ' font-bold text-emerald-700 dark:text-emerald-400">' + blank0(e.payment) + '</td><td class="' + TD + ' whitespace-nowrap">' + (n(e.payment) || e.payment_date ? dmy(e.payment_date) : '') + '</td><td class="' + TD + '">' + esc(e.payment_details || '') + '</td>' +
+          '<td class="' + TDN + '">' + blank0(e.return_qty) + '</td><td class="' + TDN + ' text-orange-600">' + blank0(e.return_amount) + '</td><td class="' + TD + '">' + esc(e.remark || '') + '</td><td class="' + TD + ' text-center whitespace-nowrap"><button type="button" data-a="editen" data-id="' + e.id + '" title="' + L('Edit', 'সংশোধন') + '" class="p-1 rounded-lg text-amber-700 hover:bg-amber-100 cursor-pointer">' + ic('edit') + '</button><button type="button" data-scsdel data-a="delen" data-id="' + e.id + '" title="' + L('Delete', 'ডিলিট') + '" class="p-1 rounded-lg text-rose-600 hover:bg-rose-100 cursor-pointer">' + ic('trash') + '</button></td></tr>';
       }).join('');
       body = '<div class="flex items-center flex-wrap gap-2 mb-2">' + seg('hhper', h.per, [['day', L('Day', 'দিন')], ['month', L('Month', 'মাস')], ['life', L('Lifetime', 'লাইফটাইম')]]) + pick + '<select data-f="hhtype" class="' + box + ' ml-auto">' + types + '</select></div>' +
         '<div class="flex items-center justify-between gap-2 mb-2"><span class="text-[11px] text-slate-500">' + list.length + ' ' + L('entries (newest first)', 'টি এন্ট্রি (নতুন আগে)') + '</span><button type="button" data-scsdel data-a="hhdel" ' + (k ? '' : 'disabled') + ' class="px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50">' + ic('trash') + '<span>' + L('Delete marked', 'মার্ক করা ডিলিট') + ' (' + k + ')</span></button></div>' +
-        table(thRow([['<input type="checkbox" data-f="hhall"' + (allOn ? ' checked' : '') + ' class="w-4 h-4 cursor-pointer accent-rose-600">', 'w-8'], ['SL', 'w-8'], [L('Date', 'তারিখ'), 'text-left'], [L('Type', 'ধরন')], [L('Details', 'বিবরণ'), 'text-left'], [L('Amount', 'টাকা'), 'text-right'], [L('Edit / Delete', 'এডিট / ডিলিট')]]), rows, '', 7);
+        table(thRow([['<input type="checkbox" data-f="hhall"' + (allOn ? ' checked' : '') + ' class="w-4 h-4 cursor-pointer accent-rose-600">', 'w-8'], ['SL', 'w-8'], [L('Purchase Date', 'ক্রয়ের তারিখ'), 'text-left'], [L('Type', 'ধরন')], [L('Product', 'প্রোডাক্ট'), 'text-left'], [L('Qty', 'পরিমাণ'), 'text-right'], [L('Rate', 'দর'), 'text-right'], [L('Amount', 'টাকা'), 'text-right'], [L('Payment', 'পেমেন্ট'), 'text-right'], [L('Payment Date', 'পেমেন্টের তারিখ'), 'text-left'], [L('Payment Method / Details', 'পেমেন্ট মেথড / বিবরণ'), 'text-left'], [L('Return Qty', 'ফেরত পরিমাণ'), 'text-right'], [L('Return Amount', 'ফেরতের টাকা'), 'text-right'], [L('Remark', 'মন্তব্য'), 'text-left'], [L('Edit / Delete', 'এডিট / ডিলিট')]]), rows, '', 15);
     }
     modal(L('Entry History', 'এন্ট্রি হিস্ট্রি') + ' — ' + esc(c.name), '<p class="text-[10px] text-slate-500 -mt-2 mb-2">' + L('Only this company’s entries.', 'শুধু এই কোম্পানির এন্ট্রি।') + '</p>' + top + body, true);
     S.histOpen = true;
@@ -1003,6 +1021,7 @@
       return histModal();
     }
     if (a === 'hhdel') return hhDelete();
+    if (a === 'paydet') { var fd = $('enform'); if (fd && fd.elements.payment_details) { fd.elements.payment_details.value = v; fd.elements.payment_details.focus(); } return; }
     if (a === 'payall') { var fa = $('enform'); if (fa) { rowIdx(fa).forEach(function (i) { var am = fa.elements['amount_' + i]; if (am && n(am.value)) fa.elements['payment_' + i].value = am.value; }); preview(); } return; }
     if (a === 'payrow') { var pe = D.entries.filter(function (x) { return x.id === id; })[0]; if (pe) entryForm(pe, null, { pay: r2(n(pe.amount) - n(pe.return_amount)) }); return; }
     if (a === 'payfull') { var fp = $('enform'); if (fp && fp.elements.payment) { fp.elements.payment.value = v; if (fp.elements.payment_date && !fp.elements.payment_date.value) fp.elements.payment_date.value = fp.elements.purchase_date ? fp.elements.purchase_date.value : today(); preview(); fp.elements.payment.focus(); } return; }
