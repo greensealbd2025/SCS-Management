@@ -1,0 +1,78 @@
+/* SCS Product Purchase — ui.css (SCS Projects এর ডিজাইন) এর বাইরে যেটুকু লাগে */
+.pp-led th,.pp-led td{white-space:nowrap}
+.pp-led td.w{white-space:normal;min-width:150px;word-break:break-word}
+.pp-sub{display:block;font-size:10px;font-weight:600;color:#64748b}
+.dark .pp-sub{color:#94a3b8}
+.from-slate-600{--tw-gradient-from:#475569;--tw-gradient-stops:var(--tw-gradient-via-stops,var(--tw-gradient-position),var(--tw-gradient-from) var(--tw-gradient-from-position),var(--tw-gradient-to) var(--tw-gradient-to-position))}
+#print-area{display:none}
+@media print{
+  @page{size:A4 landscape;margin:8mm}
+  body.pp-printing>*:not(#print-area){display:none!important}
+  body.pp-printing #print-area{display:block;color:#000;background:#fff}
+  #print-area .ph{text-align:center;border-bottom:2px solid #db2777;padding-bottom:6px;margin-bottom:8px}
+  #print-area .ph h1{margin:0;font-size:17px;font-weight:900}
+  #print-area .ph p{margin:2px 0 0;font-size:11px}
+  #print-area table{width:100%;border-collapse:collapse;font-size:10px}
+  #print-area th,#print-area td{border:1px solid #777;padding:3px 5px;color:#000!important;text-align:center}
+  #print-area th{background:#fce7f3;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #print-area tr{break-inside:avoid;page-break-inside:avoid}
+  #print-area thead{display:table-header-group}
+  #print-area .pp-sub{color:#444}
+}
+.pp-search{width:100%;max-width:340px}
+.pp-sel{max-width:220px}
+.pp-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:-6px;max-height:84px;overflow-y:auto}
+.pp-chips:empty{display:none}
+.pp-chip{padding:3px 9px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:11px;font-weight:700;cursor:pointer}
+.pp-chip.mine{border-color:#f9a8d4;background:#fdf2f8;color:#9d174d}
+.pp-chip:hover,.pp-chip.on{background:#db2777;border-color:#db2777;color:#fff}
+.dark .pp-chip{background:#1e293b;border-color:#334155;color:#e2e8f0}
+.dark .pp-chip.on,.dark .pp-chip:hover{background:#db2777;color:#fff}
+/* গ্রাফ: নীল = ক্রয়, কমলা = পেমেন্ট */
+:root{--pp-s1:#257de0;--pp-s2:#f47230;--pp-grid:#e2e8f0;--pp-ink:#64748b;--pp-track:#f1f5f9}
+.dark{--pp-s1:#338ced;--pp-s2:#e76624;--pp-grid:#334155;--pp-ink:#94a3b8;--pp-track:#1e293b}
+.pp-key{width:10px;height:10px;border-radius:3px;display:inline-block}
+.pp-chart i.s1,.pp-key.s1{background:var(--pp-s1)}
+.pp-chart i.s2,.pp-key.s2{background:var(--pp-s2)}
+.pp-chart{position:relative;height:200px;margin-top:14px;padding-left:38px}
+.pp-plot{position:absolute;left:38px;right:0;top:0;bottom:18px}
+.pp-gl{position:absolute;left:0;right:0;border-top:1px solid var(--pp-grid);height:0}
+.pp-gl span{position:absolute;right:100%;top:-8px;padding-right:6px;font-size:10px;color:var(--pp-ink);white-space:nowrap}
+.pp-cols{position:absolute;left:38px;right:0;top:0;bottom:0;display:flex;align-items:stretch;gap:2px}
+.pp-col{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;border-radius:4px}
+.pp-col:hover{background:rgba(148,163,184,.14)}
+.pp-bars{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:2px;min-height:0}
+.pp-bars i{display:block;flex:1;max-width:18px;border-radius:4px 4px 0 0}
+.pp-x{height:18px;line-height:18px;font-size:9.5px;color:var(--pp-ink);text-align:center;white-space:nowrap;overflow:visible}
+.pp-track{height:8px;border-radius:4px;background:var(--pp-track);overflow:hidden}
+.pp-track i{display:block;height:100%;border-radius:0 4px 4px 0;background:var(--pp-s1)}
+.pp-hb:hover .pp-track i{filter:brightness(1.15)}
+#pp-tip{position:fixed;z-index:60;display:none;pointer-events:none;background:#0f172a;color:#fff;font-size:11px;line-height:1.5;padding:6px 10px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.25);white-space:nowrap}
+@media print{#pp-tip{display:none!important}}
+/* in words under every table */
+.pp-words{margin-top:6px;padding:6px 10px;border:1px dashed #cbd5e1;border-radius:10px;font-size:11px;line-height:1.7;color:#334155}
+.dark .pp-words{border-color:#334155;color:#cbd5e1}
+/* three-dot menu */
+.pp-dots{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;border:1px solid #e2e8f0;color:#64748b;cursor:pointer}
+.pp-dots:hover{color:#db2777;border-color:#f9a8d4;background:#fdf2f8}
+.dark .pp-dots{border-color:#334155;color:#94a3b8}
+.dark .pp-dots:hover{background:#1e293b}
+@media print{#print-area .pp-words{border:0;padding:4px 0;color:#000;font-size:10px}}
+
+/* একসাথে অনেক প্রোডাক্ট */
+.pp-rh,.pp-row{display:grid;grid-template-columns:minmax(118px,1.1fr) minmax(0,2.2fr) minmax(0,.7fr) minmax(0,.9fr) minmax(0,.8fr) minmax(0,1fr) minmax(0,1fr) 26px;gap:6px;align-items:center}.pp-rh{font-size:10px;font-weight:800;text-transform:uppercase;color:#64748b;margin-bottom:3px}.pp-row{margin-bottom:6px}.pp-rx{width:26px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:8px;color:#94a3b8;cursor:pointer}.pp-rx:hover{background:#fee2e2;color:#e11d48}@media (max-width:520px){.pp-rh{display:none}.pp-row{grid-template-columns:repeat(3,minmax(0,1fr));padding-bottom:6px;border-bottom:1px dashed #cbd5e1}.pp-row>input[name^="product_name"]{grid-column:1/-1;order:-1}}
+
+/* পেমেন্টের ঘরের উপরে: এখনকার বাকি + "পুরোটা দিন" */
+.pp-due{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 10px;border-radius:12px;background:#fff1f2;border:1px solid #fecdd3;font-size:12px;font-weight:700;color:#334155}.pp-due:empty{display:none}.pp-due-btn{padding:4px 10px;border-radius:999px;background:#e11d48;color:#fff;font-size:11px;font-weight:800;cursor:pointer}.pp-due-btn:hover{background:#be123c}.pp-due-ok{padding:3px 9px;border-radius:999px;background:#dcfce7;color:#15803d;font-size:11px;font-weight:800}.pp-due-tip{flex-basis:100%;font-size:10.5px;font-weight:600;color:#64748b}.dark .pp-due{background:#3b0a14;border-color:#7f1d1d;color:#e2e8f0}
+/* প্রতি প্রোডাক্টের পেমেন্ট */
+.pp-row input[data-payrow]{border-color:#86efac;background:#f0fdf4}.dark .pp-row input[data-payrow]{border-color:#166534;background:#052e16}
+.pp-paybtn{padding:2px 10px;border-radius:999px;border:1px solid #86efac;background:#f0fdf4;color:#15803d;font-family:inherit;font-size:11px;font-weight:800;cursor:pointer}.pp-paybtn:hover{background:#16a34a;border-color:#16a34a;color:#fff}
+/* v91: চোখ আইকন (SL ঘরের ভিতরে), এন্ট্রি দেখা, বড় এন্ট্রি হিস্ট্রি */
+.pp-eye{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-right:3px;border-radius:6px;color:#94a3b8;vertical-align:middle;cursor:pointer}.pp-eye:hover{background:#fce7f3;color:#db2777}.dark .pp-eye:hover{background:#1e293b}
+.pp-view{border:1px solid #e2e8f0;border-radius:14px;padding:10px 12px;margin-bottom:10px}.dark .pp-view{border-color:#334155}
+.pp-vg{display:grid;grid-template-columns:minmax(120px,auto) 1fr;gap:4px 14px;font-size:12.5px}.pp-vk{color:#64748b;font-weight:600}.pp-vv{word-break:break-word}
+.pp-full .scs-tsc{max-height:calc(92vh - 210px)}
+/* v95: বড় ফর্ম, সহজ তারিখ */
+.pp-dbox{display:flex;gap:6px;align-items:center}.pp-dbox input{flex:1;min-width:0;cursor:pointer}.pp-dq{flex:none;padding:7px 11px;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}.pp-dq:hover{border-color:#db2777;color:#db2777}.dark .pp-dq{background:#1e293b;border-color:#334155}
+.pp-row input.pp-rd{cursor:pointer;padding-left:6px;padding-right:4px;font-size:12.5px}
+.pp-xl .pp-rh{font-size:10.5px}
