@@ -2740,7 +2740,7 @@
   st.textContent = '.scs-tsc{max-height:calc(100vh - 64px);max-height:calc(100dvh - 64px);overflow:auto!important}' +
     '.scs-tsc>table>thead>tr>th,.scs-tsc>table>thead>tr>td{position:sticky;z-index:3;background-clip:padding-box}' +
     '.scs-tsc>table>thead>tr>th.scs-tsc-bg{background:#fff}.dark .scs-tsc>table>thead>tr>th.scs-tsc-bg{background:#0f172a}' +
-    '@media print{.scs-tsc{max-height:none!important;overflow:visible!important}.scs-tsc>table>thead>tr>th{position:static!important}}' +
+    '@media print{.scs-tsc{max-height:none!important;overflow:visible!important}.scs-tsc>table>thead>tr>th,thead>tr>th{position:static!important}#scsFloatHead{display:none!important}}' +
     /* সব অ্যাপে এক রকম: বড় এন্ট্রি হিস্ট্রি (.scs-full), সারির ছোট চোখ (.scs-eye), এন্ট্রি দেখার ঘর (.scs-view) */
     '.scs-full{max-width:min(1700px,98vw)!important;width:100%!important}.scs-full .scs-tsc{max-height:calc(92vh - 230px);max-height:calc(92dvh - 230px)}.scs-pn-full .scs-lt-wrap{max-height:calc(100vh - 230px)!important;max-height:calc(100dvh - 230px)!important}' +
     '.scs-eye{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-right:3px;border-radius:6px;color:#94a3b8;vertical-align:middle;cursor:pointer;background:none;border:0;padding:0}.scs-eye svg{width:12px;height:12px;pointer-events:none}.scs-eye:hover{background:#fce7f3;color:#db2777}.dark .scs-eye:hover{background:#1e293b}@media print{.scs-eye{display:none!important}}' +
@@ -2777,6 +2777,9 @@
   };
   window.SCS_EYE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
   (document.head || document.documentElement).appendChild(st);
+  /* v93: পেজের টেবিল — পাতা স্ক্রল করলে হেডার স্ক্রিনের একদম উপরে (অ্যাপের আটকে থাকা মেনুর ঠিক নিচে) আটকে থাকে।
+     টেবিল নিজের জায়গাতেই পুরো লম্বা থাকে (ভিতরে আলাদা স্ক্রল নেই); হেডারের একটা কপি উপরে ভাসে, পাশে-স্ক্রল করলে সাথে সরে।
+     পপআপ (মোডাল) এর ভিতরের টেবিল আগের মতো: বক্সের ভিতরে স্ক্রল, হেডার বক্সের উপরে। */
   var clear = function (c) { return !c || c === 'transparent' || /rgba\(0, 0, 0, 0\)/.test(c); };
   function boxOf(t) {
     var p = t.parentElement;
@@ -2787,23 +2790,128 @@
     }
     return null;
   }
-  function fix(t) {
-    if (t.classList.contains('scs-notsc') || t.closest('#print-area,.scs-notsc')) return;
-    var head = t.tHead; if (!head || !head.rows.length || !t.tBodies.length) return;
-    var box = boxOf(t); if (!box) return;
-    if (!box.classList.contains('scs-tsc')) box.classList.add('scs-tsc');
-    var top = 0;
+  function inOverlay(t) {
+    for (var p = t.parentElement; p && p !== document.body; p = p.parentElement) if (getComputedStyle(p).position === 'fixed') return true;
+    return false;
+  }
+  /* নিজের উচ্চতা বাঁধা (max-height + ভিতরে স্ক্রল) বক্স — সেখানে হেডার বক্সের ভিতরেই আটকায় */
+  function ownScroll(box) {
+    if (!box || box.classList.contains('scs-tsc')) return false;
+    var cs = getComputedStyle(box);
+    return (cs.overflowY === 'auto' || cs.overflowY === 'scroll') && (cs.maxHeight !== 'none' || cs.height.indexOf('px') > 0 && box.scrollHeight > box.clientHeight + 4);
+  }
+  function bgOf(head, r, c) {
+    var bg = getComputedStyle(c).backgroundColor; if (!clear(bg)) return bg;
+    var rb = getComputedStyle(r).backgroundColor; if (!clear(rb)) return rb;
+    var hb = getComputedStyle(head).backgroundColor; if (!clear(hb)) return hb;
+    return document.documentElement.classList.contains('dark') ? '#0f172a' : '#ffffff';
+  }
+  function fixInBox(t, box, keepH) {
+    if (!keepH && !box.classList.contains('scs-tsc')) box.classList.add('scs-tsc');
+    var head = t.tHead, top = 0;
     [].forEach.call(head.rows, function (r) {
       [].forEach.call(r.cells, function (c) {
-        c.style.top = top + 'px';
-        if (!c._scsBg) { c._scsBg = 1; var bg = getComputedStyle(c).backgroundColor; if (clear(bg)) { var rb = getComputedStyle(r).backgroundColor, hb = getComputedStyle(head).backgroundColor; if (!clear(rb)) c.style.backgroundColor = rb; else if (!clear(hb)) c.style.backgroundColor = hb; else c.classList.add('scs-tsc-bg'); } }
+        c.style.position = 'sticky'; c.style.zIndex = '3'; c.style.top = top + 'px';
+        if (!c._scsBg) { c._scsBg = 1; var bg = getComputedStyle(c).backgroundColor; if (clear(bg)) c.style.backgroundColor = bgOf(head, r, c); }
       });
       top += r.offsetHeight;
     });
   }
+  var pageTabs = [];
+  function fix(t) {
+    if (t.classList.contains('scs-notsc') || t.closest('#print-area,.scs-notsc,#scsFloatHead')) return;
+    var head = t.tHead; if (!head || !head.rows.length || !t.tBodies.length) return;
+    var box = boxOf(t);
+    if (inOverlay(t)) { if (box) fixInBox(t, box); return; }
+    if (box && box.classList.contains('scs-tsc')) box.classList.remove('scs-tsc');
+    if (ownScroll(box)) { fixInBox(t, box, true); return; }
+    pageTabs.push(t);
+  }
+  /* ---- ভাসমান হেডার ---- */
+  var fl = null, inner = null, cur = null, curSig = '', raf = 0;
+  var PROPS = ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'borderTopWidth', 'borderTopStyle', 'borderTopColor', 'borderRightWidth', 'borderRightStyle', 'borderRightColor', 'borderBottomWidth', 'borderBottomStyle', 'borderBottomColor', 'borderLeftWidth', 'borderLeftStyle', 'borderLeftColor', 'fontSize', 'fontWeight', 'fontFamily', 'lineHeight', 'color', 'textAlign', 'verticalAlign', 'whiteSpace', 'textTransform', 'letterSpacing'];
+  function ensureFl() {
+    if (fl) return;
+    fl = document.createElement('div'); fl.id = 'scsFloatHead'; fl.className = 'no-print'; fl.setAttribute('aria-hidden', 'true');
+    fl.setAttribute('style', 'position:fixed;top:0;left:0;z-index:38;overflow:hidden;display:none;pointer-events:none;box-shadow:0 4px 10px -4px rgba(15,23,42,.35)');
+    inner = document.createElement('div'); fl.appendChild(inner); document.body.appendChild(fl);
+  }
+  function hide() { if (fl && fl.style.display !== 'none') fl.style.display = 'none'; }
+  function build(t) {
+    var head = t.tHead, rect = t.getBoundingClientRect(), tcs = getComputedStyle(t);
+    var c = document.createElement('table');
+    c.setAttribute('style', 'margin:0;table-layout:fixed;width:' + rect.width + 'px;border-collapse:' + tcs.borderCollapse + ';border-spacing:' + tcs.borderSpacing + ';font-family:' + tcs.fontFamily);
+    var h = head.cloneNode(true);
+    [].forEach.call(h.querySelectorAll('[id]'), function (x) { x.removeAttribute('id'); });
+    [].forEach.call(h.querySelectorAll('input,select,button,textarea'), function (x) { x.disabled = true; x.tabIndex = -1; });
+    [].forEach.call(head.rows, function (r, i) {
+      var cr = h.rows[i]; cr.removeAttribute('class'); cr.style.height = r.getBoundingClientRect().height + 'px';
+      [].forEach.call(r.cells, function (oc, j) {
+        var cc = cr.cells[j], cs = getComputedStyle(oc), w = oc.getBoundingClientRect().width;
+        cc.removeAttribute('class');
+        PROPS.forEach(function (k) { cc.style[k] = cs[k]; });
+        cc.style.boxSizing = 'border-box'; cc.style.width = w + 'px'; cc.style.minWidth = w + 'px'; cc.style.maxWidth = w + 'px';
+        cc.style.position = 'static'; cc.style.overflow = 'hidden';
+        cc.style.backgroundColor = bgOf(head, r, oc);
+      });
+    });
+    /* table-layout:fixed প্রথম সারি থেকে কলাম মাপে — কয়েক সারির হেডারে colgroup দিয়ে আসল কলামের মাপ */
+    var body0 = t.tBodies[0] && t.tBodies[0].rows[0];
+    if (head.rows.length > 1 && body0) {
+      var cg = document.createElement('colgroup');
+      [].forEach.call(body0.cells, function (bc) { for (var k = 0; k < (bc.colSpan || 1); k++) { var col = document.createElement('col'); col.style.width = (bc.getBoundingClientRect().width / (bc.colSpan || 1)) + 'px'; cg.appendChild(col); } });
+      c.appendChild(cg);
+    }
+    c.appendChild(h);
+    inner.innerHTML = ''; inner.appendChild(c);
+    cur = t;
+  }
+  /* উপরে আটকে থাকা মেনু / হেডারের নিচের কিনারা */
+  function topOff() {
+    var y = 0, x = Math.round(window.innerWidth / 2);
+    for (var k = 0; k < 4; k++) {
+      var e = document.elementFromPoint(x, y + 1), nb = y;
+      for (var p = e; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+        var pos = getComputedStyle(p).position;
+        if (pos === 'fixed' || pos === 'sticky') { var r = p.getBoundingClientRect(); if (r.top <= y + 2 && r.bottom > nb && r.height < window.innerHeight * 0.45) nb = r.bottom; break; }
+      }
+      if (nb <= y + 0.5) break; y = nb;
+    }
+    return Math.max(0, Math.round(y));
+  }
+  function update() {
+    raf = 0;
+    if (!pageTabs.length || document.getElementById('scsEntryView')) return hide();
+    var top = null, act = null, rr = null, clip = null;
+    for (var i = 0; i < pageTabs.length; i++) {
+      var t = pageTabs[i]; if (!t.isConnected || !t.tHead) continue;
+      var r = t.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > window.innerHeight) continue;
+      if (top === null) top = topOff();
+      var hh = t.tHead.getBoundingClientRect().height;
+      if (r.top < top && r.bottom - hh * 2 > top) { act = t; rr = r; break; }
+    }
+    if (!act) return hide();
+    ensureFl();
+    var box = boxOf(act); clip = (box || act).getBoundingClientRect();
+    var left = Math.max(clip.left, 0), right = Math.min(clip.right, window.innerWidth);
+    var sig = act.tHead.innerHTML.length + '|' + Math.round(rr.width) + '|' + document.documentElement.className;
+    if (cur !== act || sig !== curSig) { build(act); curSig = sig; }
+    fl.style.top = top + 'px'; fl.style.left = left + 'px'; fl.style.width = Math.max(0, right - left) + 'px'; fl.style.display = 'block';
+    inner.style.transform = 'translateX(' + (rr.left - left) + 'px)';
+  }
+  function schedule() { if (!raf) raf = requestAnimationFrame(update); }
   var due = false;
-  function scan() { due = false; [].forEach.call(document.querySelectorAll('table'), function (t) { try { fix(t); } catch (e) {} }); }
+  function scan() {
+    due = false; pageTabs = [];
+    [].forEach.call(document.querySelectorAll('table'), function (t) { try { fix(t); } catch (e) {} });
+    curSig = ''; schedule();
+  }
   function soon() { if (due) return; due = true; setTimeout(scan, 120); }
-  function start() { scan(); new MutationObserver(soon).observe(document.body, { childList: true, subtree: true }); window.addEventListener('resize', soon); }
+  function start() {
+    scan();
+    new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) if (!fl || !fl.contains(ms[i].target)) return soon(); }).observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('resize', soon);
+    window.addEventListener('scroll', schedule, { capture: true, passive: true });
+  }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
