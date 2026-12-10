@@ -239,7 +239,7 @@
   }
 
   /* ---------- ক্রয় / পেমেন্ট / ফেরত ফর্ম ---------- */
-  function entryForm(e, kind) {
+  function entryForm(e, kind, opt) {
     var cid = e ? e.company_id : S.cid, c = company(cid); if (!c) return;
     e = e || { purchase_date: S.lastDay || today() };
     if (e.id) kind = hasBuy(e) || (hasPay(e) && hasRet(e)) ? 'buy' : hasRet(e) ? 'ret' : 'pay';
@@ -247,10 +247,14 @@
     var title = (e.id ? L('Edit', 'সংশোধন') : L('Add', 'যোগ')) + ': ' + name + ' — ' + esc(c.name);
     var head = function (t) { return '<div class="col-span-2 text-[11px] font-extrabold uppercase tracking-wide text-slate-500 pt-1 border-t border-slate-200 dark:border-slate-700">' + t + '</div>'; };
     /* নতুন পেমেন্টে এখনকার বাকি টাকা নিজে বসে; আংশিক দিলে মুছে নিজের অঙ্ক লিখুন */
-    var due0 = dueOf(balanceOf(cid)), payVal = e.id || kind !== 'pay' ? e.payment : (due0 > 0 ? due0 : '');
+    var due0 = dueOf(balanceOf(cid)), payVal = opt && opt.pay ? opt.pay : e.id || kind !== 'pay' ? e.payment : (due0 > 0 ? due0 : '');
+    /* একসাথে অনেক প্রোডাক্ট: পেমেন্ট প্রতি সারিতে আলাদা; তারিখ ও বিবরণ সবার জন্য একটাই */
+    var payMulti = '<div id="pp-due" class="col-span-2 pp-due"></div>' +
+      fld(L('PAYMENT DATE', 'পেমেন্টের তারিখ'), inp('payment_date', '', 'date')) +
+      fld(L('PAYMENT DETAILS', 'পেমেন্টের বিবরণ'), inp('payment_details', '', 'text', 'placeholder="' + L('Bank, cheque no, cash…', 'ব্যাংক, চেক নং, নগদ…') + '"'));
     var pay = '<div id="pp-due" class="col-span-2 pp-due"></div>' +
       fld(L('PAYMENT (৳)', 'পেমেন্ট (৳)'), num('payment', payVal, kind === 'pay' ? 'autofocus onfocus="this.select()"' : 'onfocus="this.select()"')) +
-      fld(L('PAYMENT DATE', 'পেমেন্টের তারিখ'), inp('payment_date', e.payment_date || (kind === 'pay' ? e.purchase_date : ''), 'date')) +
+      fld(L('PAYMENT DATE', 'পেমেন্টের তারিখ'), inp('payment_date', e.payment_date || (kind === 'pay' ? e.purchase_date : opt && opt.pay ? today() : ''), 'date')) +
       fld(L('PAYMENT DETAILS', 'পেমেন্টের বিবরণ'), inp('payment_details', e.payment_details, 'text', 'placeholder="' + L('Bank, cheque no, cash…', 'ব্যাংক, চেক নং, নগদ…') + '"'), 'col-span-2');
     var prod = fld(L('PRODUCT NAME *', 'প্রোডাক্টের নাম *'), inp('product_name', e.product_name, 'text', 'required autofocus list="pp-prods"'), 'col-span-2') +
       '<datalist id="pp-prods">' + products(cid).map(function (p) { return '<option value="' + esc(p.name) + '" data-rate="' + p.rate + '">'; }).join('') + '</datalist><div id="pp-chips" class="col-span-2 pp-chips"></div>';
@@ -263,13 +267,13 @@
       /* নতুন ক্রয়: এক তারিখে একসাথে অনেক প্রোডাক্ট (প্রতিটা সারি আলাদা এন্ট্রি হয়ে সেভ হয়) */
       S.prow = 0;
       body = fld(L('PURCHASE DATE *', 'ক্রয়ের তারিখ *'), inp('purchase_date', e.purchase_date, 'date', 'required'), 'col-span-2') +
-        '<div class="col-span-2"><div class="pp-rh"><span>' + L('PRODUCT NAME *', 'প্রোডাক্টের নাম *') + '</span><span>' + L('QTY', 'পরিমাণ') + '</span><span>' + L('RATE (৳)', 'দর (৳)') + '</span><span>' + L('AMOUNT (৳)', 'টাকা (৳)') + '</span><span></span></div>' +
+        '<div class="col-span-2"><div class="pp-rh"><span>' + L('PRODUCT NAME *', 'প্রোডাক্টের নাম *') + '</span><span>' + L('QTY', 'পরিমাণ') + '</span><span>' + L('RATE (৳)', 'দর (৳)') + '</span><span>' + L('AMOUNT (৳)', 'টাকা (৳)') + '</span><span>' + L('PAYMENT', 'পেমেন্ট') + '</span><span></span></div>' +
         '<div id="pp-rows">' + [0, 1, 2].map(function (i) { return prodRow(i); }).join('') + '</div>' +
         '<div class="flex flex-wrap items-center gap-2 mt-1.5"><button type="button" data-a="addrow" class="' + BTN_S + '">' + ic('plus') + '<span>' + L('Add another product', 'আরেকটা প্রোডাক্ট') + '</span></button>' +
         '<span id="pp-tot" class="ml-auto text-xs font-black"></span></div>' +
         '<p class="text-slate-400 mt-1" style="font-size:10.5px;line-height:1.35">' + L('Tip: copy rows from Excel / Sheets (Product · Qty · Rate · Amount) and paste into a product box — all rows fill at once. Empty rows are skipped.', 'টিপস: এক্সেল / শিট থেকে কয়েকটা সারি (প্রোডাক্ট · পরিমাণ · দর · টাকা) কপি করে প্রোডাক্টের ঘরে পেস্ট করলে সব সারি একসাথে ভরে যায়। ফাঁকা সারি বাদ পড়ে।') + '</p>' +
         '<datalist id="pp-prods">' + products(cid).map(function (p) { return '<option value="' + esc(p.name) + '" data-rate="' + p.rate + '">'; }).join('') + '</datalist><div id="pp-chips" class="pp-chips mt-1"></div></div>' +
-        head(L('Payment (optional)', 'পেমেন্ট (ঐচ্ছিক)')) + pay +
+        head(L('Payment (optional)', 'পেমেন্ট (ঐচ্ছিক)')) + payMulti +
         head(L('Return product (optional)', 'প্রোডাক্ট ফেরত (ঐচ্ছিক)')) + ret + remark;
     }
     else {
@@ -290,6 +294,7 @@
     v = v || {};
     var cell = function (k, val, extra) { return '<input name="' + k + '_' + i + '" data-row="' + i + '" type="' + (k === 'product_name' ? 'text' : 'number') + '" value="' + esc(val == null ? '' : val) + '" class="' + INP + '" data-scs-lib="no" autocomplete="off" ' + (k === 'product_name' ? 'list="pp-prods" placeholder="' + L('Product', 'প্রোডাক্ট') + ' ' + (i + 1) + '"' : 'min="0" step="any" inputmode="decimal" placeholder="0"') + ' ' + (extra || '') + '>'; };
     return '<div class="pp-row" data-row="' + i + '">' + cell('product_name', v.product_name, i === 0 ? 'autofocus' : '') + cell('qty', v.qty) + cell('rate', v.rate) + cell('amount', v.amount) +
+      cell('payment', v.payment, 'data-payrow title="' + L('Click: this product’s full price fills in. Paying part? Type the amount.', 'চাপলে এই প্রোডাক্টের পুরো দাম বসে। আংশিক দিলে নিজের অঙ্ক লিখুন।') + '"').replace('placeholder="0"', 'placeholder="' + L('Pay', 'পেমেন্ট') + '"') +
       '<button type="button" data-a="delrow" data-v="' + i + '" title="' + L('Remove row', 'সারি বাদ') + '" class="pp-rx">' + ic('x', 'w-3.5 h-3.5') + '</button></div>';
   }
   function rowIdx(f) { return [].map.call(f.querySelectorAll('.pp-row'), function (r) { return +r.getAttribute('data-row'); }); }
@@ -322,9 +327,20 @@
     var old = D.entries.filter(function (x) { return x.id === f.getAttribute('data-id'); })[0];
     var val = function (k) { return f.elements[k] ? n(f.elements[k].value) : 0; };
     if ($('pp-rows')) {
-      var tot = 0, cnt = 0; rowIdx(f).forEach(function (i) { var a = n(f.elements['amount_' + i].value); tot += a; if (a || String(f.elements['product_name_' + i].value).trim()) cnt++; });
-      var tb = $('pp-tot'); if (tb) tb.textContent = cnt + ' ' + L('product(s)', 'টি প্রোডাক্ট') + ' · ' + L('Total', 'মোট') + ' ' + money(r2(tot));
-      val = function (k) { return k === 'amount' ? r2(tot) : f.elements[k] ? n(f.elements[k].value) : 0; };
+      var tot = 0, cnt = 0, ptot = 0; rowIdx(f).forEach(function (i) { var a = n(f.elements['amount_' + i].value); tot += a; ptot += n(f.elements['payment_' + i].value); if (a || String(f.elements['product_name_' + i].value).trim()) cnt++; });
+      var tb = $('pp-tot'); if (tb) tb.textContent = cnt + ' ' + L('product(s)', 'টি প্রোডাক্ট') + ' · ' + L('Total', 'মোট') + ' ' + money(r2(tot)) + (ptot ? ' · ' + L('Paying', 'পেমেন্ট') + ' ' + money(r2(ptot)) : '');
+      val = function (k) { return k === 'amount' ? r2(tot) : k === 'payment' ? r2(ptot) : f.elements[k] ? n(f.elements[k].value) : 0; };
+      /* বাকির বক্স: এই ক্রয়ের সব প্রোডাক্ট একসাথে পরিশোধ, নাহলে প্রতিটা সারির পেমেন্ট ঘরে চাপুন */
+      var dbm = $('pp-due');
+      if (dbm) {
+        var left = r2(tot - ptot), prev = dueOf(balanceOf(f.getAttribute('data-cid')));
+        dbm.innerHTML = '<span>' + L('This purchase', 'এই ক্রয়') + ': <b>' + money(r2(tot)) + '</b> · ' + L('Paying', 'পেমেন্ট') + ': <b class="text-emerald-700">' + money(r2(ptot)) + '</b> · ' + L('Unpaid', 'বাকি থাকবে') + ': <b class="text-rose-600">' + money(Math.max(left, 0)) + '</b></span>' +
+          (tot && left <= 0 ? '<span class="pp-due-ok">✓ ' + L('All paid', 'সব পরিশোধ') + '</span>' : tot ? '<button type="button" data-a="payall" class="pp-due-btn">' + L('Pay all products ', 'সব প্রোডাক্টের পুরো টাকা ') + money(r2(tot)) + '</button>' : '') +
+          '<span class="pp-due-tip">' + L('Click a product’s PAYMENT box to fill its full price; for part payment type the amount. Earlier due ', 'কোনো প্রোডাক্টের পেমেন্ট ঘরে চাপলে তার পুরো দাম বসে; আংশিক দিলে নিজের অঙ্ক লিখুন। আগের বাকি ') + money(prev) + L(' — pay it with a “Payment” entry.', ' — সেটা “পেমেন্ট” এন্ট্রি দিয়ে দিন।') + '</span>';
+      }
+      var owe2 = r2(balanceOf(f.getAttribute('data-cid')) + tot - val('return_amount') - ptot);
+      box.innerHTML = L('After saving', 'সেভ করার পরে') + ': ' + (owe2 < 0 ? '<span class="text-emerald-600">' + L('Advanced payment', 'অগ্রিম') + ' ' + money(-owe2) + '</span>' : '<span class="text-rose-600">' + L('Total due', 'মোট বাকি') + ' ' + money(owe2) + '</span>');
+      return;
     }
     var owe = r2(balanceOf(f.getAttribute('data-cid')) - (old ? n(old.amount) - n(old.return_amount) - n(old.payment) : 0) + val('amount') - val('return_amount'));
     var bal = r2(owe - val('payment'));
@@ -338,6 +354,7 @@
   function autoCalc(el) {
     var f = el.form, nm = el.name; if (!f || f.id !== 'enform') return;
     var E = f.elements;
+    if (/^payment_\d+$/.test(nm || '')) return preview();
     var rm = /^(product_name|qty|rate|amount)_(\d+)$/.exec(nm || '');
     if (rm) {
       var s = '_' + rm[2], R = function (k) { return E[k + s]; }; nm = rm[1];
@@ -395,16 +412,15 @@
         if (!row.purchase_date) return SCS.toast(L('Enter the purchase date.', 'ক্রয়ের তারিখ দিন।'));
         var list = [], bad = '';
         rowIdx(form).forEach(function (i) {
-          var nm2 = str('product_name_' + i), q = n(str('qty_' + i)), rt = n(str('rate_' + i)), am = n(str('amount_' + i));
-          if (!nm2 && !q && !rt && !am) return;
+          var nm2 = str('product_name_' + i), q = n(str('qty_' + i)), rt = n(str('rate_' + i)), am = n(str('amount_' + i)), pm = r2(n(str('payment_' + i)));
+          if (!nm2 && !q && !rt && !am && !pm) return;
           if (!nm2) { bad = bad || L('Row ' + (list.length + 1) + ': enter the product name.', (list.length + 1) + ' নম্বর সারিতে প্রোডাক্টের নাম দিন।'); return; }
-          list.push({ company_id: row.company_id, purchase_date: row.purchase_date, product_name: nm2, qty: q, rate: rt || (q && am ? Math.round(am / q * 10000) / 10000 : 0), amount: am || r2(q * rt), payment: 0, payment_details: '', payment_date: null, remark: row.remark, return_qty: 0, return_amount: 0 });
+          /* প্রতিটা প্রোডাক্টের পেমেন্ট তার নিজের এন্ট্রিতে; তারিখ ও বিবরণ সবার এক */
+          list.push({ company_id: row.company_id, purchase_date: row.purchase_date, product_name: nm2, qty: q, rate: rt || (q && am ? Math.round(am / q * 10000) / 10000 : 0), amount: am || r2(q * rt), payment: pm, payment_details: pm ? row.payment_details : '', payment_date: pm ? (row.payment_date || row.purchase_date) : null, remark: row.remark, return_qty: 0, return_amount: 0 });
         });
         if (bad) return SCS.toast(bad);
         if (!list.length) return SCS.toast(L('Enter at least one product.', 'অন্তত একটা প্রোডাক্ট দিন।'));
-        /* পেমেন্ট ও ফেরত (দিলে) প্রথম সারির সাথে — হিসাব একই থাকে */
-        list[0].payment = row.payment; list[0].payment_details = row.payment_details;
-        list[0].payment_date = row.payment ? (row.payment_date || row.purchase_date) : row.payment_date;
+        /* ফেরত (দিলে) প্রথম সারির সাথে */
         list[0].return_qty = n(str('return_qty')); list[0].return_amount = n(str('return_amount'));
         row = list[0]; savedN = list.length;
         job = SCS.q(sb.from(TE).insert(list));
@@ -646,13 +662,15 @@
     out.sort(function (a, b) { return a.d.localeCompare(b.d); });
     /* একই তারিখের কয়েক সারিতে একটাই পেমেন্ট হলে সেটা ওই তারিখের শেষ সারিতে হিসাব হয় (পেমেন্টের ঘর মার্জ হয়ে দেখায়) */
     var cnt = {}, pc = {}, last = {};
-    out.forEach(function (row) { cnt[row.d] = (cnt[row.d] || 0) + 1; if (row.pay) pc[row.d] = (pc[row.d] || 0) + 1; last[row.d] = row; });
+    /* "পুরো দিনের" পেমেন্ট ধরা হয় শুধু যখন সেটা নিজের প্রোডাক্টের দামের চেয়ে বেশি (বা আলাদা পেমেন্ট এন্ট্রি); প্রোডাক্টের নিজের পেমেন্ট সেই সারিতেই থাকে */
+    var dayPay = function (row) { var p = row.pay; return p && n(p.payment) > r2(n(p.amount) - n(p.return_amount)); };
+    out.forEach(function (row) { cnt[row.d] = (cnt[row.d] || 0) + 1; if (row.pay) pc[row.d] = (pc[row.d] || 0) + 1; if (dayPay(row)) pc['~' + row.d] = 1; last[row.d] = row; });
     /* সেই দিনের পেমেন্ট উপর থেকে ক্রমে সারিগুলোর বাকি শোধ করে: পুরো টাকা দিলে প্রতিটা সারিতেই বাকি 0, আংশিক দিলে যেখানে টাকা ফুরায় সেখান থেকে বাকি; বেশি দিলে শেষ সারিতে অগ্রিম */
     var gpay = {};
-    out.forEach(function (row) { if (cnt[row.d] > 1 && pc[row.d] === 1) row.recs.forEach(function (e) { gpay[row.d] = r2((gpay[row.d] || 0) + n(e.payment)); }); });
+    out.forEach(function (row) { if (cnt[row.d] > 1 && pc[row.d] === 1 && pc['~' + row.d]) row.recs.forEach(function (e) { gpay[row.d] = r2((gpay[row.d] || 0) + n(e.payment)); }); });
     var bal = 0, gross = 0;
     out.forEach(function (row, i) {
-      var defer = cnt[row.d] > 1 && pc[row.d] === 1;
+      var defer = cnt[row.d] > 1 && pc[row.d] === 1 && !!pc['~' + row.d];
       if (defer) {
         row.recs.forEach(function (e) { gross = r2(gross + n(e.amount) - n(e.return_amount)); });
         var P = gpay[row.d] || 0;
@@ -694,7 +712,9 @@
         payAmt = first ? '<td rowspan="' + count[x.d] + '" class="' + TDN + ' text-emerald-700 dark:text-emerald-400 align-middle">' + blank0(gp.payment) + '</td>' : '';
         payCells = first ? rs + ' text-center">' + dmy(gp.payment_date) + '</td>' + rs + ' w">' + esc(gp.payment_details) + '</td>' : ''; pseen[x.d] = 1;
       } else {
-        payAmt = '<td class="' + TDN + ' text-emerald-700 dark:text-emerald-400">' + blank0(p.payment) + '</td>';
+        /* বাকি থাকা প্রোডাক্টের সারিতে "পেমেন্ট" বাটন — চাপলে ওই প্রোডাক্টের দাম বসানো পেমেন্ট ফর্ম */
+        var payBtn = x.buy && !x.pay && dueOf(x.bal) > 0 ? '<button type="button" data-a="payrow" data-id="' + esc(x.buy.id) + '" class="no-print pp-paybtn" title="' + L('Pay this product', 'এই প্রোডাক্টের পেমেন্ট') + '">' + L('Pay', 'পেমেন্ট') + '</button>' : '';
+        payAmt = '<td class="' + TDN + ' text-emerald-700 dark:text-emerald-400">' + (blank0(p.payment) || payBtn) + '</td>';
         payCells = '<td class="' + TD + ' text-center">' + dmy(p.payment_date) + '</td><td class="' + TD + ' w">' + esc(p.payment_details) + '</td>';
       }
       return '<tr class="hover:bg-pink-50 dark:hover:bg-slate-800"><td class="' + TD + ' text-center">' + x.sl + '</td>' + date + '<td class="' + TD + ' w font-bold">' + nameCell(x.buy, x.ret) + '</td><td class="' + TDN + '">' + blank0(b.qty) + '</td><td class="' + TDN + '">' + blank0(b.rate) + '</td><td class="' + TDN + '">' + blank0(b.amount) + '</td>' + payAmt + '<td class="' + TDN + '">' + blank0(r.return_amount) + (n(r.return_qty) ? '<span class="pp-sub">' + L('Qty ', 'পরিমাণ ') + fmt(r.return_qty) + '</span>' : '') + '</td>' + balCells + payCells + '<td class="' + TD + ' w">' + esc(remarkOf(x)) + '</td></tr>';
@@ -983,6 +1003,8 @@
       return histModal();
     }
     if (a === 'hhdel') return hhDelete();
+    if (a === 'payall') { var fa = $('enform'); if (fa) { rowIdx(fa).forEach(function (i) { var am = fa.elements['amount_' + i]; if (am && n(am.value)) fa.elements['payment_' + i].value = am.value; }); preview(); } return; }
+    if (a === 'payrow') { var pe = D.entries.filter(function (x) { return x.id === id; })[0]; if (pe) entryForm(pe, null, { pay: r2(n(pe.amount) - n(pe.return_amount)) }); return; }
     if (a === 'payfull') { var fp = $('enform'); if (fp && fp.elements.payment) { fp.elements.payment.value = v; if (fp.elements.payment_date && !fp.elements.payment_date.value) fp.elements.payment_date.value = fp.elements.purchase_date ? fp.elements.purchase_date.value : today(); preview(); fp.elements.payment.focus(); } return; }
     if (a === 'addrow') { var nx = addRows(1); var fe = $('enform'); if (fe && nx >= 0) { S.prow = nx; fe.elements['product_name_' + nx].focus(); } return; }
     if (a === 'delrow') {
@@ -1071,6 +1093,12 @@
     document.addEventListener('input', input);
     /* কোন সারিতে আছি (আগে কেনা প্রোডাক্টে চাপলে সেই সারিতে বসে) + এক্সেল থেকে অনেক সারি পেস্ট */
     document.addEventListener('focusin', function (e) { var r = e.target.getAttribute && e.target.getAttribute('data-row'); if (r != null && e.target.form && e.target.form.id === 'enform') { S.prow = +r; if (/^product_name/.test(e.target.name)) chips(e.target.value); } });
+    /* প্রোডাক্টের পেমেন্ট ঘরে চাপলে (ফাঁকা থাকলে) সেই প্রোডাক্টের পুরো দাম বসে ও সিলেক্ট হয় — আংশিক দিলে টাইপ করলেই বদলে যায় */
+    document.addEventListener('click', function (e) {
+      var el = e.target; if (!el.hasAttribute || !el.hasAttribute('data-payrow') || el.value !== '') return;
+      var a = el.form.elements['amount_' + el.getAttribute('data-row')]; if (!a || !n(a.value)) return;
+      el.value = a.value; el.select(); preview();
+    });
     document.addEventListener('paste', function (e) {
       var el = e.target; if (!el.form || el.form.id !== 'enform' || !/^product_name_\d+$/.test(el.name || '')) return;
       var text = (e.clipboardData || window.clipboardData).getData('text');
