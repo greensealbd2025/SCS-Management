@@ -1223,15 +1223,23 @@
       }
       document.documentElement.classList.add('scs-has-hdr');
     }
-    var mo = new MutationObserver(function () {
+    var HSEL = opts.header || 'header', lastH = null;
+    var mo = new MutationObserver(function (ms) {
       // v40: অ্যাপ হেডার নতুন করে আঁকলে আইকনগুলো পর্দায় আসার আগেই আবার বসে (হেডার কাঁপে না)
-      var h = findHeader();
-      if (h && !h.querySelector('[data-scs-gear]')) { ensure(); brandApp(); }
-      clearTimeout(mo._t); mo._t = setTimeout(function () { ensure(); brandApp(); }, 60);
+      // v99 (দ্রুত): শুধু হেডারের সাথে সম্পর্কিত বদলে সাথে সাথে মাপা হয়; বাকি সব বদলে একটু পরে একবার
+      var hit = !lastH || !lastH.isConnected;
+      for (var i = 0; i < ms.length && !hit; i++) {
+        var t = ms[i].target;
+        if (t.nodeType === 1 && (t === document.body || lastH === t || lastH.contains(t))) { hit = true; break; }
+        for (var j = 0; j < ms[i].addedNodes.length; j++) { var n = ms[i].addedNodes[j]; if (n.nodeType === 1 && (n.matches(HSEL) || n.querySelector(HSEL))) { hit = true; break; } }
+      }
+      if (hit) { var h = findHeader(); lastH = h; if (h && !h.querySelector('[data-scs-gear]')) { ensure(); brandApp(); } }
+      clearTimeout(mo._t); mo._t = setTimeout(function () { ensure(); brandApp(); }, hit ? 60 : 300);
     });
     mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'src'] });
     brandApp();
-    var iv = setInterval(function () { ensure(); if (tries > 60) clearInterval(iv); }, 250);
+    var okN = 0;   /* v99: হেডারে আইকন বসে গেলে কয়েকবার মিলিয়ে থামে (আগে ১৫ সেকেন্ড চলত) */
+    var iv = setInterval(function () { ensure(); var h0 = findHeader(); okN = h0 && h0.querySelector('[data-scs-gear]') ? okN + 1 : 0; if (tries > 60 || okN >= 4) clearInterval(iv); }, 250);
     ensure();
   }
 
@@ -2150,14 +2158,18 @@
     if (S0 && S0.role) { var v = S0.role === 'admin'; if (v !== last) { last = v; try { localStorage.setItem(CK, v ? '1' : '0'); } catch (e) {} } return v; }
     try { return localStorage.getItem(CK) === '1'; } catch (e) { return false; }
   }
+  var hidden = 0;
   function apply() {
     var ok = isAdmin();
+    if (ok && !hidden) return;   /* v99: অ্যাডমিন হলে লুকানোর কিছু নেই — প্রতিবার সব বাটন ঘাঁটা হয় না */
     [].forEach.call(document.querySelectorAll('button, a.pill, [role="tab"]'), function (b) {
+      if (ok) { if (b.__scsNoAdm) { b.style.removeProperty('display'); b.__scsNoAdm = 0; hidden--; } return; }
+      var tx = b.textContent; if (tx.length > 40 && !b.matches(NAV)) return;
+      if (!b.matches(NAV) && !ADMIN.test(tx.replace(/\s+/g, ' ').trim())) return;
       if (b.closest('.scs-ui')) return;
-      if (ok) { if (b.__scsNoAdm) { b.style.removeProperty('display'); b.__scsNoAdm = 0; } return; }
-      if (!b.matches(NAV) && (b.textContent.length > 40 || !ADMIN.test(b.textContent.replace(/\s+/g, ' ').trim()))) return;
-      if (b.style.getPropertyValue('display') !== 'none') { b.style.setProperty('display', 'none', 'important'); b.__scsNoAdm = 1; }
+      if (b.style.getPropertyValue('display') !== 'none') { b.style.setProperty('display', 'none', 'important'); if (!b.__scsNoAdm) { b.__scsNoAdm = 1; hidden++; } }
     });
+    if (ok) hidden = 0;
   }
   var due = false;
   function soon() { if (due) return; due = true; Promise.resolve().then(function () { due = false; apply(); }); }   // পর্দায় আঁকার আগেই
@@ -2818,14 +2830,23 @@
     });
   }
   var pageTabs = [];
+  /* v99 (দ্রুত): একবার দেখা টেবিল মনে থাকে (t._scsK); আবার শুধু তখনই মাপা হয় যখন টেবিলের জায়গা বা হেডার বদলায় */
   function fix(t) {
+    var head = t.tHead;
+    var key = head ? (t.parentElement ? t.parentElement.className : '') + '|' + head.rows.length + '|' + (head.rows[0] ? head.rows[0].cells.length : 0) : '';
+    if (t._scsK && t._scsKey === key) {
+      if (t._scsK === 'page') pageTabs.push(t);
+      else if (t._scsK === 'box' && head && head.rows[0] && head.rows[0].cells[0] && head.rows[0].cells[0].style.position !== 'sticky') fixInBox(t, t._scsBox, t._scsKeep);
+      return;
+    }
+    t._scsKey = key; t._scsK = 'none';
     if (t.classList.contains('scs-notsc') || t.closest('#print-area,.scs-notsc,#scsFloatHead')) return;
-    var head = t.tHead; if (!head || !head.rows.length || !t.tBodies.length) return;
+    if (!head || !head.rows.length || !t.tBodies.length) { t._scsK = ''; return; }
     var box = boxOf(t);
-    if (inOverlay(t)) { if (box) fixInBox(t, box); return; }
+    if (inOverlay(t)) { if (box) { fixInBox(t, box); t._scsK = 'box'; t._scsBox = box; t._scsKeep = false; } return; }
     if (box && box.classList.contains('scs-tsc')) box.classList.remove('scs-tsc');
-    if (ownScroll(box)) { fixInBox(t, box, true); return; }
-    pageTabs.push(t);
+    if (ownScroll(box)) { fixInBox(t, box, true); t._scsK = 'box'; t._scsBox = box; t._scsKeep = true; return; }
+    t._scsK = 'page'; pageTabs.push(t);
   }
   /* ---- ভাসমান হেডার ---- */
   var fl = null, inner = null, cur = null, curSig = '', raf = 0;
@@ -2894,23 +2915,33 @@
     ensureFl();
     var box = boxOf(act); clip = (box || act).getBoundingClientRect();
     var left = Math.max(clip.left, 0), right = Math.min(clip.right, window.innerWidth);
-    var sig = act.tHead.innerHTML.length + '|' + Math.round(rr.width) + '|' + document.documentElement.className;
+    var sig = act.tHead.innerHTML.length + '|' + Math.round(rr.width) + '|' + document.documentElement.className + '|' + (act._scsGen || 0);
     if (cur !== act || sig !== curSig) { build(act); curSig = sig; }
     fl.style.top = top + 'px'; fl.style.left = left + 'px'; fl.style.width = Math.max(0, right - left) + 'px'; fl.style.display = 'block';
     inner.style.transform = 'translateX(' + (rr.left - left) + 'px)';
   }
   function schedule() { if (!raf) raf = requestAnimationFrame(update); }
-  var due = false;
+  var due = false, gen = 0;
   function scan() {
     due = false; pageTabs = [];
-    [].forEach.call(document.querySelectorAll('table'), function (t) { try { fix(t); } catch (e) {} });
-    curSig = ''; schedule();
+    var all = document.getElementsByTagName('table');
+    for (var i = 0; i < all.length; i++) { try { fix(all[i]); } catch (e) {} }
+    schedule();
   }
-  function soon() { if (due) return; due = true; setTimeout(scan, 120); }
+  /* টেবিলের সাথে সম্পর্ক নেই এমন বদল (টোস্ট, মেনু, লেখা) এ কিছুই করা হয় না */
+  function touchesTable(m) {
+    var t = m.target;
+    if (t.nodeType !== 1 || (fl && fl.contains(t))) return false;
+    if (t.closest('table')) { var tb = t.closest('table'); tb._scsGen = ++gen; return !!t.closest('thead') || m.addedNodes.length > 0; }
+    for (var j = 0; j < m.addedNodes.length; j++) { var n = m.addedNodes[j]; if (n.nodeType === 1 && (n.tagName === 'TABLE' || n.getElementsByTagName('table').length)) return true; }
+    for (j = 0; j < m.removedNodes.length; j++) { n = m.removedNodes[j]; if (n.nodeType === 1 && (n.tagName === 'TABLE' || n.getElementsByTagName('table').length)) return true; }
+    return false;
+  }
+  function soon() { if (due) return; due = true; setTimeout(scan, 150); }
   function start() {
     scan();
-    new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) if (!fl || !fl.contains(ms[i].target)) return soon(); }).observe(document.body, { childList: true, subtree: true });
-    window.addEventListener('resize', soon);
+    new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) if (touchesTable(ms[i])) return soon(); }).observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('resize', function () { var all = document.getElementsByTagName('table'); for (var i = 0; i < all.length; i++) all[i]._scsK = ''; soon(); });
     window.addEventListener('scroll', schedule, { capture: true, passive: true });
   }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
