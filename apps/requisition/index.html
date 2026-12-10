@@ -7,9 +7,10 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612110200"></script>
-<script src="adapter-pre.js?v=202612081313"></script>
-<script src="../../assets/gas/host.js?v=202612090700" data-app="requisition" data-server="adapter.gs"></script>
+<script src="../../assets/scs-core.js?v=202612110400"></script>
+
+<script src="adapter-pre.js?v=202612101953"></script>
+<script src="../../assets/gas/host.js?v=202612101953" data-app="requisition" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
   <base target="_top">
   <meta charset="UTF-8">
@@ -2244,8 +2245,53 @@ var ICONS = {"layout-dashboard":"<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" 
       '</div>';
     }
 
+    /* ===== v98: ফোল্ডার ভিউ (কোম্পানি → প্রজেক্ট → রিকুইজিশন) ===== */
+    var SUMV = { view: (function () { try { return localStorage.getItem('scsreq_sv') || 'list'; } catch (e) { return 'list'; } })(), g: '', p: '', gs: [], ps: [] };
+    function sumKeyG(r) { return String(r.groupName || (r.projectType === 'Private Project' ? 'Private Project' : 'General Group')).trim().toUpperCase() || 'GENERAL GROUP'; }
+    function sumKeyP(r) { return String(r.projectName || '-').trim().toUpperCase() || '-'; }
+    function sumViewBtns() {
+      var b = function (v, icon, lab) { var on = SUMV.view === v; return '<button type="button" onclick="setSumView(\'' + v + '\')" title="' + lab + '" class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold border cursor-pointer active:scale-95 transition-all ' + (on ? 'bg-pink-600 text-white border-pink-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-pink-300') + '">' + ic(icon, 'w-3.5 h-3.5') + '<span>' + lab + '</span></button>'; };
+      return '<span class="inline-flex gap-1 ml-1">' + b('list', 'list', 'List') + b('folder', 'folder', 'Folders') + '</span>';
+    }
+    function setSumView(v) { SUMV.view = v; try { localStorage.setItem('scsreq_sv', v); } catch (e) {} renderCurrentTab(); }
+    function openSumFolder(gi, pi) {
+      if (gi === -1) { SUMV.g = ''; SUMV.p = ''; }
+      else if (pi == null || pi === -1) { SUMV.g = SUMV.gs[gi] != null ? SUMV.gs[gi] : SUMV.g; SUMV.p = ''; }
+      else SUMV.p = SUMV.ps[pi];
+      var c = document.getElementById('summary-cards-container'); if (c) c.innerHTML = buildSummaryCardsHtml();
+      try { c.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+    }
+    function sumTile(name, sub, pend, onclick, color) {
+      return '<button type="button" onclick="' + onclick + '" class="text-left w-full min-w-0 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 hover:shadow-md hover:border-pink-300 transition-all cursor-pointer flex gap-2.5 items-start" style="border-top:4px solid ' + color + '">' +
+        '<span class="shrink-0 mt-0.5" style="color:' + color + '">' + ic('folder', 'w-7 h-7') + '</span>' +
+        '<span class="min-w-0 flex-1"><b class="block text-[13px] font-extrabold uppercase text-slate-900 dark:text-slate-100" style="overflow-wrap:anywhere" data-noi18n>' + esc(name) + '</b>' +
+        '<span class="block text-[11px] text-slate-500 dark:text-slate-400 mt-1" data-noi18n>' + sub + '</span>' +
+        (pend ? '<span class="inline-block mt-1.5 text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800" data-noi18n>⏳ ' + pend + ' Pending</span>' : '<span class="inline-block mt-1.5 text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">✓ All delivered</span>') +
+        '</span></button>';
+    }
+    function buildSumFolderHtml(filtered) {
+      var groups = {};
+      filtered.forEach(function (r) { var g = sumKeyG(r), p = sumKeyP(r); groups[g] = groups[g] || { n: 0, pend: 0, ps: {} }; groups[g].n++; if (!r.delivered) groups[g].pend++; var pp = groups[g].ps[p] = groups[g].ps[p] || { n: 0, pend: 0, rows: [] }; pp.n++; if (!r.delivered) pp.pend++; pp.rows.push(r); });
+      if (SUMV.g && !groups[SUMV.g]) { SUMV.g = ''; SUMV.p = ''; }
+      if (SUMV.p && !groups[SUMV.g].ps[SUMV.p]) SUMV.p = '';
+      var crumbBtn = function (lab, js, on) { return '<button type="button" onclick="' + js + '" class="px-2 py-1 rounded-lg font-extrabold uppercase cursor-pointer ' + (on ? 'text-pink-600' : 'text-slate-600 dark:text-slate-300 hover:bg-pink-50 dark:hover:bg-slate-800') + '" data-noi18n>' + esc(lab) + '</button>'; };
+      var crumbs = '<div class="flex flex-wrap items-center gap-1 text-xs mb-2.5">' + (SUMV.g ? '<button type="button" onclick="' + (SUMV.p ? 'openSumFolder(-2,-1)' : 'openSumFolder(-1)') + '" class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 font-bold cursor-pointer mr-1">← Back</button>' : '') +
+        crumbBtn('📁 All companies', 'openSumFolder(-1)', !SUMV.g) + (SUMV.g ? '<span class="opacity-50">›</span>' + crumbBtn(SUMV.g, 'openSumFolder(-2,-1)', !SUMV.p) : '') + (SUMV.p ? '<span class="opacity-50">›</span>' + crumbBtn(SUMV.p, '', true) : '') + '</div>';
+      var grid = function (h) { return '<div class="grid gap-2.5" style="grid-template-columns:repeat(auto-fill,minmax(230px,1fr))">' + h + '</div>'; };
+      if (!SUMV.g) {
+        SUMV.gs = Object.keys(groups).sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); });
+        return crumbs + grid(SUMV.gs.map(function (g, i) { var o = groups[g]; return sumTile(g, Object.keys(o.ps).length + ' project folder(s) · ' + o.n + ' requisition(s)', o.pend, 'openSumFolder(' + i + ')', '#db2777'); }).join(''));
+      }
+      var G = groups[SUMV.g];
+      if (!SUMV.p) {
+        SUMV.ps = Object.keys(G.ps).sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); });
+        return crumbs + grid(SUMV.ps.map(function (p, i) { var o = G.ps[p]; return sumTile(p, o.n + ' requisition(s)', o.pend, 'openSumFolder(-2,' + i + ')', '#0ea5e9'); }).join(''));
+      }
+      return crumbs + '<div class="space-y-3">' + G.ps[SUMV.p].rows.map(function (r) { return requisitionCardHtml(r, false); }).join('') + '</div>';
+    }
     function buildSummaryCardsHtml() {
       var filtered = getFilteredRequisitions();
+      if (SUMV.view === 'folder' && filtered.length) return buildSumFolderHtml(filtered);
       if (filtered.length === 0) {
         return '<div class="text-center py-12 text-slate-400 font-bold text-xs bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700">No matching requisitions found.</div>';
       }
@@ -2277,7 +2323,7 @@ var ICONS = {"layout-dashboard":"<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" 
             '<div class="no-print flex flex-col sm:flex-row items-center justify-between gap-3 mb-3">' +
               '<div class="relative w-full sm:w-96"><span class="absolute left-3 top-2 text-slate-400">' + ic('search', 'w-4 h-4') + '</span>' +
                 '<input id="summary-search-input" type="text" value="' + esc(summaryQuery) + '" oninput="handleSummarySearchInput(this.value)" placeholder="Search by Challan, Project Name, Group, Requester, Mobile, Material..." class="' + CLS.search + '"></div>' +
-              '<div class="flex items-center gap-2 w-full sm:w-auto"><span class="text-xs font-semibold text-slate-500">Sort:</span>' + sortSelectHtml(summarySortOption, 'setSummarySort(this.value)') +
+              '<div class="flex items-center gap-2 w-full sm:w-auto"><span class="text-xs font-semibold text-slate-500">Sort:</span>' + sortSelectHtml(summarySortOption, 'setSummarySort(this.value)') + sumViewBtns() +
                 '<span id="summary-count" class="text-[11px] font-bold text-slate-500 whitespace-nowrap" data-noi18n></span></div>' +
             '</div>' +
             '<div id="summary-cards-container" class="space-y-3">' + buildSummaryCardsHtml() + '</div>' +
@@ -4623,5 +4669,5 @@ var ICONS = {"layout-dashboard":"<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" 
     });
   </script>
 <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202612081313"></script></body>
+<script src="adapter.js?v=202612101953"></script></body>
 </html>
