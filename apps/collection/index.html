@@ -7,10 +7,10 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612102300"></script>
+<script src="../../assets/scs-core.js?v=202612110200"></script>
 
-<script src="adapter-pre.js?v=202612101349"></script>
-<script src="../../assets/gas/host.js?v=202612101349" data-app="collection" data-server="adapter.gs"></script>
+<script src="adapter-pre.js?v=202612101751"></script>
+<script src="../../assets/gas/host.js?v=202612101751" data-app="collection" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
@@ -800,7 +800,7 @@ function nav() {
     '<button type="button" data-a="nav" data-v="dash" class="' + (v === 'dash' ? NAV_ON : NAV_OFF) + '">' + ic('dash', 'w-3.5 h-3.5') + '<span>' + L('Dashboard', 'ড্যাশবোর্ড') + '</span></button>' +
     '<button type="button" data-a="nav" data-v="bills" class="' + (v === 'bills' ? NAV_ON : NAV_OFF) + '">' + ic('bill', 'w-3.5 h-3.5') + '<span>' + L('Project Bill Collection', 'প্রজেক্ট বিল কালেকশন') + '</span></button>' +
     '<button type="button" data-a="nav" data-v="chems" class="' + (v === 'chems' ? NAV_ON : NAV_OFF) + '">' + ic('flask', 'w-3.5 h-3.5') + '<span>' + L('Chemical Sales Collection', 'কেমিক্যাল সেলস কালেকশন') + '</span></button>' +
-    '<button type="button" data-a="nav" data-v="accts" class="' + (v === 'accts' ? NAV_ON : NAV_OFF) + '">' + ic('bank', 'w-3.5 h-3.5') + '<span>' + L('Cash & Bank', 'ক্যাশ ও ব্যাংক') + '</span></button>' +
+    '<button type="button" data-a="nav" data-v="accts" class="' + (v === 'accts' ? NAV_ON : NAV_OFF) + '">' + ic('bank', 'w-3.5 h-3.5') + '<span>' + L('Opening Balance Cash & Bank', 'ওপেনিং ব্যালেন্স ক্যাশ ও ব্যাংক') + '</span></button>' +
     '<button type="button" data-a="nav" data-v="loans" class="' + (v === 'loans' ? NAV_ON : NAV_OFF) + '">' + ic('wallet', 'w-3.5 h-3.5') + '<span>' + L('Loan / Borrowed', 'ধার / লোন') + '</span></button>' +
     '<button type="button" data-a="nav" data-v="report" class="' + (v === 'report' ? NAV_ON : NAV_OFF) + '">' + ic('sheet', 'w-3.5 h-3.5') + '<span>' + RPT() + '</span></button>' +
     '<button type="button" data-a="nav" data-v="admin" class="' + (v === 'admin' ? NAV_DK : NAV_OFF) + '">' + ic('shield', 'w-3.5 h-3.5') + '<span>Admin</span></button></div>' +
@@ -815,7 +815,7 @@ function tile(label, val, sub, color, hover) {
 function printHead(title) {
   return '<div class="pj-ph pj-phead pb-2 mb-2 border-b border-slate-300"><img data-logo="1" alt="logo" class="pj-plogo" src="' + esc(logoSrc()) + '"><div class="pj-phc text-center"><div class="text-[11px] tracking-wide font-semibold text-slate-600 uppercase">' + esc(C.company) + ' • <span class="italic text-pink-600">' + esc(C.tagline) + '</span></div><div class="text-base font-black text-slate-900">' + title + '</div></div><div class="pj-plogo"></div></div>';
 }
-var SIG_PAGES = [['report', 'Total Amount', 'টোটাল অ্যামাউন্ট'], ['accts', 'Cash & Bank', 'ক্যাশ ও ব্যাংক'], ['dash', 'Dashboard', 'ড্যাশবোর্ড'], ['bills', 'Project Bill Collection', 'প্রজেক্ট বিল কালেকশন'], ['chems', 'Chemical Sales Collection', 'কেমিক্যাল সেলস কালেকশন']];
+var SIG_PAGES = [['report', 'Total Amount', 'টোটাল অ্যামাউন্ট'], ['accts', 'Opening Balance Cash & Bank', 'ওপেনিং ব্যালেন্স ক্যাশ ও ব্যাংক'], ['dash', 'Dashboard', 'ড্যাশবোর্ড'], ['bills', 'Project Bill Collection', 'প্রজেক্ট বিল কালেকশন'], ['chems', 'Chemical Sales Collection', 'কেমিক্যাল সেলস কালেকশন']];
 var SIG_DEF = [{ top: 'Swarup Construction Solutions', name: 'Ujjwal Majumder', title: 'Partner' }, { top: 'Swarup Construction Solutions', name: 'Samiran Haldar', title: 'Partner' }, { top: '', name: '', title: 'Prepared By' }, { top: '', name: '', title: 'Checked By' }];
 function sigCfg() {
   var d = { v: 2, n: 2, on: { report: 1, accts: 1, dash: 0, bills: 1, chems: 1 }, slots: JSON.parse(JSON.stringify(SIG_DEF)) };
@@ -997,7 +997,7 @@ var KIND = { deposit: ['Bank deposit', 'ব্যাংকে জমা', 'bg-em
 var kindPill = function (k) { var x = KIND[k] || KIND.transfer; return '<span class="text-[10px] px-1.5 py-0.5 rounded-full font-bold border whitespace-nowrap ' + x[2] + '">' + L(x[0], x[1]) + '</span>'; };
 function acctsView() {
   var ar = acctReport();
-  var bar = '<div class="no-print flex flex-col lg:flex-row lg:items-center justify-between gap-1.5 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl px-3 py-1.5 shadow-xs"><div class="flex items-center flex-wrap gap-2"><span class="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">' + ic('bank', 'w-4 h-4') + '</span><b class="text-sm">' + L('Cash & Bank', 'ক্যাশ ও ব্যাংক') + '</b>' + gPill() + sortSeg() + '</div><div class="flex items-center flex-wrap gap-1.5">' +
+  var bar = '<div class="no-print flex flex-col lg:flex-row lg:items-center justify-between gap-1.5 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl px-3 py-1.5 shadow-xs"><div class="flex items-center flex-wrap gap-2"><span class="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">' + ic('bank', 'w-4 h-4') + '</span><b class="text-sm">' + L('Opening Balance Cash & Bank', 'ওপেনিং ব্যালেন্স ক্যাশ ও ব্যাংক') + '</b>' + gPill() + sortSeg() + '</div><div class="flex items-center flex-wrap gap-1.5">' +
     '<button type="button" data-a="opn" class="' + BTN_P + '">' + ic('wallet', 'w-3.5 h-3.5') + '<span>' + L('Opening balance', 'মাসের শুরুর ব্যালেন্স') + '</span></button>' +
     '<button type="button" data-a="mvadd" class="' + BTN_P + '">' + ic('plus', 'w-3.5 h-3.5') + '<span>' + L('Add Entry', 'অ্যাড এন্ট্রি') + '</span></button>' +
     '<button type="button" data-a="hist" data-v="moves" class="' + BTN_S + '">' + ic('refresh', 'w-3.5 h-3.5') + '<span>' + L('Entry History', 'এন্ট্রি হিস্টোরি') + '</span></button>' +
@@ -2312,5 +2312,5 @@ init();
 })();
     </script>
   <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202612101349"></script></body>
+<script src="adapter.js?v=202612101751"></script></body>
 </html>

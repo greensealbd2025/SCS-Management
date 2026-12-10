@@ -7,10 +7,10 @@
 <link rel="icon" type="image/png" href="../../assets/icon-192.png" />
 <script src="../../assets/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../../assets/scs-core.js?v=202612102300"></script>
+<script src="../../assets/scs-core.js?v=202612110200"></script>
 
-<script src="adapter-pre.js?v=202612101530"></script>
-<script src="../../assets/gas/host.js?v=202612101530" data-app="submit-workorder" data-server="adapter.gs"></script>
+<script src="adapter-pre.js?v=202612101751"></script>
+<script src="../../assets/gas/host.js?v=202612101751" data-app="submit-workorder" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -10020,7 +10020,7 @@ renderCompanies = function () {
     var total = (S.list || []).filter(isDone).length;
     h += '<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><div class="h1">' + esc(L('Workorder', 'ওয়ার্কঅর্ডার')) + ' <span class="badge f qcount" style="margin-left:10px">' + total + '</span></div><div class="wsacts">' +
       '<button class="btn pk" data-co-act="ws:newMain">' + ic('plus') + esc(L('New Folder', 'নতুন ফোল্ডার')) + '</button>' +
-      '<button class="btn" data-co-act="manage" title="' + esc(L('Manage folders (rename / delete)', 'ফোল্ডার ম্যানেজ (নাম বদল / ডিলিট)')) + '" style="font-size:16px">⚙</button>' +
+      '<button class="btn" data-co-act="manage" data-scsdel title="' + esc(L('Manage folders (rename / delete)', 'ফোল্ডার ম্যানেজ (নাম বদল / ডিলিট)')) + '" style="font-size:16px">⚙</button>' +
       '<button class="btn" data-co-act="upAll">' + ic('cloud') + esc(L('Upload all to Drive', 'সব ড্রাইভে আপলোড')) + '</button></div></div>';
     h += '<div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><input class="inp" id="coq" style="flex:1;min-width:160px" placeholder="' + esc(L('Search folders and documents…', 'ফোল্ডার ও ডকুমেন্ট খুঁজুন…')) + '" value="' + esc(CV.q || '') + '">' + viewBtns(COV.view) +
       '<select class="inp" id="cosort" style="width:auto"><option value="az"' + (COV.sort === 'az' ? ' selected' : '') + '>A → Z</option><option value="za"' + (COV.sort === 'za' ? ' selected' : '') + '>Z → A</option><option value="most"' + (COV.sort === 'most' ? ' selected' : '') + '>' + esc(L('Most documents', 'বেশি ডকুমেন্ট')) + '</option></select></div>';
@@ -10550,5 +10550,5 @@ pickGroupProject = function (title, cb) {
 
 </script>
 <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202612101530"></script></body>
+<script src="adapter.js?v=202612101751"></script></body>
 </html>

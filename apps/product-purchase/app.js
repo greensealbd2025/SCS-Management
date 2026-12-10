@@ -225,8 +225,8 @@
   function leaveModal() { var back = S.back; S.back = false; closeModal(); if (back) histModal(); }
   var fld = function (label, inner, cls) { return '<div class="' + (cls || '') + '"><label class="' + LBL + '">' + label + '</label>' + inner + '</div>'; };
   var inp = function (name, val, type, extra) { return '<input name="' + name + '" type="' + (type || 'text') + '" value="' + esc(val == null ? '' : val) + '" class="' + INP + '" data-scs-lib="no" autocomplete="off" ' + (extra || '') + '>'; };
-  /* তারিখ: একটাই ঘর — চাপলে ক্যালেন্ডার, টাইপও করা যায়; পাশে "আজ" / "গতকাল" */
-  var dateIn = function (name, val, extra) { return inp(name, val, 'date', 'data-nodp onclick="try{this.showPicker()}catch(e){}" ' + (extra || '')); };
+  /* তারিখ: একটাই ঘর (24 Apr 2026) — হাতে লিখুন বা 📅 চাপুন; পাশে "আজ" / "গতকাল" (assets/scs-datepick.js data-typed) */
+  var dateIn = function (name, val, extra) { return inp(name, val, 'date', 'data-typed ' + (extra || '')); };
   var dbox = function (name, val, extra) { return '<div class="pp-dbox">' + dateIn(name, val, extra) + '<button type="button" data-a="pdset" data-v="' + name + '|0" class="pp-dq">' + L('Today', 'আজ') + '</button><button type="button" data-a="pdset" data-v="' + name + '|-1" class="pp-dq">' + L('Yesterday', 'গতকাল') + '</button></div>'; };
   var num = function (name, val, extra) { return inp(name, n(val) ? val : '', 'number', 'min="0" step="any" inputmode="decimal" placeholder="0" ' + (extra || '')); };
   var formButtons = function (again) {
@@ -316,7 +316,7 @@
     v = v || {};
     var cell = function (k, val, extra) { return '<input name="' + k + '_' + i + '" data-row="' + i + '" type="' + (k === 'product_name' ? 'text' : 'number') + '" value="' + esc(val == null ? '' : val) + '" class="' + INP + '" data-scs-lib="no" autocomplete="off" ' + (k === 'product_name' ? 'list="pp-prods" placeholder="' + L('Product', 'প্রোডাক্ট') + ' ' + (i + 1) + '"' : 'min="0" step="any" inputmode="decimal" placeholder="0"') + ' ' + (extra || '') + '>'; };
     var top = $('enform') && $('enform').elements.purchase_date ? $('enform').elements.purchase_date.value : S.pdTop;
-    return '<div class="pp-row" data-row="' + i + '"><input name="pdate_' + i + '" data-row="' + i + '" type="date" data-nodp value="' + esc(v.date || top || '') + '" class="' + INP + ' pp-rd" data-scs-lib="no" onclick="try{this.showPicker()}catch(e){}" title="' + L('Purchase date of this product', 'এই প্রোডাক্টের ক্রয়ের তারিখ') + '">' + cell('product_name', v.product_name, i === 0 ? 'autofocus' : '') + cell('qty', v.qty) + cell('rate', v.rate) + cell('vat', v.vat) + cell('amount', v.amount) +
+    return '<div class="pp-row" data-row="' + i + '"><input name="pdate_' + i + '" data-row="' + i + '" type="date" data-typed value="' + esc(v.date || top || '') + '" class="' + INP + ' pp-rd" data-scs-lib="no" title="' + L('Purchase date of this product', 'এই প্রোডাক্টের ক্রয়ের তারিখ') + '">' + cell('product_name', v.product_name, i === 0 ? 'autofocus' : '') + cell('qty', v.qty) + cell('rate', v.rate) + cell('vat', v.vat) + cell('amount', v.amount) +
       cell('payment', v.payment, 'data-payrow title="' + L('Click: this product’s full price fills in. Paying part? Type the amount.', 'চাপলে এই প্রোডাক্টের পুরো দাম বসে। আংশিক দিলে নিজের অঙ্ক লিখুন।') + '"').replace('placeholder="0"', 'placeholder="' + L('Pay', 'পেমেন্ট') + '"') +
       '<button type="button" data-a="delrow" data-v="' + i + '" title="' + L('Remove row', 'সারি বাদ') + '" class="pp-rx">' + ic('x', 'w-3.5 h-3.5') + '</button></div>';
   }
