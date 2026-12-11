@@ -1,52 +1,149 @@
 [
-    {
-        "find":  "ACT[\u0027logout\u0027] = function () {",
-        "replace":  "ACT[\u0027logout\u0027] = function () { if (window.SCS \u0026\u0026 SCS.signOut) { SCS.signOut(); return; }"
-    },
-    {
-        "rx":  "function loginHTML\\(\\) \\{.*?All Rights Reserved\\.\u003c/span\u003e\u003c/footer\u003e\u003c/div\u003e\u0027;\\s*\\}",
-        "replace":  "/* SCS: পিন-লগইন স্ক্রিন বাদ (SCS অ্যাকাউন্টই লগইন) — অ্যাপ খোলার সময় শুধু খোলার স্ক্রিন */\nfunction loginHTML() { return SCS.startHTML(S.loginError); }"
-    },
-    {
-        "rx":  "function pinPress\\(d\\) \\{.*?\\nfunction doLogin\\(\\) \\{.*?\\n  \\}\\);\\n\\}",
-        "replace":  "function doLogin() {}"
-    },
-    {
-        "find":  "}).catch(function () { busy(false); S.token = \u0027\u0027; LS.del(\u0027scs_store_token\u0027); render(); });",
-        "replace":  "}).catch(function (e) { busy(false); S.loginError = (e \u0026\u0026 e.message) || String(e); render(); });"
-    },
-    {
-        "find":  "function sessionLost() {",
-        "replace":  "function sessionLost() { if (window.SCS \u0026\u0026 SCS.reloadApp) { SCS.reloadApp(); return; }"
-    },
-    {
-        "find":  "return swr(\u0027dashboard\u0027, { month: S.month || today().slice(0, 7), date: S.dashDate || today() }",
-        "replace":  "return swr(\u0027dashboard\u0027, { month: S.month || today().slice(0, 7), date: S.dashDate || today(), period: S.dashPeriod || \u0027today\u0027 }"
-    },
-    {
-        "find":  "${L(\"Today\u0027s Activity\", \u0027আজকের কার্যক্রম\u0027)}",
-        "replace":  "${window.scsDashTitle ? scsDashTitle() : L(\"Today\u0027s Activity\", \u0027আজকের কার্যক্রম\u0027)}"
-    },
-    {
-        "find":  "\u003cdiv class=\"flex items-center gap-1 bg-slate-800/90 border border-slate-700 px-2 py-0.5 rounded-lg\"\u003e${ic(\u0027calendar\u0027, \u0027w-3.5 h-3.5 text-pink-400 shrink-0\u0027)}",
-        "replace":  "${window.scsDashBtns ? scsDashBtns() : \u0027\u0027}\u003cdiv style=\"${(S.dashPeriod || \u0027today\u0027) !== \u0027today\u0027 ? \u0027display:none\u0027 : \u0027\u0027}\" class=\"flex items-center gap-1 bg-slate-800/90 border border-slate-700 px-2 py-0.5 rounded-lg\"\u003e${ic(\u0027calendar\u0027, \u0027w-3.5 h-3.5 text-pink-400 shrink-0\u0027)}"
-    },
-    {
-        "find":  "var ACT = {}, CH = {}, IN = {}, KD = {};",
-        "replace":  "var ACT = {}, CH = {}, IN = {}, KD = {};\nwindow.__scsStore = { S: S, ACT: ACT, load: function () { if (S.view === \u0027dashboard\u0027) VIEW_LOAD.dashboard(); }, soft: function () { try { softRender(); } catch (e) { render(); } } };"
-    },
-    {
-        "replace":  "function withPin(run, done, sub) {\n  /* SCS: ইউজার পিন নেই — অ্যাকাউন্টই যথেষ্ট; Admin প্যানেলে অ্যাডমিন পিন আগের মতো */\n  if (S.view !== \u0027admin\u0027) { return Promise.resolve().then(function () { return run(\u0027scs-account\u0027); }).then(function (r) { if (done) done(r); }).catch(function (e) { toast((e \u0026\u0026 e.message) || String(e), \u0027error\u0027); }); }",
-        "find":  "function withPin(run, done, sub) {"
-    },
-    {
-        "find":  "\u003cbutton type=\"button\" data-act=\"stk-ledger\" data-pid=\"${esc(p.id)}\" class=\"text-left hover:underline cursor-pointer\"\u003e${esc(p.name)}\u003c/button\u003e",
-        "replace":  "\u003cspan\u003e${esc(p.name)}\u003c/span\u003e \u003cbutton type=\"button\" data-act=\"stk-ledger\" data-pid=\"${esc(p.id)}\" title=\"${L(\u0027Product history\u0027, \u0027প্রোডাক্টের হিস্টোরি\u0027)}\" class=\"no-print ml-1 px-1 rounded-md text-[11px] text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-800 cursor-pointer align-middle\"\u003e🕘\u003c/button\u003e"
-    },
-  {"find":"function askAdminPin(cb) {","replace":"function askAdminPin(cb) {\n  if (window.SCS \u0026\u0026 SCS.role === \u0027admin\u0027 \u0026\u0026 SCS.adminPin \u0026\u0026 !window.__scsStoreDirect) { window.__scsStoreDirect = 1; api(\u0027adminLogin\u0027, { pin: SCS.adminPin }, { silent: true }).then(function (r) { window.__scsStoreDirect = 0; unlockAdmin(r); if (cb) cb(); }, function (e) { toast((e \u0026\u0026 e.message) || \u0027Admin could not open\u0027, \u0027error\u0027); }); return; }"},
-  {"rx":"\\{ id: \u0027backup\u0027, en: \u0027Backup\u0027[^\\n]*\\[\u0027reset\u0027, \u0027Reset System\u0027[^\\]]*\\]\\] \\},","find":"","replace":""},
-  {"in":"app","find":"ACT[\u0027sync\u0027] = function () { if (!S.syncing) refreshAll(false); };","replace":"ACT[\u0027sync\u0027] = function () { if (!S.syncing) refreshAll(false); }; window.__scsCsLive = function f() { if (!S.token || !S.boot) return; if (S.busy) return setTimeout(f, 1500); api(\u0027rev\u0027, {}, { silent: true }).then(function (r) { if (r.rev \u0026\u0026 r.rev !== S.rev) { S.rev = r.rev; refreshAll(true); } }).catch(function () {}); };"},
-  {"in":"app","find":"window.SCS \u0026\u0026 SCS.role === \u0027admin\u0027 \u0026\u0026 SCS.adminPin \u0026\u0026 !window.__scsStoreDirect","replace":"window.SCS \u0026\u0026 SCS.superDirect \u0026\u0026 SCS.superDirect() \u0026\u0026 !window.__scsStoreDirect"},
-  {"find":"subs: [[\u0027logs\u0027, \u0027Activity Log\u0027, \u0027অ্যাক্টিভিটি লগ\u0027], [\u0027deleted\u0027","replace":"subs: [[\u0027deleted\u0027"},
-  {"replace":"CH[\u0027logo-file\u0027] = function (el) { var lf = el.files \u0026\u0026 el.files[0], la = lf \u0026\u0026 window.SCS \u0026\u0026 SCS.assetOf \u0026\u0026 SCS.assetOf(lf); if (la) { el.value = \u0027\u0027; return api(\u0027logoSave\u0027, { url: la }).then(function (s) { CACHE = {}; applySettings(s); render(); toast(L(\u0027Logo saved.\u0027, \u0027লোগো সেভ হয়েছে।\u0027), \u0027success\u0027); }).catch(failToast); }","in":"app","find":"CH[\u0027logo-file\u0027] = function (el) {"}
+ {
+  "find": "ACT['logout'] = function () {",
+  "replace": "ACT['logout'] = function () { if (window.SCS && SCS.signOut) { SCS.signOut(); return; }"
+ },
+ {
+  "rx": "function loginHTML\\(\\) \\{.*?All Rights Reserved\\.</span></footer></div>';\\s*\\}",
+  "replace": "/* SCS: পিন-লগইন স্ক্রিন বাদ (SCS অ্যাকাউন্টই লগইন) — অ্যাপ খোলার সময় শুধু খোলার স্ক্রিন */\nfunction loginHTML() { return SCS.startHTML(S.loginError); }"
+ },
+ {
+  "rx": "function pinPress\\(d\\) \\{.*?\\nfunction doLogin\\(\\) \\{.*?\\n  \\}\\);\\n\\}",
+  "replace": "function doLogin() {}"
+ },
+ {
+  "find": "}).catch(function () { busy(false); S.token = ''; LS.del('scs_store_token'); render(); });",
+  "replace": "}).catch(function (e) { busy(false); S.loginError = (e && e.message) || String(e); render(); });"
+ },
+ {
+  "find": "function sessionLost() {",
+  "replace": "function sessionLost() { if (window.SCS && SCS.reloadApp) { SCS.reloadApp(); return; }"
+ },
+ {
+  "find": "return swr('dashboard', { month: S.month || today().slice(0, 7), date: S.dashDate || today() }",
+  "replace": "return swr('dashboard', { month: S.month || today().slice(0, 7), date: S.dashDate || today(), period: S.dashPeriod || 'today' }"
+ },
+ {
+  "find": "${L(\"Today's Activity\", 'আজকের কার্যক্রম')}",
+  "replace": "${window.scsDashTitle ? scsDashTitle() : L(\"Today's Activity\", 'আজকের কার্যক্রম')}"
+ },
+ {
+  "find": "<div class=\"flex items-center gap-1 bg-slate-800/90 border border-slate-700 px-2 py-0.5 rounded-lg\">${ic('calendar', 'w-3.5 h-3.5 text-pink-400 shrink-0')}",
+  "replace": "${window.scsDashBtns ? scsDashBtns() : ''}<div style=\"${(S.dashPeriod || 'today') !== 'today' ? 'display:none' : ''}\" class=\"flex items-center gap-1 bg-slate-800/90 border border-slate-700 px-2 py-0.5 rounded-lg\">${ic('calendar', 'w-3.5 h-3.5 text-pink-400 shrink-0')}"
+ },
+ {
+  "find": "var ACT = {}, CH = {}, IN = {}, KD = {};",
+  "replace": "var ACT = {}, CH = {}, IN = {}, KD = {};\nwindow.__scsStore = { S: S, ACT: ACT, load: function () { if (S.view === 'dashboard') VIEW_LOAD.dashboard(); }, soft: function () { try { softRender(); } catch (e) { render(); } } };"
+ },
+ {
+  "replace": "function withPin(run, done, sub) {\n  /* SCS: ইউজার পিন নেই — অ্যাকাউন্টই যথেষ্ট; Admin প্যানেলে অ্যাডমিন পিন আগের মতো */\n  if (S.view !== 'admin') { return Promise.resolve().then(function () { return run('scs-account'); }).then(function (r) { if (done) done(r); }).catch(function (e) { toast((e && e.message) || String(e), 'error'); }); }",
+  "find": "function withPin(run, done, sub) {"
+ },
+ {
+  "find": "<button type=\"button\" data-act=\"stk-ledger\" data-pid=\"${esc(p.id)}\" class=\"text-left hover:underline cursor-pointer\">${esc(p.name)}</button>",
+  "replace": "<span>${esc(p.name)}</span> <button type=\"button\" data-act=\"stk-ledger\" data-pid=\"${esc(p.id)}\" title=\"${L('Product history', 'প্রোডাক্টের হিস্টোরি')}\" class=\"no-print ml-1 px-1 rounded-md text-[11px] text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-800 cursor-pointer align-middle\">🕘</button>"
+ },
+ {
+  "find": "function askAdminPin(cb) {",
+  "replace": "function askAdminPin(cb) {\n  if (window.SCS && SCS.role === 'admin' && SCS.adminPin && !window.__scsStoreDirect) { window.__scsStoreDirect = 1; api('adminLogin', { pin: SCS.adminPin }, { silent: true }).then(function (r) { window.__scsStoreDirect = 0; unlockAdmin(r); if (cb) cb(); }, function (e) { toast((e && e.message) || 'Admin could not open', 'error'); }); return; }"
+ },
+ {
+  "rx": "\\{ id: 'backup', en: 'Backup'[^\\n]*\\['reset', 'Reset System'[^\\]]*\\]\\] \\},",
+  "find": "",
+  "replace": ""
+ },
+ {
+  "in": "app",
+  "find": "ACT['sync'] = function () { if (!S.syncing) refreshAll(false); };",
+  "replace": "ACT['sync'] = function () { if (!S.syncing) refreshAll(false); }; window.__scsCsLive = function f() { if (!S.token || !S.boot) return; if (S.busy) return setTimeout(f, 1500); api('rev', {}, { silent: true }).then(function (r) { if (r.rev && r.rev !== S.rev) { S.rev = r.rev; refreshAll(true); } }).catch(function () {}); };"
+ },
+ {
+  "in": "app",
+  "find": "window.SCS && SCS.role === 'admin' && SCS.adminPin && !window.__scsStoreDirect",
+  "replace": "window.SCS && SCS.superDirect && SCS.superDirect() && !window.__scsStoreDirect"
+ },
+ {
+  "find": "subs: [['logs', 'Activity Log', 'অ্যাক্টিভিটি লগ'], ['deleted'",
+  "replace": "subs: [['deleted'"
+ },
+ {
+  "replace": "CH['logo-file'] = function (el) { var lf = el.files && el.files[0], la = lf && window.SCS && SCS.assetOf && SCS.assetOf(lf); if (la) { el.value = ''; return api('logoSave', { url: la }).then(function (s) { CACHE = {}; applySettings(s); render(); toast(L('Logo saved.', 'লোগো সেভ হয়েছে।'), 'success'); }).catch(failToast); }",
+  "in": "app",
+  "find": "CH['logo-file'] = function (el) {"
+ },
+ {
+  "in": "app",
+  "find": "  var rows = eqFiltered(), t = { q: 0, d: 0, n: 0 };\n  var body = rows.map(function (r, i) {\n    t.q += r.qty; t.d += r.dmg; t.n += r.net;",
+  "replace": "  var rows = eqFiltered(), t = { q: 0, d: 0, n: 0, ti: 0, to: 0 };\n  var body = rows.map(function (r, i) {\n    t.q += r.qty; t.d += r.dmg; t.n += r.net; t.ti += r.tin || 0; t.to += r.tout || 0;"
+ },
+ {
+  "in": "app",
+  "find": "      <td class=\"${TD} text-center font-mono font-bold eq-qty\">${fmtN(r.qty)}</td>",
+  "replace": "      <td class=\"${TD} text-center font-mono font-bold eq-qty\">${fmtN(r.tin || 0)}</td>\n      <td class=\"${TD} text-center font-mono font-bold text-amber-700 dark:text-amber-400\">${r.tout ? fmtN(r.tout) : '<span class=\"text-slate-300\">0</span>'}</td>\n      <td class=\"${TD} text-center font-mono font-black text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30\">${fmtN(r.qty)}</td>"
+ },
+ {
+  "in": "app",
+  "find": "<th class=\"${TH}\">${L('Quantity', 'পরিমাণ')}</th><th class=\"${TH}\">${L('Status', 'স্ট্যাটাস')}</th>",
+  "replace": "<th class=\"${TH}\" title=\"${L('Everything that came into the store', 'স্টোরে মোট যত এসেছে')}\">${L('Total IN', 'মোট ইন')}</th><th class=\"${TH}\" title=\"${L('Sent out (to projects etc.)', 'বাইরে পাঠানো (প্রজেক্ট ইত্যাদিতে)')}\">${L('Stock OUT', 'স্টক আউট')}</th><th class=\"${TH} font-black\" title=\"${L('Now in the store = Total IN − Stock OUT', 'এখন স্টোরে আছে = মোট ইন − স্টক আউট')}\">${L('Current Stock', 'কারেন্ট স্টক')}</th><th class=\"${TH}\">${L('Status', 'স্ট্যাটাস')}</th>"
+ },
+ {
+  "in": "app",
+  "find": "<td colspan=\"6\" class=\"${TF} text-center font-sans\">${L('TOTAL', 'মোট')} = ${rows.length} ${L('items', 'আইটেম')}</td><td class=\"${TF} text-center\">${fmtN(t.q)}</td><td class=\"${TF}\"></td><td class=\"${TF} text-center stk-cur\">${fmtN(t.n)}</td><td class=\"${TF} text-center text-rose-600\">${t.d ? fmtN(t.d) : ''}</td></tr>` + wordsRow(10, t.n);\n  return table(head, body || emptyRow(10,",
+  "replace": "<td colspan=\"6\" class=\"${TF} text-center font-sans\">${L('TOTAL', 'মোট')} = ${rows.length} ${L('items', 'আইটেম')}</td><td class=\"${TF} text-center\">${fmtN(t.ti)}</td><td class=\"${TF} text-center text-amber-700\">${fmtN(t.to)}</td><td class=\"${TF} text-center text-emerald-700\">${fmtN(t.q)}</td><td class=\"${TF}\"></td><td class=\"${TF} text-center stk-cur\">${fmtN(t.n)}</td><td class=\"${TF} text-center text-rose-600\">${t.d ? fmtN(t.d) : ''}</td></tr>` + wordsRow(12, t.n);\n  return table(head, body || emptyRow(12,"
+ },
+ {
+  "in": "app",
+  "find": "['SL', 'Date', 'Product Name', 'Brand Name', 'Model Number', 'SCS ID Number', 'Quantity', 'Status', 'Net Quantity', 'Damaged', 'Damage Reason'],\n    eqFiltered().map(function (r, i) { return [i + 1, r.date, r.name, r.brand, r.model, r.code, r.qty, eqStatusInfo(r).t, r.net, r.dmg, r.reason]; }));",
+  "replace": "['SL', 'Date', 'Product Name', 'Brand Name', 'Model Number', 'SCS ID Number', 'Total IN', 'Stock OUT', 'Current Stock', 'Status', 'Net Quantity', 'Damaged', 'Damage Reason'],\n    eqFiltered().map(function (r, i) { return [i + 1, r.date, r.name, r.brand, r.model, r.code, r.tin || 0, r.tout || 0, r.qty, eqStatusInfo(r).t, r.net, r.dmg, r.reason]; }));"
+ },
+ {
+  "in": "app",
+  "find": "t = { q: 0, d: 0, n: 0, ti: 0, to: 0 };",
+  "replace": "t = { q: 0, d: 0, n: 0, ti: 0, to: 0, nb: 0 };"
+ },
+ {
+  "in": "app",
+  "find": "t.ti += r.tin || 0; t.to += r.tout || 0;",
+  "replace": "t.ti += r.tin || 0; t.to += r.tout || 0; t.nb += r.net + (r.tout || 0);"
+ },
+ {
+  "in": "app",
+  "find": "      <td class=\"${TD} text-center font-mono font-black text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30\">${fmtN(r.qty)}</td>\n",
+  "replace": ""
+ },
+ {
+  "in": "app",
+  "find": "<td class=\"${TD} text-center font-mono font-black stk-cur bg-cyan-50 dark:bg-cyan-950/30\">${fmtN(r.net)}</td>",
+  "replace": "<td class=\"${TD} text-center font-mono font-bold\">${fmtN(Math.round((r.net + (r.tout || 0)) * 1e6) / 1e6)}</td>\n      <td class=\"${TD} text-center font-mono font-black stk-cur bg-cyan-50 dark:bg-cyan-950/30\">${fmtN(r.net)}</td>"
+ },
+ {
+  "in": "app",
+  "find": "<th class=\"${TH} font-black\" title=\"${L('Now in the store = Total IN − Stock OUT', 'এখন স্টোরে আছে = মোট ইন − স্টক আউট')}\">${L('Current Stock', 'কারেন্ট স্টক')}</th>",
+  "replace": ""
+ },
+ {
+  "in": "app",
+  "find": "<th class=\"${TH} font-black bg-slate-900 stk-cur-h\">${L('Net Quantity', 'নেট পরিমাণ')}</th>",
+  "replace": "<th class=\"${TH}\" title=\"${L('Good units after damage = Total IN − Damaged', 'ড্যামেজ বাদে ভালো = মোট ইন − ড্যামেজ')}\">${L('Net Quantity', 'নেট পরিমাণ')}</th><th class=\"${TH} font-black bg-slate-900 stk-cur-h\" title=\"${L('Now in the store = Net Quantity − Stock OUT', 'এখন স্টোরে আছে = নেট পরিমাণ − স্টক আউট')}\">${L('Current Stock', 'কারেন্ট স্টক')}</th>"
+ },
+ {
+  "in": "app",
+  "find": "<td class=\"${TF} text-center text-emerald-700\">${fmtN(t.q)}</td><td class=\"${TF}\"></td><td class=\"${TF} text-center stk-cur\">${fmtN(t.n)}</td>",
+  "replace": "<td class=\"${TF}\"></td><td class=\"${TF} text-center\">${fmtN(Math.round(t.nb * 1e6) / 1e6)}</td><td class=\"${TF} text-center stk-cur\">${fmtN(t.n)}</td>"
+ },
+ {
+  "in": "app",
+  "find": "'Total IN', 'Stock OUT', 'Current Stock', 'Status', 'Net Quantity', 'Damaged', 'Damage Reason']",
+  "replace": "'Total IN', 'Stock OUT', 'Status', 'Net Quantity', 'Current Stock', 'Damaged', 'Damage Reason']"
+ },
+ {
+  "in": "app",
+  "find": "r.tin || 0, r.tout || 0, r.qty, eqStatusInfo(r).t, r.net, r.dmg, r.reason]",
+  "replace": "r.tin || 0, r.tout || 0, eqStatusInfo(r).t, Math.round((r.net + (r.tout || 0)) * 1e6) / 1e6, r.net, r.dmg, r.reason]"
+ },
+ {
+  "in": "app",
+  "find": "chip(L('Net: ', 'নেট: ') + fmtN(sum.net), 'bg-cyan-50 dark:bg-cyan-950/50 text-sky-700",
+  "replace": "chip(L('Current Stock: ', 'কারেন্ট স্টক: ') + fmtN(sum.net), 'bg-cyan-50 dark:bg-cyan-950/50 text-sky-700"
+ }
 ]
