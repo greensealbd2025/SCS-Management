@@ -1,5 +1,6 @@
 /* SCS dates — loaded in every app (by scs-core.js, and by the bill editor frame)
- *  1) every <input type="date">  becomes  [Day] [Month name] [Year]
+ *  1) every <input type="date">  becomes  one box "24 Apr 2026" — type it (24 4 26 · 24/04/2026 · 24 apr · 24) or tap 📅
+ *     (calendar: tap the month name for all months, the year for all years). data-selects = old [Day][Month][Year] boxes
  *     every <input type="month"> becomes  [Month name] [Year]
  *     the original input stays in the page (hidden) and keeps the ISO value, so existing code works unchanged
  *  2) every date shown on screen is written as  7 December 2026  (day, full month name, year)
@@ -23,7 +24,11 @@
       '.scsdp.plain select{padding:3px 4px;border:1px solid #cbd5e1;border-radius:6px;background:transparent}' +
       '.scsdp select.d{flex:1 1 3.5em;width:3.5em;min-width:3.5em}.scsdp select.m{flex:3 1 6.6em;width:6.6em;min-width:6.6em}.scsdp select.y{flex:1.4 1 4.6em;width:4.6em;min-width:4.6em}' +
       '.scsdp:not(.full) select{flex-grow:0}' +
-      '.scsdt{display:flex;align-items:center;gap:4px;width:100%;min-width:0}.scsdt .scsdt-i{flex:1 1 auto;min-width:0;width:auto}.scsdt .scsdt-i.bad{border-color:#e11d48!important;background:#fff1f2!important;color:#9f1239!important}.scsdt .scsdcb{padding:5px 8px;font-size:15px}' +
+      '.scsdt{display:inline-flex;flex-wrap:nowrap;align-items:center;gap:4px;min-width:0;max-width:100%;vertical-align:middle}.scsdt.full{display:flex;width:100%}.scsdt .scsdt-i{flex:1 1 auto;min-width:0;width:8.4em;font-variant-numeric:tabular-nums;cursor:text}.scsdt.full .scsdt-i{width:auto}' +
+      '.scsdt.plain .scsdt-i{padding:4px 7px;border:1px solid #cbd5e1;border-radius:8px;background:transparent;color:inherit;font:inherit}.scsdt .scsdt-i:focus{outline:2px solid rgba(233,30,99,.45);outline-offset:1px}' +
+      '.scsdt .scsdcb{transition:background .15s,transform .1s}.scsdt .scsdcb:hover{background:#fce7f3}.scsdt .scsdcb:active{transform:scale(.92)}.dark .scsdt .scsdcb,html.dark .scsdt .scsdcb{background:#1e293b;border-color:#334155;color:#f1f5f9}' +
+      '#scsdcal{animation:scsdIn .14s ease-out;transform-origin:top left}@keyframes scsdIn{from{opacity:0;transform:translateY(-4px) scale(.97)}to{opacity:1;transform:none}}#scsdcal .gd button,#scsdcal .gm button,#scsdcal .gy button{transition:background .1s}' +
+      '.scsdt .scsdt-i.bad{border-color:#e11d48!important;background:#fff1f2!important;color:#9f1239!important}.scsdt .scsdcb{padding:5px 8px;font-size:15px}' +
       '#scsdpop{position:fixed;z-index:2147483000;background:#fff;color:#111;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 12px 36px rgba(0,0,0,.28);padding:10px;font:13px/1.3 system-ui,sans-serif}' +
       '.scsdcb{border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#111;padding:2px 7px;cursor:pointer;font-size:14px;line-height:1.4;flex:0 0 auto}' +
       '#scsdcal{position:fixed;z-index:2147483000;background:#fff;color:#111;border:1px solid #cbd5e1;border-radius:14px;box-shadow:0 12px 36px rgba(0,0,0,.28);padding:10px;width:264px;font:13px/1.3 system-ui,sans-serif}' +
@@ -59,9 +64,10 @@
     var cs = window.getComputedStyle ? getComputedStyle(inp) : null;
     if (cs && (cs.opacity === '0' || cs.visibility === 'hidden')) return;
     inp.__dp = 1; css();
-    if (type === 'date' && inp.hasAttribute('data-typed')) return typed(inp);
     var monthOnly = type === 'month';
     var wide = inp.offsetWidth > 230 || /\bw-full\b|\bw-\[100%\]/.test(inp.className);
+    /* v100: সব তারিখের ঘর = লেখা যায় এমন এক ঘর + 📅 ক্যালেন্ডার (পুরনো দিন/মাস/বছর ঘর চাইলে data-selects) */
+    if (type === 'date' && !inp.hasAttribute('data-selects')) return typed(inp, wide);
     var w = document.createElement('span'); w.className = 'scsdp' + (wide ? ' full' : '');
     var cls = (inp.className || '').replace(/\bw-full\b|\bmax-w-\S+|\bw-\S+/g, '').trim();
     var mk = function (c) { var s = document.createElement('select'); s.className = c + ' ' + cls; s.setAttribute('aria-label', c === 'd' ? 'Day' : c === 'm' ? 'Month' : 'Year'); s.setAttribute('data-nodate', ''); return s; };
@@ -127,15 +133,23 @@
     if (!(m >= 1 && m <= 12) || !(y >= 1900 && y <= 2100) || !(d >= 1 && d <= dim(y, m))) return null;
     return y + '-' + p2(m) + '-' + p2(d);
   }
-  function typed(inp) {
-    var w = document.createElement('span'); w.className = 'scsdt'; w.setAttribute('data-nodate', '');
-    var tx = document.createElement('input'); tx.type = 'text'; tx.className = (inp.className || '') + ' scsdt-i';
+  function typed(inp, wide) {
+    if (wide == null) wide = inp.offsetWidth > 230 || /\bw-full\b|\bw-\[100%\]/.test(inp.className);
+    var icls = wide ? (inp.className || '') : (inp.className || '').replace(/\bw-full\b|\bmax-w-\S+|\bw-\S+/g, '').trim();
+    /* "scsdp" রাখা হলো যাতে অ্যাপের পুরনো CSS (যেমন বিল এডিটরের #dpN+.scsdp) আগের মতো কাজ করে */
+    var w = document.createElement('span'); w.className = 'scsdp scsdt' + (wide ? ' full' : '') + (/\b(border|rounded|inp|form-control)/.test(icls) ? '' : ' plain'); w.setAttribute('data-nodate', '');
+    var tx = document.createElement('input'); tx.type = 'text'; tx.className = icls + ' scsdt-i';
+    if (inp.style.cssText) tx.style.cssText = inp.style.cssText;
     tx.placeholder = 'DD Mon YYYY'; tx.autocomplete = 'off'; tx.setAttribute('data-scs-lib', 'no'); tx.setAttribute('inputmode', 'text');
     tx.title = 'Type: 24 4 2026 · 24/04/26 · 24 apr · 24 (this month) — or tap 📅. ↑ ↓ = next / previous day';
     var cb = document.createElement('button'); cb.type = 'button'; cb.className = 'scsdcb'; cb.textContent = '📅'; cb.title = 'Calendar'; cb.setAttribute('aria-label', 'Calendar');
     w.appendChild(tx); w.appendChild(cb);
     inp.parentNode.insertBefore(w, inp.nextSibling);
     tx.required = inp.required; inp.removeAttribute('required'); inp.style.display = 'none'; inp.__dpWrap = w;
+    if (inp.placeholder) tx.placeholder = inp.placeholder;
+    /* অ্যাপ যদি লুকানো ঘরে showPicker() / focus() ডাকে — নতুন ক্যালেন্ডার / লেখার ঘর খোলে */
+    inp.showPicker = function () { setTimeout(function () { cb.click(); }, 0); };
+    inp.focus = function () { try { tx.focus(); } catch (e) {} };
     var own = Object.getOwnPropertyDescriptor(inp, 'value') || pd;
     var bad = function (b) { tx.classList.toggle('bad', b); tx.setCustomValidity(b ? 'Date? e.g. 24 4 2026' : ''); };
     var sync = function () { if (document.activeElement !== tx || !tx.value) tx.value = fmtTyped(pd.get.call(inp)); bad(false); tx.disabled = cb.disabled = !!(inp.disabled || inp.readOnly); };

@@ -38,7 +38,7 @@
   (function () {
     if (window.__scsDP) return;
     var s = document.createElement('script');
-    s.src = (SCS.base || '/') + 'assets/scs-datepick.js?v=202612110200';
+    s.src = (SCS.base || '/') + 'assets/scs-datepick.js?v=202612111000';
     (document.head || document.documentElement).appendChild(s);
   })();
   /** '/admin.html' -> সাইটের base অনুযায়ী ঠিক ঠিকানা (GitHub Pages: '/repo/admin.html') */
@@ -1233,8 +1233,10 @@
         if (t.nodeType === 1 && (t === document.body || lastH === t || lastH.contains(t))) { hit = true; break; }
         for (var j = 0; j < ms[i].addedNodes.length; j++) { var n = ms[i].addedNodes[j]; if (n.nodeType === 1 && (n.matches(HSEL) || n.querySelector(HSEL))) { hit = true; break; } }
       }
+      /* হেডার আগের মতোই আছে আর আইকনও আছে — মাপার দরকার নেই */
+      if (hit && lastH && lastH.isConnected && lastH.querySelector('[data-scs-gear]')) hit = false;
       if (hit) { var h = findHeader(); lastH = h; if (h && !h.querySelector('[data-scs-gear]')) { ensure(); brandApp(); } }
-      clearTimeout(mo._t); mo._t = setTimeout(function () { ensure(); brandApp(); }, hit ? 60 : 300);
+      clearTimeout(mo._t); mo._t = setTimeout(function () { ensure(); brandApp(); }, hit ? 60 : 400);
     });
     mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'src'] });
     brandApp();
@@ -1299,11 +1301,13 @@
       var short = k.filter(function (c) { return (c.textContent || '').trim().length <= 2; }).length;
       return short >= Math.ceil(k.length / 2);
     }
-    var known = [];
+    var known = [], navMiss = 0;
     function navs() {
       // আগে পাওয়া মেনু এখনো পেজে থাকলে আবার খোঁজার দরকার নেই (দ্রুত)
       known = known.filter(function (el) { return document.body.contains(el) && items(el).length >= 3; });
       if (known.length) return known;
+      /* v100 (দ্রুত): কয়েকবার খুঁজেও মেনু না পেলে (যেমন মেনু হেডারের ভিতরে) আর প্রতিবার সব বাটন ঘাঁটা হয় না */
+      if (navMiss >= 6) return known;
       var hdr = document.querySelector('header.scs-hdr') || document.querySelector('header');
       var hb = hdr ? hdr.getBoundingClientRect().bottom : 0;
       var seen = [], out = [];
@@ -1316,6 +1320,7 @@
         out.push(el);
       });
       known = out;
+      navMiss = out.length ? 0 : navMiss + 1;
       return out;
     }
     function label(b) { return (b.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40); }
