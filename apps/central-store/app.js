@@ -1796,7 +1796,7 @@ function productForm(p) {
       <input id="pf-catnew" data-in="pf-catnew" maxlength="60" placeholder="${L('New category name', 'নতুন ক্যাটাগরির নাম')}" class="${INP} mt-1 hidden">`)}
     ${field(L('Product ID / Code *', 'প্রোডাক্ট আইডি / কোড *'), `<input id="pf-code" data-in="pf-code" maxlength="40" value="${esc(p ? p.code : '')}" class="${INP} font-mono font-bold" placeholder="${L('Select category first', 'আগে ক্যাটাগরি নির্বাচন করুন')}"><div id="pf-code-msg" class="text-[10px] mt-0.5 min-h-3"></div>`)}
     ${field(L('Serial No (display order)', 'সিরিয়াল নং (ডিসপ্লে অর্ডার)'), `<input id="pf-order" type="number" min="1" value="${p ? p.order : nextOrder}" class="${INP} font-mono">`)}
-    ${field(L('Minimum Stock', 'মিনিমাম স্টক'), `<input id="pf-min" type="number" min="0" step="any" value="${p ? p.min : 0}" class="${INP} font-mono">`)}
+    <input id="pf-min" type="hidden" value="${p ? p.min : 0}">
     ${field(L('Status', 'স্ট্যাটাস'), `<select id="pf-status" class="${INP}">${opt('ACTIVE', L('Active', 'সক্রিয়'), p ? p.status : 'ACTIVE')}${opt('INACTIVE', L('Inactive', 'নিষ্ক্রিয়'), p ? p.status : 'ACTIVE')}</select>`)}
     </div>`;
 }
@@ -1822,6 +1822,68 @@ CH['pf-cat'] = function (el) {
 };
 IN['pf-catnew'] = function () { pfSuggest(); };
 IN['pf-code'] = function () { if (A.pf) A.pf.typed = true; pfCheckCode(); };
+/* SCS: Minimum Stock Setup — ⚙ মেনু থেকে, সব ইউজারের জন্য, কোনো পিন ছাড়া (Admin Console এ আর নেই) */
+var MS = { q: '', cat: '', vals: {} };
+function msRows() {
+  var q = String(MS.q || '').toLowerCase().trim();
+  return products().filter(function (p) {
+    if (p.deleted) return false;
+    if (MS.cat && p.cat !== MS.cat) return false;
+    return !q || (p.code + ' ' + p.name + ' ' + p.pack + ' ' + p.cat).toLowerCase().indexOf(q) >= 0;
+  });
+}
+function msVal(p) { return MS.vals[p.id] !== undefined ? MS.vals[p.id] : p.min; }
+function msChanged() {
+  return products().filter(function (p) { return MS.vals[p.id] !== undefined && String(MS.vals[p.id]).trim() !== '' && Number(MS.vals[p.id]) !== Number(p.min); });
+}
+function msTableHTML() {
+  var rows = msRows();
+  var body = rows.map(function (p, i) {
+    var v = msVal(p), ch = MS.vals[p.id] !== undefined && Number(v) !== Number(p.min), low = (Number(v) || 0) > 0 && Number(p.stock) <= Number(v);
+    return '<tr class="' + TR + '"><td class="' + TD + ' text-center text-slate-500">' + (i + 1) + '</td><td class="' + TD + ' font-mono font-bold text-center">' + esc(p.code) + '</td><td class="' + TD + ' text-left font-semibold">' + esc(p.name) + (p.status === 'INACTIVE' ? ' <span class="text-[10px] text-slate-400">(' + L('Inactive', 'নিষ্ক্রিয়') + ')</span>' : '') + '</td><td class="' + TD + ' text-center">' + esc(p.pack || '') + '</td><td class="' + TD + ' text-center">' + esc(p.unit || '') + '</td>' +
+      '<td class="' + TD + ' text-right font-mono font-bold ' + (low ? 'text-rose-600' : '') + '">' + fmtN(p.stock) + '</td>' +
+      '<td class="' + TD + ' text-right"><input type="number" min="0" step="any" inputmode="decimal" data-in="ms-v" data-pid="' + esc(p.id) + '" value="' + esc(String(v == null ? 0 : v)) + '" class="' + INP + ' font-mono text-right w-24 ml-auto ' + (ch ? 'border-pink-500 ring-2 ring-pink-500/20' : '') + '"></td></tr>';
+  }).join('');
+  return table('<th class="' + TH + ' w-10">SL</th><th class="' + TH + '">' + L('Code', 'কোড') + '</th><th class="' + TH + ' text-left">' + L('Product Name', 'প্রোডাক্ট নাম') + '</th><th class="' + TH + '">' + L('Pack', 'প্যাক') + '</th><th class="' + TH + '">' + L('Unit', 'ইউনিট') + '</th><th class="' + TH + ' text-right">' + L('Stock', 'স্টক') + '</th><th class="' + TH + ' text-right bg-slate-900">' + L('Minimum Stock', 'মিনিমাম স্টক') + '</th>',
+    body || emptyRow(7, L('No products found.', 'কোনো প্রোডাক্ট পাওয়া যায়নি।')));
+}
+function msCountUpd() { var c = document.getElementById('ms-cnt'); if (c) c.textContent = msChanged().length; }
+function msBodyHTML() {
+  var cats = []; products().forEach(function (p) { if (!p.deleted && p.cat && cats.indexOf(p.cat) < 0) cats.push(p.cat); }); cats.sort();
+  return '<div class="space-y-2"><p class="text-[11px] text-slate-500">' + L('Set the minimum quantity for each product. When the stock goes down to this quantity the product shows as Low Stock. No PIN is needed.', 'প্রতিটি প্রোডাক্টের মিনিমাম কোয়ান্টিটি দিন। স্টক এই পরিমাণে নামলে প্রোডাক্ট Low Stock দেখাবে। কোনো পিন লাগবে না।') + '</p>' +
+    '<div class="flex flex-wrap items-center gap-1.5">' + searchBox('data-in="ms-q"', MS.q, L('Search code / name / pack', 'কোড / নাম / প্যাক খুঁজুন')) +
+    '<select data-ch="ms-cat" class="' + SELC + '">' + opt('', L('All categories', 'সব ক্যাটাগরি'), MS.cat) + cats.map(function (c) { return opt(c, c, MS.cat); }).join('') + '</select></div>' +
+    '<div id="ms-table">' + msTableHTML() + '</div></div>';
+}
+IN['ms-q'] = function (el) { MS.q = el.value; document.getElementById('ms-table').innerHTML = msTableHTML(); };
+CH['ms-cat'] = function (el) { MS.cat = el.value; document.getElementById('ms-table').innerHTML = msTableHTML(); };
+IN['ms-v'] = function (el) { MS.vals[el.getAttribute('data-pid')] = el.value; msCountUpd(); };
+ACT['ms-open'] = function () {
+  if (!S.boot) return;
+  MS = { q: '', cat: '', vals: {} };
+  openModal({ id: 'msetup', title: L('Minimum Stock Setup', 'মিনিমাম স্টক সেটআপ'), icon: 'settings', size: 'max-w-3xl', body: msBodyHTML(),
+    foot: '<span class="mr-auto text-[11px] text-slate-500">' + L('Changed', 'বদলানো') + ': <b id="ms-cnt">0</b></span>' + btn(L('Cancel', 'বাতিল'), 'modal-close', 'ghost', '', 'data-id="msetup"') + btn(L('Save', 'সেভ'), 'ms-save', 'primary', 'save') });
+};
+ACT['ms-save'] = function () {
+  var list = msChanged();
+  if (!list.length) return toast(L('Nothing changed.', 'কিছু বদলানো হয়নি।'), 'info');
+  var items = list.map(function (p) { return { id: p.id, min: Number(MS.vals[p.id]) || 0 }; });
+  if (items.some(function (x) { return x.min < 0; })) return toast(L('Minimum stock cannot be negative.', 'মিনিমাম স্টক ঋণাত্মক হতে পারবে না।'), 'error');
+  api('minStockSave', { items: items }).then(function (r) {
+    CACHE = {}; setBoot(r.boot); closeModal('msetup'); renderMain();
+    toast(L('Minimum stock saved for ', 'মিনিমাম স্টক সেভ হয়েছে: ') + r.changed + L(' product(s).', 'টি প্রোডাক্ট।'), 'success');
+  }).catch(failToast);
+};
+(function msGear() {
+  function reg() {
+    if (!window.SCS) return false;
+    SCS.gearExtras = SCS.gearExtras || [];
+    if (SCS.gearExtras.some(function (x) { return x && x.__msMin; })) return true;
+    SCS.gearExtras.push({ __msMin: 1, icon: '📉', label: function () { return S.lang === 'bn' ? 'মিনিমাম স্টক সেটআপ' : 'Minimum Stock Setup'; }, show: function () { return !!(S.boot && S.token); }, run: function () { ACT['ms-open'](); } });
+    return true;
+  }
+  if (!reg()) { var n = 0, iv = setInterval(function () { if (reg() || ++n > 40) clearInterval(iv); }, 250); }
+})();
 ACT['pm-add'] = function () {
   openModal({ id: 'pform', title: L('Add Product', 'প্রোডাক্ট যোগ'), icon: 'package-plus', size: 'max-w-xl', body: productForm(null),
     foot: btn(L('Cancel', 'বাতিল'), 'modal-close', 'ghost', '', 'data-id="pform"') + btn(L('Save Product', 'প্রোডাক্ট সেভ'), 'pm-save', 'primary', 'save') });
@@ -2308,9 +2370,9 @@ function eqFiltered() {
 }
 function eqTableHTML() {
   if (!S.eq.data) return loadingBlock();
-  var rows = eqFiltered(), t = { q: 0, d: 0, n: 0, ti: 0, to: 0, nb: 0 };
+  var rows = eqFiltered(), t = { q: 0, d: 0, n: 0, ti: 0, to: 0 };
   var body = rows.map(function (r, i) {
-    t.q += r.qty; t.d += r.dmg; t.n += r.net; t.ti += r.tin || 0; t.to += r.tout || 0; t.nb += r.net + (r.tout || 0);
+    t.q += r.qty; t.d += r.dmg; t.n += r.net; t.ti += r.tin || 0; t.to += r.tout || 0;
     var st = eqStatusInfo(r);
     return `<tr class="${TR}${r.status !== 'ACTIVE' ? ' opacity-60' : ''}">
       <td class="${TD} text-center text-slate-500 font-mono">${i + 1}</td>
@@ -2321,13 +2383,13 @@ function eqTableHTML() {
       <td class="${TD} text-center font-mono font-bold whitespace-nowrap">${esc(r.code)}</td>
       <td class="${TD} text-center font-mono font-bold eq-qty">${fmtN(r.tin || 0)}</td>
       <td class="${TD} text-center font-mono font-bold text-amber-700 dark:text-amber-400">${r.tout ? fmtN(r.tout) : '<span class="text-slate-300">0</span>'}</td>
+      <td class="${TD} text-center font-mono font-black text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30">${fmtN(r.qty)}</td>
       <td class="${TD} text-center font-bold ${st.c}">${st.t}</td>
-      <td class="${TD} text-center font-mono font-bold">${fmtN(Math.round((r.net + (r.tout || 0)) * 1e6) / 1e6)}</td>
       <td class="${TD} text-center font-mono font-black stk-cur bg-cyan-50 dark:bg-cyan-950/30">${fmtN(r.net)}</td>
       <td class="${TD} text-center">${r.dmg > 0 ? `<div class="font-mono font-black text-rose-600 eq-dmg">${fmtN(r.dmg)}</div>${r.reason ? `<div class="text-[10px] leading-tight text-slate-500 dark:text-slate-400 max-w-44 mx-auto">${esc(r.reason)}</div>` : ''}` : '<span class="text-slate-300">-</span>'}</td></tr>`;
   }).join('');
-  var head = `<th class="${TH} w-10">SL</th><th class="${TH}">${L('Date', 'তারিখ')}</th><th class="${TH} text-left">${L('Product Name', 'প্রোডাক্ট নাম')}</th><th class="${TH}">${L('Brand Name', 'ব্র্যান্ড নাম')}</th><th class="${TH}">${L('Model Number', 'মডেল নম্বর')}</th><th class="${TH}">${L('SCS ID Number', 'SCS আইডি নম্বর')}</th><th class="${TH}" title="${L('Everything that came into the store', 'স্টোরে মোট যত এসেছে')}">${L('Total IN', 'মোট ইন')}</th><th class="${TH}" title="${L('Sent out (to projects etc.)', 'বাইরে পাঠানো (প্রজেক্ট ইত্যাদিতে)')}">${L('Stock OUT', 'স্টক আউট')}</th><th class="${TH}">${L('Status', 'স্ট্যাটাস')}</th><th class="${TH}" title="${L('Good units after damage = Total IN − Damaged', 'ড্যামেজ বাদে ভালো = মোট ইন − ড্যামেজ')}">${L('Net Quantity', 'নেট পরিমাণ')}</th><th class="${TH} font-black bg-slate-900 stk-cur-h" title="${L('Now in the store = Net Quantity − Stock OUT', 'এখন স্টোরে আছে = নেট পরিমাণ − স্টক আউট')}">${L('Current Stock', 'কারেন্ট স্টক')}</th><th class="${TH}">${L('Status Explain', 'স্ট্যাটাস ব্যাখ্যা')}</th>`;
-  var foot = `<tr class="bg-slate-100 dark:bg-slate-800"><td colspan="6" class="${TF} text-center font-sans">${L('TOTAL', 'মোট')} = ${rows.length} ${L('items', 'আইটেম')}</td><td class="${TF} text-center">${fmtN(t.ti)}</td><td class="${TF} text-center text-amber-700">${fmtN(t.to)}</td><td class="${TF}"></td><td class="${TF} text-center">${fmtN(Math.round(t.nb * 1e6) / 1e6)}</td><td class="${TF} text-center stk-cur">${fmtN(t.n)}</td><td class="${TF} text-center text-rose-600">${t.d ? fmtN(t.d) : ''}</td></tr>` + wordsRow(12, t.n);
+  var head = `<th class="${TH} w-10">SL</th><th class="${TH}">${L('Date', 'তারিখ')}</th><th class="${TH} text-left">${L('Product Name', 'প্রোডাক্ট নাম')}</th><th class="${TH}">${L('Brand Name', 'ব্র্যান্ড নাম')}</th><th class="${TH}">${L('Model Number', 'মডেল নম্বর')}</th><th class="${TH}">${L('SCS ID Number', 'SCS আইডি নম্বর')}</th><th class="${TH}" title="${L('Everything that came into the store', 'স্টোরে মোট যত এসেছে')}">${L('Total IN', 'মোট ইন')}</th><th class="${TH}" title="${L('Sent out (to projects etc.)', 'বাইরে পাঠানো (প্রজেক্ট ইত্যাদিতে)')}">${L('Stock OUT', 'স্টক আউট')}</th><th class="${TH} font-black" title="${L('Now in the store = Total IN − Stock OUT', 'এখন স্টোরে আছে = মোট ইন − স্টক আউট')}">${L('Current Stock', 'কারেন্ট স্টক')}</th><th class="${TH}">${L('Status', 'স্ট্যাটাস')}</th><th class="${TH} font-black bg-slate-900 stk-cur-h">${L('Net Quantity', 'নেট পরিমাণ')}</th><th class="${TH}">${L('Status Explain', 'স্ট্যাটাস ব্যাখ্যা')}</th>`;
+  var foot = `<tr class="bg-slate-100 dark:bg-slate-800"><td colspan="6" class="${TF} text-center font-sans">${L('TOTAL', 'মোট')} = ${rows.length} ${L('items', 'আইটেম')}</td><td class="${TF} text-center">${fmtN(t.ti)}</td><td class="${TF} text-center text-amber-700">${fmtN(t.to)}</td><td class="${TF} text-center text-emerald-700">${fmtN(t.q)}</td><td class="${TF}"></td><td class="${TF} text-center stk-cur">${fmtN(t.n)}</td><td class="${TF} text-center text-rose-600">${t.d ? fmtN(t.d) : ''}</td></tr>` + wordsRow(12, t.n);
   return table(head, body || emptyRow(12, L('No equipment yet. Add it from Admin → Equipment.', 'এখনো কোনো ইকুইপমেন্ট নেই। Admin → Equipment থেকে যোগ করুন।')), foot);
 }
 VIEW_LOAD.eqstock = function () { eqLoad(); };
@@ -2336,15 +2398,15 @@ VIEW_RENDER.eqstock = function () {
   var tools = searchBox('data-in="eq-q"', s.q, L('Search ID / name / brand / model', 'আইডি / নাম / ব্র্যান্ড / মডেল খুঁজুন')) +
     `<select data-ch="eq-f" class="${SELC}">${opt('', L('All items', 'সব আইটেম'), s.f)}${opt('DMG', L('Damaged only', 'শুধু ড্যামেজ'), s.f)}${opt('OK', L('No damage', 'ড্যামেজ নেই'), s.f)}${opt('INACTIVE', L('Inactive', 'নিষ্ক্রিয়'), s.f)}</select>` +
     chip(sum.items + ' ' + L('items', 'আইটেম'), 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700') +
-    chip(L('Current Stock: ', 'কারেন্ট স্টক: ') + fmtN(sum.net), 'bg-cyan-50 dark:bg-cyan-950/50 text-sky-700 dark:text-cyan-300 border-cyan-200 dark:border-cyan-800') +
+    chip(L('Net: ', 'নেট: ') + fmtN(sum.net), 'bg-cyan-50 dark:bg-cyan-950/50 text-sky-700 dark:text-cyan-300 border-cyan-200 dark:border-cyan-800') +
     (sum.dmg ? chip(L('Damaged: ', 'ড্যামেজ: ') + fmtN(sum.dmg), 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800') : '');
   return reportShell({ tools: tools, actions: [actPrint(), actCsv('eq-csv')], printTitle: 'EQUIPMENT STOCK — ' + fmtD(today()).toUpperCase(), body: `<div id="eq-table">${eqTableHTML()}</div>` });
 };
 IN['eq-q'] = function (el) { S.eq.stock.q = el.value; var t = document.getElementById('eq-table'); if (t) t.innerHTML = eqTableHTML(); };
 CH['eq-f'] = function (el) { S.eq.stock.f = el.value; var t = document.getElementById('eq-table'); if (t) t.innerHTML = eqTableHTML(); };
 ACT['eq-csv'] = function () {
-  downloadCsv('SCS_Equipment_Stock_' + today(), ['SL', 'Date', 'Product Name', 'Brand Name', 'Model Number', 'SCS ID Number', 'Total IN', 'Stock OUT', 'Status', 'Net Quantity', 'Current Stock', 'Damaged', 'Damage Reason'],
-    eqFiltered().map(function (r, i) { return [i + 1, r.date, r.name, r.brand, r.model, r.code, r.tin || 0, r.tout || 0, eqStatusInfo(r).t, Math.round((r.net + (r.tout || 0)) * 1e6) / 1e6, r.net, r.dmg, r.reason]; }));
+  downloadCsv('SCS_Equipment_Stock_' + today(), ['SL', 'Date', 'Product Name', 'Brand Name', 'Model Number', 'SCS ID Number', 'Total IN', 'Stock OUT', 'Current Stock', 'Status', 'Net Quantity', 'Damaged', 'Damage Reason'],
+    eqFiltered().map(function (r, i) { return [i + 1, r.date, r.name, r.brand, r.model, r.code, r.tin || 0, r.tout || 0, r.qty, eqStatusInfo(r).t, r.net, r.dmg, r.reason]; }));
 };
 /** equipment name → its history */
 ACT['eq-hist'] = function (el) {

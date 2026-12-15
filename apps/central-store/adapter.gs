@@ -68,3 +68,32 @@ dashboard_ = function (ctx, d) {
   r.year = year;
   return r;
 };
+
+/* =====================================================================
+ *  Minimum Stock Setup — ⚙ মেনু থেকে সব ইউজার, কোনো পিন ছাড়া (Admin Console এ আর নেই)
+ *  d.items = [{ id: ProductID, min: সংখ্যা }]
+ * ===================================================================== */
+ACTIONS.minStockSave = { role: 'USER', fn: function (c, d) { return minStockSave_(c, d); } };
+function minStockSave_(ctx, d) {
+  var items = Array.isArray(d && d.items) ? d.items : [];
+  if (!items.length) throw err_('Nothing to save.', 'সেভ করার কিছু নেই।');
+  return withLock_(function () {
+    var rows = read_('products').rows, map = {};
+    rows.forEach(function (x) { if (!bool_(x.Deleted)) map[x.ProductID] = x; });
+    var changed = [];
+    items.forEach(function (it) {
+      var p = map[str_(it && it.id, 40)];
+      if (!p) return;
+      var v = num_(it.min);
+      if (v < 0) throw err_('Minimum stock cannot be negative.', 'Minimum Stock ঋণাত্মক হতে পারবে না।');
+      v = round_(v);
+      var old = num_(p.MinStock);
+      if (old === v) return;
+      p.MinStock = String(v); p.UpdatedAt = stamp_(); p.UpdatedBy = ctx.name;
+      changed.push(p);
+      log_(ctx, 'MIN_STOCK', 'Product', p.ProductID, p.Code + ' - ' + p.Name + ': Minimum stock ' + old + ' → ' + v, { MinStock: String(old) }, { MinStock: String(v) });
+    });
+    if (changed.length) { update_('products', changed); bumpRev_(); }
+    return { boot: bootstrapData_(ctx), changed: changed.length };
+  });
+}
