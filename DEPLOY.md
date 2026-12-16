@@ -476,3 +476,9 @@ SUPABASE_ANON_KEY: 'eyJhbGciOi...',   // anon / publishable key (service_role �
 - apps/monthly-report: collection table এর প্রতি সারির Return কলাম বাদ; Entry History (Monthly Collection) এ Delete এর জায়গায় Return (ফুল = অর্ডারের সব কিস্তি / পার্শিয়াল = একটি কিস্তি) ও রিটার্নড সারিতে "রিটার্ন বাতিল"; Store Setup এ প্রোডাক্ট ডিলিটে Edit-মোড/ইউজার পিন বাদ, শুধু Admin PIN; পুরনো Return Authorization এর OK বাটনের PIN-disabled বাগ ঠিক। (index.html ?v=202612151000)
 - apps/central-store: ⚙ মেনুতে "মিনিমাম স্টক সেটআপ" (সব ইউজার, পিন ছাড়া), নতুন সার্ভার অ্যাকশন minStockSave (adapter.gs), Admin প্রোডাক্ট ফর্ম থেকে Min Stock ইনপুট লুকানো (মান ধরে রাখে)। (index.html ?v=202612151000)
 - আপলোড: apps/monthly-report, apps/central-store। Apps Script এ Central Store এর adapter.gs বদলেছে — আবার Deploy লাগবে।
+
+## 2026-12-15 — Collection: অন্যান্য কালেকশন (Others Collection) + Total Amount টেবিল ঠিক
+- apps/collection: নতুন মেনু "Others Collection / অন্যান্য কালেকশন" (ধার/লোন ও টোটাল অ্যামাউন্টের মাঝে) — অ্যাড এন্ট্রি, তালিকা, সার্চ/সর্ট, CSV, প্রিন্ট, এন্ট্রি হিস্টোরি (এডিট/ডিলিট)। নতুন শিট "OtherCollections" (adapter.gs: scsOtherList/Save/Delete)। ক্যাশ-ব্যাংক ব্যালেন্সে মেশে না।
+- Total Amount: টেবিলে নতুন কলাম "Loan" ও "Others Collection"; মাস একটাই হলে নকল "Total" সারি লুকানো; Grand Total = ওপেনিং + প্রজেক্ট + কেমিক্যাল + ধার + অন্যান্য; কার্ডে "Others collection"; "সব এন্ট্রি" ও CSV-তেও ধার/অন্যান্য। (index.html ?v=202612151100)
+- আপলোড: apps/collection/ এর index.html, adapter.gs, patches.json।
+
