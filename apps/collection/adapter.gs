@@ -418,3 +418,55 @@ deleteRecords = function (listJson, pin, who) {
     return r;
   };
 });
+
+/* =====================================================================
+ *  v50: ➕ অন্যান্য কালেকশন / Others Collection — আলাদা শিট "OtherCollections"
+ *  প্রজেক্ট বিল / কেমিক্যাল / ধার ছাড়া অন্য যেকোনো টাকা (যেমন পুরনো প্লাস্টিক বিক্রি). টোটাল অ্যামাউন্টে যোগ হয়,
+ *  ক্যাশ ও ব্যাংকের ব্যালেন্সে মেশে না (ধারের মতোই).
+ * ===================================================================== */
+var SCS_OT_SHEET = 'OtherCollections';
+var SCS_OT_COLS = ['id', 'date', 'source', 'amount', 'account', 'note', 'createdAt', 'updatedAt', 'by'];
+function scsOtSheet_() { return sheet_(SCS_OT_SHEET, ['ID', 'Date', 'Source', 'Amount', 'Received in', 'Note', 'CreatedAt', 'UpdatedAt', 'By']); }
+function scsOtRead_() {
+  var sh = scsOtSheet_(), n = sh.getLastRow(); if (n < 2) return [];
+  return sh.getRange(2, 1, n - 1, SCS_OT_COLS.length).getValues().map(function (r) {
+    var o = {}; SCS_OT_COLS.forEach(function (k, i) { o[k] = r[i] instanceof Date ? r[i].toISOString() : String(r[i] == null ? '' : r[i]); });
+    o.date = scsLnDay_(r[1]); o.amount = scsLnMoney_(o.amount);
+    return o;
+  }).filter(function (o) { return o.id; });
+}
+function scsOtClean_(o) {
+  var c = { id: String(o.id || '').slice(0, 40) || ('ot' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)) };
+  c.date = scsLnDay_(o.date); if (!c.date) throw new Error('তারিখ দিন / Enter the date');
+  c.source = String(o.source || '').trim().slice(0, 120); if (!c.source) throw new Error('কোথা থেকে / কী বাবদ — লিখুন / Enter the source');
+  c.amount = scsLnMoney_(o.amount); if (!(c.amount > 0)) throw new Error('টাকার পরিমাণ দিন / Enter the amount');
+  c.account = String(o.account || '').slice(0, 60); c.note = String(o.note || '').slice(0, 500);
+  return c;
+}
+function scsOtherList() { return scsOtRead_(); }
+function scsOtherSave(json, who) {
+  var c = scsOtClean_(JSON.parse(json));
+  return lock_(function () {
+    var sh = scsOtSheet_(), n = sh.getLastRow(), row = 0, now = new Date().toISOString(), prev = null;
+    if (n >= 2) { var ids = sh.getRange(2, 1, n - 1, 1).getValues(); for (var i = 0; i < ids.length; i++) if (String(ids[i][0]) === c.id) { row = i + 2; break; } }
+    if (row) prev = sh.getRange(row, 1, 1, SCS_OT_COLS.length).getValues()[0];
+    var vals = [c.id, c.date, c.source, c.amount, c.account, c.note, prev ? String(prev[6] || now) : now, now, String(Session.getActiveUser().getUsername() || Session.getActiveUser().getEmail() || who || '')];
+    sh.getRange(row || n + 1, 1, 1, vals.length).setNumberFormat('@').setValues([vals.map(String)]);
+    writeLog_(row ? 'edit' : 'add', 'others', c.id, 'Others collection ' + c.date + ' · ' + c.source + ' · ' + c.amount, who);
+    return scsOtRead_();
+  });
+}
+function scsOtherDelete(id, who) {
+  return lock_(function () {
+    var sh = scsOtSheet_(), n = sh.getLastRow();
+    if (n >= 2) {
+      var v = sh.getRange(2, 1, n - 1, SCS_OT_COLS.length).getValues();
+      for (var i = 0; i < v.length; i++) if (String(v[i][0]) === String(id)) {
+        sh.deleteRow(i + 2);
+        writeLog_('delete', 'others', id, 'Others collection ' + scsLnDay_(v[i][1]) + ' · ' + v[i][2] + ' · ' + v[i][3], who);
+        break;
+      }
+    }
+    return scsOtRead_();
+  });
+}
