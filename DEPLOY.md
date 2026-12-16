@@ -482,3 +482,8 @@ SUPABASE_ANON_KEY: 'eyJhbGciOi...',   // anon / publishable key (service_role �
 - Total Amount: টেবিলে নতুন কলাম "Loan" ও "Others Collection"; মাস একটাই হলে নকল "Total" সারি লুকানো; Grand Total = ওপেনিং + প্রজেক্ট + কেমিক্যাল + ধার + অন্যান্য; কার্ডে "Others collection"; "সব এন্ট্রি" ও CSV-তেও ধার/অন্যান্য। (index.html ?v=202612151100)
 - আপলোড: apps/collection/ এর index.html, adapter.gs, patches.json।
 
+## 2026-12-16 — Collection: Total Amount ফুটার পরিষ্কার + কার্ড ২ সারি
+- ফুটারে মাঝের টোটালের নাম "Total (without opening balance)"; গ্র্যান্ড টোটাল সারিতে হিসাব লেখা: "Grand Total = Opening Balance X + Total Amount Y"। ওপেনিং না থাকলে শুধু "Total"।
+- সামারি কার্ডের শেষ কার্ডের span নিয়ম ঠিক (১০টা কার্ড = ৫+৫, ২ সারি; ৯টা হলে শেষটা বাকি জায়গা নেয়)। (index.html ?v=202612161500)
+- আপলোড: apps/collection ফোল্ডার (index.html, adapter.gs, patches.json লাগবেই)।
+
