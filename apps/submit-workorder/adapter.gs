@@ -190,3 +190,134 @@ function scsPdfRemove(id, pin) {
     return { ok: true, path: x.path };
   });
 }
+
+
+/* =====================================================================
+ *  v99: PDF ফাইল মূল ফোল্ডার মেনুতে — ডকুমেন্টের মতোই ফোল্ডার / সাব-ফোল্ডারে থাকে
+ *  - PDF_Files শিটের "Folder" ঘরে লোকেশন: "COMPANY" বা "COMPANY||সাব / ফোল্ডার" (আগের ফ্ল্যাট ফোল্ডারের নাম = COMPANY ধরা হয়)
+ *  - listQuotations এ PDF সারি (kind:'pdf') যায়, তাই ফোল্ডার সরানো / নাম বদল / ডিলিট ডকুমেন্টের সাথে PDF ও ধরে
+ * ===================================================================== */
+function scsPdfLoc_(folder) {
+  var s = String(folder == null ? '' : folder), i = s.indexOf('||');
+  return i < 0 ? { co: up_(s), pj: '' } : { co: up_(s.slice(0, i)), pj: wsPath_(s.slice(i + 2)) };
+}
+function scsPdfCell_(co, pj) {
+  co = up_(co); pj = wsPath_(pj || '');
+  return String(pj ? co + '||' + pj : co).replace(/^[=+\s]+/, '').slice(0, 400);
+}
+function scsPdfDocRows_(pin) {
+  var acc = wsFilter_(pin), out = [];
+  scsPdfRows_().forEach(function (x) {
+    var loc = scsPdfLoc_(x.folder);
+    if (acc && loc.co && acc[loc.co] === 0) return;
+    var at = String(x.at || '');
+    out.push({
+      id: x.id, no: 'PDF', year: '', seq: 1000000000, date: at.slice(0, 10), company: loc.co, contact: '', project: loc.pj,
+      total: 0, status: 'Saved', pages: 1, createdAt: at, updatedAt: at, driveUrl: '', createdBy: x.by, subject: x.name,
+      attn: '', terms: '', indexed: true, mark: '', markAt: '', seenAt: '',
+      kind: 'pdf', title: x.name, snip: '', size: x.size, path: x.path, by: x.by
+    });
+  });
+  return out;
+}
+var __scsPdfListFn = listQuotations;
+listQuotations = function () {
+  var out = __scsPdfListFn.apply(this, arguments) || [];
+  try { out = out.concat(scsPdfDocRows_(arguments[0])); } catch (e) {}
+  return out;
+};
+/** নতুন PDF: m = { name, company, project, size, path } (পুরনো m.folder ও চলে) */
+scsPdfAdd = function (m) {
+  m = m || {};
+  var path = String(m.path || '');
+  if (!/^[a-z0-9-]+\/pdf\/[a-z0-9-]+\.pdf$/.test(path)) throw new Error('Bad file path');
+  var name = scsPdfText_(m.name, 200) || 'file.pdf', u = SCS_GAS.user() || {};
+  var id = 'pdf_' + path.replace(/^.*\//, '').replace(/\.pdf$/, '');
+  var cell = (m.company !== undefined || m.project !== undefined) ? scsPdfCell_(m.company, m.project) : scsPdfText_(m.folder, 400);
+  return withLock_(function () {
+    scsPdfSheet_().appendRow([id, name, cell, Number(m.size) || 0, path, new Date().toISOString(), u.name || u.email || '', u.id || '']);
+    bumpChange_('all', '');
+    return { ok: true, id: id };
+  });
+};
+function scsPdfRename(id, name) {
+  var nm = scsPdfText_(name, 200);
+  if (!nm) throw new Error('টাইটেল দিন। / Enter a title.');
+  return withLock_(function () {
+    var x = scsPdfMine_(id, '');
+    scsPdfSheet_().getRange(x.row, 2).setValue(nm);
+    bumpChange_('all', '');
+    return { ok: true };
+  });
+}
+function scsPdfMoveIds_(ids, company, project) {
+  var co = up_(company); if (!co) throw new Error('Folder required.');
+  var want = {}; ids.forEach(function (i) { want[String(i)] = 1; });
+  var cell = scsPdfCell_(co, project);
+  return withLock_(function () {
+    var sh = scsPdfSheet_(), n = 0;
+    scsPdfRows_().forEach(function (x) { if (want[x.id]) { sh.getRange(x.row, 3).setNumberFormat('@').setValue(cell); n++; } });
+    if (n) bumpChange_('all', '');
+    return n;
+  });
+}
+var __scsPdfMvMany = moveQuotations;
+moveQuotations = function (idsJson, company, project, pin) {
+  var ids = []; try { ids = JSON.parse(String(idsJson || '[]')); } catch (e) {}
+  var pdf = [], rest = [];
+  (ids || []).forEach(function (id) { (/^pdf_/.test(String(id)) ? pdf : rest).push(id); });
+  if (!pdf.length) return __scsPdfMvMany.apply(this, arguments);
+  var n = scsPdfMoveIds_(pdf, company, up_(project));
+  if (rest.length) n += Number(__scsPdfMvMany.call(this, JSON.stringify(rest), company, project, pin)) || 0;
+  return n;
+};
+var __scsPdfMvOne = moveQuotation;
+moveQuotation = function (id, company, project, pin) {
+  if (/^pdf_/.test(String(id || ''))) { scsPdfMoveIds_([id], company, wsPath_(project)); return true; }
+  return __scsPdfMvOne.apply(this, arguments);
+};
+var __scsPdfDel = deleteQuotation;
+deleteQuotation = function (id, pin) {
+  if (/^pdf_/.test(String(id || ''))) { scsPdfRemove(id, pin); bumpChange_(String(id), ''); return true; }
+  return __scsPdfDel.apply(this, arguments);
+};
+function scsPdfRenamePath_(company, oldP, newP) {
+  var c = up_(company), o = up_(wsPath_(oldP)), nw = wsPath_(newP);
+  if (!c || !o || !nw) return 0;
+  return withLock_(function () {
+    var sh = scsPdfSheet_(), ch = 0;
+    scsPdfRows_().forEach(function (x) {
+      var loc = scsPdfLoc_(x.folder); if (loc.co !== c) return;
+      var p = up_(loc.pj), y = null;
+      if (p === o) y = nw; else if (p.indexOf(o + ' / ') === 0) y = nw + loc.pj.slice(o.length);
+      if (y === null) return;
+      sh.getRange(x.row, 3).setNumberFormat('@').setValue(scsPdfCell_(c, y)); ch++;
+    });
+    if (ch) bumpChange_('all', '');
+    return ch;
+  });
+}
+function scsPdfRenameCo_(oldName, newName) {
+  var o = up_(oldName), n = up_(newName); if (!o || !n) return 0;
+  return withLock_(function () {
+    var sh = scsPdfSheet_(), ch = 0;
+    scsPdfRows_().forEach(function (x) {
+      var loc = scsPdfLoc_(x.folder); if (loc.co !== o) return;
+      sh.getRange(x.row, 3).setNumberFormat('@').setValue(scsPdfCell_(n, loc.pj)); ch++;
+    });
+    if (ch) bumpChange_('all', '');
+    return ch;
+  });
+}
+var __scsPdfRenP = renameProject;
+renameProject = function (company, oldP, newP, pin) {
+  var r = __scsPdfRenP.apply(this, arguments);
+  try { scsPdfRenamePath_(company, oldP, newP); } catch (e) {}
+  return r;
+};
+var __scsPdfRenC = renameCompany;
+renameCompany = function (oldName, newName, pin) {
+  var r = __scsPdfRenC.apply(this, arguments);
+  try { scsPdfRenameCo_(oldName, newName); } catch (e) {}
+  return r;
+};

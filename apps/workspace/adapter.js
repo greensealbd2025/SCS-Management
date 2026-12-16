@@ -887,3 +887,178 @@ window.SCS_TOOLS_OWN = 1;   /* this app has its own toolbar menu (above) */
     try { inp.focus(); if (inp.showPicker) inp.showPicker(); else inp.click(); } catch (er) { inp.click(); }
   }, true);
 })();
+
+
+/* =====================================================================
+ *  v99 — PDF ফাইল মূল ফোল্ডার মেনুতে (Import ট্যাবে নয়)
+ *  PDF ফাইল ডকুমেন্টের মতোই ফোল্ডার / সাব-ফোল্ডারে থাকে: খুলে দেখা, নাম বদল, ডাউনলোড, ডুপ্লিকেট, কপি, সরানো, ডিলিট।
+ *  সার্ভার (adapter.gs) তালিকায় PDF কে kind:'pdf' সারি হিসেবে পাঠায়, তাই টিক দিয়ে একসাথে সরানো / ডিলিট এবং
+ *  ফোল্ডার সরানো / নাম বদল / ডিলিটেও PDF সাথে যায়।
+ * ===================================================================== */
+(function () {
+  if (typeof S === 'undefined' || typeof api !== 'function' || typeof renderCompanies !== 'function' || typeof qActs !== 'function') return;
+  var PFX = 'workspace/pdf/', MAXB = 50 * 1048576;
+  var LL = function (en, bn) { return S.lang === 'bn' ? bn : en; };
+  var isPdf = function (r) { return !!r && (r.kind === 'pdf' || /^pdf_/.test(String(r.id || ''))); };
+  var rowOf = function (id) { return (S.list || []).filter(function (r) { return r.id === id; })[0]; };
+  var title = function (r) { return String(r.title || r.subject || r.name || '').replace(/\.pdf$/i, '') || 'PDF'; };
+  function fail(e) { try { hideLoad(); } catch (x) {} toast((e && e.message) || String(e), 'er', 6000); }
+  function sync() { try { return reloadAll().then(function () { try { rerenderLists(); } catch (e) {} }); } catch (e) { try { reloadLists(); } catch (x) {} } }
+  function newPath() { return PFX + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8) + '.pdf'; }
+  function ask(msg, cur) { return (window.SCS && SCS.dialog) ? SCS.dialog('prompt', msg, cur) : Promise.resolve(window.prompt(msg, cur)); }
+
+  var css = document.createElement('style'); css.id = 'pdfDocCss';
+  css.textContent = '#impTabs{display:none!important}' +
+    '#pfView{position:fixed;inset:0;z-index:9000;background:rgba(15,23,42,.92);display:flex;flex-direction:column}#pfView .pf-vh{display:flex;gap:8px;align-items:center;padding:8px 12px;color:#fff;flex-wrap:wrap}#pfView .pf-vh b{flex:1;min-width:140px;word-break:break-word}#pfView iframe{flex:1;border:0;width:100%;background:#fff}' +
+    '.wsacts .pdfup,.wsbar-r .pdfup{white-space:nowrap}';
+  document.head.appendChild(css);
+
+  /* ---------- দেখা / ডাউনলোড ---------- */
+  function viewer(r) {
+    if (!(window.SCS && SCS.signedUrl)) return fail(new Error('Storage is not available'));
+    var mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+    var w = mobile ? window.open('', '_blank') : null;   // মোবাইল ব্রাউজার ফ্রেমে PDF দেখায় না
+    return SCS.signedUrl(r.path, 3600).then(function (u) {
+      if (mobile) { if (w) w.location.href = u; else location.assign(u); return; }
+      var o = document.getElementById('pfView'); if (o) o.remove();
+      o = document.createElement('div'); o.id = 'pfView';
+      o.innerHTML = '<div class="pf-vh"><b>📄 ' + esc(title(r)) + '</b><button type="button" class="btn sm" data-v="tab">↗ ' + esc(LL('New tab', 'নতুন ট্যাব')) + '</button><button type="button" class="btn sm pk" data-v="down">⬇ ' + esc(LL('Download', 'ডাউনলোড')) + '</button><button type="button" class="btn sm dn" data-v="x">✕ ' + esc(LL('Close', 'বন্ধ')) + '</button></div><iframe></iframe>';
+      o.querySelector('iframe').src = u;
+      o.addEventListener('click', function (e) { var b = e.target.closest('[data-v]'); if (!b) return; var k = b.getAttribute('data-v'); if (k === 'x') o.remove(); else if (k === 'tab') window.open(u, '_blank'); else download(r); });
+      document.body.appendChild(o);
+    }).catch(function (e) { if (w) w.close(); fail(e); });
+  }
+  function download(r) {
+    toast(LL('Downloading…', 'ডাউনলোড হচ্ছে…'), 'ok');
+    return SCS.download(r.path).then(function (blob) {
+      var a = document.createElement('a'), u = URL.createObjectURL(blob);
+      a.href = u; a.download = title(r) + '.pdf'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(u); }, 30000);
+    }).catch(fail);
+  }
+
+  /* ---------- আপলোড (ফোল্ডার / সাব-ফোল্ডারে) ---------- */
+  function upload(files, co, pj) {
+    files = [].slice.call(files || []); if (!files.length) return;
+    if (!(window.SCS && SCS.upload)) return fail(new Error('Storage is not available'));
+    co = up(co || ''); pj = wsNorm(pj || '');
+    var ok = 0, bad = [], chain = Promise.resolve();
+    showLoad(LL('Uploading…', 'আপলোড হচ্ছে…'));
+    files.forEach(function (f) {
+      chain = chain.then(function () {
+        if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') { bad.push(f.name + ' — ' + LL('not a PDF', 'পিডিএফ নয়')); return; }
+        if (f.size > MAXB) { bad.push(f.name + ' — ' + LL('larger than 50 MB', '৫০ MB এর বেশি')); return; }
+        var path = newPath();
+        return SCS.upload(path, f, 'application/pdf').then(function () {
+          return api('scsPdfAdd', { name: f.name.replace(/\.pdf$/i, ''), company: co, project: pj, size: f.size, path: path }).catch(function (e) { SCS.removeFile(path).catch(function () {}); throw e; });
+        }).then(function () { ok++; }).catch(function (e) { bad.push(f.name + ' — ' + ((e && e.message) || e)); });
+      });
+    });
+    return chain.then(function () {
+      hideLoad();
+      if (ok) { try { ensureReg20(co, pj); } catch (e) {} toast(LL(ok + ' PDF uploaded', ok + 'টা পিডিএফ আপলোড হয়েছে'), 'ok'); }
+      if (bad.length) toast(bad.join(' | '), 'er', 9000);
+      return sync();
+    });
+  }
+  var pick = null;
+  function pickFiles(cb) {
+    if (!pick) {
+      pick = document.createElement('input'); pick.type = 'file'; pick.accept = 'application/pdf,.pdf'; pick.multiple = true; pick.style.display = 'none';
+      document.body.appendChild(pick);
+      pick.addEventListener('change', function () { var f = [].slice.call(pick.files), cb2 = pick._cb; pick.value = ''; if (cb2) cb2(f); });
+    }
+    pick._cb = cb; pick.click();
+  }
+
+  /* ---------- কপি / ডুপ্লিকেট (নতুন ফাইল হিসেবে) ---------- */
+  function copyTo(r, co, pj, suffix) {
+    showLoad(LL('Copying…', 'কপি হচ্ছে…'));
+    var np = newPath(), nco = up(co || ''), npj = wsNorm(pj || '');
+    return SCS.download(r.path).then(function (blob) { return SCS.upload(np, blob, 'application/pdf'); })
+      .then(function () {
+        return api('scsPdfAdd', { name: title(r) + (suffix || ''), company: nco, project: npj, size: r.size, path: np }).catch(function (e) { SCS.removeFile(np).catch(function () {}); throw e; });
+      })
+      .then(function () { hideLoad(); try { ensureReg20(nco, npj); } catch (e) {} toast(suffix ? LL('Duplicated', 'ডুপ্লিকেট হয়েছে') : LL('Copied to ', 'কপি হয়েছে: ') + nco + (npj ? ' / ' + npj : ''), 'ok', 3500); return sync(); })
+      .catch(fail);
+  }
+
+  /* ---------- PDF এর বাটনের কাজ ---------- */
+  function act(a, r) {
+    if (a === 'view') return viewer(r);
+    if (a === 'pdf') return download(r);
+    if (a === 'edit') {
+      return ask(LL('PDF title', 'পিডিএফের টাইটেল'), title(r)).then(function (n) {
+        if (n === null || n === undefined || !String(n).trim()) return;
+        showLoad('…');
+        return api('scsPdfRename', r.id, String(n)).then(function () { hideLoad(); toast(LL('Saved', 'সেভ হয়েছে'), 'ok'); return sync(); }).catch(fail);
+      });
+    }
+    if (a === 'dup') return copyTo(r, r.company, r.project, ' (copy)');
+    if (a === 'copy') return pickGroupProject(LL('Copy “', 'কপি করুন “') + title(r) + LL('” to…', '” → কোথায়?'), function (co, pj) { copyTo(r, co, pj, ''); });
+    if (a === 'move') {
+      return pickGroupProject(LL('Move “', 'সরান “') + title(r) + LL('” to…', '” → কোথায়?'), function (co, pj) {
+        co = up(co); pj = wsNorm(pj || ''); showLoad('…');
+        api('moveQuotations', JSON.stringify([r.id]), co, pj, '').then(function () { hideLoad(); try { ensureReg20(co, pj); } catch (e) {} toast(LL('Moved to ', 'সরানো হয়েছে: ') + co + (pj ? ' / ' + pj : ''), 'ok', 3500); return sync(); }).catch(fail);
+      });
+    }
+    if (a === 'del') {
+      return confirmBox(LL('Delete this PDF? You can restore it from Trash.', 'এই পিডিএফ ডিলিট করবেন? ট্র্যাশ থেকে ফেরত আনা যাবে।') + ' — ' + title(r), LL('Delete', 'ডিলিট'), true).then(function (ok) {
+        if (!ok) return;
+        showLoad('…');
+        api('deleteQuotation', r.id, '').then(function () { hideLoad(); toast(LL('Deleted', 'ডিলিট হয়েছে'), 'ok'); return sync(); }).catch(fail);
+      });
+    }
+  }
+
+  /* ---------- ডকুমেন্টের তালিকার সাথে জোড়া ---------- */
+  var _qa = qActs;
+  qActs = function (r) {
+    if (!isPdf(r)) return _qa.apply(this, arguments);
+    var b = function (a, ico, lab, cls) { return '<button class="btn sm ' + (cls || '') + '" data-ar="' + a + '" data-id="' + esc(r.id) + '" title="' + esc(lab) + '">' + ic(ico) + '</button>'; };
+    return '<div class="acts">' + b('view', 'eye', LL('Open', 'খুলুন')) + b('edit', 'pen', LL('Rename', 'নাম বদল')) + b('pdf', 'pdf', LL('Download', 'ডাউনলোড')) +
+      b('dup', 'copy', LL('Duplicate', 'ডুপ্লিকেট')) + b('copy', 'folder', LL('Copy to another folder', 'অন্য ফোল্ডারে কপি')) + b('move', 'move', LL('Move to another folder', 'অন্য ফোল্ডারে সরান')) +
+      b('del', 'trash', LL('Delete', 'ডিলিট'), 'dn') + '</div>';
+  };
+  if (typeof archiveAction === 'function') {
+    var _aa = archiveAction;
+    archiveAction = function (a, id) { var r = rowOf(id); return isPdf(r) ? act(a, r) : _aa.apply(this, arguments); };
+  }
+  if (typeof openDoc === 'function') {
+    var _od = openDoc;
+    openDoc = function (id) { if (/^pdf_/.test(String(id || ''))) { var r = rowOf(id); return r ? viewer(r) : undefined; } return _od.apply(this, arguments); };
+  }
+  if (typeof uploadAll === 'function') {   /* ড্রাইভে আপলোড শুধু ডকুমেন্টের — PDF বাদ */
+    var _ua = uploadAll;
+    uploadAll = function () { var keep = S.list; S.list = (keep || []).filter(function (r) { return !isPdf(r); }); try { return _ua.apply(this, arguments); } finally { S.list = keep; } };
+  }
+
+  /* ---------- মূল মেনুতে "PDF ইম্পোর্ট" বাটন ---------- */
+  function decorate() {
+    var b = document.getElementById('companiesBody'); if (!b) return;
+    if (!CV.co) {
+      var acts = b.querySelector('.wsacts');
+      if (acts && !acts.querySelector('[data-pdf="rootup"]')) acts.insertAdjacentHTML('afterbegin', '<button type="button" class="btn pdfup" data-pdf="rootup" title="' + esc(LL('Import PDF files into a folder', 'পিডিএফ ফাইল কোনো ফোল্ডারে ইম্পোর্ট করুন')) + '">⬆ ' + esc(LL('Import PDF', 'পিডিএফ ইম্পোর্ট')) + '</button>');
+    } else if (CV.co !== '(NO COMPANY)') {
+      var bar = b.querySelector('.wsbar-r');
+      if (bar && !bar.querySelector('[data-pdf="up"]')) bar.insertAdjacentHTML('afterbegin', '<button type="button" class="btn sm pdfup" data-pdf="up" title="' + esc(LL('Import PDF into this folder', 'এই ফোল্ডারে পিডিএফ ইম্পোর্ট')) + '">⬆ ' + esc(LL('Import PDF', 'পিডিএফ ইম্পোর্ট')) + '</button>');
+    }
+    /* মোবাইল কার্ডে PDF এর জন্য "৳ 0.00" দেখানোর দরকার নেই */
+    b.querySelectorAll('.qc input[data-sel^="pdf_"]').forEach(function (cb) {
+      var card = cb.closest('.qc'); if (!card) return;
+      [].slice.call(card.children).forEach(function (el) { if (el.getAttribute && /font-weight:700/.test(el.getAttribute('style') || '') && /^৳/.test(el.textContent.trim())) el.style.display = 'none'; });
+    });
+  }
+  if (typeof wsAfter === 'function') {
+    var _wa = wsAfter;
+    wsAfter = function () { var o = _wa.apply(this, arguments); try { decorate(); } catch (e) {} return o; };
+  }
+  document.addEventListener('click', function (e) {
+    var x = e.target.closest && e.target.closest('[data-pdf]'); if (!x) return;
+    e.preventDefault(); e.stopPropagation();
+    var k = x.getAttribute('data-pdf');
+    if (k === 'up') { var co = CV.co, pj = CV.pj || ''; return pickFiles(function (f) { upload(f, co, pj); }); }
+    if (k === 'rootup') return pickGroupProject(LL('Import PDF into which folder?', 'পিডিএফ কোন ফোল্ডারে রাখবেন?'), function (co, pj) { pickFiles(function (f) { upload(f, co, pj); }); });
+  }, true);
+  try { if (document.getElementById('companiesBody') && S.view === 'Companies') renderCompanies(); } catch (e) {}
+})();
