@@ -487,3 +487,9 @@ SUPABASE_ANON_KEY: 'eyJhbGciOi...',   // anon / publishable key (service_role �
 - সামারি কার্ডের শেষ কার্ডের span নিয়ম ঠিক (১০টা কার্ড = ৫+৫, ২ সারি; ৯টা হলে শেষটা বাকি জায়গা নেয়)। (index.html ?v=202612161500)
 - আপলোড: apps/collection ফোল্ডার (index.html, adapter.gs, patches.json লাগবেই)।
 
+## 2026-12-16 — Workspace / Quotation / Submit Workorder: PDF ফাইল মূল ফোল্ডার মেনুতে (v99)
+- PDF আর Import ট্যাবে নয় — ডকুমেন্টের মতোই ফোল্ডার / সাব-ফোল্ডারে থাকে। ফোল্ডার ভিউয়ে "⬆ Import PDF" বাটন (মূল পেজে ফোল্ডার বেছে, ফোল্ডারের ভেতরে সরাসরি)। PDF সারিতে: খুলুন (ভিউয়ার), নাম বদল, ডাউনলোড, ডুপ্লিকেট, অন্য ফোল্ডারে কপি, সরানো, ডিলিট; টিক দিয়ে একসাথে সরানো / ডিলিট ও ফোল্ডার সরানো / নাম বদল / ডিলিটেও PDF সাথে যায়।
+- adapter.gs (তিন অ্যাপে): PDF_Files শিটের "Folder" ঘরে "COMPANY||সাব / ফোল্ডার"; listQuotations এ kind:'pdf' সারি; moveQuotations / moveQuotation / deleteQuotation / renameProject / renameCompany PDF ধরে; নতুন scsPdfRename; scsPdfAdd এ company/project। আগের ফ্ল্যাট PDF ফোল্ডারের নাম এখন মূল ফোল্ডার (বড় হাতের) হিসেবে দেখায়।
+- adapter.js (তিন অ্যাপে): qActs / archiveAction / openDoc / uploadAll / wsAfter মোড়ানো; Import পেজের পুরনো PDF ট্যাব লুকানো।
+- আপলোড: apps/workspace, apps/quotation, apps/submit-workorder এর adapter.js, adapter.gs, index.html (?v=202612161800)।
+
