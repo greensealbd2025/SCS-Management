@@ -118,13 +118,16 @@ submitLeaveApplication = function (payload) {
     // "Approved by" = যে Admin অ্যাকাউন্ট অনুমোদন দিচ্ছেন তাঁর নাম (অন্য কারও নাম বেছে দেওয়া যায় না)
     // v31: অ্যাপ্রুভার = Super Admin অ্যাকাউন্টগুলো (অটো); প্রত্যেককে নিজে অ্যাপ্রুভ করতে হয় — সবাই না করলে আবেদন Pending থাকে
     var apprs = scsLeaveApprovers_(), me0 = SCS_GAS.user(), myN = (me0 && me0.name) ? scsLeaveShownName_(me0.name) : '';
+    var byAdmin = false;                         // Super Admin নন, কিন্তু অ্যাপে Admin অনুমতি আছে (পিন Code.gs এ যাচাই হয়)
     if (apprs.length) {
       var mineHit = apprs.filter(function (n) { return n.toLowerCase() === myN.toLowerCase(); })[0];
-      if (!mineHit) return { ok: false, error: 'Only the approvers (' + apprs.join(', ') + ') can approve. / শুধু অ্যাপ্রুভাররা (' + apprs.join(', ') + ') অ্যাপ্রুভ করতে পারেন।' };
-      arguments[1] = mineHit;                    // নিজের নামেই অ্যাপ্রুভ / নিজেরটাই সরানো
+      if (!mineHit && !(SCS_GAS.isAdmin() && myN)) return { ok: false, error: 'You do not have permission to approve. / আপনার অ্যাপ্রুভ করার অনুমতি নেই।' };
+      byAdmin = !mineHit;
+      arguments[1] = mineHit || myN;                    // নিজের নামেই অ্যাপ্রুভ / নিজেরটাই সরানো
     } else if (myN) arguments[1] = myN;                 // সুপার অ্যাডমিন তালিকা না পেলেও: অ্যাপ্রুভ / আনঅ্যাপ্রুভ শুধু নিজের নামে
     var res = orig.apply(this, arguments);
-    if (res && res.ok !== false && apprs.length) { try { if (scsLeaveFixStatus_(applicationId, apprs)) res = getBootstrapData(); } catch (e3) { Logger.log('leave status: ' + e3); } }
+    if (res && res.ok !== false && byAdmin && fn === 'approveApplication') scsLeaveAddAdminName_(myN);
+    if (res && res.ok !== false && apprs.length && !(byAdmin && fn === 'approveApplication')) { try { if (scsLeaveFixStatus_(applicationId, apprs)) res = getBootstrapData(); } catch (e3) { Logger.log('leave status: ' + e3); } }
     if (res && res.ok !== false) {
       var a = scsLeaveApp_(applicationId);
       if (a) {
@@ -204,12 +207,19 @@ getGlobalConfig_ = function () {
   if (a.length) c.approvers = a.join(', ');
   return c;
 };
+/* যেসব অ্যাপ Admin অ্যাপ্রুভ করেছেন: তাঁদের অ্যাপ্রুভ থাকলে আবেদন Approved-ই থাকে */
+function scsLeaveAdminNames_() { return String(PropertiesService.getScriptProperties().getProperty('SCS_LEAVE_ADMIN_APR') || '').split(',').map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean); }
+function scsLeaveAddAdminName_(name) {
+  var list = scsLeaveAdminNames_(), n = String(name).trim().toLowerCase();
+  if (list.indexOf(n) < 0) PropertiesService.getScriptProperties().setProperty('SCS_LEAVE_ADMIN_APR', list.concat(n).join(','));
+}
 function scsLeaveFixStatus_(id, apprs) {
   var sh = getSheet_(APP_CONFIG.APPLICATION_SHEET), data = sh.getDataRange().getValues();
   for (var i = 1; i < data.length; i++) {
     if (String(data[i][1]) !== String(id)) continue;
     var have = splitNames_(data[i][13]).map(function (x) { return String(x).trim().toLowerCase(); });
-    var all = apprs.every(function (n) { return have.indexOf(n.toLowerCase()) >= 0; });
+    var all = apprs.every(function (n) { return have.indexOf(n.toLowerCase()) >= 0; }) ||
+      scsLeaveAdminNames_().some(function (n) { return have.indexOf(n) >= 0 && !apprs.some(function (s) { return s.toLowerCase() === n; }); });
     var want = all ? 'Approved' : 'Pending';
     if (String(data[i][12]) === want) return false;
     sh.getRange(i + 1, 13).setValue(want);
