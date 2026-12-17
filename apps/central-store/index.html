@@ -9,8 +9,8 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="../../assets/scs-core.js?v=202612111200"></script>
 
-<script src="adapter-pre.js?v=202612151000"></script>
-<script src="../../assets/gas/host.js?v=202612151000" data-app="central-store" data-server="adapter.gs"></script>
+<script src="adapter-pre.js?v=202612171000"></script>
+<script src="../../assets/gas/host.js?v=202612171000" data-app="central-store" data-server="adapter.gs"></script>
 <!-- ============ আসল অ্যাপ (Apps Script Index.html) ============ -->
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, interactive-widget=resizes-content" />
@@ -3156,6 +3156,15 @@ html.scs-noscroll,html.scs-noscroll body{overflow:hidden!important}
 /* dashboard plain table in view mode */
 .scs-tbl table:not(.print-table) thead th{background:#fff;color:#64748b}
 .dark .scs-tbl table:not(.print-table) thead th{background:#0f172b}
+/* পুরো নাম: বাছাই করার পর বক্সের নিচে, দরকারে একাধিক লাইনে */
+.scs-full-name{font-size:11.5px;line-height:1.35;font-weight:600;color:#047857;overflow-wrap:anywhere;white-space:normal;padding:2px 2px 0}
+.scs-full-name:empty{display:none}
+.dark .scs-full-name{color:#6ee7b7}
+@media (max-width:639px){.scs-er-p .scs-drop{left:-1.5rem!important;right:-7.5rem!important}}
+/* স্মুথ: ভারী ব্লার বাদ; ছোট কাজে লোডিং পর্দা ঝলকায় না */
+.backdrop-blur-xs{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+#busy-root>div{animation:scsLate .15s ease .3s both}
+@keyframes scsLate{from{opacity:0}to{opacity:1}}
 /* product search dropdown */
 .scs-drop{max-height:300px;-webkit-overflow-scrolling:touch}
 #main input,#main select{scroll-margin-top:12px}
@@ -3211,7 +3220,7 @@ th.stk-cur-h{color:#a5f3fc}
     <!-- Inert data container for the application bundle (same method as SCS Report App): Google Apps Script ignores text/plain -->
     
     <!-- Safe runtime loader -->
-    <script>SCS_GAS_LOAD("app.js?v=202612151000");</script>
+    <script>SCS_GAS_LOAD("app.js?v=202612171000");</script>
   <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202612151000"></script></body>
+<script src="adapter.js?v=202612171000"></script></body>
 </html>

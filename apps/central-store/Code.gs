@@ -52,7 +52,7 @@ var SCHEMA = {
     sheet: 'DB_EquipTxns', key: 'TxnID',
     cols: ['TxnID', 'BatchID', 'TxnDate', 'TxnTime', 'Type', 'EquipID', 'Code', 'Name', 'Brand', 'Model', 'Quantity',
       'UserName', 'UserID', 'Remarks', 'Status', 'CreatedAt', 'EditCount', 'EditedAt', 'EditedBy',
-      'DeletedAt', 'DeletedBy', 'DeleteReason', 'RequestID']
+      'DeletedAt', 'DeletedBy', 'DeleteReason', 'RequestID', 'Project']
   },
   inventory: {
     sheet: 'DB_Inventory', key: 'ProductID',
@@ -186,6 +186,7 @@ var ACTIONS = {
   queryLogs:         { role: 'USER',  fn: function (c, d) { return queryLogs_(c, d); } },
   equipStock:        { role: 'USER',  fn: function (c, d) { return equipStock_(c, d); } },
   equipSaveTxns:     { role: 'USER',  fn: function (c, d) { return equipSaveTxns_(c, d); } },
+  equipByProject:    { role: 'USER',  fn: function (c, d) { return equipByProject_(); } },
   equipQuery:        { role: 'USER',  fn: function (c, d) { return equipQuery_(c, d); } },
   equipTxnUpdate:    { role: 'USER',  fn: function (c, d) { pinCheck_(c, d); return equipTxnUpdate_(c, d); } },
   equipTxnDelete:    { role: 'USER',  fn: function (c, d) { pinCheck_(c, d); return equipTxnDelete_(c, d); } },
@@ -1680,7 +1681,7 @@ function eqOut_(e, st) {
 
 function eqTxnOut_(t) {
   return { id: t.TxnID, batch: t.BatchID, date: t.TxnDate, time: t.TxnTime, type: t.Type, eid: t.EquipID, code: t.Code, name: t.Name,
-    brand: t.Brand, model: t.Model, qty: num_(t.Quantity), user: t.UserName, remarks: t.Remarks, status: t.Status || 'ACTIVE',
+    brand: t.Brand, model: t.Model, qty: num_(t.Quantity), user: t.UserName, remarks: t.Remarks, project: t.Project || '', status: t.Status || 'ACTIVE',
     edits: Number(t.EditCount) || 0, editedAt: t.EditedAt, editedBy: t.EditedBy,
     deletedAt: t.DeletedAt, deletedBy: t.DeletedBy, delReason: t.DeleteReason, createdAt: t.CreatedAt };
 }
@@ -1930,7 +1931,9 @@ function equipSaveTxns_(ctx, d) {
   var items = Array.isArray(d.items) ? d.items : [];
   if (!items.length) throw err_('Add at least 1 equipment with quantity.', 'কমপক্ষে ১টি ইকুইপমেন্ট ও পরিমাণ দিন।');
   if (items.length > APP.MAX_ITEMS_PER_TXN) throw err_('Too many rows in one entry.', 'এক এন্ট্রিতে অনেক বেশি সারি।');
-  var reqId = str_(d.requestId, 60), remarks = str_(d.remarks, 300);
+  var reqId = str_(d.requestId, 60), remarks = str_(d.remarks, 300), project = str_(d.project, 150).replace(/\s+/g, ' ');
+  if (type === 'OUT' && !project) throw err_('Write the project name.', 'প্রজেক্টের নাম লিখুন।');
+  if (type !== 'OUT' && type !== 'IN') project = '';
   return withLock_(function () {
     var all = read_('etxns').rows;
     if (reqId) {
@@ -1952,7 +1955,7 @@ function equipSaveTxns_(ctx, d) {
       var id; do { id = 'EX-' + fmt_(now, 'yyMMdd') + '-' + uid_('', 8); } while (ids[id]); ids[id] = 1;
       return { TxnID: id, BatchID: batchId, TxnDate: date, TxnTime: time, Type: type, EquipID: e.EquipID, Code: e.Code, Name: e.Name, Brand: e.Brand, Model: e.Model,
         Quantity: q, UserName: ctx.name, UserID: ctx.uid, Remarks: why, Status: 'ACTIVE', CreatedAt: created, EditCount: 0, EditedAt: '', EditedBy: '',
-        DeletedAt: '', DeletedBy: '', DeleteReason: '', RequestID: reqId };
+        DeletedAt: '', DeletedBy: '', DeleteReason: '', RequestID: reqId, Project: project };
     });
     var combined = all.concat(rows.map(function (r, i) { var c = {}; Object.keys(r).forEach(function (k) { c[k] = r[k]; }); c._row = 1e6 + i; return c; }));
     var seen = {};
@@ -1963,6 +1966,28 @@ function equipSaveTxns_(ctx, d) {
     bumpRev_();
     return { batch: rows.map(function (r, i) { r._row = i; return eqTxnOut_(r); }), stock: equipStock_(ctx) };
   });
+}
+
+/** কোন প্রজেক্টে কোন ইকুইপমেন্ট আছে = ওই প্রজেক্টে OUT − ওই প্রজেক্ট থেকে ফেরত IN
+ *  Project ঘর চালুর আগের এন্ট্রিতে Remarks-এ লেখাটাই প্রজেক্টের নাম ধরা হয় */
+function equipByProject_() {
+  var map = {}, names = {}, emap = {};
+  read_('equip').rows.forEach(function (e) { if (!bool_(e.Deleted)) emap[e.EquipID] = e; });
+  eqActive_().slice().sort(txSort_).forEach(function (t) {
+    if (t.Type !== 'OUT' && t.Type !== 'IN') return;
+    var p = String(t.Project || t.Remarks || '').trim().replace(/\s+/g, ' '), pk = p.toLowerCase(), k = pk + '|' + t.EquipID, q = num_(t.Quantity);
+    if (t.Project && !names[t.Project.toLowerCase()]) names[t.Project.toLowerCase()] = t.Project;
+    if (!emap[t.EquipID]) return;
+    if (t.Type === 'OUT') {
+      var r = map[k] || (map[k] = { pk: pk, project: p, eid: t.EquipID, qty: 0, date: '' });
+      r.qty = round_(r.qty + q); r.date = t.TxnDate;
+    } else if (map[k]) map[k].qty = round_(Math.max(0, map[k].qty - q));
+  });
+  var rows = Object.keys(map).map(function (k) { return map[k]; }).filter(function (r) { return r.qty > 0; }).map(function (r) {
+    var e = emap[r.eid];
+    return { project: names[r.pk] || r.project, code: e.Code, name: e.Name, brand: e.Brand, model: e.Model, unit: e.Unit, qty: r.qty, date: r.date };
+  }).sort(function (a, b) { return a.project.localeCompare(b.project) || a.name.localeCompare(b.name); });
+  return { rows: rows, projects: Object.keys(names).map(function (k) { return names[k]; }).sort() };
 }
 
 function equipQuery_(ctx, d) {

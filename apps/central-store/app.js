@@ -434,6 +434,7 @@ var VIEWS = [
   { id: 'entry', en: 'Stock IN / OUT', bn: 'স্টক ইন / আউট', icon: 'arrow-up-down', color: 'text-pink-600' },
   { id: 'stock', en: 'Materials Stock', bn: 'ম্যাটেরিয়ালস স্টক', icon: 'package', color: 'text-cyan-600' },
   { id: 'eqstock', en: 'Equipment Stock', bn: 'ইকুইপমেন্ট স্টক', icon: 'wrench', color: 'text-indigo-600' },
+  { id: 'eqproj', en: 'Equipment by Project', bn: 'প্রজেক্টে ইকুইপমেন্ট', icon: 'package', color: 'text-emerald-600' },
   { id: 'history', en: 'Transaction History', bn: 'ট্রানজ্যাকশন হিস্টোরি', icon: 'history', color: 'text-indigo-600' },
   { id: 'logs', en: 'Activity Log', bn: 'অ্যাক্টিভিটি লগ', icon: 'settings', color: 'text-slate-600' }
 ];
@@ -547,6 +548,7 @@ function navbarHTML() {
     item('entry', L('Stock IN / OUT', 'স্টক ইন / আউট'), 'arrow-up-down', 'text-pink-600') +
     item('stock', L('Materials Stock', 'ম্যাটেরিয়ালস স্টক'), 'package', 'text-cyan-600') +
     item('eqstock', L('Equipment Stock', 'ইকুইপমেন্ট স্টক'), 'wrench', 'text-indigo-600') +
+    item('eqproj', L('Equipment by Project', 'প্রজেক্টে ইকুইপমেন্ট'), 'package', 'text-emerald-600') +
     item('history', L('Transaction History', 'ট্রানজ্যাকশন হিস্টোরি'), 'history', 'text-indigo-600') +
     '<button type="button" data-act="go" data-v="admin" class="' + base + (v === 'admin' ? 'bg-slate-900 text-white border border-slate-900 dark:bg-white dark:text-slate-900' : idle) + '">' + ic(S.adminOn ? 'lock-open' : 'lock', 'w-3.5 h-3.5 ' + (v === 'admin' ? '' : S.adminOn ? 'text-emerald-600' : 'text-slate-500')) + '<span>' + L('Admin', 'অ্যাডমিন') + '</span></button>' +
     '</div></nav>';
@@ -914,7 +916,7 @@ function entryRowsHTML() {
       <div class="scs-er-i w-6 sm:w-auto flex items-center justify-center text-slate-500 font-mono sm:border-r border-slate-300 dark:border-slate-700">${i + 1}</div>
       <div class="scs-er-p relative flex-1 min-w-0 p-1 sm:border-r border-slate-300 dark:border-slate-700"><input type="text" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-in="ent-prod" data-kd="ent-prod" data-row="${r.id}" id="ep-${r.id}" value="${esc(r.text)}" placeholder="${L('Tap to search product', 'ট্যাপ করে প্রোডাক্ট খুঁজুন')}"
         class="scs-inp w-full px-2 py-1.5 rounded-md border ${p ? 'border-emerald-400 bg-emerald-50/40 dark:bg-emerald-950/20' : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800'} text-sm font-semibold focus:outline-hidden focus:border-pink-500 focus:ring-2 focus:ring-pink-500/20">
-        <div id="sg-${r.id}"></div></div>
+        <div id="fn-${r.id}" class="scs-full-name">${p ? esc(prodLabel(p)) : ''}</div><div id="sg-${r.id}"></div></div>
       <div class="scs-er-u flex sm:justify-center items-center gap-1 font-bold text-slate-600 dark:text-slate-300 sm:border-r border-slate-300 dark:border-slate-700 sm:px-1"><span class="sm:hidden text-[10px] text-slate-400 font-semibold">${L('Unit', 'ইউনিট')}:</span><span id="eu-${r.id}">${p ? esc(p.unit || '-') : ''}</span></div>
       <div class="scs-er-s flex sm:justify-end items-center gap-1 font-mono font-black sm:border-r border-slate-300 dark:border-slate-700 sm:px-1.5 ${lowCls}"><span class="sm:hidden text-[10px] text-slate-400 font-sans font-semibold">${L('Stock', 'স্টক')}:</span><span id="es-${r.id}">${p ? fmtN(p.stock) : ''}</span></div>
       <div class="scs-er-q p-1 sm:border-r border-slate-300 dark:border-slate-700"><input type="number" inputmode="decimal" enterkeyhint="next" step="any" min="0" data-in="ent-qty" data-kd="ent-qty" data-row="${r.id}" id="eq-${r.id}" value="${esc(r.q)}" placeholder="${L('Qty', 'পরিমাণ')}"
@@ -967,7 +969,7 @@ function showSuggest(r) {
   e.sg = { row: r.id, list: list, idx: e.sg && e.sg.row === r.id ? Math.max(0, Math.min(e.sg.idx, list.length - 1)) : 0 };
   if (!list.length) { box.innerHTML = `<div class="absolute left-1 right-1 top-full z-30 mt-0.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-xl p-2.5 text-xs text-slate-400">${L('No active product matches', 'কোনো সক্রিয় প্রোডাক্ট মেলেনি')}</div>`; return; }
   box.innerHTML = `<div class="scs-drop absolute left-1 right-1 top-full z-30 mt-0.5 overflow-y-auto overscroll-contain rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-2xl custom-scrollbar">${list.map(function (p, i) {
-    return `<button type="button" onmousedown="event.preventDefault()" data-act="ent-pick" data-row="${r.id}" data-pid="${esc(p.id)}" class="w-full text-left px-2.5 py-2 flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-700/60 cursor-pointer ${i === e.sg.idx ? 'bg-pink-50 dark:bg-slate-700' : 'hover:bg-slate-50 dark:hover:bg-slate-700/60'}">
+    return `<button type="button" onmousedown="event.preventDefault()" data-act="ent-pick" data-row="${r.id}" data-pid="${esc(p.id)}" class="w-full text-left px-2.5 py-2 flex flex-col items-start gap-0.5 whitespace-normal break-words border-b border-slate-100 dark:border-slate-700/60 cursor-pointer ${i === e.sg.idx ? 'bg-pink-50 dark:bg-slate-700' : 'hover:bg-slate-50 dark:hover:bg-slate-700/60'}">
       <span class="text-sm leading-tight"><span class="font-mono font-bold text-pink-600 dark:text-pink-400">${esc(p.code)}</span> <span class="font-semibold text-slate-800 dark:text-slate-100">${esc(p.name)}</span> ${p.pack ? `<span class="text-slate-400">(${esc(p.pack)})</span>` : ''}</span>
       <span class="text-[11px] font-mono font-bold shrink-0 ${p.min > 0 && p.stock < p.min ? 'text-rose-600' : 'text-slate-500'}">${fmtN(p.stock)} ${esc(p.unit)}</span></button>`;
   }).join('')}</div>`;
@@ -1007,7 +1009,7 @@ document.addEventListener('focusout', function () {
 IN['ent-prod'] = function (el) {
   var r = entryRow(el.getAttribute('data-row')); if (!r) return;
   r.text = el.value;
-  if (r.pid) { var rowEl = el.closest('.scs-er'); if (rowEl) rowEl.classList.add('scs-er-empty'); r.pid = ''; el.className = el.className.replace('border-emerald-400 bg-emerald-50/40 dark:bg-emerald-950/20', 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800'); var u = document.getElementById('eu-' + r.id), s = document.getElementById('es-' + r.id); if (u) u.textContent = ''; if (s) s.textContent = ''; entryTotals(); }
+  if (r.pid) { var rowEl = el.closest('.scs-er'); if (rowEl) rowEl.classList.add('scs-er-empty'); r.pid = ''; el.className = el.className.replace('border-emerald-400 bg-emerald-50/40 dark:bg-emerald-950/20', 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800'); var u = document.getElementById('eu-' + r.id), s = document.getElementById('es-' + r.id), fn = document.getElementById('fn-' + r.id); if (fn) fn.textContent = ''; if (u) u.textContent = ''; if (s) s.textContent = ''; entryTotals(); }
   if (S.entry.sg) S.entry.sg.idx = 0;
   showSuggest(r);
 };
@@ -1444,7 +1446,7 @@ function pkShow(key, text) {
   PK = { key: key, text: text, list: list, idx: PK && PK.key === key ? Math.max(0, Math.min(PK.idx, list.length - 1)) : 0 };
   if (!list.length) { box.innerHTML = `<div class="absolute left-0 right-0 top-full z-30 mt-0.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-xl p-2.5 text-xs text-slate-400">${L('No product matches', 'কোনো প্রোডাক্ট মেলেনি')}</div>`; return; }
   box.innerHTML = `<div class="scs-drop absolute left-0 right-0 top-full z-30 mt-0.5 overflow-y-auto overscroll-contain rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-2xl custom-scrollbar">${list.map(function (p, i) {
-    return `<button type="button" onmousedown="event.preventDefault()" data-act="pk-pick" data-pk="${key}" data-pid="${esc(p.id)}" class="w-full text-left px-2.5 py-2 flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-700/60 cursor-pointer ${i === PK.idx ? 'bg-pink-50 dark:bg-slate-700' : 'hover:bg-slate-50 dark:hover:bg-slate-700/60'}">
+    return `<button type="button" onmousedown="event.preventDefault()" data-act="pk-pick" data-pk="${key}" data-pid="${esc(p.id)}" class="w-full text-left px-2.5 py-2 flex flex-col items-start gap-0.5 whitespace-normal break-words border-b border-slate-100 dark:border-slate-700/60 cursor-pointer ${i === PK.idx ? 'bg-pink-50 dark:bg-slate-700' : 'hover:bg-slate-50 dark:hover:bg-slate-700/60'}">
       <span class="text-sm leading-tight"><span class="font-mono font-bold text-pink-600 dark:text-pink-400">${esc(p.code)}</span> <span class="font-semibold text-slate-800 dark:text-slate-100">${esc(p.name)}</span> ${p.pack ? `<span class="text-slate-400">(${esc(p.pack)})</span>` : ''}${p.status !== 'ACTIVE' ? ` <span class="text-[10px] text-slate-400">• ${L('Inactive', 'নিষ্ক্রিয়')}</span>` : ''}</span>
       <span class="text-[11px] font-mono font-bold shrink-0 text-slate-500">${fmtN(p.stock)} ${esc(p.unit)}</span></button>`;
   }).join('')}</div>`;
@@ -2344,7 +2346,7 @@ ACT['kind'] = function (el) {
 (function () {
   var entryR = VIEW_RENDER.entry, histR = VIEW_RENDER.history, histL = VIEW_LOAD.history;
   VIEW_RENDER.entry = function () { return kindTabs() + (S.kind === 'EQP' ? eqEntryHTML() : entryR()); };
-  VIEW_LOAD.entry = function () { if (S.kind === 'EQP') eqLoad(); };
+  VIEW_LOAD.entry = function () { if (S.kind === 'EQP') { eqLoad(); eqProjLoad(); } };
   VIEW_RENDER.history = function () { return kindTabs() + (S.kind === 'EQP' ? eqHistHTML() : histR()); };
   VIEW_LOAD.history = function () { if (S.kind === 'EQP') { eqLoad(); return eqHistLoad(); } return histL(); };
   var oph = openProductHistory;
@@ -2415,6 +2417,43 @@ ACT['eq-hist'] = function (el) {
   go('history');
 };
 
+/* ---------- EQUIPMENT BY PROJECT ---------- */
+function eqProjLoad() {
+  return swr('equipByProject', {}, function (d) {
+    var sig = JSON.stringify(d); if (sig === S.eq.projSig) return;
+    S.eq.projSig = sig; S.eq.proj = d;
+    if (S.view === 'eqproj' || (S.view === 'entry' && S.kind === 'EQP')) softRender();
+  }).catch(failToast);
+}
+function eqProjRows() {
+  var w = String(S.eq.projQ || '').trim().toLowerCase().split(/\s+/);
+  return ((S.eq.proj && S.eq.proj.rows) || []).filter(function (r) {
+    var h = [r.project, r.code, r.name, r.brand, r.model].join(' ').toLowerCase(); return w.every(function (a) { return h.indexOf(a) >= 0; });
+  });
+}
+function eqProjName(r) { return r.project || L('Project not written', 'প্রজেক্ট লেখা নেই'); }
+function eqProjTableHTML() {
+  if (!S.eq.proj) return loadingBlock();
+  var rows = eqProjRows(), last = null, n = 0;
+  var body = rows.map(function (r) {
+    var head = '';
+    if (r.project !== last) { last = r.project; n = 0; head = `<tr class="bg-emerald-50 dark:bg-emerald-950/40"><td colspan="5" class="${TD} font-black text-emerald-800 dark:text-emerald-300">${esc(eqProjName(r))}</td></tr>`; }
+    return head + `<tr class="${TR}"><td class="${TD} text-center font-mono text-slate-500">${++n}</td><td class="${TD} font-semibold" style="white-space:normal;min-width:11rem">${esc(r.name)} <span class="text-slate-400">${esc(r.brand)} ${esc(r.model)}</span></td><td class="${TD} text-center font-mono font-bold">${esc(r.code)}</td><td class="${TD} text-center font-mono font-black">${fmtN(r.qty)} ${esc(r.unit || '')}</td><td class="${TD} text-center whitespace-nowrap">${fmtD(r.date)}</td></tr>`;
+  }).join('');
+  var th = `<th class="${TH} w-10">SL</th><th class="${TH} text-left">${L('Equipment', 'ইকুইপমেন্ট')}</th><th class="${TH}">${L('SCS ID', 'SCS আইডি')}</th><th class="${TH}">${L('Qty', 'পরিমাণ')}</th><th class="${TH}">${L('Last sent', 'শেষ পাঠানো')}</th>`;
+  return table(th, body || emptyRow(5, L('No equipment is at any project.', 'কোনো প্রজেক্টে কোনো ইকুইপমেন্ট নেই।')), '');
+}
+VIEW_LOAD.eqproj = function () { eqProjLoad(); };
+VIEW_RENDER.eqproj = function () {
+  return reportShell({ tools: searchBox('data-in="eqp-q"', S.eq.projQ || '', L('Search project / equipment', 'প্রজেক্ট / ইকুইপমেন্ট খুঁজুন')),
+    actions: [actPrint(), actCsv('eqp-csv')], printTitle: 'EQUIPMENT BY PROJECT — ' + fmtD(today()).toUpperCase(), body: `<div id="eqp-table">${eqProjTableHTML()}</div>` });
+};
+IN['eqp-q'] = function (el) { S.eq.projQ = el.value; var t = document.getElementById('eqp-table'); if (t) t.innerHTML = eqProjTableHTML(); };
+ACT['eqp-csv'] = function () {
+  downloadCsv('SCS_Equipment_by_Project_' + today(), ['Project', 'Product Name', 'Brand', 'Model', 'SCS ID Number', 'Quantity', 'Unit', 'Last sent'],
+    eqProjRows().map(function (r) { return [eqProjName(r), r.name, r.brand, r.model, r.code, r.qty, r.unit, r.date]; }));
+};
+
 /* ---------- 2. EQUIPMENT IN / OUT / DAMAGE / REPAIRED ---------- */
 function eqNewRow() { return { id: uid(), eid: '', text: '', q: '', why: '' }; }
 function eqEntry() {
@@ -2442,6 +2481,8 @@ function eqEntryHTML() {
   var body = last + `<datalist id="eq-dl">${dl}</datalist>
     <div class="flex flex-wrap items-center gap-1.5 mb-2">
       <div class="flex items-center gap-1 shrink-0">${ic('calendar', 'w-3.5 h-3.5 text-indigo-600')}<input type="date" id="eqe-date" data-ch="eqe-date" max="${today()}" value="${esc(e.date)}" class="${SELC}"></div>
+      <input type="text" id="eqe-project" data-in="eqe-project" list="eq-projects" maxlength="150" value="${esc(e.project || '')}" placeholder="${L('Project name (required for Stock OUT)', 'প্রজেক্টের নাম (স্টক আউটে আবশ্যক)')}" class="${INP} flex-1 min-w-52">
+      <datalist id="eq-projects">${((S.eq.proj && S.eq.proj.projects) || []).map(function (n) { return '<option value="' + esc(n) + '"></option>'; }).join('')}</datalist>
       <input type="text" id="eqe-remarks" data-in="eqe-remarks" maxlength="300" value="${esc(e.remarks)}" placeholder="${L('Reference / Remarks (optional)', 'রেফারেন্স / মন্তব্য (ঐচ্ছিক)')}" class="${INP} flex-1 min-w-40">
     </div>
     <div id="eqe-rows">${eqRowsHTML()}</div>
@@ -2458,7 +2499,7 @@ function eqRowsHTML() {
     var q = r.eid ? eqById(r.eid) : null; if (q && Number(r.q) > 0) n++;
     return `<div class="flex flex-wrap items-center gap-1.5 p-1.5 border-b border-slate-200 dark:border-slate-700 even:bg-slate-50/50 dark:even:bg-slate-800/30" data-row="${r.id}">
       <div class="w-5 text-center text-slate-500 font-mono text-xs">${i + 1}</div>
-      <input type="text" list="eq-dl" autocomplete="off" data-in="eq-pick" data-row="${r.id}" value="${esc(r.text)}" placeholder="${L('Select / search equipment (ID, name, brand, model)', 'ইকুইপমেন্ট বাছুন / খুঁজুন (আইডি, নাম, ব্র্যান্ড, মডেল)')}" class="scs-inp flex-1 min-w-52 px-2 py-1.5 rounded-md border ${q ? 'border-emerald-400 bg-emerald-50/40 dark:bg-emerald-950/20' : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800'} text-sm font-semibold focus:outline-hidden focus:border-pink-500">
+      <div class="relative flex-1 min-w-52"><input type="text" autocomplete="off" data-in="eq-pick" data-kd="eq-pick" data-row="${r.id}" value="${esc(r.text)}" placeholder="${L('Select / search equipment (ID, name, brand, model)', 'ইকুইপমেন্ট বাছুন / খুঁজুন (আইডি, নাম, ব্র্যান্ড, মডেল)')}" class="scs-inp w-full px-2 py-1.5 rounded-md border ${q ? 'border-emerald-400 bg-emerald-50/40 dark:bg-emerald-950/20' : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800'} text-sm font-semibold focus:outline-hidden focus:border-pink-500"><div class="scs-full-name">${q ? esc(eqLabel(q)) : ''}</div><div id="eqsg-${r.id}"></div></div>
       <div class="text-[11px] font-mono font-bold text-slate-500 min-w-28 text-center">${q ? `${L('Qty', 'পরিমাণ')} ${fmtN(q.qty)} • <span class="text-rose-600">${L('Dmg', 'ড্যামেজ')} ${fmtN(q.dmg)}</span> • <span class="text-sky-700 dark:text-cyan-300">${L('Net', 'নেট')} ${fmtN(q.net)}</span>` : ''}</div>
       <input type="number" inputmode="decimal" step="any" min="0" data-in="eq-qty" data-row="${r.id}" value="${esc(r.q)}" placeholder="${L('Qty', 'পরিমাণ')}" class="scs-inp w-24 px-2 py-1.5 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm font-black font-mono text-center focus:outline-hidden focus:border-pink-500">
       <input type="text" maxlength="300" data-in="eq-why" data-row="${r.id}" value="${esc(r.why)}" placeholder="${L('Reason (must for Damage)', 'কারণ (ড্যামেজে আবশ্যক)')}" class="scs-inp flex-1 min-w-44 px-2 py-1.5 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm focus:outline-hidden focus:border-amber-500">
@@ -2468,15 +2509,53 @@ function eqRowsHTML() {
 }
 function eqEntryRow(id) { return eqEntry().rows.filter(function (r) { return r.id === id; })[0]; }
 function eqRerender() { var c = document.getElementById('eqe-rows'); if (c) c.innerHTML = eqRowsHTML(); }
+function eqMatches(text) {
+  var w = String(text || '').trim().toLowerCase().split(/\s+/);
+  return eqRows().filter(function (x) { if (x.status !== 'ACTIVE') return false; var h = eqLabel(x).toLowerCase(); return w.every(function (a) { return h.indexOf(a) >= 0; }); }).slice(0, 40);
+}
+function eqSgHide() { $$('[id^="eqsg-"]').forEach(function (b) { b.innerHTML = ''; }); }
+function eqSgShow(rowId, text) {
+  eqSgHide();
+  var box = document.getElementById('eqsg-' + rowId); if (!box) return;
+  var list = eqMatches(text);
+  box.innerHTML = '<div class="scs-drop absolute left-0 right-0 top-full z-30 mt-0.5 overflow-y-auto overscroll-contain rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-2xl">' +
+    (list.length ? list.map(function (x) {
+      return '<button type="button" onmousedown="event.preventDefault()" data-act="eqs-pick" data-row="' + rowId + '" data-eid="' + esc(x.id) + '" class="block w-full text-left px-2.5 py-2 whitespace-normal break-words text-sm font-semibold leading-snug border-b border-slate-100 dark:border-slate-700/60 hover:bg-pink-50 dark:hover:bg-slate-700 cursor-pointer">' +
+        esc(eqLabel(x)) + '<span class="block text-[11px] font-mono text-slate-500">' + L('Net', 'নেট') + ' ' + fmtN(x.net) + '</span></button>';
+    }).join('') : '<div class="p-2.5 text-xs text-slate-400">' + L('No equipment matches', 'কোনো ইকুইপমেন্ট মেলেনি') + '</div>') + '</div>';
+}
+function eqPick(rowId, eid) {
+  var r = eqEntryRow(rowId), x = eqById(eid); if (!r || !x) return;
+  r.eid = x.id; r.text = eqLabel(x); eqRerender();
+  var f = document.querySelector('[data-row="' + r.id + '"] [data-in="eq-qty"]'); if (f) f.focus();
+}
+ACT['eqs-pick'] = function (el) { eqPick(el.getAttribute('data-row'), el.getAttribute('data-eid')); };
 IN['eq-pick'] = function (el) {
   var r = eqEntryRow(el.getAttribute('data-row')); if (!r) return;
-  r.text = el.value;
-  var hit = eqRows().filter(function (x) { return x.status === 'ACTIVE' && eqLabel(x) === el.value; })[0];
-  var was = r.eid; r.eid = hit ? hit.id : '';
-  if (was !== r.eid) { var rowEl = el.closest('[data-row]'); eqRerender(); var f = document.querySelector('[data-row="' + r.id + '"] [data-in="eq-qty"]'); if (f && hit) f.focus(); }
+  r.text = el.value; r.eid = '';
+  var full = el.parentNode.querySelector('.scs-full-name'); if (full) full.textContent = '';
+  eqSgShow(r.id, el.value);
 };
+KD['eq-pick'] = function (el, e) {
+  if (e.key === 'Escape') return eqSgHide();
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  var hit = eqMatches(el.value)[0]; if (hit) eqPick(el.getAttribute('data-row'), hit.id);
+};
+document.addEventListener('click', function (e) {
+  var el = e.target && e.target.closest && e.target.closest('[data-in="eq-pick"]'); if (!el) return;
+  var r = eqEntryRow(el.getAttribute('data-row')); if (!r) return;
+  if (r.eid) el.select();
+  eqSgShow(r.id, r.eid ? '' : el.value);
+});
+document.addEventListener('focusout', function (e) {
+  if (e.target && e.target.getAttribute && e.target.getAttribute('data-in') === 'eq-pick') setTimeout(function () {
+    var a = document.activeElement; if (!(a && a.getAttribute && a.getAttribute('data-in') === 'eq-pick')) eqSgHide();
+  }, 150);
+});
 IN['eq-qty'] = function (el) { var r = eqEntryRow(el.getAttribute('data-row')); if (r) r.q = el.value; };
 IN['eq-why'] = function (el) { var r = eqEntryRow(el.getAttribute('data-row')); if (r) r.why = el.value; };
+IN['eqe-project'] = function (el) { eqEntry().project = el.value; };
 IN['eqe-remarks'] = function (el) { eqEntry().remarks = el.value; };
 CH['eqe-date'] = function (el) { eqEntry().date = el.value || today(); };
 ACT['eqe-add'] = function () { eqEntry().rows.push(eqNewRow()); eqRerender(); };
@@ -2484,7 +2563,7 @@ ACT['eqe-del'] = function (el) {
   var e = eqEntry(), id = el.getAttribute('data-row');
   e.rows = e.rows.length === 1 ? [eqNewRow()] : e.rows.filter(function (r) { return r.id !== id; }); eqRerender();
 };
-ACT['eqe-clear'] = function () { var e = eqEntry(); e.rows = [eqNewRow(), eqNewRow(), eqNewRow()]; e.remarks = ''; e.reqId = uid(); renderMain(); };
+ACT['eqe-clear'] = function () { var e = eqEntry(); e.rows = [eqNewRow(), eqNewRow(), eqNewRow()]; e.remarks = ''; e.project = ''; e.reqId = uid(); renderMain(); };
 ACT['eq-submit'] = function (el) {
   var type = el.getAttribute('data-type'), e = eqEntry(), items = [], need = {};
   for (var i = 0; i < e.rows.length; i++) {
@@ -2504,7 +2583,9 @@ ACT['eq-submit'] = function (el) {
     if (type === 'REPAIRED' && need[id] > q2.dmg + 1e-9) return toast(q2.code + ' - ' + q2.name + L(': only ', ': মাত্র ') + fmtN(q2.dmg) + L(' damaged.', 'টি ড্যামেজ আছে।'), 'error');
   }
   if (e.date > today()) return toast(L('Future date is not allowed.', 'ভবিষ্যতের তারিখ দেওয়া যাবে না।'), 'error');
-  api('equipSaveTxns', { type: type, date: e.date, remarks: e.remarks, items: items, requestId: e.reqId }).then(function (r) {
+  var project = String(e.project || '').trim();
+  if (type === 'OUT' && !project) return toast(L('Write the project name.', 'প্রজেক্টের নাম লিখুন।'), 'error');
+  api('equipSaveTxns', { type: type, project: project, date: e.date, remarks: e.remarks, items: items, requestId: e.reqId }).then(function (r) {
     eqSet(r.stock); S.eq.entry = null; eqEntry().date = e.date; renderMain(); eqShowBatch(r.batch, true);
   }).catch(failToast);
 };
@@ -2741,6 +2822,12 @@ ACT['eqi-run'] = function () {
     toast(r.imported + L(' equipment imported', 'টি ইকুইপমেন্ট ইম্পোর্ট হয়েছে') + (r.damaged ? ' (' + r.damaged + L(' with damage', 'টিতে ড্যামেজ') + ')' : ''), 'success');
   });
 };
+
+/* টাইপ থামলে তবেই টেবিল আঁকা — প্রতি অক্ষরে আঁকলে ফোনে আটকায় */
+['stk-q', 'eq-q', 'eqp-q', 'ms-q'].forEach(function (k) {
+  var run = IN[k], t = 0; if (!run) return;
+  IN[k] = function (el) { clearTimeout(t); t = setTimeout(function () { if (el.isConnected) run(el); }, 160); };
+});
 
 start();
 
