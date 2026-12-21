@@ -355,7 +355,8 @@
       var bar = b.querySelector('.wsbar-r');
       if (bar && !bar.querySelector('[data-xf="imp"]')) bar.insertAdjacentHTML('afterbegin',
         '<button type="button" class="btn sm" data-xf="imp" title="' + E(LL('Import Word / PDF / folder / ZIP into this folder', 'এই ফোল্ডারে Word / PDF / ফোল্ডার / ZIP ইম্পোর্ট')) + '">⬆ ' + E(LL('Import', 'ইম্পোর্ট')) + '</button>' +
-        '<button type="button" class="btn sm" data-xf="dl" title="' + E(LL('Download this folder with its sub-folders (ZIP)', 'এই ফোল্ডার সাব-ফোল্ডারসহ ডাউনলোড (ZIP)')) + '">⬇ ' + E(LL('Download folder', 'ফোল্ডার ডাউনলোড')) + '</button>');
+        '<button type="button" class="btn sm" data-xf="dl" title="' + E(LL('Download this folder with its sub-folders (ZIP)', 'এই ফোল্ডার সাব-ফোল্ডারসহ ডাউনলোড (ZIP)')) + '">⬇ ' + E(LL('Download folder', 'ফোল্ডার ডাউনলোড')) + '</button>' +
+        '<button type="button" class="btn sm pk" data-xf="mcur" title="' + E(LL('Move this folder (with documents, PDFs and sub-folders) to ', 'এই ফোল্ডার (ডকুমেন্ট, PDF, সাব-ফোল্ডারসহ) সরান → ')) + E(NAMES[OTHER]) + '">⇄ ' + E(LL('Send to ', 'পাঠান → ')) + E(NAMES[OTHER]) + '</button>');
     }
     selBar();
     var fb = document.getElementById('wsfBar');
@@ -399,6 +400,7 @@
     if (a === 'imp') return X.importHere(CV.co, CV.pj || '');
     if (a === 'rimp') return X.importHere('', '');
     if (a === 'dl') return X.downloadFolders([fkey(CV.co, CV.pj || '')]);
+    if (a === 'mcur') return X.moveFolders([fkey(CV.co, CV.pj || '')]);
     if (a === 'fdl') return X.downloadFolders(Object.keys(WSF.sel));
     if (a === 'fmv') return X.moveFolders(Object.keys(WSF.sel));
     var f = wsfParse(k);
