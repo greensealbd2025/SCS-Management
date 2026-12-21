@@ -321,3 +321,164 @@ renameCompany = function (oldName, newName, pin) {
   try { scsPdfRenameCo_(oldName, newName); } catch (e) {}
   return r;
 };
+
+/* =====================================================================
+ *  v102: Workspace ⇄ Submit Workorder — ডকুমেন্ট / PDF / ফোল্ডার এক অ্যাপ থেকে আরেক অ্যাপে সরানো
+ *  - দুই অ্যাপের ডাটা আলাদা শিটে; এখানে অন্য অ্যাপের শিটে (gas_links অনুযায়ী) লিখে নিজের থেকে মুছে ফেলা হয়
+ *  - নম্বর: নিজের নম্বর বাদ, অন্য অ্যাপের নিয়মে (SCSW… / SCSWO No:…) তার পরের ফাঁকা সিরিয়াল; ডকুমেন্টের ভিতরের পুরনো নম্বরও বদলে যায়
+ *  - PDF: ফাইল ক্লায়েন্ট অন্য অ্যাপের Storage ফোল্ডারে কপি করে, এখানে শুধু তালিকার সারি সরে
+ * ===================================================================== */
+var SCSX_SELF = 'submit-workorder', SCSX_OTHER = 'workspace';
+var SCSX_NORE = { 'workspace': /^[A-Za-z0-9]+?(\d{4})(\d{2})-(\d+)$/, 'submit-workorder': /^[A-Za-z0-9]+ No:(\d{4})-(\d{2})-(\d+)$/ };
+var SCSX_PFX = { 'workspace': 'SCSW', 'submit-workorder': 'SCSWO' };
+function scsXNo_(app, prefix, year, seq, mo) {
+  var s = String(seq); while (s.length < 2) s = '0' + s;
+  mo = ('0' + mo).slice(-2);
+  return app === 'submit-workorder' ? prefix + ' No:' + year + '-' + mo + '-' + s : prefix + year + mo + '-' + s;
+}
+function scsXSheet_(ss, name, head) {
+  var sh = ss.getSheetByName(name);
+  if (!sh) { sh = ss.insertSheet(name); sh.appendRow(head); }
+  return sh;
+}
+function scsXSettings_(sh) {
+  var o = {}, last = sh.getLastRow();
+  if (last >= 2) sh.getRange(2, 1, last - 1, 2).getValues().forEach(function (r) { if (r[0] !== '') o[String(r[0])] = r[1]; });
+  return o;
+}
+function scsXBig_(o, key) { var s = String(o[key] || ''), n = Number(o[key + '#n'] || 0); for (var i = 1; i < n; i++) s += String(o[key + '#' + i] || ''); return s; }
+function scsXPut_(sh, key, value) {
+  var last = sh.getLastRow(), row = 0;
+  if (last >= 2) { var keys = sh.getRange(2, 1, last - 1, 1).getValues(); for (var i = 0; i < keys.length; i++) if (String(keys[i][0]) === String(key)) { row = i + 2; break; } }
+  if (!row) row = last + 1;
+  sh.getRange(row, 1, 1, 3).setNumberFormat('@').setValues([[String(key), String(value), new Date().toISOString()]]);
+}
+function scsXPutBig_(sh, o, key, str) {
+  var CH = 45000, parts = [];
+  for (var p = 0; p < str.length; p += CH) parts.push(str.substr(p, CH));
+  if (!parts.length) parts.push('');
+  var oldN = Number(o[key + '#n'] || 0);
+  scsXPut_(sh, key, parts[0]);
+  for (var i = 1; i < parts.length; i++) scsXPut_(sh, key + '#' + i, parts[i]);
+  for (var j = parts.length; j < oldN; j++) scsXPut_(sh, key + '#' + j, '');
+  if (parts.length > 1 || oldN) scsXPut_(sh, key + '#n', String(parts.length));
+}
+function scsXRegistry_(o) { try { var raw = scsXBig_(o, 'registry'); var a = raw ? JSON.parse(raw) : []; return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+
+/** অন্য অ্যাপের ফোল্ডার তালিকা (রেজিস্ট্রি + ডকুমেন্টে থাকা ফোল্ডার) */
+function scsXferTree() {
+  var oss = SpreadsheetApp.openById('scs-' + SCSX_OTHER);
+  var set = scsXSettings_(scsXSheet_(oss, Q.SH_SET, Q.SET_HEAD)), map = {};
+  var add = function (co, pj) { co = wsSeg_(co); if (!co) return; var c = map[co] || (map[co] = { name: co, projects: [], seen: {} }); pj = wsPath_(pj); if (pj) { var segs = pj.split(' / '); for (var i = 1; i <= segs.length; i++) { var k = segs.slice(0, i).join(' / '); if (!c.seen[k]) { c.seen[k] = 1; c.projects.push(k); } } } };
+  scsXRegistry_(set).forEach(function (c) { add(c.name, ''); (c.projects || []).forEach(function (p) { add(c.name, p); }); });
+  var ix = scsXSheet_(oss, Q.SH_INDEX, Q.INDEX_HEAD), last = ix.getLastRow();
+  if (last >= 2) ix.getRange(2, 6, last - 1, 3).getValues().forEach(function (r) { if (String(r[0]).trim()) add(r[0], r[2]); });
+  return Object.keys(map).sort().map(function (k) { return { name: map[k].name, projects: map[k].projects.sort() }; });
+}
+
+/** payload = { list: [{ id, co, pj, path? }], reg: [{ co, pj }] } — ডকুমেন্ট ও PDF সরানো */
+function scsXferMove(payloadJson, pin) {
+  var p = JSON.parse(String(payloadJson || '{}')), list = p.list || [], regAdds = p.reg || [];
+  if (!list.length && !regAdds.length) return { docs: 0, pdfs: 0 };
+  var role = pinRole_(pin);
+  return withLock_(function () {
+    var ss = getHome_(), oss = SpreadsheetApp.openById('scs-' + SCSX_OTHER), now = new Date().toISOString();
+    var ix = ensureSheet_(ss, Q.SH_INDEX, Q.INDEX_HEAD), dt = ensureSheet_(ss, Q.SH_DATA, Q.DATA_HEAD);
+    var oix = scsXSheet_(oss, Q.SH_INDEX, Q.INDEX_HEAD), odt = scsXSheet_(oss, Q.SH_DATA, Q.DATA_HEAD), oset = scsXSheet_(oss, Q.SH_SET, Q.SET_HEAD);
+    var ix_n = ix.getLastRow(), ixv = ix_n >= 2 ? ix.getRange(2, 1, ix_n - 1, Q.INDEX_HEAD.length).getValues() : [];
+    var byId = {}; ixv.forEach(function (r, i) { byId[String(r[0])] = { row: i + 2, v: r }; });
+    var docs = list.filter(function (x) { return !/^pdf_/.test(String(x.id)); }), pdfs = list.filter(function (x) { return /^pdf_/.test(String(x.id)); });
+    // ১) যাচাই — কিছু বদলানোর আগে
+    var bad = 0;
+    docs.forEach(function (x) {
+      var h = byId[String(x.id)]; if (!h) return;
+      var st = String(h.v[9]);
+      if (st === 'Final' && role !== 'admin') bad++;
+      else if (st !== 'Import' && !role) bad++;
+    });
+    if (bad) throw new Error(bad + ' document(s) need the correct PIN (finalized ones need the Admin PIN). Nothing was moved.');
+    var pdfRows = {}; scsPdfRows_().forEach(function (r) { pdfRows[r.id] = r; });
+    pdfs.forEach(function (x) {
+      if (!pdfRows[String(x.id)]) return;
+      if (!new RegExp('^' + SCSX_OTHER + '\\/pdf\\/[a-z0-9-]+\\.pdf$').test(String(x.path || ''))) throw new Error('Bad file path');
+    });
+    // ২) অন্য অ্যাপের বর্তমান অবস্থা
+    var olast = oix.getLastRow(), oidx = olast >= 2 ? oix.getRange(2, 1, olast - 1, 2).getValues() : [], oids = {}, used = {}, re = SCSX_NORE[SCSX_OTHER];
+    oidx.forEach(function (r) { oids[String(r[0])] = 1; var m = String(r[1]).match(re); if (m) used[Number(m[3]) || 0] = true; });
+    var oset_o = scsXSettings_(oset), ocfg = {};
+    try { ocfg = oset_o.app_config ? JSON.parse(String(oset_o.app_config)) : {}; } catch (e) {}
+    var onum = ocfg.numbering || {}, oprefix = String(onum.prefix || SCSX_PFX[SCSX_OTHER]).replace(/[^A-Za-z0-9]/g, '') || SCSX_PFX[SCSX_OTHER];
+    var startSeq = Math.max(1, Number(onum.startSeq || 1)), ownRe = SCSX_NORE[SCSX_SELF];
+    // ডেটা চাঙ্ক
+    var dlast = dt.getLastRow(), dv = dlast >= 2 ? dt.getRange(2, 1, dlast - 1, 4).getValues() : [], chunks = {};
+    dv.forEach(function (r, i) { var id = String(r[0]); if (id) (chunks[id] = chunks[id] || []).push({ n: Number(r[1]) || 0, d: String(r[2] || ''), row: i + 2 }); });
+    var titles = null; try { titles = scsWsTitleSheet_(); } catch (e) {}
+    var tv = titles && titles.getLastRow() >= 2 ? titles.getRange(2, 1, titles.getLastRow() - 1, 5).getValues() : [];
+    var otitles = null; try { otitles = scsXSheet_(oss, WS_TITLE_SH, WS_TITLE_HEAD); } catch (e) {}
+    // ৩) ডকুমেন্ট লেখা
+    var newIdx = [], newData = [], delIx = [], delDt = [], delTitle = [], newTitle = [], n = 0, addReg = [];
+    docs.forEach(function (x) {
+      var h = byId[String(x.id)]; if (!h) return;
+      var v = h.v.slice(), oldNo = String(v[1] || ''), id = String(v[0]);
+      var parts = (chunks[id] || []).sort(function (a, b) { return a.n - b.n; }), json = parts.map(function (c) { return c.d; }).join('');
+      var year = v[2], seq = v[3], no = '';
+      if (oldNo) {
+        var m0 = oldNo.match(ownRe), yy = m0 ? Number(m0[1]) : new Date().getFullYear(), mm = m0 ? Number(m0[2]) : (new Date().getMonth() + 1);
+        seq = startSeq; while (used[seq]) seq++; used[seq] = true;
+        year = yy; no = scsXNo_(SCSX_OTHER, oprefix, yy, seq, mm);
+        if (json) json = json.split(oldNo).join(no);
+      } else { year = ''; seq = ''; }
+      var nid = id; if (oids[nid]) { nid = id + '-' + Math.random().toString(36).slice(2, 6); }
+      oids[nid] = 1;
+      if (json && nid !== id) { try { var dj = JSON.parse(json); dj.id = nid; json = JSON.stringify(dj); } catch (e) {} }
+      var st = String(v[9]), co = wsSeg_(x.co), pj = wsPath_(x.pj);
+      v[0] = nid; v[1] = no; v[2] = year; v[3] = seq; v[5] = co; v[7] = pj; v[12] = now;
+      if (st !== 'Import') { v[19] = 'moved'; v[20] = now; v[21] = ''; }
+      newIdx.push(v);
+      var cs = []; for (var q = 0; q < json.length; q += Q.CHUNK) cs.push(json.substr(q, Q.CHUNK)); if (!cs.length) cs.push('{}');
+      cs.forEach(function (c, k) { newData.push([nid, String(k), c, now]); });
+      delIx.push(h.row); parts.forEach(function (c) { delDt.push(c.row); });
+      tv.forEach(function (t, i) { if (String(t[0]) === id) { delTitle.push(i + 2); newTitle.push([nid, t[1], t[2], t[3], t[4]]); } });
+      addReg.push({ co: co, pj: pj }); n++;
+    });
+    if (newIdx.length) {
+      var r0 = oix.getLastRow() + 1;
+      oix.getRange(r0, 1, newIdx.length, Q.INDEX_HEAD.length).setNumberFormat('@').setValues(newIdx);
+      newIdx.forEach(function (v, i) { oix.getRange(r0 + i, 9).setNumberFormat('0.00').setValue(Number(v[8]) || 0); });
+      var d0 = odt.getLastRow() + 1;
+      odt.getRange(d0, 1, newData.length, 4).setNumberFormat('@').setValues(newData);
+      if (newTitle.length && otitles) { var t0 = otitles.getLastRow() + 1; otitles.getRange(t0, 1, newTitle.length, 5).setNumberFormat('@').setValues(newTitle); }
+    }
+    // ৪) PDF সারি
+    var pn = 0;
+    if (pdfs.length) {
+      var opdf = scsXSheet_(oss, WS_PDF_SH, WS_PDF_HEAD), delPdf = [], addPdf = [];
+      pdfs.forEach(function (x) {
+        var r = pdfRows[String(x.id)]; if (!r) return;
+        var np = String(x.path), nid = 'pdf_' + np.slice((SCSX_OTHER + '/pdf/').length, -4), co = wsSeg_(x.co), pj = wsPath_(x.pj);
+        addPdf.push([nid, r.name, scsPdfCell_(co, pj), r.size, np, r.at, r.by, r.uid || '']);
+        delPdf.push(r.row); addReg.push({ co: co, pj: pj }); pn++;
+      });
+      if (addPdf.length) opdf.getRange(opdf.getLastRow() + 1, 1, addPdf.length, WS_PDF_HEAD.length).setNumberFormat('@').setValues(addPdf);
+      delPdf.sort(function (a, b) { return b - a; }).forEach(function (r) { scsPdfSheet_().deleteRow(r); });
+    }
+    // ৫) অন্য অ্যাপের রেজিস্ট্রিতে ফোল্ডার
+    regAdds.forEach(function (x) { addReg.push({ co: wsSeg_(x.co), pj: wsPath_(x.pj) }); });
+    if (addReg.length) {
+      var reg = scsXRegistry_(oset_o), byName = {};
+      reg.forEach(function (c) { byName[c.name] = c; c.projects = c.projects || []; });
+      addReg.forEach(function (x) {
+        if (!x.co) return; var c = byName[x.co] || (byName[x.co] = { name: x.co, projects: [] }); if (reg.indexOf(c) < 0) reg.push(c);
+        if (x.pj && c.projects.indexOf(x.pj) < 0) c.projects.push(x.pj);
+      });
+      scsXPutBig_(oset, oset_o, 'registry', JSON.stringify(reg));
+    }
+    // ৬) নিজের থেকে মুছে ফেলা (নিচ থেকে উপরে)
+    delDt.sort(function (a, b) { return b - a; }).forEach(function (r) { dt.deleteRow(r); });
+    delIx.sort(function (a, b) { return b - a; }).forEach(function (r) { ix.deleteRow(r); });
+    if (titles) delTitle.sort(function (a, b) { return b - a; }).forEach(function (r) { titles.deleteRow(r); });
+    bumpChange_('all', '');
+    log_('xfer-out', '', role || 'user', n + ' doc, ' + pn + ' pdf -> ' + SCSX_OTHER);
+    return { docs: n, pdfs: pn };
+  });
+}
