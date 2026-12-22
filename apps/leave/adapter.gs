@@ -15,8 +15,27 @@ changeAdminPin = function () {
 };
 
 /* v21: চাকরি ছাড়া (left) / পুরনো নাম-ID মার্জ (merge) — কর্মী মেলানোর আগে একবার করে */
+/* অ্যাকাউন্ট পুরো মুছলে (kind = purge): কর্মী তালিকা, ছুটির আবেদন আর ছুটির রেকর্ড থেকে ওই মানুষের সব সারি মুছে ফেলা */
+function scsLeaveDelRows_(sheetName, cols, key) {
+  var sh = getSheet_(sheetName);
+  if (!sh || sh.getLastRow() < 2 || !key) return 0;
+  var v = sh.getDataRange().getValues(), c = -1, n = 0;
+  if (typeof cols === 'number') c = cols - 1;
+  else { var want = cols.map(function (x) { return x.toLowerCase(); }); v[0].some(function (h, i) { if (want.indexOf(String(h).trim().toLowerCase()) >= 0) { c = i; return true; } return false; }); }
+  if (c < 0) return 0;
+  for (var i = v.length - 1; i >= 1; i--) if (String(v[i][c]).trim().toLowerCase() === key) { sh.deleteRow(i + 1); n++; }
+  return n;
+}
+function scsLeavePurge_(r) {
+  var key = String(r.from_key || '').trim().toLowerCase();
+  if (!key) return;
+  scsLeaveDelRows_(APP_CONFIG.EMPLOYEE_SHEET, 5, key);
+  scsLeaveDelRows_(APP_CONFIG.APPLICATION_SHEET, 3, key);
+  scsLeaveDelRows_(APP_CONFIG.LEAVE_RECORD_SHEET, ['Employee ID', 'EmployeeID', 'Emp ID', 'EmpID'], key);
+}
 function scsLeaveRekeys_() {
   SCS_GAS.eachNewRekey(function (r) {
+    if (r.kind === 'purge') { scsLeavePurge_(r); return; }
     var from = String(r.from_key || '').trim(), to = String(r.to_key || '').trim();
     if (!from || !to || from.toLowerCase() === to.toLowerCase()) return;
     var sh = getSheet_(APP_CONFIG.EMPLOYEE_SHEET), data = sh.getDataRange().getValues(), lf = from.toLowerCase(), lt = to.toLowerCase();
