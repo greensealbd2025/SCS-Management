@@ -12,8 +12,22 @@ function scsEmpSheet_() {
   return sh;
 }
 /* v21: চাকরি ছাড়া (left) / পুরনো নাম-ID মার্জ (merge) — এমপ্লয়ি মেলানোর আগে একবার করে */
+/* অ্যাকাউন্ট পুরো মুছলে (kind = purge): ওই মানুষের সব সারি মুছে ফেলা (নিচে থেকে উপরে) */
+function scsDelRowsWhere_(sh, test) {
+  if (!sh || sh.getLastRow() < 2) return 0;
+  var v = sh.getDataRange().getValues(), n = 0;
+  for (var i = v.length - 1; i >= 1; i--) if (test(v[i])) { sh.deleteRow(i + 1); n++; }
+  return n;
+}
+function scsAttPurge_(r) {
+  var key = String(r.from_key || '').trim().toLowerCase(), uid = r.user_id ? 'u-' + String(r.user_id).replace(/-/g, '') : '';
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  scsDelRowsWhere_(scsEmpSheet_(), function (x) { return (uid && String(x[0]) === uid) || (key && String(x[1]).trim().toLowerCase() === key); });
+  if (key) scsDelRowsWhere_(ss.getSheetByName('Attendance'), function (x) { return String(x[1]).trim().toLowerCase() === key; });
+}
 function scsAttRekeys_() {
   SCS_GAS.eachNewRekey(function (r) {
+    if (r.kind === 'purge') { scsAttPurge_(r); return; }
     var from = String(r.from_key || '').trim(), to = String(r.to_key || '').trim();
     if (!from || !to || from.toLowerCase() === to.toLowerCase()) return;
     var sh = scsEmpSheet_(), data = sh.getDataRange().getValues(), lf = from.toLowerCase(), lt = to.toLowerCase();
