@@ -772,7 +772,7 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
         '<div style="overflow-x:auto"><table class="ftbl"><thead><tr><th>' + T('App', 'অ্যাপ') + '</th><th>' + T('Old ID', 'পুরনো ID') + '</th><th style="text-align:left">' + T('Old name', 'পুরনো নাম') + '</th><th style="text-align:left">' + T('Belongs to account', 'কোন অ্যাকাউন্টের') + '</th><th></th></tr></thead><tbody>' +
         list.map(function (c, i) {
           return '<tr data-mrow="' + i + '"><td style="white-space:nowrap">' + esc(APPN[c.app] || c.app) + '</td><td><b>' + esc(c.id || '—') + '</b></td><td style="text-align:left">' + esc(c.name || '') + '</td>' +
-            '<td style="text-align:left"><select class="in-f" data-msel style="min-width:220px">' + opts(guessUser(c)) + '</select></td><td><button type="button" class="btn p s" data-mgo="' + i + '">🔗 ' + T('Merge', 'মেলান') + '</button></td></tr>';
+            '<td style="text-align:left"><select class="in-f" data-msel style="min-width:220px">' + opts(guessUser(c)) + '</select></td><td style="white-space:nowrap"><button type="button" class="btn p s" data-mgo="' + i + '">🔗 ' + T('Merge', 'মেলান') + '</button>' + ((c.app === 'attendance' || c.app === 'leave') && c.id ? ' <button type="button" class="btn s" style="background:#dc2626;color:#fff" data-mgdel="' + i + '" title="' + T('Account was deleted by mistake — remove everything', 'অ্যাকাউন্ট ভুলে খোলা ছিল — সব মুছুন') + '">🗑</button>' : '') + '</td></tr>';
         }).join('') + '</tbody></table></div>';
       wireManual();
       var doMerge = function (c, uid) { return SCS.q(sb.rpc('scs_emp_merge', { p_user: uid, p_old_id: c.app === 'chemical-order' ? '' : (c.id || ''), p_old_name: c.name || '', p_apps: [c.app] })); };
@@ -786,6 +786,8 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
         });
       };
       $('mgList').onclick = function (e) {
+        var bd = e.target.closest('[data-mgdel]');
+        if (bd) { var cd = list[+bd.getAttribute('data-mgdel')], trd = bd.closest('tr'); delOldRecords([{ app: cd.app, id: cd.id, name: cd.name || '' }], function () { trd.style.opacity = '.45'; bd.disabled = true; }); return; }
         var b = e.target.closest('[data-mgo]'); if (!b) return;
         var c = list[+b.getAttribute('data-mgo')], tr = b.closest('tr'), uid = tr.querySelector('[data-msel]').value;
         if (!uid) { toast(T('Choose the account first', 'আগে অ্যাকাউন্ট বাছুন')); return; }
@@ -883,7 +885,8 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
       (pick.length ? '✔ ' + pick.map(function (x) { return '<b>' + esc(x.name) + '</b>' + (x.emp ? ' (' + esc(x.emp) + ')' : ''); }).join(' + ') : '') +
       (pick.length < 2 ? (pick.length ? ' — ' : '') + T('Tick the two people who are the same person, then press Merge.', 'একই মানুষের দুটো নাম টিক দিন, তারপর "মার্জ" চাপুন।') : '') + '</span>' +
       (pick.length ? '<button type="button" class="btn g s" data-empclr>✕ ' + T('Clear', 'বাদ দিন') + '</button>' : '') +
-      '<button type="button" class="btn p" data-empmerge' + (pick.length === 2 ? '' : ' disabled') + '>🔗 ' + T('Merge', 'মার্জ') + '</button></div>';
+      '<button type="button" class="btn p" data-empmerge' + (pick.length === 2 ? '' : ' disabled') + '>🔗 ' + T('Merge', 'মার্জ') + '</button>' +
+      '<button type="button" class="btn s" style="background:#dc2626;color:#fff" data-empdel' + (pick.length && pick.every(function (x) { return x.type === 'legacy' && x.id && (x.app === 'attendance' || x.app === 'leave'); }) ? '' : ' disabled') + ' title="' + T('Only for old records of a deleted account (Attendance / Leave): tick them, then delete', 'শুধু মুছে যাওয়া অ্যাকাউন্টের পড়ে থাকা রেকর্ড (Attendance / Leave): টিক দিয়ে মুছুন') + '">🗑 ' + T('Delete old record', 'পুরনো রেকর্ড মুছুন') + '</button></div>';
     var rows = all.filter(function (x) { return empMatch(x, q) || sel.indexOf(x.key) >= 0; });
     // একই নামের মানুষ পাশাপাশি; নাম মিলে যাওয়া জোড়া হলুদ দাগ
     var nn = {}; rows.forEach(function (x) { var k = normName(x.name); if (k) nn[k] = (nn[k] || 0) + 1; });
@@ -901,6 +904,17 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
   }
   /** কে থাকবেন: চলমান অ্যাকাউন্ট > অন্য অ্যাকাউন্ট > সাবেক > পুরনো রেকর্ড; সমান হলে যার যোগদান পরে (এখনকার) */
   function keepRank(x) { return (x.type === 'acct' ? (x.state === 'running' ? 30 : 20) : x.type === 'hist' ? 10 : 0); }
+  /** মুছে যাওয়া অ্যাকাউন্টের পড়ে থাকা রেকর্ড (Attendance / Leave) — সব জায়গা থেকে (হাজিরা, ছুটি, Salary, Transport Cost) মুছে ফেলা */
+  function delOldRecords(items, done) {
+    SCS.confirmBox(T('Delete these old records completely?', 'এই পুরনো রেকর্ডগুলো পুরো মুছে ফেলবেন?'),
+      items.map(function (x) { return (x.id ? x.id + ' · ' : '') + x.name + ' (' + (APPN[x.app] || x.app) + ')'; }).join('\n') + '\n\n' + T('Their attendance, leave, salary and transport-cost entries are deleted from every app. Cannot be undone. (The apps clean up when they are opened.)', 'এদের হাজিরা, ছুটি, Salary আর Transport Cost সব অ্যাপ থেকে মুছে যাবে। আর ফেরানো যাবে না। (অ্যাপ খুললে মুছে যাবে।)'),
+      T('Delete', 'মুছুন')).then(function (ok) {
+      if (!ok) return;
+      SCS.q(sb.rpc('scs_legacy_purge', { p_items: items.map(function (x) { return { app: x.app, id: x.id, name: x.name }; }) })).then(function () {
+        toast('✅ ' + T('Deleted — the apps clean up when opened.', 'মোছা হয়েছে — অ্যাপ খুললেই পরিষ্কার হবে।')); if (done) done();
+      }).catch(function (er) { SCS.dialog('alert', SCS.err(er) + (/scs_legacy_purge|does not exist|schema cache/i.test(SCS.err(er)) ? '\n' + T('Run supabase/legacy-delete.sql first.', 'আগে supabase/legacy-delete.sql Run করুন।') : '')); });
+    });
+  }
   function empDoMerge() {
     var all = st.emp.all || [], pick = st.emp.sel.map(function (k) { return all.filter(function (x) { return x.key === k; })[0]; }).filter(Boolean);
     if (pick.length !== 2) return;
@@ -959,6 +973,11 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
     }
     if (e.target.closest('[data-empclr]')) { st.emp.sel = []; empRender(); return; }
     if (e.target.closest('[data-empmerge]')) { empDoMerge(); return; }
+    if (e.target.closest('[data-empdel]')) {
+      var allx = st.emp.all || [], pk = st.emp.sel.map(function (k2) { return allx.filter(function (x) { return x.key === k2; })[0]; }).filter(Boolean);
+      if (pk.length) delOldRecords(pk, function () { st.emp.sel = []; empLoadLegacy(); });
+      return;
+    }
     var ea = e.target.closest('[data-empall]');
     if (ea) {
       var P2 = st.emp.pairs || []; if (!P2.length) return;
@@ -1208,7 +1227,7 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
             (p.employee_id ? '<label class="switch" style="margin-top:2px"><input type="checkbox" id="lfRel" checked> ' + T('Free the Employee ID ', 'Employee ID ') + '<b>' + esc(p.employee_id) + '</b>' + T(' so it can be given to a new person', ' ছেড়ে দিন — নতুন কাউকে দেওয়া যাবে') + '</label>' +
               '<div class="small" style="margin-left:4px">' + T('This person\'s old attendance / leave / expense records move to "', 'এই মানুষের পুরনো হাজিরা / ছুটি / খরচ "') + esc(p.employee_id) + ' (left ' + esc(p.staff_code || '…') + ')' + T('" in the apps, so they never mix with the new person.', '" নামে আলাদা থাকবে, তাই নতুন মানুষের সাথে কখনো মিশবে না।') + '</div>' : '') + '</div></label>' +
           '<label style="display:block;margin:8px 0 4px"><input type="radio" name="delMode" value="purge"> <b>' + T('Created by mistake — remove the account completely', 'ভুল করে খোলা — অ্যাকাউন্ট পুরো মুছে ফেলা') + '</b><div class="small" style="margin-left:22px">' +
-            T('The login, profile, photo, documents, access and notifications are deleted. Cannot be undone.', 'লগইন, প্রোফাইল, ছবি, ডকুমেন্ট, অ্যাক্সেস আর নোটিফিকেশন মুছে যাবে। আর ফেরানো যাবে না।') + '</div></label>' +
+            T('The login, profile, photo, documents, access and notifications are deleted, and the person is removed from Attendance, Leave and Monthly Report (Salary, Transport Cost) with all their records there. Cannot be undone.', 'লগইন, প্রোফাইল, ছবি, ডকুমেন্ট, অ্যাক্সেস আর নোটিফিকেশন মুছে যাবে; সাথে Attendance, Leave আর Monthly Report (Salary, Transport Cost) থেকেও নামসহ তার সব রেকর্ড মুছে যাবে। আর ফেরানো যাবে না।') + '</div></label>' +
           '<div class="field" style="margin-top:8px"><label class="l">' + T('To confirm, type the person\'s email or mobile number', 'নিশ্চিত করতে ব্যক্তির ইমেইল বা মোবাইল নম্বর লিখুন') + '</label><input class="in-f" id="delConf" autocomplete="off" placeholder="' + esc(SCS.realEmail(p.email) || p.phone || '') + '" /></div>' +
           '<button type="button" class="btn" id="delGo" style="background:#dc2626;color:#fff">' + T('Delete', 'ডিলিট') + '</button></div>';
         $('delGo').onclick = function () {
@@ -1216,7 +1235,7 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
           var cv = $('delConf').value.trim().toLowerCase(), dg = function (x) { return String(x || '').replace(/\D/g, '').slice(-11); };
           if (!cv || !(cv === String(p.email || '').toLowerCase() || (dg(cv).length === 11 && dg(cv) === dg(p.phone)))) { toast(T('The email / mobile does not match.', 'ইমেইল / মোবাইল মেলেনি।')); return; }
           var b = this; b.disabled = true;
-          var run = mode === 'purge' ? api('delete')
+          var run = mode === 'purge' ? SCS.q(sb.rpc('scs_user_purge_prepare', { p_user: uid })).catch(function (er) { if (/scs_user_purge_prepare|does not exist|schema cache|emp_rekeys_kind_check/i.test(SCS.err(er))) throw new Error(T('Run the new SQL first (supabase/purge-employee.sql), then try again.', 'আগে নতুন SQL (supabase/purge-employee.sql) Run করুন, তারপর আবার চেষ্টা করুন।')); throw er; }).then(function () { return api('delete'); })
             : SCS.q(sb.rpc('scs_user_left2', { p_user: uid, p_left: $('lfDate').value || null, p_reason: $('lfWhy').value.trim(), p_release: $('lfRel') ? $('lfRel').checked : true }))
                 .catch(function (er) { if (/scs_user_left2|does not exist|schema cache/i.test(SCS.err(er))) return SCS.q(sb.rpc('scs_user_left', { p_user: uid })); throw er; })
                 .then(function () { return api('ban').catch(function () {}); });
