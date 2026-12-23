@@ -303,21 +303,25 @@
           return SCS.download(r.path).then(function (b) { return SCS.upload(np, b, 'application/pdf'); }).then(function () { pdfNew[id] = np; });
         });
       });
+      var serverDone = false;
       chain.then(function () {
         var list = ids.map(function (id) { var t = tgt(all[id].r, all[id].f); return { id: id, co: t.co, pj: t.pj, path: pdfNew[id] || '' }; });
         showLoad(LL('Moving…', 'সরানো হচ্ছে…'));
         return api('scsXferMove', JSON.stringify({ list: list, reg: regAdds }), pin);
       }).then(function (res) {
-        pdfs.forEach(function (id) { try { SCS.removeFile(all[id].r.path); } catch (e) {} });
-        var fin = fs.length ? wsfDelEntries(fs, pin) : Promise.resolve();
-        return fin.then(function () { return reloadAll(); }).then(function () {
-          WSF.sel = {}; SELQ = {}; hideLoad();
-          if (CV.co && !rowsIn(CV.co, CV.pj || '').length && fs.some(function (f) { return f.co === CV.co; })) { CV.co = null; CV.pj = ''; }
-          try { renderCompanies(); } catch (e) {}
-          toast(LL('Moved to ', 'সরানো হয়েছে → ') + NAMES[OTHER] + ' (' + ((res && res.docs) || 0) + LL(' docs, ', ' ডকুমেন্ট, ') + ((res && res.pdfs) || 0) + ' PDF)', 'ok', 5000);
-        });
+        serverDone = true;      // এখন থেকে নতুন PDF ফাইলগুলো অন্য অ্যাপের তালিকায় আছে — কোনো কারণেই এগুলো মুছে ফেলা যাবে না
+        var warn = [];
+        var rm = Promise.all(pdfs.map(function (id) { return Promise.resolve().then(function () { return SCS.removeFile(all[id].r.path); }).catch(function () {}); }));
+        return rm.then(function () { return fs.length ? wsfDelEntries(fs, pin).catch(function (e) { warn.push(LL('Old empty folder could not be removed: ', 'পুরনো খালি ফোল্ডার মোছা যায়নি: ') + ((e && e.message) || e)); }) : null; })
+          .then(function () { return reloadAll(); }).then(function () {
+            WSF.sel = {}; SELQ = {}; hideLoad();
+            if (CV.co && !rowsIn(CV.co, CV.pj || '').length && fs.some(function (f) { return f.co === CV.co; })) { CV.co = null; CV.pj = ''; }
+            try { renderCompanies(); } catch (e) {}
+            toast(LL('Moved to ', 'সরানো হয়েছে → ') + NAMES[OTHER] + ' (' + ((res && res.docs) || 0) + LL(' docs, ', ' ডকুমেন্ট, ') + ((res && res.pdfs) || 0) + ' PDF)' + (warn.length ? ' · ' + warn.join(' ') : ''), warn.length ? 'er' : 'ok', warn.length ? 9000 : 5000);
+          });
       }).catch(function (e) {
-        Object.keys(pdfNew).forEach(function (id) { try { SCS.removeFile(pdfNew[id]); } catch (x) {} });
+        // সার্ভারে সরানো না হয়ে থাকলেই শুধু নতুন কপি মুছি; সরানো হয়ে গেলে কিছুই মুছি না
+        if (!serverDone) Object.keys(pdfNew).forEach(function (id) { try { SCS.removeFile(pdfNew[id]); } catch (x) {} });
         fail(e); try { reloadAll(); } catch (x) {}
       });
     }, { same: fs.length > 0 });
