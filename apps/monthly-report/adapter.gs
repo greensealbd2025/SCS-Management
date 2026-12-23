@@ -239,15 +239,71 @@ function scsDropOff_(x, off) {
   if (x && typeof x === 'object') { Object.keys(x).forEach(function (k) { x[k] = scsDropOff_(x[k], off); }); }
   return x;
 }
+/* =====================================================================
+ *  অ্যাকাউন্ট পুরো মুছলে (Admin Console → ভুল করে খোলা) — Salary, Transport Cost, হাজিরা সামারি থেকে নাম চলে যায়
+ *  - পরের বার অ্যাপ খুললে সব মাসের সেভ করা ডাটা থেকে ওই মানুষের সারি মুছে সেভ হয় (একবারই)
+ *  - তার আগে বা পরে সামারি পড়ার সময়ও ওই মানুষ বাদ (এখন অন্য কেউ ওই Employee ID পেলে বাদ পড়ে না)
+ *  - "চাকরি ছেড়েছে — ইতিহাস থাকবে" বাছলে এসবের কিছুই হয় না
+ * ===================================================================== */
+function scsLc_(s) { return String(s == null ? '' : s).trim().toLowerCase(); }
+function scsPurgeSet_(only) {
+  var act = {}, actN = {}, P = { ids: {}, names: {}, n: 0 };
+  try { (SCS_GAS.employees() || []).forEach(function (e) { act[scsLc_(e.employee_id)] = 1; actN[scsLc_(e.full_name)] = 1; }); } catch (e) {}
+  (only ? [only] : (SCS_GAS.rekeysAll() || [])).forEach(function (r) {
+    if (r.kind !== 'purge') return;
+    var k = scsLc_(r.from_key), nm = scsLc_(r.from_name);
+    if (k && !act[k]) { P.ids[k] = 1; P.n++; }
+    if (nm && !actN[nm]) { P.names[nm] = 1; P.n++; }
+  });
+  return P;
+}
+/** এই সারি কি মুছে যাওয়া মানুষের? ID থাকলে ID দিয়ে, ID ফাঁকা থাকলে নাম দিয়ে */
+function scsPurgeHit_(row, P) {
+  var id = scsLc_(row.employeeId || row.empId), nm = scsLc_(row.employeeName || row.nameOfEmployee || (('empId' in row) ? row.name : ''));
+  return id ? !!P.ids[id] : (!!nm && !!P.names[nm]);
+}
+function scsPurgeDeep_(x, P, depth) {
+  if (!x || typeof x !== 'object' || depth > 8) return x;
+  if (Array.isArray(x)) {
+    var personRows = x.length && x.every(function (r) { return r && typeof r === 'object' && ('employeeId' in r || 'empId' in r || 'employeeName' in r || 'nameOfEmployee' in r); });
+    if (personRows) return x.filter(function (r) { return !scsPurgeHit_(r, P); });
+    return x.map(function (y) { return scsPurgeDeep_(y, P, depth + 1); });
+  }
+  Object.keys(x).forEach(function (k) {
+    var v = x[k];
+    if (v && typeof v === 'object' && !Array.isArray(v) && ('employeeId' in v || 'empId' in v || 'employeeName' in v || 'nameOfEmployee' in v) && scsPurgeHit_(v, P)) { delete x[k]; return; }   // loans: { id: {...} }
+    if (v && typeof v === 'object') x[k] = scsPurgeDeep_(v, P, depth + 1);
+  });
+  return x;
+}
+var scsMrPurging_ = false;
+function scsMrRunPurges_() {
+  if (scsMrPurging_) return;
+  scsMrPurging_ = true;
+  try {
+    SCS_GAS.eachNewRekey(function (r) {
+      if (r.kind !== 'purge') return;
+      var P = scsPurgeSet_(r); if (!P.n) return;
+      var all = __scsGetAppState.call(this) || {};
+      Object.keys(all).forEach(function (mk) {
+        var before = JSON.stringify(all[mk]), after = JSON.stringify(scsPurgeDeep_(JSON.parse(before), P, 0));
+        if (after !== before) __scsMrSave.call(this, mk, after, {});
+      });
+    });
+  } catch (e) { Logger.log('purge: ' + e); }
+  finally { scsMrPurging_ = false; }
+}
 var __scsGetEmpAtt = getEmployeeAttendanceData;
 getEmployeeAttendanceData = function () {
   var r = __scsGetEmpAtt.apply(this, arguments);
+  try { var PG = scsPurgeSet_(); if (PG.n) r = scsPurgeDeep_(r, PG, 0); } catch (e) { Logger.log('purge read: ' + e); }
   try { var off = scsSalaryOff_(); if (Object.keys(off).length) r = scsDropOff_(r, off); } catch (e) { Logger.log('salary off: ' + e); }
   return r;
 };
 var __scsGetLive = getLiveReportData;
 getLiveReportData = function () {
   var r = __scsGetLive.apply(this, arguments);
+  try { var PG = scsPurgeSet_(); if (r && PG.n) r.attendance = scsPurgeDeep_(r.attendance, PG, 0); } catch (e) { Logger.log('purge live: ' + e); }
   try { var off = scsSalaryOff_(); if (r && Object.keys(off).length) r.attendance = scsDropOff_(r.attendance, off); } catch (e) { Logger.log('salary off live: ' + e); }
   return r;
 };
@@ -299,13 +355,17 @@ function scsRenameDeep_(x, m, depth) {
 }
 var __scsGetMonthData = getManualMonthData;
 getManualMonthData = function () {
+  scsMrRunPurges_();
   var r = __scsGetMonthData.apply(this, arguments);
+  try { var PG = scsPurgeSet_(); if (r && r.data && PG.n) scsPurgeDeep_(r.data, PG, 0); } catch (e) { Logger.log('purge month: ' + e); }
   try { if (r && r.data) scsRenameDeep_(r.data, scsNameMap_(), 0); } catch (e) { Logger.log('rename month: ' + e); }
   return r;
 };
 var __scsGetAppState = getManualAppState;
 getManualAppState = function () {
+  scsMrRunPurges_();
   var r = __scsGetAppState.apply(this, arguments);
+  try { var PG = scsPurgeSet_(); if (PG.n) scsPurgeDeep_(r, PG, 0); } catch (e) { Logger.log('purge state: ' + e); }
   try { scsRenameDeep_(r, scsNameMap_(), 0); } catch (e) { Logger.log('rename state: ' + e); }
   return r;
 };
