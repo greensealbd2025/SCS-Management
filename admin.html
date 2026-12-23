@@ -886,7 +886,9 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
       (pick.length < 2 ? (pick.length ? ' — ' : '') + T('Tick the two people who are the same person, then press Merge.', 'একই মানুষের দুটো নাম টিক দিন, তারপর "মার্জ" চাপুন।') : '') + '</span>' +
       (pick.length ? '<button type="button" class="btn g s" data-empclr>✕ ' + T('Clear', 'বাদ দিন') + '</button>' : '') +
       '<button type="button" class="btn p" data-empmerge' + (pick.length === 2 ? '' : ' disabled') + '>🔗 ' + T('Merge', 'মার্জ') + '</button>' +
-      '<button type="button" class="btn s" style="background:#dc2626;color:#fff" data-empdel' + (pick.length && pick.every(function (x) { return x.type === 'legacy' && x.id && (x.app === 'attendance' || x.app === 'leave'); }) ? '' : ' disabled') + ' title="' + T('Only for old records of a deleted account (Attendance / Leave): tick them, then delete', 'শুধু মুছে যাওয়া অ্যাকাউন্টের পড়ে থাকা রেকর্ড (Attendance / Leave): টিক দিয়ে মুছুন') + '">🗑 ' + T('Delete old record', 'পুরনো রেকর্ড মুছুন') + '</button></div>';
+      '<button type="button" class="btn s" style="background:#dc2626;color:#fff" data-empdel' + (pick.length && pick.every(function (x) { return x.type === 'legacy' && x.id && (x.app === 'attendance' || x.app === 'leave'); }) ? '' : ' disabled') + ' title="' + T('Only for old records of a deleted account (Attendance / Leave): tick them, then delete', 'শুধু মুছে যাওয়া অ্যাকাউন্টের পড়ে থাকা রেকর্ড (Attendance / Leave): টিক দিয়ে মুছুন') + '">🗑 ' + T('Delete old record', 'পুরনো রেকর্ড মুছুন') + '</button></div>' +
+      '<details style="margin:0 0 8px"><summary style="cursor:pointer;font-weight:700;color:#dc2626">🗑 ' + T('Delete a deleted account\'s leftovers by Employee ID', 'মুছে ফেলা অ্যাকাউন্টের পড়ে থাকা তথ্য Employee ID দিয়ে মুছুন') + '</summary>' +
+      '<div class="msg" style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><input class="in-f" id="odId" placeholder="' + T('Employee ID (e.g. SCS-104)', 'Employee ID (যেমন SCS-104)') + '" style="max-width:190px"><input class="in-f" id="odName" placeholder="' + T('Name (optional)', 'নাম (ঐচ্ছিক)') + '" style="max-width:220px"><button type="button" class="btn s" style="background:#dc2626;color:#fff" data-empdelid>🗑 ' + T('Delete from Attendance, Leave, Monthly Report', 'Attendance, Leave, Monthly Report থেকে মুছুন') + '</button></div></details>';
     var rows = all.filter(function (x) { return empMatch(x, q) || sel.indexOf(x.key) >= 0; });
     // একই নামের মানুষ পাশাপাশি; নাম মিলে যাওয়া জোড়া হলুদ দাগ
     var nn = {}; rows.forEach(function (x) { var k = normName(x.name); if (k) nn[k] = (nn[k] || 0) + 1; });
@@ -973,6 +975,12 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
     }
     if (e.target.closest('[data-empclr]')) { st.emp.sel = []; empRender(); return; }
     if (e.target.closest('[data-empmerge]')) { empDoMerge(); return; }
+    if (e.target.closest('[data-empdelid]')) {
+      var oid = ($('odId').value || '').trim(), onm = ($('odName').value || '').trim();
+      if (!oid) { toast(T('Write the Employee ID', 'Employee ID লিখুন')); return; }
+      delOldRecords([{ app: 'attendance', id: oid, name: onm || oid }, { app: 'leave', id: oid, name: onm || oid }], function () { $('odId').value = ''; $('odName').value = ''; empLoadLegacy(); });
+      return;
+    }
     if (e.target.closest('[data-empdel]')) {
       var allx = st.emp.all || [], pk = st.emp.sel.map(function (k2) { return allx.filter(function (x) { return x.key === k2; })[0]; }).filter(Boolean);
       if (pk.length) delOldRecords(pk, function () { st.emp.sel = []; empLoadLegacy(); });
