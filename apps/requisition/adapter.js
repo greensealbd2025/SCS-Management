@@ -137,15 +137,49 @@
   function loadPad() {
     try { google.script.run.withSuccessHandler(function (u) { window.__reqPad = u || ''; }).scsGetPad(); } catch (e) {}
   }
+  /* ---------------- প্যাডসহ (A4) / প্যাড ছাড়া (Letter) — প্রিন্টের আগে বেছে নেওয়া ---------------- */
+  var DEFAULT_PAD = '../../assets/SCS%20Pad%20Letter.png';   // Admin এ আলাদা প্যাড না দিলে SCS এর স্ট্যান্ডার্ড প্যাড
+  window.__challanMode = window.__challanMode || 'letter';
+  function modeCss(mode) {
+    var st = document.getElementById('reqModeCss');
+    if (!st) { st = document.createElement('style'); st.id = 'reqModeCss'; }
+    document.head.appendChild(st);   // সবসময় সবার শেষে — যাতে পেজের নিজের CSS এর উপরে জেতে
+    if (mode === 'a4') {
+      var pad = (window.__reqPad || DEFAULT_PAD).replace(/"/g, '%22');
+      st.textContent = '@page{size:A4 portrait;margin:0!important}' +
+        '.challan-print-page{width:210mm!important;max-width:210mm!important;height:297mm!important;min-height:297mm!important;max-height:297mm!important;padding-top:38mm!important;background-image:url("' + pad + '")!important;background-size:100% 100%!important;background-repeat:no-repeat!important;background-position:center!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}' +
+        '@media print{html,body{width:210mm!important}#printable-challan-root{width:210mm!important}}';
+    } else {
+      st.textContent = '@page{size:letter portrait;margin:0!important}';
+    }
+  }
+  function choosePrintMode(cb) {
+    var old = document.getElementById('reqModeAsk'); if (old) old.remove();
+    var w = document.createElement('div'); w.id = 'reqModeAsk'; w.className = 'no-print';
+    w.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(2,6,23,.65);display:flex;align-items:center;justify-content:center;padding:16px';
+    var B = 'display:block;width:100%;text-align:left;border:1px solid #e2e8f0;background:#f8fafc;color:#0f172a;border-radius:14px;padding:13px 14px;margin-top:9px;font:inherit;font-weight:800;font-size:14px;cursor:pointer';
+    w.innerHTML = '<div style="background:#fff;color:#0f172a;border-radius:18px;padding:18px;max-width:380px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.35)">' +
+      '<div style="font-weight:900;font-size:15px">🖨 ' + T('Print challan', 'চালান প্রিন্ট') + '</div>' +
+      '<button type="button" data-m="a4" style="' + B + ';border-color:#db2777;background:#fdf2f8">🖼 ' + T('With pad — A4 paper', 'প্যাডসহ — A4 কাগজ') + '<div style="font-weight:600;font-size:11.5px;color:#64748b;margin-top:2px">' + T('The letter pad prints in the background', 'ব্যাকগ্রাউন্ডে লেটার প্যাড প্রিন্ট হবে') + '</div></button>' +
+      '<button type="button" data-m="letter" style="' + B + '">📄 ' + T('Without pad — Letter paper', 'প্যাড ছাড়া — Letter কাগজ') + '<div style="font-weight:600;font-size:11.5px;color:#64748b;margin-top:2px">' + T('Plain white, for pre-printed letterhead paper', 'সাদা, আগে থেকে ছাপা লেটারহেড কাগজের জন্য') + '</div></button>' +
+      '<button type="button" data-m="" style="' + B + ';text-align:center;font-weight:700;font-size:12px">' + T('Cancel', 'বাতিল') + '</button></div>';
+    w.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-m]'); if (!b && e.target !== w) return;
+      var m = b ? b.getAttribute('data-m') : ''; w.remove(); if (m) cb(m);
+    });
+    document.body.appendChild(w);
+  }
   function wrapChallan() {
+    if (typeof window.openChallanPreview === 'function' && !window.__scsModeWrapped) {
+      window.__scsModeWrapped = true;
+      var _open = window.openChallanPreview;
+      window.openChallanPreview = function (no) {
+        var self = this, args = arguments;
+        choosePrintMode(function (mode) { window.__challanMode = mode; modeCss(mode); _open.apply(self, args); });
+      };
+    }
     if (typeof window.generateChallanDocumentHtml !== 'function' || window.__scsPadWrapped) return;
     window.__scsPadWrapped = true;
-    var _gen = window.generateChallanDocumentHtml;
-    window.generateChallanDocumentHtml = function () {
-      var html = _gen.apply(this, arguments);
-      if (!window.__reqPad) return html;
-      return '<style>.challan-print-page{background-image:url("' + window.__reqPad.replace(/"/g, '%22') + '")!important;background-size:100% 100%!important;background-repeat:no-repeat!important;background-position:center!important}</style>' + html;
-    };
   }
   function shrinkImage(file) {
     return new Promise(function (ok, no) {
@@ -175,7 +209,7 @@
       var box = document.createElement('div');
       box.className = 'mt-3 rounded-2xl border border-slate-200 dark:border-slate-700 p-3 bg-white dark:bg-slate-900';
       box.innerHTML = '<div class="text-sm font-black mb-1">🧾 ' + T('Challan pad (background image)', 'চালানের প্যাড (ব্যাকগ্রাউন্ড ছবি)') + '</div>' +
-        '<div class="text-[11.5px] text-slate-500 mb-2">' + T('Upload your letter pad (A4/Letter image). It prints behind every challan page, like Chemical Order.', 'আপনার লেটার প্যাডের ছবি (A4/Letter) দিন। Chemical Order-এর মতো প্রতিটা চালানের পেছনে প্রিন্ট হবে।') + '</div>' +
+        '<div class="text-[11.5px] text-slate-500 mb-2">' + T('Upload your letter pad (A4 image). It prints behind the challan when you choose “With pad — A4”. If you upload none, the standard SCS pad is used.', 'আপনার লেটার প্যাডের ছবি (A4) দিন। প্রিন্টের সময় “প্যাডসহ — A4” বাছলে চালানের পেছনে প্রিন্ট হবে। কিছু না দিলে SCS এর স্ট্যান্ডার্ড প্যাড চলবে।') + '</div>' +
         '<div class="flex items-center gap-2 flex-wrap">' +
           '<img id="scs-pad-prev" alt="" style="width:64px;height:83px;object-fit:cover;border:1px solid #e2e8f0;border-radius:6px;background:#f8fafc' + (window.__reqPad ? '' : ';display:none') + '" src="' + (window.__reqPad || '') + '">' +
           '<label class="px-3 py-1.5 rounded-xl text-xs font-bold bg-pink-600 text-white cursor-pointer">' + T('Choose image', 'ছবি বাছুন') + '<input id="scs-pad-file" type="file" accept="image/*" style="display:none"></label>' +
