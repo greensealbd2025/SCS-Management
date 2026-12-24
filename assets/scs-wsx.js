@@ -300,7 +300,9 @@
         chain = chain.then(function () {
           showLoad(LL('Copying PDF ', 'PDF কপি হচ্ছে ') + (++k) + '/' + pdfs.length);
           var r = all[id].r, np = OTHER + '/pdf/' + pdfBase(r.path);
-          return SCS.download(r.path).then(function (b) { return SCS.upload(np, b, 'application/pdf'); }).then(function () { pdfNew[id] = np; });
+          return SCS.download(r.path).then(function (b) { return SCS.upload(np, b, 'application/pdf'); })
+            .then(function () { return SCS.download(np); })                       // কপি সত্যিই হয়েছে কি না যাচাই — না হলে সরানো শুরুই হবে না
+            .then(function (v) { if (!v || !v.size) throw new Error(LL('The copy could not be verified. Nothing was moved.', 'কপি যাচাই হয়নি। কিছুই সরানো হয়নি।')); pdfNew[id] = np; });
         });
       });
       var serverDone = false;
@@ -311,8 +313,8 @@
       }).then(function (res) {
         serverDone = true;      // এখন থেকে নতুন PDF ফাইলগুলো অন্য অ্যাপের তালিকায় আছে — কোনো কারণেই এগুলো মুছে ফেলা যাবে না
         var warn = [];
-        var rm = Promise.all(pdfs.map(function (id) { return Promise.resolve().then(function () { return SCS.removeFile(all[id].r.path); }).catch(function () {}); }));
-        return rm.then(function () { return fs.length ? wsfDelEntries(fs, pin).catch(function (e) { warn.push(LL('Old empty folder could not be removed: ', 'পুরনো খালি ফোল্ডার মোছা যায়নি: ') + ((e && e.message) || e)); }) : null; })
+        // পুরনো PDF ফাইল (Storage-এ) ইচ্ছে করেই মোছা হয় না — হারানোর ঝুঁকি নেই; তালিকা থেকে সরে গেছে বলে দেখা যায় না
+        return Promise.resolve().then(function () { return fs.length ? wsfDelEntries(fs, pin).catch(function (e) { warn.push(LL('Old empty folder could not be removed: ', 'পুরনো খালি ফোল্ডার মোছা যায়নি: ') + ((e && e.message) || e)); }) : null; })
           .then(function () { return reloadAll(); }).then(function () {
             WSF.sel = {}; SELQ = {}; hideLoad();
             if (CV.co && !rowsIn(CV.co, CV.pj || '').length && fs.some(function (f) { return f.co === CV.co; })) { CV.co = null; CV.pj = ''; }
