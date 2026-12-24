@@ -988,11 +988,28 @@ window.SCS_TOOLS_OWN = 1;   /* this app has its own toolbar menu (above) */
     if (a === 'view') return viewer(r);
     if (a === 'pdf') return download(r);
     if (a === 'edit') {
-      return ask(LL('PDF title', 'পিডিএফের টাইটেল'), title(r)).then(function (n) {
-        if (n === null || n === undefined || !String(n).trim()) return;
-        showLoad('…');
-        return api('scsPdfRename', r.id, String(n)).then(function () { hideLoad(); toast(LL('Saved', 'সেভ হয়েছে'), 'ok'); return sync(); }).catch(fail);
+      var mo = modal('<h3>✏ ' + esc(title(r)) + '</h3><div class="muted" style="margin-top:6px">' + esc(LL('A PDF is a finished file, so it cannot be typed into here. Download it, edit it in a PDF editor, then upload the edited file to replace this one — same folder, same name.', 'PDF একটা তৈরি ফাইল, এখানে সরাসরি লেখা যায় না। ডাউনলোড করে PDF এডিটরে এডিট করুন, তারপর এডিট করা ফাইল আপলোড করে এটার জায়গায় বসান — একই ফোল্ডার, একই নাম।')) + '</div>' +
+        '<div style="display:grid;gap:8px;margin-top:12px"><button class="btn" data-pe="down">⬇ ' + esc(LL('1. Download to edit', '১. এডিটের জন্য ডাউনলোড')) + '</button><button class="btn pk" data-pe="rep">📎 ' + esc(LL('2. Replace with the edited PDF…', '২. এডিট করা PDF দিয়ে বদলান…')) + '</button><button class="btn" data-pe="ren">✏ ' + esc(LL('Only rename the title', 'শুধু টাইটেল বদলান')) + '</button></div>' +
+        '<div class="foot"><button class="btn" data-pe="x">' + esc(LL('Cancel', 'বাতিল')) + '</button></div>');
+      mo.box.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-pe]'); if (!b) return; var k = b.getAttribute('data-pe'); mo.close();
+        if (k === 'down') return download(r);
+        if (k === 'rep') return pickFiles(function (fs) {
+          var f = fs && fs[0]; if (!f) return;
+          if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') return fail(new Error(LL('Choose a PDF file', 'একটা PDF ফাইল বাছুন')));
+          if (f.size > MAXB) return fail(new Error(LL('larger than 50 MB', '৫০ MB এর বেশি')));
+          var path = newPath(); showLoad(LL('Replacing…', 'বদলানো হচ্ছে…'));
+          SCS.upload(path, f, 'application/pdf').then(function () {
+            return api('scsPdfReplace', r.id, path, f.size).catch(function (er) { SCS.removeFile(path).catch(function () {}); throw er; });
+          }).then(function () { hideLoad(); toast(LL('File replaced', 'ফাইল বদলে গেছে'), 'ok'); return sync(); }).catch(fail);
+        });
+        if (k === 'ren') return ask(LL('PDF title', 'পিডিএফের টাইটেল'), title(r)).then(function (n) {
+          if (n === null || n === undefined || !String(n).trim()) return;
+          showLoad('…');
+          return api('scsPdfRename', r.id, String(n)).then(function () { hideLoad(); toast(LL('Saved', 'সেভ হয়েছে'), 'ok'); return sync(); }).catch(fail);
+        });
       });
+      return;
     }
     if (a === 'dup') return copyTo(r, r.company, r.project, ' (copy)');
     if (a === 'copy') return pickGroupProject(LL('Copy “', 'কপি করুন “') + title(r) + LL('” to…', '” → কোথায়?'), function (co, pj) { copyTo(r, co, pj, ''); });

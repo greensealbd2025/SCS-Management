@@ -250,6 +250,18 @@ function scsPdfRename(id, name) {
     return { ok: true };
   });
 }
+/** PDF ফাইল বদলানো (সম্পাদনা করা নতুন PDF দিয়ে) — আইডি, ফোল্ডার, নাম একই থাকে; পুরনো ফাইল নিরাপত্তার জন্য Storage-এ থেকে যায় */
+function scsPdfReplace(id, path, size) {
+  path = String(path || '');
+  if (!new RegExp('^' + SCSX_SELF + '\\/pdf\\/[a-z0-9-]+\\.pdf$').test(path)) throw new Error('Bad file path');
+  return withLock_(function () {
+    var x = scsPdfMine_(id, ''), sh = scsPdfSheet_();
+    sh.getRange(x.row, 4).setValue(Number(size) || 0);
+    sh.getRange(x.row, 5).setNumberFormat('@').setValue(path);
+    bumpChange_('all', '');
+    return { ok: true };
+  });
+}
 function scsPdfMoveIds_(ids, company, project) {
   var co = up_(company); if (!co) throw new Error('Folder required.');
   var want = {}; ids.forEach(function (i) { want[String(i)] = 1; });
