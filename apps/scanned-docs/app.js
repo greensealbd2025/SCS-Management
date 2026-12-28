@@ -237,7 +237,7 @@
       '<button type="button" data-a="dir" class="' + BTN_S + '" title="' + L('Sort order', 'ক্রম') + '">' + (S.dir === 'asc' ? '↑' : '↓') + '</button>' +
       vm('card', 'grid') + vm('list', 'list') +
       '<span style="flex:1"></span>' +
-      (S.view === 'files' ? '<button type="button" data-a="newfolder" class="' + BTN_S + '">' + ic('folder') + '<span>' + L('New folder', 'নতুন ফোল্ডার') + '</span></button>' : '') +
+      (S.view === 'files' ? '<button type="button" data-a="newfolder" class="' + BTN_S + '">' + '<span>' + L('New folder', 'নতুন ফোল্ডার') + '</span></button>' : '') +
       '<button type="button" data-a="camera" class="' + BTN_S + '" title="' + L('Scan with camera', 'ক্যামেরায় স্ক্যান') + '">' + ic('cam') + '</button>' +
       '<button type="button" data-a="upload" class="' + BTN_P + '">' + ic('up') + '<span>' + L('Upload', 'আপলোড') + '</span></button></div>';
   }
@@ -270,9 +270,9 @@
   var listing_glob = false;
   function filesView(trashOnly) {
     var l = listing(); listing_glob = l.glob;
-    var head = '<div class="sd">' + toolbar() +
+    var head = '<div class="sd">' + selBar(l) + toolbar() +
       '<div class="sd-bar" style="margin-top:-2px">' + (S.view === 'files' ? crumbs() : '<div class="sd-crumb"><button type="button" class="on">⭐ ' + L('Starred files', 'স্টার দেওয়া ফাইল') + '</button></div>') + '</div>' +
-      '<div class="sd-bar">' + chips(l.files) + (filtering() && S.view === 'files' ? '<button type="button" data-a="here" class="sd-chip' + (S.here ? ' on' : '') + '">' + (S.here ? L('Only this folder', 'শুধু এই ফোল্ডার') : L('Everywhere', 'সব ফোল্ডারে')) + '</button>' : '') + '</div>' + selBar(l);
+      '<div class="sd-bar">' + chips(l.files) + (filtering() && S.view === 'files' ? '<button type="button" data-a="here" class="sd-chip' + (S.here ? ' on' : '') + '">' + (S.here ? L('Only this folder', 'শুধু এই ফোল্ডার') : L('Everywhere', 'সব ফোল্ডারে')) + '</button>' : '') + '</div>';
     if (!l.files.length && !l.folders.length) {
       return head + '<div class="sd-card sd-empty">' + (filtering() ? L('No file matches.', 'কোনো ফাইল মেলেনি।') : S.view === 'starred' ? L('No starred files yet. Tap ☆ on a file.', 'এখনও স্টার দেওয়া ফাইল নেই। ফাইলে ☆ চাপুন।') : L('This folder is empty. Upload files or drop them here.', 'ফোল্ডারটা খালি। ফাইল আপলোড করুন বা এখানে টেনে ছাড়ুন।')) + '</div></div>';
     }

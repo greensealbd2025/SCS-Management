@@ -358,7 +358,7 @@
     if (body.getAttribute('data-lang') === S.lang) return;
     body.setAttribute('data-lang', S.lang);
     body.innerHTML = '<div class="card"><div class="pf-top"><input class="inp" id="pfQ" placeholder="' + esc(LL('Search PDF title or folder…', 'পিডিএফের টাইটেল বা ফোল্ডার খুঁজুন…')) + '">' +
-      btn('newfolder', '', '📁＋ ' + esc(LL('New folder', 'নতুন ফোল্ডার'))) + btn('pick', '', '⬆ ' + esc(LL('Upload PDF', 'পিডিএফ আপলোড')), 'pk') + '</div>' +
+      btn('newfolder', '', esc(LL('New Folder', 'নতুন ফোল্ডার'))) + btn('pick', '', '⬆ ' + esc(LL('Upload PDF', 'পিডিএফ আপলোড')), 'pk') + '</div>' +
       '<input type="file" id="pfFile" accept="application/pdf,.pdf" multiple hidden>' +
       '<div class="pf-crumb" id="pfCrumb"></div><div class="pf-drop" id="pfDrop"></div><div id="pfFolderList"></div><div id="pfList"></div></div>';
     var drop = $id('pfDrop');
@@ -800,7 +800,7 @@
 
 window.SCS_TOOLS_OWN = 1;   /* this app has its own toolbar menu (above) */
 /* compact document list + title editing (assets/scs-doclist.js) */
-(function () { var s = document.createElement('script'); s.src = '../../assets/scs-doclist.js?v=202612081000'; document.body.appendChild(s); })();
+(function () { var s = document.createElement('script'); s.src = '../../assets/scs-doclist.js?v=202612281200'; document.body.appendChild(s); })();
 /* v74: keep formatting inside elements; autosave does not move the cursor */
 (function () { var s = document.createElement('script'); s.src = '../../assets/scs-richtext.js?v=202612081500'; document.body.appendChild(s); })();
 

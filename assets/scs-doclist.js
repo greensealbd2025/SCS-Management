@@ -499,7 +499,7 @@
     bar.appendChild(x); document.body.appendChild(bar);
     placeSel();
     /* the bar must not hide the row that was just clicked */
-    var tr = selRow(); if (tr) { var b = bar.getBoundingClientRect(), r = tr.getBoundingClientRect(); if (b.bottom > r.top && b.top < r.bottom) window.scrollBy(0, r.top - b.bottom - 4); }
+    setTimeout(function () { var tr = selRow(); if (sel !== id || !tr) return; var b = bar.getBoundingClientRect(), r = tr.getBoundingClientRect(); if (b.bottom > r.top && b.top < r.bottom) window.scrollBy(0, r.top - b.bottom - 4); }, 450);
     selTimer = setInterval(placeSel, 400);
   }
   window.addEventListener('scroll', placeSel, { passive: true });
@@ -510,6 +510,7 @@
     body.addEventListener('click', function (e) {
       var tr = e.target.closest('table.scsc tbody tr[data-scsid]');
       if (!tr || e.target.closest('input,button,a,label,select,[data-ar],.c-cb')) return;
+      if (e.detail > 1) return;
       if (sel === tr.getAttribute('data-scsid')) clearSel(); else select(tr.getAttribute('data-scsid'));
     });
   });
@@ -781,4 +782,67 @@
     var nb = document.querySelector('.el[data-id="' + id + '"] .elbar button[data-act="' + act + '"]');
     if (nb) nb.click();
   }, true);
+})();
+
+/* ডাবল ক্লিকে ফাইল খোলা · সিলেক্ট মেনু ওপরে · "নতুন ফোল্ডার" লেখা বোতাম */
+(function () {
+  if (window.SCS_TOOLS_OWN) return;   /* শুধু কোটেশন / ওয়ার্ক অর্ডার / ওয়ার্কস্পেস */
+  var tx = function (en, bn) { return typeof L === 'function' ? L(en, bn) : bn; };
+  var ROW = '#companiesBody table.scsc tbody tr[data-scsid], #archiveBody table.scsc tbody tr[data-scsid], #companiesBody .qc, #archiveBody .qc';
+  var SKIP = 'input,button,a,label,select,textarea,.c-cb';
+  function hit(e) { return e.target.closest && !e.target.closest(SKIP) && e.target.closest(ROW); }
+  document.addEventListener('mousedown', function (e) { if (e.detail > 1 && hit(e)) e.preventDefault(); });
+  document.addEventListener('dblclick', function (e) {
+    var row = hit(e); if (!row) return;
+    var b = row.querySelector('[data-ar="view"]'), id = row.getAttribute('data-scsid');
+    var x = document.querySelector('#scsSel > button'); if (x) x.click();
+    if (b) b.click(); else if (id && typeof archiveAction === 'function') archiveAction('view', id);
+  });
+
+  var body = document.getElementById('companiesBody'); if (!body) return;
+  var css = document.createElement('style');
+  css.textContent = '#companiesBody>#wsfBar,#companiesBody>#wsxSel,#companiesBody>#scsTopSel{display:flex;flex-wrap:wrap;gap:6px;align-items:center;position:sticky;z-index:30;margin:0 0 8px;padding:8px 10px;border-radius:12px;border:1px solid rgba(219,39,119,.35);background:linear-gradient(rgba(219,39,119,.08),rgba(219,39,119,.08)),var(--card,#fff)}';
+  document.head.appendChild(css);
+
+  function selBtn(bar, act, label) {
+    var src = body.querySelector('[data-co-act="' + act + '"]');
+    if (!src || bar.querySelector('[data-top="' + act + '"]')) return;
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm'; b.setAttribute('data-top', act); b.textContent = label;
+    if (act === 'delSel') b.setAttribute('data-scsdel', '');
+    b.onclick = function () { var s = body.querySelector('[data-co-act="' + act + '"]'); if (s) s.click(); };
+    bar.appendChild(b);
+  }
+  function tidy() {
+    /* নতুন ফোল্ডার: আইকন নয়, সরাসরি লেখা */
+    [].forEach.call(body.querySelectorAll('[data-co-act="ws:newSub"], [data-co-act="ws:newMain"]'), function (b) {
+      var t = tx('New Folder', 'নতুন ফোল্ডার');
+      if (b.textContent !== t || b.firstElementChild) { b.textContent = t; b.classList.remove('wsib'); }
+    });
+    /* ফাইল মার্ক করলে মেনু ওপরে */
+    var n = body.querySelectorAll('[data-sel]:checked').length;
+    var bar = document.getElementById('wsxSel'), own = document.getElementById('scsTopSel');
+    if (own && (bar || !n)) { own.remove(); own = null; }
+    if (!bar && n) {
+      bar = own;
+      if (!bar && body.querySelector('[data-co-act="mvSel"], [data-co-act="delSel"]')) {
+        bar = document.createElement('div'); bar.id = 'scsTopSel'; bar.className = 'no-print';
+        bar.appendChild(document.createElement('b')); body.insertBefore(bar, body.firstChild);
+      }
+      if (bar) { var h = bar.querySelector('b'), label = n + ' ' + tx('selected', 'টি মার্ক'); if (h.textContent !== label) h.textContent = label; }
+    }
+    if (bar && n) { selBtn(bar, 'mvSel', '⇄ ' + tx('Move', 'সরান')); selBtn(bar, 'delSel', '🗑 ' + tx('Delete', 'ডিলিট')); }
+    var nav = document.querySelector('#app .nav') || document.querySelector('.nav');
+    var top = (nav && /sticky|fixed/.test(getComputedStyle(nav).position) ? nav.offsetHeight : 0) + 'px';
+    var first = body.firstChild;
+    ['scsTopSel', 'wsxSel', 'wsfBar'].forEach(function (id) {
+      var m = document.getElementById(id); if (!m) return;
+      if (m.style.top !== top) m.style.top = top;
+      if (m.parentNode !== body || (m !== first && !/^(scsTopSel|wsxSel|wsfBar)$/.test((m.previousSibling || {}).id))) body.insertBefore(m, body.firstChild);
+    });
+  }
+  var due = 0;
+  function later() { if (!due) due = setTimeout(function () { due = 0; tidy(); }, 30); }
+  new MutationObserver(later).observe(body, { childList: true, subtree: true });
+  body.addEventListener('change', later);
+  tidy();
 })();
