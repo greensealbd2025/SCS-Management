@@ -190,7 +190,7 @@
 
   /** ব্যাকআপ ফাইল বানানো (ডাউনলোড ও Drive দুটোতেই একই ফাইল) */
   /* v77: অ্যাপের নিজের টেবিল (Daily Visit, Product Purchase…) — অ্যাপের ব্যাকআপে এগুলোও যায় */
-  var NATIVE = ['daily-report', 'product-purchase'];   // ডাটা নিজের টেবিলে (gas_* এ নয়)
+  var NATIVE = ['daily-report', 'product-purchase', 'scanned-docs'];   // ডাটা নিজের টেবিলে (gas_* এ নয়)
   function appTablesEmit(app, W, prog, counts) {
     return rpc('scs_backup_app_tables_info', { p_app: app }).catch(function (e) {
       if (NATIVE.indexOf(app) >= 0) throw new Error(T('Run the latest supabase/schema.sql (v43) in Supabase first — the tables of this app are not in the backup yet. ', 'আগে Supabase এ নতুন supabase/schema.sql (v43) চালান — এই অ্যাপের টেবিল এখনো ব্যাকআপে আসছে না। ') + SCS.err(e));

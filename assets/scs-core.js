@@ -2292,6 +2292,7 @@
     'worker-attendance': { get: function () { return S.screen === 'app' ? S.tab : null; }, set: function (v) { if (v !== 'admin' && S.screen === 'app') { S.tab = v; render(); } } },
 
     'product-purchase': { get: function () { return window.SCSPP.place(); }, ready: function () { return !!window.SCSPP && window.SCSPP.ready(); }, set: function (p) { if (window.SCSPP) window.SCSPP.restore(p); }, once: true },
+    'scanned-docs': { get: function () { return window.SCSSD.place(); }, ready: function () { return !!window.SCSSD && window.SCSSD.ready(); }, set: function (p) { if (window.SCSSD) window.SCSSD.restore(p); }, once: true },
 
     /* Quotation, Workspace: খোলা ডকুমেন্ট (দেখা/এডিট), ফোল্ডার, আর পাতার কোথায় ছিলাম */
     'quotation': null, 'workspace': null, 'submit-workorder': null,
