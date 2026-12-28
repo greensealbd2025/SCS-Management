@@ -404,7 +404,7 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
   }
   /* v38: খোলা অ্যাডমিন ফ্রেম মনে রাখা (আবার খুললে সাথে সাথে), কার্ডে মাউস/আঙুল পড়লেই আগে থেকে লোড শুরু */
   var AAF = [], aaCur = null, AA_KEEP = 4;
-  var AA_NOADMIN = ['product-purchase'];   // আলাদা অ্যাডমিন অংশ নেই — পুরো অ্যাপ না এনে সরাসরি লগ
+  var AA_NOADMIN = ['product-purchase', 'scanned-docs'];   // আলাদা অ্যাডমিন অংশ নেই — পুরো অ্যাপ না এনে সরাসরি লগ
   function aaUrl(key, sub) { sub = sub || (key === 'monthly-report' ? 'loan' : AA_NOADMIN.indexOf(key) >= 0 ? 'log' : 'admin'); if (sub === 'log') return SCS.url('/activity.html') + '?embed=1&admin=1&app=' + encodeURIComponent(key); return SCS.url('/apps/' + key + '/') + (sub === 'admin' || sub === 'loan' ? '?scs_embed=admin' : '?scs_setup=' + sub); }
   function aaFrame(url) {
     var f = AAF.filter(function (x) { return x.url === url; })[0];
@@ -1621,6 +1621,7 @@ main .in-f{border-radius:9px;border-color:var(--adm-line)}
     'monthly-report': [['mr_month_data', 'Monthly reports'], ['mr_settings', 'Settings']],
     'daily-report': [['visit_entries', 'Visit reports']],
     'product-purchase': [['purchase_companies', 'Companies'], ['purchase_entries', 'Purchase entries']],
+    'scanned-docs': [['doc_folders', 'Folders'], ['doc_files', 'Files']],
     'leave': [['leave_applications', 'Leave applications'], ['leave_employees', 'Employees'], ['leave_settings', 'Settings'], ['leave_signatures', 'Signatures & seal']]
   };
   var nf = { rules: [], hidden: [] };
