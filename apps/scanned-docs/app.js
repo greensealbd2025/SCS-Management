@@ -239,6 +239,7 @@
       '<span style="flex:1"></span>' +
       (S.view === 'files' ? '<button type="button" data-a="newfolder" class="' + BTN_S + '">' + '<span>' + L('New folder', 'নতুন ফোল্ডার') + '</span></button>' : '') +
       '<button type="button" data-a="camera" class="' + BTN_S + '" title="' + L('Scan with camera', 'ক্যামেরায় স্ক্যান') + '">' + ic('cam') + '</button>' +
+      '<button type="button" data-a="upfolder" class="' + BTN_S + '">' + '<span>' + L('Upload folder', 'ফোল্ডার আপলোড') + '</span></button>' +
       '<button type="button" data-a="upload" class="' + BTN_P + '">' + ic('up') + '<span>' + L('Upload', 'আপলোড') + '</span></button></div>';
   }
   function selBar(l) {
@@ -329,6 +330,38 @@
     document.body.appendChild(inp);
     inp.addEventListener('change', function () { var fs = [].slice.call(inp.files); inp.remove(); if (fs.length) uploadDialog(fs, opt && opt.camera); });
     inp.click();
+  }
+  /* ফোল্ডার আপলোড: সাব-ফোল্ডারসহ একই গঠনে */
+  function pickFolder() {
+    var inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.style.display = 'none';
+    if (!('webkitdirectory' in inp)) return SCS.toast('⚠️ ' + L('This browser cannot upload folders. Use a computer.', 'এই ব্রাউজারে ফোল্ডার আপলোড হয় না। কম্পিউটার ব্যবহার করুন।'));
+    inp.webkitdirectory = true; document.body.appendChild(inp);
+    inp.addEventListener('change', function () { var fs = [].slice.call(inp.files); inp.remove(); if (fs.length) uploadFolder(fs, S.view === 'files' ? S.fid : ''); });
+    inp.click();
+  }
+  function uploadFolder(files, root) {
+    var made = {}, ok = 0, bad = 0, chain = Promise.resolve();
+    function folderFor(parts) {
+      return parts.reduce(function (p, name) {
+        return p.then(function (parent) {
+          var key = (parent || '') + '/' + name.toLowerCase();
+          if (made[key]) return made[key];
+          var old = D.folders.filter(function (x) { return live(x) && (x.parent_id || '') === (parent || '') && x.name.toLowerCase() === name.toLowerCase(); })[0];
+          if (old) return (made[key] = old.id);
+          var id = uid();
+          return SCS.q(sb.from(TF).insert([{ id: id, parent_id: parent || null, name: name }])).then(function () { return (made[key] = id); });
+        });
+      }, Promise.resolve(root || ''));
+    }
+    files.forEach(function (file, i) {
+      var parts = (file.webkitRelativePath || file.name).split('/'); parts.pop();
+      if (file.name.charAt(0) === '.' || file.name === 'Thumbs.db' || file.name === 'desktop.ini') return;
+      chain = chain.then(function () {
+        SCS.toast('⬆ ' + L('Uploading ', 'আপলোড হচ্ছে ') + (i + 1) + ' / ' + files.length);
+        return folderFor(parts).then(function (fid) { return putOne(file, fid, '', 'd' + i); }).then(function () { ok++; }, function () { bad++; });
+      });
+    });
+    chain.then(refresh).then(function () { SCS.toast('✅ ' + L('Uploaded ', 'আপলোড হয়েছে ') + ok + (bad ? ' · ⚠ ' + bad + L(' failed', ' টি হয়নি') : '')); });
   }
   function safeExt(name) { var e = extOf(name); return e ? '.' + e : ''; }
   function mimeOf(file) { return file.type || ({ pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', txt: 'text/plain', csv: 'text/csv', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }[extOf(file.name)] || 'application/octet-stream'); }
@@ -579,6 +612,7 @@
     if (a === 'edit') { var f4 = fileById(id); return f4 && editForm(f4); }
     if (a === 'move1') return moveDialog([id], []);
     if (a === 'del1') { var f5 = fileById(id); return SCS.confirmBox(L('Move to Trash?', 'ট্র্যাশে পাঠাবেন?'), f5 ? f5.title : '', L('Yes, delete', 'হ্যাঁ, ডিলিট'), true).then(function (y) { if (!y) return; return softDelete([id], []).then(function () { closeModal(); SCS.toast(L('Moved to Trash', 'ট্র্যাশে গেছে')); return refresh(); }); }).catch(fail); }
+    if (a === 'upfolder') return pickFolder();
     if (a === 'newfolder') return folderForm(null, S.fid);
     if (a === 'upload') return pickFiles();
     if (a === 'camera') return pickFiles({ camera: true });

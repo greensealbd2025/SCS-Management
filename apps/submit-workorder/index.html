@@ -10049,7 +10049,7 @@ renderCompanies = function () {
         ib('ws:newSub', 'folder', L('New sub-folder', 'নতুন সাব-ফোল্ডার')) + ib('ws:ren', 'pen', L('Rename this folder', 'এই ফোল্ডারের নাম বদল')) + ib('ws:del', 'trash', L('Delete this folder', 'এই ফোল্ডার ডিলিট'), 'dn')) +
       ib('ws:upl', 'cloud', L('Upload this folder to Google Drive', 'এই ফোল্ডার গুগল ড্রাইভে আপলোড')) + '</div></div>';
     var kids = wsChildren(g, CV.pj); WS.subs = kids;
-    if (kids.length) h += wsfSubs(g, kids);
+    var subsHtml = kids.length ? wsfSubs(g, kids) : '';   /* ডকুমেন্ট ওপরে, সাব-ফোল্ডার নিচে */
     var rows = sortRows(g.rows.filter(function (r) { return wsNorm(r.project) === CV.pj && matchRow(r, CV.rq); }));
     h += '<div class="wsdocbar"><span class="wsdoct">' + ic('file') + esc(L('Documents', 'ডকুমেন্ট')) + ' <span class="badge f">' + rows.length + '</span></span><input class="inp" id="rq" placeholder="' + esc(L('Search in this folder…', 'এই ফোল্ডারে খুঁজুন…')) + '" value="' + esc(CV.rq || '') + '">' +
       '<select class="inp" id="cosort"><option value="serial"' + (CVV.sort === 'serial' ? ' selected' : '') + '>' + esc(L('Serial', 'সিরিয়াল')) + '</option><option value="date"' + (CVV.sort === 'date' ? ' selected' : '') + '>' + esc(L('Date', 'তারিখ')) + '</option><option value="total"' + (CVV.sort === 'total' ? ' selected' : '') + '>' + esc(L('Amount', 'অ্যামাউন্ট')) + '</option><option value="status"' + (CVV.sort === 'status' ? ' selected' : '') + '>' + esc(L('Status', 'স্ট্যাটাস')) + '</option></select>' +
@@ -10058,6 +10058,7 @@ renderCompanies = function () {
     else h += '<div class="tbl-wrap"><table class="list" style="margin-top:10px"><thead><tr><th><input type="checkbox" data-selall></th><th>#</th><th>' + esc(L('Document No.', 'ডকুমেন্ট নং')) + '</th><th>' + esc(t('date')) + '</th><th>' + esc(L('Title', 'টাইটেল')) + '</th><th title="' + esc(t('status')) + '" style="width:28px">•</th><th></th></tr></thead><tbody>' +
       rows.map(function (r, i) { return '<tr' + mkAttr(r) + '><td>' + selCb(r) + '</td><td>' + (i + 1) + '</td><td><b>' + esc(r.no) + '</b></td><td>' + esc(r.date) + '</td><td class="tr sj ws-subj" style="min-width:220px">' + wsTitleCell(r) + '</td><td style="text-align:center">' + (r.status === 'Final' || r.status === 'Saved' ? '<span title="' + esc(r.status === 'Final' ? t('final') : L('Completed', 'সম্পন্ন')) + '" style="font-size:15px">✅</span>' : '<span title="' + esc(L('Unfinished', 'অসম্পূর্ণ')) + '" style="font-size:15px">✏️</span>') + '</td><td>' + qActs(r) + '</td></tr>'; }).join('') + '</tbody></table></div>';
     if (rows.length) h += '<div class="qcards" style="margin-top:10px">' + rows.map(function (r, i) { return '<div class="qc"><div class="t"><div>' + selCb(r) + ' <b>' + (i + 1) + '. ' + esc(r.no) + '</b><div class="muted">' + esc(r.date) + '</div></div>' + statusBadge(r) + '</div><div style="margin-top:4px">' + wsTitleCell(r) + '</div><div style="margin-top:4px;font-weight:700">' + esc(fmtMoney(r.total)) + '</div>' + qActs(r) + '</div>'; }).join('') + '</div>';
+    h += subsHtml;
   }
   var kid = document.activeElement && (document.activeElement.id === 'coq' || document.activeElement.id === 'rq') ? document.activeElement.id : '';
   b.innerHTML = h; b.setAttribute('data-lvl', CV.co ? 'list' : 'co');
@@ -10615,5 +10616,5 @@ pickGroupProject = function (title, cb) {
 
 </script>
 <!-- ============ SCS Management: অ্যাপ-ভিত্তিক সমন্বয় ============ -->
-<script src="adapter.js?v=202612281200"></script><script src="../../assets/scs-wsx.js?v=202612231600"></script></body>
+<script src="adapter.js?v=202612291000"></script><script src="../../assets/scs-wsx.js?v=202612231600"></script></body>
 </html>

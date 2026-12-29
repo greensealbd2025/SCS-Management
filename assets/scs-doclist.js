@@ -786,7 +786,7 @@
 
 /* ডাবল ক্লিকে ফাইল খোলা · সিলেক্ট মেনু ওপরে · "নতুন ফোল্ডার" লেখা বোতাম */
 (function () {
-  if (window.SCS_TOOLS_OWN) return;   /* শুধু কোটেশন / ওয়ার্ক অর্ডার / ওয়ার্কস্পেস */
+  if (/\/(projects|bill)\//.test(location.pathname)) return;   /* শুধু কোটেশন / ওয়ার্ক অর্ডার / ওয়ার্কস্পেস */
   var tx = function (en, bn) { return typeof L === 'function' ? L(en, bn) : bn; };
   var ROW = '#companiesBody table.scsc tbody tr[data-scsid], #archiveBody table.scsc tbody tr[data-scsid], #companiesBody .qc, #archiveBody .qc';
   var SKIP = 'input,button,a,label,select,textarea,.c-cb';
@@ -794,7 +794,8 @@
   document.addEventListener('mousedown', function (e) { if (e.detail > 1 && hit(e)) e.preventDefault(); });
   document.addEventListener('dblclick', function (e) {
     var row = hit(e); if (!row) return;
-    var b = row.querySelector('[data-ar="view"]'), id = row.getAttribute('data-scsid');
+    var id = row.getAttribute('data-scsid') || (row.querySelector('[data-id]') || { getAttribute: function () { return ''; } }).getAttribute('data-id');
+    var b = row.querySelector('[data-ar="view"]') || (id && e.currentTarget.querySelector('.acts [data-ar="view"][data-id="' + id + '"]'));
     var x = document.querySelector('#scsSel > button'); if (x) x.click();
     if (b) b.click(); else if (id && typeof archiveAction === 'function') archiveAction('view', id);
   });
@@ -814,8 +815,8 @@
   }
   function tidy() {
     /* নতুন ফোল্ডার: আইকন নয়, সরাসরি লেখা */
-    [].forEach.call(body.querySelectorAll('[data-co-act="ws:newSub"], [data-co-act="ws:newMain"]'), function (b) {
-      var t = tx('New Folder', 'নতুন ফোল্ডার');
+    [].forEach.call(body.querySelectorAll('[data-co-act="ws:newSub"], [data-co-act="ws:newMain"], [data-co-act="ws:newDoc"]'), function (b) {
+      var t = b.getAttribute('data-co-act') === 'ws:newDoc' ? tx('New Document', 'নতুন ডকুমেন্ট') : tx('New Folder', 'নতুন ফোল্ডার');
       if (b.textContent !== t || b.firstElementChild) { b.textContent = t; b.classList.remove('wsib'); }
     });
     /* ফাইল মার্ক করলে মেনু ওপরে */

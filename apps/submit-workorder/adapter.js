@@ -800,7 +800,7 @@
 
 window.SCS_TOOLS_OWN = 1;   /* this app has its own toolbar menu (above) */
 /* compact document list + title editing (assets/scs-doclist.js) */
-(function () { var s = document.createElement('script'); s.src = '../../assets/scs-doclist.js?v=202612281200'; document.body.appendChild(s); })();
+(function () { var s = document.createElement('script'); s.src = '../../assets/scs-doclist.js?v=202612291000'; document.body.appendChild(s); })();
 /* v74: keep formatting inside elements; autosave does not move the cursor */
 (function () { var s = document.createElement('script'); s.src = '../../assets/scs-richtext.js?v=202612081500'; document.body.appendChild(s); })();
 
