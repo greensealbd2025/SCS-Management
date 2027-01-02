@@ -228,6 +228,78 @@
     if (S.tag) h += '<button type="button" data-a="ftag" data-v="" class="sd-chip on">🏷 ' + esc(S.tag) + ' ✕</button>';
     return h;
   }
+  /* ---------- ডিলিট: ৩ ধাপে কনফার্ম, প্রতি ধাপে বোতামের জায়গা বদলায় ---------- */
+  var askOnce = SCS.confirmBox;
+  SCS.confirmBox = function (title, text, ok, danger) {
+    if (!danger) return askOnce.apply(SCS, arguments);
+    return new Promise(function (res) {
+      var w = document.createElement('div'), step = 1;
+      var pos = [['center', 'center', 'row'], ['flex-start', 'flex-start', 'row-reverse'], ['flex-end', 'flex-end', 'column-reverse']];
+      var end = function (v) { w.remove(); res(v); };
+      var draw = function () {
+        var p = pos[step - 1];
+        w.style.cssText = 'position:fixed;inset:0;z-index:2147483600;display:flex;padding:24px;background:rgba(2,6,23,.65);align-items:' + p[0] + ';justify-content:' + p[1];
+        w.innerHTML = '<div style="background:#fff;color:#0f172a;border-radius:16px;padding:18px;width:340px;max-width:100%;overflow-wrap:anywhere"><b>⚠️ ' + esc(title) + ' (' + step + '/3)</b><p style="font-size:13px;margin:8px 0 14px">' + esc(text) + '</p>' +
+          '<div style="display:flex;gap:28px;justify-content:space-between;flex-direction:' + p[2] + '"><button type="button" class="' + BTN_S + '" data-no>' + L('Cancel', 'বাতিল') + '</button><button type="button" class="' + BTN_D + '" data-yes disabled>' + esc(step < 3 ? ok : '‼ ' + ok) + '</button></div></div>';
+        var y = w.querySelector('[data-yes]'), n = w.querySelector('[data-no]');
+        setTimeout(function () { y.disabled = false; }, 700);
+        n.onclick = function () { end(false); };
+        y.onclick = function (e) { e.stopPropagation(); if (step === 3) return end(true); step++; draw(); };
+        n.focus();
+      };
+      w.onclick = function (e) { e.stopPropagation(); };
+      document.body.appendChild(w); draw();
+    });
+  };
+
+  /* ---------- পিডিএফ ভিউয়ার (pdf.js): দরকার মতো পাতা লোড, বড় ফাইলও চলে ---------- */
+  var PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/', pdfLib;
+  function loadPdfLib() {
+    return pdfLib || (pdfLib = new Promise(function (res, rej) {
+      var sc = document.createElement('script'); sc.src = PDFJS + 'pdf.min.js';
+      sc.onload = function () { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js'; res(window.pdfjsLib); };
+      sc.onerror = function () { pdfLib = null; sc.remove(); rej(new Error('pdf.js')); };
+      document.head.appendChild(sc);
+    }));
+  }
+  function showPdf(holder, url) {
+    var box = document.createElement('div'); box.className = 'sd-pdf';
+    box.innerHTML = '<div class="sd-zoom"><button type="button">−</button><span></span><button type="button">＋</button></div><div class="sd-pages"><p>' + L('Loading PDF…', 'পিডিএফ লোড হচ্ছে…') + '</p></div>';
+    var old = holder.querySelector('.none'); if (old) old.remove();
+    holder.insertBefore(box, holder.firstChild);
+    var pages = box.lastChild, label = box.querySelector('span'), zoom = 1, io;
+    var failed = function () { box.outerHTML = '<iframe src="' + esc(url) + '"></iframe>'; };
+    loadPdfLib().then(function (lib) {
+      var task = lib.getDocument({ url: url, isEvalSupported: false, cMapUrl: PDFJS + 'cmaps/', cMapPacked: true, rangeChunkSize: 1048576 });
+      task.onProgress = function (p) { var m = pages.querySelector('p'); if (m && p.total) m.textContent = L('Loading PDF… ', 'পিডিএফ লোড হচ্ছে… ') + Math.min(100, Math.round(p.loaded / p.total * 100)) + '%'; };
+      return task.promise;
+    }).then(function (doc) {
+      function draw(el) {
+        if (el.firstChild) return;
+        var c = document.createElement('canvas'), z = zoom; el.appendChild(c);
+        doc.getPage(+el.dataset.n).then(function (pg) {
+          if (!c.isConnected || z !== zoom) return;
+          var base = pg.getViewport({ scale: 1 }), cssW = Math.min(pages.clientWidth - 16, 1200) * zoom, sc = cssW / base.width;
+          var k = Math.min(window.devicePixelRatio || 1, Math.sqrt(12e6 / (cssW * base.height * sc))), vp = pg.getViewport({ scale: sc * k });
+          c.width = vp.width; c.height = vp.height; c.style.width = cssW + 'px';
+          el.style.width = cssW + 'px'; el.style.minHeight = (base.height * sc) + 'px';
+          pg.render({ canvasContext: c.getContext('2d'), viewport: vp });
+        });
+      }
+      function layout() {
+        if (io) io.disconnect();
+        pages.innerHTML = ''; label.textContent = Math.round(zoom * 100) + '% · ' + doc.numPages + L(' page(s)', ' পাতা');
+        var w = Math.min(pages.clientWidth - 16, 1200) * zoom;
+        io = new IntersectionObserver(function (list) { list.forEach(function (x) { if (x.isIntersecting) draw(x.target); else x.target.innerHTML = ''; }); }, { root: pages, rootMargin: '900px' });
+        for (var n = 1; n <= doc.numPages; n++) { var d = document.createElement('div'); d.className = 'sd-page'; d.dataset.n = n; d.style.width = w + 'px'; d.style.minHeight = (w * 1.414) + 'px'; pages.appendChild(d); io.observe(d); }
+      }
+      var b = box.querySelectorAll('.sd-zoom button');
+      b[0].onclick = function () { zoom = Math.max(0.5, zoom - 0.25); layout(); };
+      b[1].onclick = function () { zoom = Math.min(3, zoom + 0.25); layout(); };
+      layout();
+    }).catch(failed);
+  }
+
   function toolbar() {
     var sortOpts = [['date', L('Date', 'তারিখ')], ['name', L('Name', 'নাম')], ['size', L('Size', 'সাইজ')], ['type', L('Type', 'ধরন')]].map(function (o) { return '<option value="' + o[0] + '"' + (S.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('');
     var vm = function (k, icn) { return '<button type="button" data-a="vm" data-v="' + k + '" class="' + (S.vm === k ? NAV_ON : NAV_OFF) + '" title="' + k + '">' + ic(icn) + '</button>'; };
@@ -266,8 +338,8 @@
   }
   function folderCard(f) {
     var on = S.sel['d' + f.id], c = itemCount(f.id), sc = subfolders(f.id).length;
-    return '<div class="sd-item sd-folder' + (on ? ' sel' : '') + '" data-a="gofolder" data-id="' + f.id + '"><div class="sd-ck' + (on ? ' on' : '') + '" data-a="sel" data-id="d' + f.id + '" style="top:4px;left:4px">' + (on ? ic('check', 'w-3 h-3') : '') + '</div><div class="fi">📁</div><div style="min-width:0;flex:1"><div class="sd-name" style="-webkit-line-clamp:1">' + esc(f.name) + '</div><div class="sd-sub"><span>' + c + ' ' + L('files', 'ফাইল') + '</span>' + (sc ? '<span>' + sc + ' ' + L('folders', 'ফোল্ডার') + '</span>' : '') + '</div></div>' +
-      '<button type="button" class="sd-dots" data-a="imenu" data-id="' + 'd' + f.id + '" title="' + L('Options', 'অপশন') + '">⋮</button>' + '</div>';
+    return '<div class="sd-item sd-folder' + (on ? ' sel' : '') + '" data-a="gofolder" data-id="' + f.id + '"><div class="sd-ck' + (on ? ' on' : '') + '" data-a="sel" data-id="d' + f.id + '" style="top:4px;left:4px">' + (on ? ic('check', 'w-3 h-3') : '') + '</div>' + '<button type="button" class="sd-dots" data-a="imenu" data-id="' + 'd' + f.id + '" title="' + L('Options', 'অপশন') + '">⋮</button>' + '<div class="fi">📁</div><div style="min-width:0;flex:1"><div class="sd-name" style="-webkit-line-clamp:1">' + esc(f.name) + '</div><div class="sd-sub"><span>' + c + ' ' + L('files', 'ফাইল') + '</span>' + (sc ? '<span>' + sc + ' ' + L('folders', 'ফোল্ডার') + '</span>' : '') + '</div></div>' +
+      + '</div>';
   }
   var listing_glob = false;
   function filesView(trashOnly) {
@@ -279,11 +351,11 @@
       return head + '<div class="sd-card sd-empty">' + (filtering() ? L('No file matches.', 'কোনো ফাইল মেলেনি।') : S.view === 'starred' ? L('No starred files yet. Tap ☆ on a file.', 'এখনও স্টার দেওয়া ফাইল নেই। ফাইলে ☆ চাপুন।') : L('This folder is empty. Upload files or drop them here.', 'ফোল্ডারটা খালি। ফাইল আপলোড করুন বা এখানে টেনে ছাড়ুন।')) + '</div></div>';
     }
     if (S.vm === 'list') {
-      var rows = l.folders.map(function (f) { return '<tr class="row" data-a="gofolder" data-id="' + f.id + '"><td style="width:28px"><div class="sd-ck' + (S.sel['d' + f.id] ? ' on' : '') + '" style="position:static" data-a="sel" data-id="d' + f.id + '">' + (S.sel['d' + f.id] ? ic('check', 'w-3 h-3') : '') + '</div></td><td colspan="2"><b>📁 ' + esc(f.name) + '</b></td><td>—</td><td class="sd-hide-sm">' + itemCount(f.id) + ' ' + L('files', 'ফাইল') + '</td><td class="sd-hide-sm"></td><td></td></tr>'; }).join('') +
+      var rows = l.folders.map(function (f) { return '<tr class="row" data-a="gofolder" data-id="' + f.id + '"><td style="width:28px"><div class="sd-ck' + (S.sel['d' + f.id] ? ' on' : '') + '" style="position:static" data-a="sel" data-id="d' + f.id + '">' + (S.sel['d' + f.id] ? ic('check', 'w-3 h-3') : '') + '</div></td><td colspan="2"><b>' + '<button type="button" class="sd-dots" data-a="imenu" data-id="' + 'd' + f.id + '" title="' + L('Options', 'অপশন') + '">⋮</button>' + ' 📁 ' + esc(f.name) + '</b></td><td>—</td><td class="sd-hide-sm">' + itemCount(f.id) + ' ' + L('files', 'ফাইল') + '</td><td class="sd-hide-sm"></td><td></td></tr>'; }).join('') +
         l.files.map(function (f) {
           var k = kindOf(f), on = S.sel[f.id];
           return '<tr class="row' + (on ? ' sel' : '') + '" data-a="open" data-id="' + f.id + '"><td style="width:28px"><div class="sd-ck' + (on ? ' on' : '') + '" style="position:static" data-a="sel" data-id="' + f.id + '">' + (on ? ic('check', 'w-3 h-3') : '') + '</div></td>' +
-            '<td style="width:30px;font-size:18px">' + KINDS[k][1] + '</td><td><b>' + esc(f.title) + '</b> ' + '<button type="button" class="sd-dots" data-a="imenu" data-id="' + f.id + '" title="' + L('Options', 'অপশন') + '">⋮</button>' + '' + (l.glob ? '<div class="sd-sub"><span>📁 ' + esc(pathName(f.folder_id || '') || L('Root', 'মূল')) + '</span></div>' : '') + '<div>' + tagsOf(f).map(function (t) { return '<span class="sd-tg" data-a="ftag" data-v="' + esc(t) + '">' + esc(t) + '</span>'; }).join('') + '</div></td>' +
+            '<td style="width:30px;font-size:18px">' + KINDS[k][1] + '</td><td>' + '<button type="button" class="sd-dots" data-a="imenu" data-id="' + f.id + '" title="' + L('Options', 'অপশন') + '">⋮</button>' + ' <b>' + esc(f.title) + '</b>' + (l.glob ? '<div class="sd-sub"><span>📁 ' + esc(pathName(f.folder_id || '') || L('Root', 'মূল')) + '</span></div>' : '') + '<div>' + tagsOf(f).map(function (t) { return '<span class="sd-tg" data-a="ftag" data-v="' + esc(t) + '">' + esc(t) + '</span>'; }).join('') + '</div></td>' +
             '<td style="white-space:nowrap">' + size(f.size) + '</td><td class="sd-hide-sm" style="white-space:nowrap">' + (dmy(f.doc_date) || dstamp(f.created_at)) + '</td><td class="sd-hide-sm">' + esc(f.by_name) + '</td>' +
             '<td style="white-space:nowrap"><button type="button" class="sd-star' + (f.starred ? ' on' : '') + '" style="position:static;display:inline-flex" data-a="star" data-id="' + f.id + '">' + ic('star', 'w-4 h-4').replace('fill="none"', f.starred ? 'fill="currentColor"' : 'fill="none"') + '</button></td></tr>';
         }).join('');
@@ -551,7 +623,8 @@
     var nonePrev = function () { put('<div class="none"><div style="font-size:54px">' + KINDS[k][1] + '</div><div style="margin:8px 0 14px;font-weight:800">' + esc(f.file_name || f.title) + '</div><div style="margin-bottom:14px">' + L('No preview for this file type.', 'এই ধরনের ফাইলের প্রিভিউ নেই।') + '</div><button type="button" class="' + BTN_P + '" style="margin:auto" data-a="dl" data-id="' + f.id + '">' + ic('down') + '<span>' + L('Download', 'ডাউনলোড') + '</span></button></div>'); };
     if (k === 'text' && f.size < 600000) return SCS.download(f.path).then(function (b) { return b.text(); }).then(function (t) { put('<pre>' + esc(t.slice(0, 200000)) + '</pre>'); }).catch(function (e) { put('<div class="none">⚠️ ' + esc(SCS.err(e)) + '</div>'); });
     if (k === 'pdf' || k === 'image' || k === 'video' || k === 'audio') return signed(f.path).then(function (u) {
-      put(k === 'pdf' ? '<iframe src="' + esc(u) + '"></iframe>' : k === 'image' ? '<img alt="" src="' + esc(u) + '">' : k === 'video' ? '<video controls src="' + esc(u) + '"></video>' : '<audio controls src="' + esc(u) + '" style="margin:auto;width:80%"></audio>');
+      if (k === 'pdf') { if (S.prev === f.id) showPdf(holder, u); return; }
+        put(k === 'image' ? '<img alt="" src="' + esc(u) + '">' : k === 'video' ? '<video controls src="' + esc(u) + '"></video>' : '<audio controls src="' + esc(u) + '" style="margin:auto;width:80%"></audio>');
     }).catch(function (e) { put('<div class="none">⚠️ ' + esc(SCS.err(e)) + '<div style="margin-top:8px;font-size:12px">' + L('The file may be missing from storage.', 'ফাইলটা Storage এ নাও থাকতে পারে।') + '</div></div>'); });
     nonePrev();
   }

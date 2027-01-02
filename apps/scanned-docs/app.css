@@ -150,3 +150,18 @@ html.dark .sd-folder .fi{background:#422006}
 .sd-folder div,.sd-item b{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere}
 .sd-dots{border:1px solid var(--sd-bd);background:var(--sd-bg);color:var(--sd-tx);border-radius:8px;font-weight:900;font-size:16px;line-height:1;padding:4px 10px;cursor:pointer}
 .sd-item:not(.sd-folder)>.sd-dots{position:absolute;top:34px;right:6px;z-index:2}
+
+/* কম্প্যাক্ট লেআউট · ফুল স্ক্রিন প্রিভিউ */
+.sd-sel{top:0;margin-bottom:6px;padding:5px 8px}
+.sd-bar{margin-bottom:6px;gap:6px}
+.sd-item:not(.sd-folder)>.sd-dots{left:6px;right:auto}
+.sd-mod:has(.sd-box.wide){padding:0;z-index:2147483100}
+.sd-box.wide{max-width:none;width:100vw;height:100vh;height:100dvh;max-height:none;border-radius:0}
+.sd-pvh{padding:5px 10px}
+.sd-pdf{flex:1;min-width:0;display:flex;flex-direction:column}
+.sd-pages{flex:1;overflow:auto;padding:8px;color:#cbd5e1;text-align:left}
+.sd-page{margin:0 auto 10px;background:#fff}
+.sd-page canvas{display:block}
+.sd-zoom{display:flex;gap:10px;justify-content:center;align-items:center;padding:4px;color:#fff;font-size:12px}
+.sd-zoom button{background:#334155;color:#fff;border:0;border-radius:8px;width:34px;height:28px;font-size:18px;cursor:pointer}
+.sd-grid .sd-folder{padding-left:32px}
