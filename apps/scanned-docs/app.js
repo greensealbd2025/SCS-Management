@@ -95,9 +95,9 @@
   var folder = function (id) { return D.folders.filter(function (f) { return f.id === id; })[0]; };
   var fileById = function (id) { return D.files.filter(function (f) { return f.id === id; })[0]; };
   var subfolders = function (pid) { return D.folders.filter(function (f) { return live(f) && (f.parent_id || '') === (pid || ''); }).sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }); }); };
-  function pathOf(id) { var out = [], g = 0, f = folder(id); while (f && g++ < 50) { out.unshift(f); f = f.parent_id ? folder(f.parent_id) : null; } return out; }
+  function pathOf(id) { var out = [], g = 0, f = folder(id); while (f && g++ < 2000) { out.unshift(f); f = f.parent_id ? folder(f.parent_id) : null; } return out; }
   var pathName = function (id) { return pathOf(id).map(function (f) { return f.name; }).join(' / '); };
-  function descendants(id) { var out = [], q = [id], g = 0; while (q.length && g++ < 5000) { var c = q.shift(); D.folders.forEach(function (f) { if ((f.parent_id || '') === c && out.indexOf(f.id) < 0) { out.push(f.id); q.push(f.id); } }); } return out; }
+  function descendants(id) { var out = [], q = [id], g = 0; while (q.length && g++ < 100000) { var c = q.shift(); D.folders.forEach(function (f) { if ((f.parent_id || '') === c && out.indexOf(f.id) < 0) { out.push(f.id); q.push(f.id); } }); } return out; }
   var filesIn = function (fid) { return D.files.filter(function (f) { return live(f) && (f.folder_id || '') === (fid || ''); }); };
   function itemCount(fid) { var ids = [fid].concat(descendants(fid)); return D.files.filter(function (f) { return live(f) && ids.indexOf(f.folder_id || '') >= 0; }).length; }
 
@@ -249,7 +249,7 @@
       '<button type="button" data-a="selall" class="' + BTN_S + '">' + L('Select all', 'সব মার্ক') + '</button>' +
       '<button type="button" data-a="bdown" class="' + BTN_S + '">' + ic('zip') + '<span>' + L('Download', 'ডাউনলোড') + '</span></button>' +
       (ik.length ? '<button type="button" data-a="btag" class="' + BTN_S + '">' + ic('tag') + '<span>' + L('Tags', 'ট্যাগ') + '</span></button>' : '') +
-      '<button type="button" data-a="bmove" class="' + BTN_S + '">' + ic('move') + '<span>' + L('Move', 'সরান') + '</span></button>' +
+      '<button type="button" class="' + BTN_S + '" data-a="bcopy">⧉ ' + L('Copy', 'কপি') + '</button>' + '<button type="button" data-a="bmove" class="' + BTN_S + '">' + ic('move') + '<span>' + L('Move', 'সরান') + '</span></button>' +
       (ik.length >= 2 && ik.every(function (id) { var f = fileById(id); return f && kindOf(f) === 'image'; }) ? '<button type="button" data-a="bpdf" class="' + BTN_S + '">' + ic('file') + '<span>' + L('Make one PDF', 'একটা PDF বানান') + '</span></button>' : '') +
       '<button type="button" data-a="bdel" class="' + BTN_D + '">' + ic('trash') + '<span>' + L('Delete', 'ডিলিট') + '</span></button>' +
       '<button type="button" data-a="selclr" class="' + BTN_S + '">' + ic('x') + '</button></div>';
@@ -259,6 +259,7 @@
     return '<div class="sd-item' + (on ? ' sel' : '') + '" data-a="open" data-id="' + f.id + '"><div class="sd-ck' + (on ? ' on' : '') + '" data-a="sel" data-id="' + f.id + '">' + (on ? ic('check', 'w-3 h-3') : '') + '</div>' +
       '<button type="button" class="sd-star' + (f.starred ? ' on' : '') + '" data-a="star" data-id="' + f.id + '">' + ic('star', 'w-4 h-4').replace('fill="none"', f.starred ? 'fill="currentColor"' : 'fill="none"') + '</button>' +
       '<div class="sd-th"' + th + '>' + (k === 'image' ? '' : KINDS[k][1]) + '<span class="sd-ext" style="background:' + KINDS[k][2] + '">' + esc((extOf(f.file_name) || k).toUpperCase()) + '</span></div>' +
+      '<button type="button" class="sd-dots" data-a="imenu" data-id="' + f.id + '" title="' + L('Options', 'অপশন') + '">⋮</button>' +
       '<div class="sd-meta"><div class="sd-name">' + esc(f.title) + '</div><div class="sd-sub"><span>' + size(f.size) + '</span><span>' + (dmy(f.doc_date) || dstamp(f.created_at)) + '</span></div>' +
       (listing_glob ? '<div class="sd-sub"><span>📁 ' + esc(pathName(f.folder_id || '') || L('Root', 'মূল')) + '</span></div>' : '') +
       (tagsOf(f).length ? '<div style="margin-top:4px">' + tagsOf(f).slice(0, 3).map(function (t) { return '<span class="sd-tg" data-a="ftag" data-v="' + esc(t) + '">' + esc(t) + '</span>'; }).join('') + '</div>' : '') + '</div></div>';
@@ -266,7 +267,7 @@
   function folderCard(f) {
     var on = S.sel['d' + f.id], c = itemCount(f.id), sc = subfolders(f.id).length;
     return '<div class="sd-item sd-folder' + (on ? ' sel' : '') + '" data-a="gofolder" data-id="' + f.id + '"><div class="sd-ck' + (on ? ' on' : '') + '" data-a="sel" data-id="d' + f.id + '" style="top:4px;left:4px">' + (on ? ic('check', 'w-3 h-3') : '') + '</div><div class="fi">📁</div><div style="min-width:0;flex:1"><div class="sd-name" style="-webkit-line-clamp:1">' + esc(f.name) + '</div><div class="sd-sub"><span>' + c + ' ' + L('files', 'ফাইল') + '</span>' + (sc ? '<span>' + sc + ' ' + L('folders', 'ফোল্ডার') + '</span>' : '') + '</div></div>' +
-      '<button type="button" class="' + BTN_S + '" data-a="fmenu" data-id="' + f.id + '" style="padding:4px 6px">' + ic('edit') + '</button></div>';
+      '<button type="button" class="sd-dots" data-a="imenu" data-id="' + 'd' + f.id + '" title="' + L('Options', 'অপশন') + '">⋮</button>' + '</div>';
   }
   var listing_glob = false;
   function filesView(trashOnly) {
@@ -282,7 +283,7 @@
         l.files.map(function (f) {
           var k = kindOf(f), on = S.sel[f.id];
           return '<tr class="row' + (on ? ' sel' : '') + '" data-a="open" data-id="' + f.id + '"><td style="width:28px"><div class="sd-ck' + (on ? ' on' : '') + '" style="position:static" data-a="sel" data-id="' + f.id + '">' + (on ? ic('check', 'w-3 h-3') : '') + '</div></td>' +
-            '<td style="width:30px;font-size:18px">' + KINDS[k][1] + '</td><td><b>' + esc(f.title) + '</b>' + (l.glob ? '<div class="sd-sub"><span>📁 ' + esc(pathName(f.folder_id || '') || L('Root', 'মূল')) + '</span></div>' : '') + '<div>' + tagsOf(f).map(function (t) { return '<span class="sd-tg" data-a="ftag" data-v="' + esc(t) + '">' + esc(t) + '</span>'; }).join('') + '</div></td>' +
+            '<td style="width:30px;font-size:18px">' + KINDS[k][1] + '</td><td><b>' + esc(f.title) + '</b> ' + '<button type="button" class="sd-dots" data-a="imenu" data-id="' + f.id + '" title="' + L('Options', 'অপশন') + '">⋮</button>' + '' + (l.glob ? '<div class="sd-sub"><span>📁 ' + esc(pathName(f.folder_id || '') || L('Root', 'মূল')) + '</span></div>' : '') + '<div>' + tagsOf(f).map(function (t) { return '<span class="sd-tg" data-a="ftag" data-v="' + esc(t) + '">' + esc(t) + '</span>'; }).join('') + '</div></td>' +
             '<td style="white-space:nowrap">' + size(f.size) + '</td><td class="sd-hide-sm" style="white-space:nowrap">' + (dmy(f.doc_date) || dstamp(f.created_at)) + '</td><td class="sd-hide-sm">' + esc(f.by_name) + '</td>' +
             '<td style="white-space:nowrap"><button type="button" class="sd-star' + (f.starred ? ' on' : '') + '" style="position:static;display:inline-flex" data-a="star" data-id="' + f.id + '">' + ic('star', 'w-4 h-4').replace('fill="none"', f.starred ? 'fill="currentColor"' : 'fill="none"') + '</button></td></tr>';
         }).join('');
@@ -362,6 +363,47 @@
       });
     });
     chain.then(refresh).then(function () { SCS.toast('✅ ' + L('Uploaded ', 'আপলোড হয়েছে ') + ok + (bad ? ' · ⚠ ' + bad + L(' failed', ' টি হয়নি') : '')); });
+  }
+  /* ---------- ⋮ মেনু · রিনেম · কপি ---------- */
+  function itemMenu(key) {
+    var isF = key.charAt(0) === 'd', o = isF ? folder(key.slice(1)) : fileById(key); if (!o) return;
+    var B = function (a, label, id) { return '<button type="button" class="' + BTN_S + '" style="width:100%;justify-content:flex-start;margin-top:6px" data-a="' + a + '" data-id="' + (id || key) + '">' + label + '</button>'; };
+    modal('<h3 style="overflow-wrap:anywhere">' + (isF ? '📁 ' + esc(o.name) : esc(o.title)) + '</h3>' +
+      B(isF ? 'gofolder' : 'open', '📂 ' + L('Open', 'খুলুন'), o.id) + B('iren', '✏️ ' + L('Rename', 'রিনেম')) + B('imove', '⇄ ' + L('Move', 'মুভ')) + B('icopy', '⧉ ' + L('Copy', 'কপি')) +
+      B('idl', '⬇ ' + L('Download', 'ডাউনলোড')) + (isF ? B('fsub', '＋ ' + L('New sub-folder', 'নতুন সাব-ফোল্ডার'), o.id) : B('edit', 'ℹ️ ' + L('Details', 'বিবরণ'))) + B('idel', '🗑 ' + L('Delete', 'ডিলিট')) + B('mclose', L('Close', 'বন্ধ')));
+  }
+  function renameForm(key) {
+    var isF = key.charAt(0) === 'd', o = isF ? folder(key.slice(1)) : fileById(key); if (!o) return;
+    modal('<h3>✏️ ' + L('Rename', 'রিনেম') + '</h3><form id="rnform" data-key="' + key + '"><textarea name="name" class="sd-in" rows="3" style="width:100%" required autofocus>' + esc(isF ? o.name : o.title) + '</textarea>' +
+      '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px"><button type="button" data-a="mclose" class="' + BTN_S + '">' + L('Cancel', 'বাতিল') + '</button><button type="submit" class="' + BTN_P + '">' + L('Save', 'সেভ') + '</button></div></form>');
+  }
+  function copyItems(fileIds, folderIds, dest) {
+    var bad = 0, done = 0;
+    /* আগে পুরো তালিকা নেওয়া হয়, তারপর কপি */
+    var plan = function (fid, parent) {
+      var o = folder(fid), id = uid(), name = o.name, taken = subfolders(parent).map(function (x) { return x.name.toLowerCase(); });
+      while (taken.indexOf(name.toLowerCase()) >= 0) name += ' (copy)';
+      var out = [{ dir: { id: id, parent_id: parent, name: name } }];
+      filesIn(fid).forEach(function (f) { out.push({ file: f, to: id }); });
+      subfolders(fid).forEach(function (c) { out = out.concat(plan(c.id, id)); });
+      return out;
+    };
+    var steps = [];
+    folderIds.forEach(function (fid) { steps = steps.concat(plan(fid, dest)); });
+    fileIds.forEach(function (fid) { var f = fileById(fid); if (f) steps.push({ file: f, to: dest }); });
+    return steps.reduce(function (chain, st, i) {
+      return chain.then(function () {
+        SCS.toast('⧉ ' + L('Copying ', 'কপি হচ্ছে ') + (i + 1) + ' / ' + steps.length);
+        if (st.dir) return SCS.q(sb.from(TF).insert([st.dir]));
+        var f = st.file, path = APP + '/' + uid() + safeExt(f.file_name);
+        return SCS.q(sb.storage.from(BUCKET).copy(f.path, path)).then(function () {
+          var row = {}; Object.keys(f).forEach(function (k) { row[k] = f[k]; });
+          delete row.created_at; delete row.updated_at;
+          row.id = uid(); row.path = path; row.folder_id = st.to;
+          return SCS.q(sb.from(TI).insert([row])).then(function () { done++; });
+        }).catch(function () { bad++; });
+      });
+    }, Promise.resolve()).then(function () { S.sel = {}; SCS.toast('✅ ' + L('Copied ', 'কপি হয়েছে ') + done + L(' file(s)', ' টি ফাইল') + (bad ? ' · ⚠ ' + bad + L(' failed', ' টি হয়নি') : '')); }).catch(fail).then(refresh);
   }
   function safeExt(name) { var e = extOf(name); return e ? '.' + e : ''; }
   function mimeOf(file) { return file.type || ({ pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', txt: 'text/plain', csv: 'text/csv', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }[extOf(file.name)] || 'application/octet-stream'); }
@@ -529,7 +571,8 @@
       lbl(L('Folder name', 'ফোল্ডারের নাম'), '<input name="name" class="sd-in" style="width:100%" value="' + esc(f ? f.name : '') + '" required autofocus maxlength="120">') + foot(L('Save', 'সেভ')) + '</form>');
   }
   /** ফোল্ডার গাছ থেকে গন্তব্য বাছা */
-  function moveDialog(fileIds, folderIds) {
+  function moveDialog(fileIds, folderIds, copy) {
+    S.copy = !!copy;
     var bad = {}; folderIds.forEach(function (id) { bad[id] = 1; descendants(id).forEach(function (d) { bad[d] = 1; }); });
     var rows = '<button type="button" data-a="mvto" data-id="" data-ids="' + esc(JSON.stringify([fileIds, folderIds])) + '">🏠 ' + L('All files (root)', 'সব ফাইল (মূল)') + '</button>';
     var walk = function (pid, lvl) { subfolders(pid).forEach(function (f) { rows += '<button type="button" data-a="mvto" data-id="' + f.id + '" data-ids="' + esc(JSON.stringify([fileIds, folderIds])) + '" style="padding-left:' + (8 + lvl * 16) + 'px"' + (bad[f.id] ? ' disabled' : '') + '>📁 ' + esc(f.name) + '</button>'; walk(f.id, lvl + 1); }); };
@@ -613,6 +656,13 @@
     if (a === 'move1') return moveDialog([id], []);
     if (a === 'del1') { var f5 = fileById(id); return SCS.confirmBox(L('Move to Trash?', 'ট্র্যাশে পাঠাবেন?'), f5 ? f5.title : '', L('Yes, delete', 'হ্যাঁ, ডিলিট'), true).then(function (y) { if (!y) return; return softDelete([id], []).then(function () { closeModal(); SCS.toast(L('Moved to Trash', 'ট্র্যাশে গেছে')); return refresh(); }); }).catch(fail); }
     if (a === 'upfolder') return pickFolder();
+    if (a === 'imenu') return itemMenu(id);
+    if (a === 'iren') return renameForm(id);
+    if (a === 'imove' || a === 'icopy') { var d0 = id.charAt(0) === 'd', one = d0 ? id.slice(1) : id; return moveDialog(d0 ? [] : [one], d0 ? [one] : [], a === 'icopy'); }
+    if (a === 'bcopy') { var sc0 = splitSel(); return moveDialog(sc0.files, sc0.folders, true); }
+    if (a === 'idl') { closeModal(); if (id.charAt(0) !== 'd') return downloadFile(fileById(id)); var r0 = folderItems(id.slice(1)); return zipDownload(r0.items, r0.name); }
+    if (a === 'idel') { var d1 = id.charAt(0) === 'd'; return SCS.confirmBox(L('Move to Trash?', 'ট্র্যাশে পাঠাবেন?'), (d1 ? folder(id.slice(1)).name : fileById(id).title), L('Yes, delete', 'হ্যাঁ, ডিলিট'), true).then(function (y) { if (!y) return; closeModal(); return softDelete(d1 ? [] : [id], d1 ? [id.slice(1)] : []).then(refresh).catch(fail); }); }
+    if (a === 'mvto' && S.copy) { var ids = JSON.parse(b.getAttribute('data-ids')); closeModal(); return copyItems(ids[0], ids[1], id || null); }
     if (a === 'newfolder') return folderForm(null, S.fid);
     if (a === 'upload') return pickFiles();
     if (a === 'camera') return pickFiles({ camera: true });
@@ -660,9 +710,16 @@
   }
   function submit(ev) {
     var form = ev.target, id = form.id;
-    if (id !== 'edform' && id !== 'fdform' && id !== 'tgform') return;
+    if (id !== 'rnform' && id !== 'edform' && id !== 'fdform' && id !== 'tgform') return;
     ev.preventDefault();
     var fd = new FormData(form), g = function (k) { return String(fd.get(k) == null ? '' : fd.get(k)).trim(); };
+    if (id === 'rnform') {
+      var key = form.getAttribute('data-key'), isF = key.charAt(0) === 'd', rid = isF ? key.slice(1) : key, nm = g('name').trim(); if (!nm) return;
+      if (isF) { var me = folder(rid); if (subfolders(me.parent_id).some(function (x) { return x.id !== rid && x.name.toLowerCase() === nm.toLowerCase(); })) return SCS.toast('⚠️ ' + L('A folder with this name already exists here.', 'এই নামে ফোল্ডার এখানে আগে থেকেই আছে।')); }
+      var fx = !isF && fileById(rid), ex = fx ? extOf(fx.file_name) : '';
+      var upd0 = isF ? { name: nm } : { title: nm, file_name: ex && extOf(nm) !== ex ? nm + '.' + ex : nm };
+      return SCS.q(sb.from(isF ? TF : TI).update(upd0).eq('id', rid)).then(function () { closeModal(); SCS.toast(L('Saved', 'সেভ হয়েছে')); return refresh(); }).catch(fail);
+    }
     if (id === 'edform') {
       var fid = form.getAttribute('data-id'), tags = g('tags').split(',').map(function (x) { return x.trim(); }).filter(Boolean).join(', ');
       return SCS.q(sb.from(TI).update({ title: g('title'), doc_date: g('doc_date') || null, tags: tags, note: g('note') }).eq('id', fid)).then(function () { SCS.toast(L('Saved', 'সেভ হয়েছে')); return refresh().then(function () { if (S.prev) drawPreview(); else closeModal(); }); }).catch(fail);

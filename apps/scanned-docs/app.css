@@ -144,3 +144,9 @@ html.dark .sd-folder .fi{background:#422006}
 .sd-empty{text-align:center;color:var(--sd-mut,#64748b);padding:36px 10px;font-size:13px}
 @media (max-width:640px){.sd-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}.sd-box.wide{height:96vh}.sd-hide-sm{display:none}}
 @media print{.sd-bar,.sd-sel{display:none!important}}
+
+/* পুরো নাম দেখানো + ⋮ বোতাম */
+.sd-name{display:block;overflow:visible;-webkit-line-clamp:unset}
+.sd-folder div,.sd-item b{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere}
+.sd-dots{border:1px solid var(--sd-bd);background:var(--sd-bg);color:var(--sd-tx);border-radius:8px;font-weight:900;font-size:16px;line-height:1;padding:4px 10px;cursor:pointer}
+.sd-item:not(.sd-folder)>.sd-dots{position:absolute;top:34px;right:6px;z-index:2}
